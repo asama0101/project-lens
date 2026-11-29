@@ -409,7 +409,7 @@ export function recordSlotActual(data, sessionId, slot, now) {
 
 /**
  * 未確認の予定の枠を、予定の日付・時刻のまま、まとめて実績にする（ids の各枠に recordSlotActual）。
- * 渡されたデータの中で、枠があり、完了していないタスクの枠で、sessionKind が unconfirmed（実績が未入力）のものだけ書く。
+ * 渡されたデータの中で、枠があり、今日の枠で、完了していないタスクの枠で、sessionKind が unconfirmed（実績が未入力）のものだけ書く。
  * それ以外は飛ばす（例外にしない）。この判定は編集関数の中で行うので、競合の当て直しで最新のファイルに再適用されても、毎回やり直される。
  * 1 件でも書けなければ Error（文言に件名を入れる。純関数なので、入力のデータは変わらない）。count は書いた枠の数
  */
@@ -418,7 +418,7 @@ export function confirmSlotsAsPlanned(data, ids, now) {
   let d = data, count = 0;
   for (const id of ids) {
     const s = sessions.find((x) => x.id === id);
-    if (!s || isClosed(data.tasks.find((t) => t.id === s.taskId)) || sessionKind(s, now, actuals) !== "unconfirmed") continue;
+    if (!s || s.date !== now.date || isClosed(data.tasks.find((t) => t.id === s.taskId)) || sessionKind(s, now, actuals) !== "unconfirmed") continue;
     try { d = recordSlotActual(d, id, { date: s.date, start: s.start, end: s.end }, now).data; } catch (e) { throw new Error(`「${s.title}」の実績を入れられません: ${e.message}`); }
     count++;
   }
