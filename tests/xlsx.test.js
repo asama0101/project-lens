@@ -407,3 +407,11 @@ test("CLI: 旧 --into は受け付けない(余分な引数として終了コー
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("realRun: 応答しないコマンドは、上限で止めて失敗として返す。pickPython はそれを Python 3 と見なさない", () => {
+  const hang = ["-e", "setInterval(() => {}, 1000)"];
+  const r = realRun(process.execPath, hang, 300);
+  assert.equal(r.error?.code, "ETIMEDOUT");
+  assert.notEqual(r.status, 0);
+  assert.equal(pickPython((cmd, args) => (cmd === "py" ? realRun(process.execPath, hang, 300) : ng)), null);
+});

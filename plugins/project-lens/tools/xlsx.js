@@ -25,11 +25,21 @@ const CANDIDATES = [["py", "-3"], ["python"], ["python3"]];
  * cwd は一時フォルダにする: python -c / -m は、現在のフォルダを先頭の検索場所にするため、作業フォルダに置かれた openpyxl.py などを実行しないように。
  * (専用の venv の Python は、さらに -I で、PYTHONPATH などの環境変数と作業フォルダを無視して動かす)
  */
+// timeout: 応答しない Python（Windows ストアの別名など）で、診断・取り込みが戻らなくならないように上限を付ける（時間切れは status が null・error.code が ETIMEDOUT）。判定用 30 秒、環境づくり 10 分、Excel の読み取り 5 分
+const CHECK_MS = 30 * 1000, SETUP_MS = 10 * 60 * 1000, DUMP_MS = 5 * 60 * 1000;
+const timedOut = (r) => (r.error?.code === "ETIMEDOUT" ? "（時間切れ）" : "");
 // maxBuffer: 横に長い WBS の JSON は 1MB を超えうる(既定のままだと途中で切れる)
-export const realRun = (cmd, args) => spawnSync(cmd, args, {
-  encoding: "utf8", maxBuffer: 512 * 1024 * 1024, cwd: tmpdir(),
-  env: { ...process.env, PYTHONIOENCODING: "utf-8" },
-});
+// WindowsApps の別名（実体のないスタブ）は、起動の失敗まで約 94 秒かかり、spawnSync の timeout では止まらない（起動の呼び出しの中で止まるため）。
+// そこで、起動を別の Node（RUNNER）に任せ、親がその Node ごと止める（親の上限は、RUNNER 自身の上限より 2 秒長い）。
+// RUNNER は標準入出力を引き継ぎ、終了コードをそのまま返す。起動できないときは 127、自分の上限に達したときは 124。
+const RUNNER = 'const r=require("node:child_process").spawnSync(process.argv[1],process.argv.slice(2),{stdio:"inherit",timeout:Number(process.env.PROJECT_LENS_RUN_MS)});if(r.error){console.error(r.error.message);process.exit(r.error.code==="ETIMEDOUT"?124:127)}process.exit(r.status??1)';
+export const realRun = (cmd, args, timeout = CHECK_MS) => {
+  const r = spawnSync(process.execPath, ["-e", RUNNER, cmd, ...args], {
+    encoding: "utf8", maxBuffer: 512 * 1024 * 1024, cwd: tmpdir(), timeout: timeout + 2000,
+    env: { ...process.env, PYTHONIOENCODING: "utf-8", PROJECT_LENS_RUN_MS: String(timeout) },
+  });
+  return r.status === 124 && !r.error ? { ...r, error: Object.assign(new Error("時間切れ"), { code: "ETIMEDOUT" }) } : r;
+};
 
 /** 使える Python 3 の起動コマンド（配列）。無ければ null。run(cmd, args) は {status, stdout, stderr} を返す */
 export function pickPython(run = realRun) {
@@ -154,24 +164,24 @@ function installIntoVenv(dir, python, run, requirements, exists, remove) {
   if (exists(vdir)) {
     return { ok: false, message: "使えない " + vdir + " があります（壊れている、版が違う、または project-lens が作ったものではない）。消さずに止めました。project-lens が作ったものなら消して、ほかのものなら移動してから、もう一度実行してください。" };
   }
-  const made = run(python[0], [...python.slice(1), "-m", "venv", vdir]);
+  const made = run(python[0], [...python.slice(1), "-m", "venv", vdir], SETUP_MS);
   if (made.status !== 0) {
     remove(vdir);
-    return { ok: false, message: "venv を作れませんでした（Python 標準ライブラリの venv・ensurepip、置き場の書き込み権限、パスの長さを確認してください）。pip が使えるなら --system でシステムの Python に入れるか、Excel を CSV に保存すれば、Python なしで取り込めます。" + (made.stderr ?? "").trim() };
+    return { ok: false, message: "venv を作れませんでした（Python 標準ライブラリの venv・ensurepip、置き場の書き込み権限、パスの長さを確認してください）。pip が使えるなら --system でシステムの Python に入れるか、Excel を CSV に保存すれば、Python なしで取り込めます。" + timedOut(made) + (made.stderr ?? "").trim() };
   }
-  const installed = run(venvPython(dir), ["-I", "-m", "pip", ...PIP_INSTALL, "--isolated", "--disable-pip-version-check", "-r", requirements]);
+  const installed = run(venvPython(dir), ["-I", "-m", "pip", ...PIP_INSTALL, "--isolated", "--disable-pip-version-check", "-r", requirements], SETUP_MS);
   if (installed.status !== 0) {
     remove(vdir);
-    return { ok: false, message: "venv に openpyxl を入れられませんでした（ネットワーク・プロキシを確認してください）。pip が使えるなら --system でシステムの Python に入れるか、Excel を CSV に保存すれば、Python なしで取り込めます。" + (installed.stderr ?? "").trim() };
+    return { ok: false, message: "venv に openpyxl を入れられませんでした（ネットワーク・プロキシを確認してください）。pip が使えるなら --system でシステムの Python に入れるか、Excel を CSV に保存すれば、Python なしで取り込めます。" + timedOut(installed) + (installed.stderr ?? "").trim() };
   }
   return { ok: true, python: venvLauncher(dir), source: "venv" };
 }
 
 /** システムの Python のユーザー領域へ入れる(--system)。入れたあと、その Python から import できることを確かめる */
 function installIntoSystem(python, pin, run, requirements) {
-  const r = run(python[0], [...python.slice(1), "-m", "pip", ...PIP_INSTALL, "--user", "-r", requirements]);
+  const r = run(python[0], [...python.slice(1), "-m", "pip", ...PIP_INSTALL, "--user", "-r", requirements], SETUP_MS);
   if (r.status !== 0) {
-    return { ok: false, message: "openpyxl をシステムの Python に入れられませんでした（pip が使えるか、ネットワーク・プロキシ・権限を確認してください。仮想環境の Python では --user が使えません）。--system を付けずに venv に入れるか、Excel を CSV に保存すれば、Python なしで取り込めます。" + (r.stderr ?? "").trim() };
+    return { ok: false, message: "openpyxl をシステムの Python に入れられませんでした（pip が使えるか、ネットワーク・プロキシ・権限を確認してください。仮想環境の Python では --user が使えません）。--system を付けずに venv に入れるか、Excel を CSV に保存すれば、Python なしで取り込めます。" + timedOut(r) + (r.stderr ?? "").trim() };
   }
   if (!systemUsable(python, pin, run)) {
     return { ok: false, message: "入れましたが、この Python から読み込めませんでした（ユーザー領域を読まない設定の可能性があります）。--system を付けずに venv に入れるか、Excel を CSV に保存してください。" };
@@ -210,8 +220,8 @@ function main() {
     console.log("読み取りの環境を使えます（" + (env.source === "system" ? "システムの Python" : venvDir(dir)) + "）" + skipped);
     return;
   }
-  const r = realRun(env.python[0], [...env.python.slice(1), join(HERE, "xlsx_dump.py"), resolve(file)]);
-  if (r.error) { console.error("読み取りに失敗しました: " + r.error.message); process.exit(1); }
+  const r = realRun(env.python[0], [...env.python.slice(1), join(HERE, "xlsx_dump.py"), resolve(file)], DUMP_MS);
+  if (r.error) { console.error("読み取りに失敗しました: " + r.error.message + timedOut(r)); process.exit(1); }
   process.stdout.write(r.stdout ?? "");
   if (r.status !== 0) { console.error(r.stderr); process.exit(1); }
 }
