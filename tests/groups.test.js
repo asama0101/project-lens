@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupLabels, groupSections } from "../plugins/project-lens/src/core/groups.js";
+import { groupLabels, groupSections, filterTasks } from "../plugins/project-lens/src/core/groups.js";
 
 const t = (id, group, subgroup) => ({ id, group, subgroup });
 
@@ -27,4 +27,21 @@ test("groupSections: ensureNone は空の「なし」を末尾に足し、すで
   assert.deepEqual(groupSections([], { ensureNone: true }), [{ group: "", subgroup: "", tasks: [] }]);
   assert.deepEqual(shape(groupSections([t("1", "A", "")], { ensureNone: true })), [["A", "", ["1"]], ["", "", []]]);
   assert.deepEqual(shape(groupSections([t("1", null, null)], { ensureNone: true })), [["", "", ["1"]]]);
+});
+
+test("filterTasks: 件名・待ち先・状態で絞り込む。大文字小文字と前後の空白は無視する。条件が空なら全件。タスク ID にだけ含まれる文字では当たらない", () => {
+  const ts = [
+    { id: "AA-0001", title: "Apple の見積", status: "To Do" },
+    { id: "AA-0002", title: "発注", status: "Waiting", waitingOn: { party: "ベンダーX", since: "2026-10-01" } },
+    { id: "ZZ-0003", title: "確認", status: "Done", waitingOn: null },
+  ];
+  const ids = (o) => filterTasks(ts, o).map((x) => x.id);
+  assert.deepEqual(ids({ q: "  apple " }), ["AA-0001"], "件名。大文字小文字・前後の空白は無視");
+  assert.deepEqual(ids({ q: "ベンダー" }), ["AA-0002"], "待ち先");
+  assert.deepEqual(ids({ status: "Done" }), ["ZZ-0003"], "状態");
+  assert.deepEqual(ids({ q: "発注", status: "Waiting" }), ["AA-0002"], "両方");
+  assert.deepEqual(ids({ q: "発注", status: "Done" }), [], "両方に当たるものだけ");
+  assert.deepEqual(ids({ q: "ZZ-0003" }), [], "ID は見ない");
+  assert.deepEqual(ids({ q: "AA" }), [], "ID にだけ含まれる文字");
+  for (const o of [{}, { q: "", status: "" }, { q: "   " }, undefined]) assert.deepEqual(ids(o), ["AA-0001", "AA-0002", "ZZ-0003"], "空の条件は全件");
 });

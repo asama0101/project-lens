@@ -2927,6 +2927,48 @@ test("今日の未確認をまとめて予定どおりにする: 確認（bulkAc
   assert.ok(!sched(load(), { view: "day", date: TODAY, bulkAct: true }).includes("data-bulkactok"), "対象が無ければ確認は出ない");
 });
 
+test("renderProjects: 絞り込み（q・status）中は、リストもガントも、該当しないタスクの行と 0 件のグループ見出しを出さない。⠿ は出ない。進捗は全タスクのまま。条件が空なら変更前と同じ", () => {
+  const d = load();
+  const rowId = { list: (id) => `data-row="${id}"`, gantt: (id) => `data-gt="${id}"` };
+  const grpCount = { list: (h) => count(h, /class="grp-tr"/g), gantt: (h) => count(h, /class="g-row g-grp"/g) };
+  for (const view of ["list", "gantt"]) {
+    const base = (o = {}) => renderProjects(d, TODAY, { filter: "AA", view, window: "m6", ...o });
+    const all = base();
+    assert.equal(base({ q: "", status: "" }), all, `${view}: 条件が空なら同じ`);
+    assert.ok(all.includes("data-mvh="), `${view}: 絞り込まないときは ⠿ がある`);
+    const f = base({ q: " ベンダーx " }); // 待ち先（大文字小文字・前後の空白は無視）と件名の両方に当たる AA-0003 だけ
+    assert.ok(f.includes(rowId[view]("AA-0003")), `${view}: 当たる行`);
+    for (const id of ["AA-0001", "AA-0004", "AA-0007"]) assert.ok(!f.includes(rowId[view](id)), `${view}: ${id} は出ない`);
+    assert.ok(!f.includes("data-mvh=") && !f.includes("data-mvgrp="), `${view}: 絞り込み中は ⠿ と並べ替えの落とし先を出さない`);
+    assert.ok(grpCount[view](f) < grpCount[view](all), `${view}: 0 件のグループ見出しは隠す`);
+    const done = base({ status: "Done" });
+    assert.ok(done.includes(rowId[view]("AA-0001")) && done.includes(rowId[view]("AA-0002")) && !done.includes(rowId[view]("AA-0003")), `${view}: 状態`);
+    const byId = base({ q: "AA-0003" }); // ID では探せない
+    assert.ok(!byId.includes(rowId[view]("AA-0003")) && byId.includes("該当なし"), `${view}: ID は対象外。0 件のプロジェクトは見出しだけ残して「該当なし」`);
+    assert.ok(byId.includes('aria-label="' + d.projects[0].name + '"'), `${view}: プロジェクトの見出しは残る`);
+  }
+  const prog = (h) => /進捗 <b class="mono">([^<]*)<\/b>/.exec(h)?.[1];
+  const l = (o) => renderProjects(d, TODAY, { filter: "AA", view: "list", ...o });
+  assert.equal(prog(l({ q: "ベンダー" })), prog(l()), "進捗は全タスクで数える");
+  assert.ok(l({ q: "ベンダー" }).includes("配下のタスク") === false && l({ q: "ベンダー", askDelProject: "AA" }).includes(`配下のタスク ${d.tasks.filter((t) => t.projectId === "AA").length} 件`), "プロジェクトの削除の件数は、絞り込みによらず全タスク");
+});
+
+test("renderProjects: 検索欄（data-tq）・状態のプルダウン（data-tstatus）は上の帯の右端（.ptool-end）に出る。入力した値と選んだ状態が入り、絞り込み中だけ解除の「×」（data-tclear）が出る。帯の中のチップは変わらない", () => {
+  const d = load();
+  for (const view of ["list", "gantt"]) {
+    const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
+    const tool = html.slice(html.indexOf('<div class="toolbar ptool">'), html.indexOf('<div class="cols'));
+    const end = tool.slice(tool.indexOf('<div class="ptool-end">'));
+    assert.ok(end.includes("data-tq") && end.includes("data-tstatus") && !end.includes("data-tclear"), view);
+    assert.ok(!tool.slice(0, tool.indexOf('<div class="ptool-end">')).includes("data-tq"), "チップの行には入らない");
+    assert.ok(/data-tq[^>]*value=""/.test(end));
+    const on = renderProjects(d, TODAY, { filter: "all", view, window: "m6", q: "ベンダー<", status: "Waiting" });
+    const end2 = on.slice(on.indexOf('<div class="ptool-end">'), on.indexOf('<div class="cols'));
+    assert.ok(end2.includes('value="ベンダー&lt;"') && /<option value="Waiting" selected>/.test(end2) && end2.includes("data-tclear"), end2);
+    assert.ok(!end2.includes('ベンダー<"'), "エスケープ");
+  }
+});
+
 test("実績の入力欄の説明: actual を持つ枠は「更新します」、持たない枠は「入れます」", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0004").sessions = [{ id: "S30", date: TODAY, start: "08:00", end: "09:00", kind: "planned" }];

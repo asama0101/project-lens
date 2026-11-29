@@ -29,3 +29,14 @@ export function groupSections(tasks, { ensureNone = false } = {}) {
   if (ensureNone && !out.some((s) => s.group === "" && s.subgroup === "")) out.push({ group: "", subgroup: "", tasks: [] });
   return out;
 }
+
+/**
+ * タスクの文字・状態での絞り込み（純関数。順序は保つ）。q は件名・待ち先（waitingOn.party）に含まれる文字（大文字小文字を区別せず、前後の空白を除く。
+ * タスク ID は見ない）。status は状態の完全一致。どちらも空なら全件（同じ配列）
+ */
+export function filterTasks(tasks, { q = "", status = "" } = {}) {
+  const needle = String(q ?? "").trim().toLowerCase();
+  if (!needle && !status) return tasks;
+  const has = (v) => String(v ?? "").toLowerCase().includes(needle);
+  return tasks.filter((t) => (!status || t.status === status) && (!needle || has(t.title) || has(t.waitingOn?.party)));
+}

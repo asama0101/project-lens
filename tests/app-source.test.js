@@ -800,6 +800,17 @@ test("app.js: 今日の未確認のまとめての実績: data-bulkact は確認
   assert.match(src, /bulkAct: S\.bulkAct/, "スケジュールの描画へ渡す");
 });
 
+test("app.js: 文字・状態の絞り込み（S.tq・S.tstatus）は、メモリだけに持ち（保存しない）、欄の change で更新して描き直す。解除（data-tclear）で両方空にする。フォーカスは欄ごとに戻す", () => {
+  assert.match(src, /tq: "", tstatus: ""/);
+  assert.match(src, /el\.dataset\.tq !== undefined\) \{ S\.tq = el\.value; render\(\); return; \}/);
+  assert.match(src, /el\.dataset\.tstatus !== undefined\) \{ S\.tstatus = el\.value; render\(\); return; \}/);
+  assert.match(src, /q\("\[data-tclear\]"\)\) \{ S\.tq = ""; S\.tstatus = ""; render\(\); return; \}/);
+  assert.match(src, /q: S\.tq, status: S\.tstatus/, "描画へ渡す");
+  assert.match(src, /d\.tq !== undefined\) return "\[data-tq\]"/);
+  assert.match(src, /d\.tstatus !== undefined\) return "\[data-tstatus\]"/);
+  assert.doesNotMatch(src, /savePrefs\([^)]*tq|localStorage[^\n]*tq/, "保存しない");
+});
+
 test("theme.css: スケジュールの重要の枠は、件名の紫の太字だけ（左の線は付けない）", () => {
   assert.ok(css.includes("#view .blk.imp .ttl{color:var(--imp);font-weight:700}"));
   assert.ok(!/\.blk\.imp\{[^}]*box-shadow/.test(css), "左の線（box-shadow）は持たない");
