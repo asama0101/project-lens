@@ -1123,6 +1123,26 @@ test("renderPrio（この週のタスク候補）: 期限が来週以降で今�
   assert.ok(html.includes(">この週のタスク候補</h2>") && !html.includes("今日の優先"));
 });
 
+test("renderPrio: weekStart を渡すと、その週の候補を出す。期限が来週のタスクは、来週を渡したときだけ出る", async () => {
+  const { mondayOf } = await import("../plugins/project-lens/src/core/week.js");
+  const d = load();
+  const base = d.tasks.find((t) => t.status !== "Done" && t.status !== "Cancelled");
+  d.tasks = [{ ...base, id: "ZZ-0001", title: "ZZ-0001", due: addDays(TODAY, 21), start: undefined, predecessors: [], sessions: [], status: "To Do", checklist: [] }];
+  const nextWeek = mondayOf(addDays(TODAY, 21));
+  assert.ok(!renderPrio(d, TODAY, { sched: true }).includes("ZZ-0001"), "省略は今週");
+  assert.ok(renderPrio(d, TODAY, { sched: true, weekStart: nextWeek }).includes("ZZ-0001"));
+});
+
+test("renderSchedule: 来週を表示すると、右の列に週の見出しの行が出る。今週では出ない。ガント・リストの右の列は今週のまま", () => {
+  const d = load();
+  const next = sched(d, { view: "week", date: addDays(TODAY, 7) });
+  assert.ok(next.includes("10/26〜11/1 の週") && next.includes(">この週のタスク候補</h2>"), next);
+  assert.ok(!sched(d, { view: "week", date: TODAY }).includes("の週</p>"), "今週");
+  assert.ok(!sched(d, { view: "day", date: TODAY }).includes("の週</p>"), "日表示でも、その日を含む週が今週なら出ない");
+  assert.ok(sched(d, { view: "day", date: addDays(TODAY, 7) }).includes("10/26〜11/1 の週"), "日表示は、その日を含む週");
+  assert.ok(!renderProjects(d, TODAY, { filter: "all", view: "list" }).includes("の週</p>"));
+});
+
 test("今日のタスクは、スケジュール・プロジェクトの両方の右パネルに出る（showPrio:false なら出ない）。pendingDone の確認はパネル内で、カレンダー側には出ない", () => {
   const { d } = withToday();
   const pd = { id: "AA-0005", status: "Done", n: 1, future: ["S3"] };
