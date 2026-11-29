@@ -766,10 +766,10 @@ view.addEventListener("click", (e) => {
   const mclr = q("[data-mtgactclear]"); // 会議の実績を消す（actual を外し、confirmed を false に戻す）
   if (mclr) { if (apply((d) => clearMeetingActual(d, mclr.dataset.mtgactclear), "会議の実績を消しました")) S.actDraft = null; return; }
   if (q("[data-delsel]")) { deleteSelected(); return; }
-  if (q("[data-bulkact]")) { clearSel(); S.bulkAct = true; render(); return; } // 確認を開くだけ。データは変えない
-  const bk = q("[data-bulkactok]"); // 今日の未確認の作業枠を、予定どおりの実績にする。対象は押した時点のデータから決め、書くかどうかの判定は編集関数の中で（競合の当て直しでも）やり直す
+  if (q("[data-bulkact]")) { clearSel(); S.bulkAct = bulkActTargets(S.data, now).targets.map((x) => x.id); render(); return; } // 確認を開くだけ（データは変えない）。一覧に出した枠の ID を持ち、実行はその枠だけにする
+  const bk = q("[data-bulkactok]"); // 今日の未確認の作業枠を、予定どおりの実績にする。対象は、確認を開いて一覧に出した枠（S.bulkAct）で、書くかどうかの判定は編集関数の中で（競合の当て直しでも）やり直す
   if (bk) {
-    const ids = bulkActTargets(S.data, now).targets.map((x) => x.id);
+    const ids = Array.isArray(S.bulkAct) ? S.bulkAct : [];
     let r;
     S.bulkAct = false;
     if (apply((d) => { r = confirmSlotsAsPlanned(d, ids, now); return r.data; }, null, { quiet: true })) { render(); toast(r.count ? `今日の未確認の作業枠 ${r.count} 件を、予定どおりの実績にしました` : "実績にする未確認の枠はありませんでした"); }

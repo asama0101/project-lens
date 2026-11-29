@@ -2953,6 +2953,14 @@ test("renderProjects: 絞り込み（q・status）中は、リストもガント
   assert.ok(l({ q: "ベンダー" }).includes("配下のタスク") === false && l({ q: "ベンダー", askDelProject: "AA" }).includes(`配下のタスク ${d.tasks.filter((t) => t.projectId === "AA").length} 件`), "プロジェクトの削除の件数は、絞り込みによらず全タスク");
 });
 
+test("renderProjects: 絞り込み中は、グループの「＋」（追加の入口）を出さない（追加した行が絞り込みで隠れて、追加できていないように見えるため）", () => {
+  const d = load();
+  for (const [view, at] of [["list", "data-addat"], ["gantt", "data-gopen"]]) {
+    assert.ok(renderProjects(d, TODAY, { filter: "AA", view, window: "m6" }).includes(at), `${view}: 絞り込まないときはある`);
+    assert.ok(!renderProjects(d, TODAY, { filter: "AA", view, window: "m6", q: "ベンダー" }).includes(at), `${view}: 絞り込み中は出さない`);
+  }
+});
+
 test("renderProjects: 検索欄（data-tq）・状態のプルダウン（data-tstatus）は上の帯の右端（.ptool-end）に出る。入力した値と選んだ状態が入り、絞り込み中だけ解除の「×」（data-tclear）が出る。帯の中のチップは変わらない", () => {
   const d = load();
   for (const view of ["list", "gantt"]) {
@@ -2967,6 +2975,16 @@ test("renderProjects: 検索欄（data-tq）・状態のプルダウン（data-t
     assert.ok(end2.includes('value="ベンダー&lt;"') && /<option value="Waiting" selected>/.test(end2) && end2.includes("data-tclear"), end2);
     assert.ok(!end2.includes('ベンダー<"'), "エスケープ");
   }
+});
+
+test("今日の未確認をまとめて予定どおりにする: bulkAct に枠の ID の配列を渡すと、確認を開いた時点のその枠だけを一覧に出す（あとから未確認になった枠は出さない）", () => {
+  const d = load();
+  const put = (id, sid, start, end) => d.tasks.find((t) => t.id === id).sessions.push({ id: sid, date: TODAY, start, end, kind: "planned" });
+  put("AA-0004", "S83", "07:00", "08:00"); put("AA-0005", "S84", "08:30", "09:00");
+  const box = (o) => { const h = sched(d, { view: "day", date: TODAY, bulkAct: o }); return h.slice(h.indexOf('id="mtgslot"'), h.indexOf('id="calslot"')); };
+  const b = box(["S83"]);
+  assert.ok(b.includes("1 件") && b.includes("07:00–08:00") && !b.includes("08:30–09:00"), b);
+  assert.ok(box(true).includes("2 件"), "true は全部");
 });
 
 test("実績の入力欄の説明: actual を持つ枠は「更新します」、持たない枠は「入れます」", () => {

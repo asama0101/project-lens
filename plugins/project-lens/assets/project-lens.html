@@ -4020,7 +4020,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
       const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
-      const ctl = none ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
+      const ctl = none || opts.filtering ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
       return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
     };
@@ -4633,7 +4633,7 @@ function renderList(data, p, today, opts) {
   const secs = groupSections(tasks, { ensureNone: !none && !opts.filtering }); // 絞り込み中は、0 件のグループ見出しを出さない
   const rows = secs.map((sec) => {
     const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
-    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${none ? "" : ` <button class="plus" data-addat="${esc(p.id)}" data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}" aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${sec.tasks.map(rowOf).join("")}`;
+    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${none || opts.filtering ? "" : ` <button class="plus" data-addat="${esc(p.id)}" data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}" aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${sec.tasks.map(rowOf).join("")}`;
   }).join("");
 
   const projTaskIds = new Set(allTasks.map((t) => t.id));
@@ -4958,9 +4958,10 @@ function bulkActTargets(data, now) {
   return { targets: open.map((s) => ({ id: s.id, title: s.title, start: s.start, end: s.end, status: owner.get(s.taskId).status })), excluded: unconf.length - open.length };
 }
 
-/** まとめて実績にする確認（opts.bulkAct が真で、対象があるとき）。対象の枠の一覧を見せて、1 回だけ確認する（行ごとの除外は無い） */
+/** まとめて実績にする確認（opts.bulkAct が真で、対象があるとき。枠の ID の配列なら、確認を開いた時点のその枠だけ。true は全部）。対象の枠の一覧を見せて、1 回だけ確認する（行ごとの除外は無い） */
 const bulkActAsk = (data, now, open) => {
-  const { targets, excluded } = open ? bulkActTargets(data, now) : { targets: [] };
+  const all = open ? bulkActTargets(data, now) : { targets: [] };
+  const targets = Array.isArray(open) ? all.targets.filter((x) => open.includes(x.id)) : all.targets, excluded = all.excluded;
   if (!targets.length) return "";
   const n = targets.length, note = (t) => `<span class="note" style="display:block">${t}</span>`;
   const state = targets.some((x) => x.status === "To Do" || x.status === "Waiting") ? note("To Do・Waiting のタスクは In Progress になります（Waiting は待ち先の記録も外れます）") : "";
@@ -5068,7 +5069,7 @@ function renderSchedule(data, today, opts) {
   const et = selSess && opts.taskEdit ? data.tasks.find((t) => t.id === opts.taskEdit.id) : null; // 編集欄は、表示中の枠を選んでいる間だけ出す（枠を選ぶと、そのタスクの編集欄になる）
   const mtgCtx = { mtgDraft: opts.mtgDraft, selMtg: selMtg?.id, actDraft: opts.actDraft, now };
   const editPanel = et ? renderTaskEditPanel(data, opts.taskEdit, statusCellHtml(et, { ...opts, todayIds: opts.showPrio === false ? new Set() : new Set(todayTaskIds(data, today)) }, taskFlags(et, today, data.settings).includes("overdue"))) : "";
-  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, add: opts.actAdd, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${bulkActAsk(data, now, opts.bulkAct && days.includes(now.date))}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div></section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSide(data, today, { sched: true, pendingDone: opts.pendingDone, now, weekStart: weekStartOf(date) })}</div>`;
+  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, add: opts.actAdd, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div></section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSide(data, today, { sched: true, pendingDone: opts.pendingDone, now, weekStart: weekStartOf(date) })}</div>`;
 }
 
 
@@ -6211,10 +6212,10 @@ view.addEventListener("click", (e) => {
   const mclr = q("[data-mtgactclear]"); // 会議の実績を消す（actual を外し、confirmed を false に戻す）
   if (mclr) { if (apply((d) => clearMeetingActual(d, mclr.dataset.mtgactclear), "会議の実績を消しました")) S.actDraft = null; return; }
   if (q("[data-delsel]")) { deleteSelected(); return; }
-  if (q("[data-bulkact]")) { clearSel(); S.bulkAct = true; render(); return; } // 確認を開くだけ。データは変えない
-  const bk = q("[data-bulkactok]"); // 今日の未確認の作業枠を、予定どおりの実績にする。対象は押した時点のデータから決め、書くかどうかの判定は編集関数の中で（競合の当て直しでも）やり直す
+  if (q("[data-bulkact]")) { clearSel(); S.bulkAct = bulkActTargets(S.data, now).targets.map((x) => x.id); render(); return; } // 確認を開くだけ（データは変えない）。一覧に出した枠の ID を持ち、実行はその枠だけにする
+  const bk = q("[data-bulkactok]"); // 今日の未確認の作業枠を、予定どおりの実績にする。対象は、確認を開いて一覧に出した枠（S.bulkAct）で、書くかどうかの判定は編集関数の中で（競合の当て直しでも）やり直す
   if (bk) {
-    const ids = bulkActTargets(S.data, now).targets.map((x) => x.id);
+    const ids = Array.isArray(S.bulkAct) ? S.bulkAct : [];
     let r;
     S.bulkAct = false;
     if (apply((d) => { r = confirmSlotsAsPlanned(d, ids, now); return r.data; }, null, { quiet: true })) { render(); toast(r.count ? `今日の未確認の作業枠 ${r.count} 件を、予定どおりの実績にしました` : "実績にする未確認の枠はありませんでした"); }

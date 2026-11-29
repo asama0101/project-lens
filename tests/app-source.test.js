@@ -789,10 +789,11 @@ test("app.js: 一括の「実績にする」（data-confirmall）は持たない
 
 test("app.js: 今日の未確認のまとめての実績: data-bulkact は確認を開くだけ（データを変えない）。data-bulkactok だけが、1 回の apply で confirmSlotsAsPlanned を通す。やめる・clearSel・スケジュール以外の画面で閉じる", () => {
   const open = src.slice(src.indexOf('if (q("[data-bulkact]"))'), src.indexOf('if (q("[data-bulkact]"))') + 200);
-  assert.match(open, /S\.bulkAct = true; render\(\); return;/);
+  assert.match(open, /S\.bulkAct = bulkActTargets\(S\.data, now\)\.targets\.map\(\(x\) => x\.id\); render\(\); return;/, "開くとき、一覧に出す枠の ID を持つ");
   assert.ok(!open.includes("apply("), "ボタンを押しただけでは、データを変えない");
   const ok = src.slice(src.indexOf("const bk = q(\"[data-bulkactok]\")"), src.indexOf("const bk = q(\"[data-bulkactok]\")") + 900);
-  assert.match(ok, /bulkActTargets\(S\.data, now\)/, "対象は、押した時点のデータから決める");
+  assert.match(ok, /Array\.isArray\(S\.bulkAct\) \? S\.bulkAct : \[\]/, "対象は、確認を開いたときに一覧に出した枠");
+  assert.ok(!ok.includes("bulkActTargets("), "実行の時点で対象を決め直さない");
   assert.match(ok, /apply\(\(d\) => \{ r = confirmSlotsAsPlanned\(d, ids, now\); return r\.data; \}/, "1 回の apply");
   assert.match(src, /q\("\[data-bulkactno\]"\)\) \{ S\.bulkAct = false; render\(\); return; \}/);
   assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.bulkAct = false;/);
