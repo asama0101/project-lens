@@ -133,7 +133,7 @@ test("--sample で新しく作る data.json の隣に、既にある個人ファ
 
 test("CLI: --mine に値が無いと、終了コード 2 で理由を出し、何も作らない", () => {
   const cwd = proj();
-  for (const [script, args] of [["init.js", ["--mine"]], ["validate.js", ["x.json", "--mine"]], ["holidays.js", ["status", "x.json", "--mine"]], ["inbox.js", ["list", "x.json", "--mine"]], ["intake.js", ["rules-list", "x.json", "--mine"]]]) {
+  for (const [script, args] of [["init.js", ["--mine"]], ["validate.js", ["x.json", "--mine"]], ["holidays.js", ["status", "x.json", "--mine"]], ["inbox.js", ["get", "x.json", "--mine"]], ["intake.js", ["rules-list", "x.json", "--mine"]]]) {
     const r = spawnSync(process.execPath, [join(REPO, "tools", script), ...args], { cwd, encoding: "utf8" });
     assert.equal(r.status, 2, script);
     assert.match(r.stderr, /--mine にファイルを指定してください/);

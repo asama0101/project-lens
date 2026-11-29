@@ -1,7 +1,7 @@
 // 使い方: node tools/inbox.js <コマンド> <data.json> [--mine <個人ファイル>] ...   （コマンドの一覧は引数なしで実行すると出る）
 // HTML の「Claude Code に依頼する」の受信箱（data.json の inbox）を、Claude Code から扱う。結果は JSON で標準出力へ。
 // 個人ファイルは、同じフォルダの personal.json（別の場所なら --mine）。依頼（inbox）は個人ファイル、タスクは data.json に入る。
-// list・get は書かない。それ以外は、書く直前にファイルを読み直して、検証に通ったときだけ書く。
+// get は書かない。それ以外は、書く直前にファイルを読み直して、検証に通ったときだけ書く。
 import { CAUSES } from "../src/core/schema.js";
 import { today } from "../src/core/dates.js";
 import { readJson, readData, saveData, takeMineOrExit, out } from "./cli.js";
@@ -13,7 +13,6 @@ import { fetchHolidays, holidayStatus, needsHolidayUpdate } from "./holidays.js"
 
 const USAGE = `使い方: node tools/inbox.js <コマンド> <data.json> ...   （個人ファイルは同じフォルダの personal.json。別の場所なら --mine <ファイル> を付ける）
   submit  <data.json> <projectId|-> <text> [--working]   依頼を足す（--working は処理中として作る）
-  list    <data.json>                             依頼の一覧
   get     <data.json> <id>                        依頼 1 件（やりとり・提案つき）
   wait    <data.json> [--timeout <秒>]            依頼を待つ。1 行 1 イベントの JSON を出し続ける
   claim   <data.json> <id>                        受け取る（pending → working）
@@ -34,7 +33,6 @@ const COMMANDS = {
     const r = next.inbox.requests.at(-1);
     out({ ok: true, id: r.id, status: r.status });
   }],
-  list: [1, (d) => out((d.inbox?.requests ?? []).map((r) => ({ id: r.id, at: r.at, status: r.status, projectId: r.projectId, text: (r.thread[0]?.text ?? "").slice(0, 80) })))],
   get: [2, (d, [, id]) => {
     const r = getRequest(d, id);
     if (!r) throw new Error(`依頼 ${id} がありません`);
