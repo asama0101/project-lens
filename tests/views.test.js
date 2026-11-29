@@ -2861,6 +2861,15 @@ test("削除の確認（askDelSess）: 確認待ちの枠（actual あり）の�
   assert.ok(!sched(d, { ...o, askDelSess: "S8" }).includes("data-delsessok"), "actual のない枠");
 });
 
+test("削除の確認（askDelSess）: 実績だけの枠にも「実績 N 分も消えます」が出る（N は枠の分数）", () => {
+  const d = load();
+  d.tasks.find((t) => t.id === "AC-0001").sessions.push({ id: "S95", date: S8_DAY, start: "13:00", end: "14:30", kind: "actual" });
+  const o = { view: "day", date: S8_DAY, selSess: "S95" };
+  const html = sched(d, { ...o, askDelSess: "S95" });
+  assert.ok(html.includes("実績 90 分も消えます") && html.includes('data-delsessok="S95"') && html.includes("data-delsessno"), html);
+  assert.ok(!sched(d, o).includes("data-delsessok"), "確認待ちでない");
+});
+
 test("実績の入力欄の説明: actual を持つ枠は「更新します」、持たない枠は「入れます」", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0004").sessions = [{ id: "S30", date: TODAY, start: "08:00", end: "09:00", kind: "planned" }];

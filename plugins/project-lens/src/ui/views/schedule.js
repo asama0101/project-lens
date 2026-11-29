@@ -238,9 +238,9 @@ export function actAddSpan(date, now) {
   return [toHHMM(s), toHHMM(Math.min(s + 60, 24 * 60 - 1))];
 }
 
-/** 実績つきの予定の枠の削除の確認（opts.askDelSess が選択中の枠の id のとき）。N は、その枠の actual の分数 */
-const delAsk = (s, askId) => s && s.actual && askId === s.id
-  ? `<div class="ask" role="alert"><span class="note">実績 ${toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
+/** 実績つきの予定の枠・実績だけの枠の削除の確認（opts.askDelSess が選択中の枠の id のとき）。N は、実績だけの枠なら枠の分数、予定の枠ならその枠の actual の分数 */
+const delAsk = (s, askId) => s && (s.actual || s.kind === "actual") && askId === s.id
+  ? `<div class="ask" role="alert"><span class="note">実績 ${s.kind === "actual" ? toMin(s.end) - toMin(s.start) : toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
 
 /**
  * 実績の入力欄。始まった予定の枠か、実績（actual）を持つ予定の枠を選んでいるときは、その枠の actual を書く欄（日付・開始・終了。持ち主は枠のタスク）。actual があれば「実績を更新」と「実績を消す」。

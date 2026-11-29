@@ -921,9 +921,11 @@ test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけ
 });
 
 test("枠の削除: actual を持つ予定の枠は S.askDelSess に入れて描き直し、すぐ消さない。data-delsessok で removeSession、data-delsessno で外す。ほかの枠は 1 回で削除", () => {
-  const i = src.indexOf("function deleteSelected()");
+  const i = src.indexOf("function deleteSelected(");
   const f = src.slice(i, src.indexOf("/** 表示の好み", i));
-  assert.match(f, /s\.kind === "planned" && s\.actual\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\n  removeSelectedSession\(s\);/);
+  assert.match(f, /s\.kind === "planned" && s\.actual\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  if \(key && s\.kind === "actual"\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  removeSelectedSession\(s\);/);
+  assert.match(src, /e\.preventDefault\(\); deleteSelected\(\{ key: true \}\); \}/, "キー操作だけ、key を渡す");
+  assert.match(src, /q\("\[data-delsel\]"\)\) \{ deleteSelected\(\); return; \}/, "ボタンは引数なし");
   assert.match(f, /function removeSelectedSession\(s\) \{[^]*?S\.askDelSess = null;[^]*?apply\(\(d\) => removeSession\(d, s\.id\)/);
   assert.match(f, /枠（実績つき）/);
   const ok = src.slice(src.indexOf("const dsok"), src.indexOf("const dsok") + 420);

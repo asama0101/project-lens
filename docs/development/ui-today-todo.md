@@ -61,7 +61,7 @@
 - 「置ける日」は、`core/holidays.js` の `offDayChecker(settings)` で決める。土日・`holidays`・`nationalHolidays` の日は休み、`workdays` の日は休みでない。`settings.countWeekendsAndHolidays` が `true` のときは、土日と `nationalHolidays` を休みにせず、`holidays` だけを休みにする（`sessions.js` のエラー文は、このときは土曜の手動の休みも「休みの日」と言う）。
   - 休みの日は、週表示の列が `weekend` 扱い（日付の見出しの下に「—」）になり、`sessions.js` の `check`（`addSession`・`moveSession`・`resizeSession`）が「置けません」を返す。
   - すでに休みの日にある枠はそのまま残り、同じ日の中なら伸縮・移動もできる（`check` の `ignoreId`。新しく置く・別の日から動かすときだけ止める）。
-- 予定の枠の削除の確認: 選んだ枠が予定の枠で `actual` を持つとき、「削除」（ボタンも Delete・Backspace キーも `deleteSelected`）を押すと、入力欄の領域に「実績 N 分も消えます」（N はその枠の `actual` の分数）と「削除する」（`data-delsessok`）「やめる」（`data-delsessno`）を出す。消すのは「削除する」だけ（キーをもう一度押しても消えない）。`actual` を持たない予定の枠と、実績だけの枠は、確認なしで 1 回で消す。待ちはメモリ上の `S.askDelSess`（枠の id か `null`。`render()` は `S.data.tasks` で検証せず、スケジュール以外の画面か、選択中の枠と違うときだけ外す）。`clearSel`・画面の移動・「やめる」・削除で外し、背景の読み直しの再描画では消さない。実績つきの枠を消した通知は「枠（実績つき）を削除しました」。
+- 削除の確認: 選んだ枠が予定の枠で `actual` を持つとき、「削除」（ボタンも Delete・Backspace キーも `deleteSelected`）を押すと、入力欄の領域に「実績 N 分も消えます」（N はその枠の `actual` の分数）と「削除する」（`data-delsessok`）「やめる」（`data-delsessno`）を出す。消すのは「削除する」だけ（キーをもう一度押しても消えない）。`actual` を持たない予定の枠は、確認なしで 1 回で消す。実績だけの枠は、Delete・Backspace キーのとき（`deleteSelected({ key: true })`）だけ、同じ確認を出す（N は枠の分数）。「削除」のボタンは確認なしで 1 回で消す。手動の会議の削除は、キーでもボタンでも確認しない。待ちはメモリ上の `S.askDelSess`（枠の id か `null`。`render()` は `S.data.tasks` で検証せず、スケジュール以外の画面か、選択中の枠と違うときだけ外す）。`clearSel`・画面の移動・「やめる」・削除で外し、背景の読み直しの再描画では消さない。実績つきの枠を消した通知は「枠（実績つき）を削除しました」。
 
 ## ToDo タブ
 
