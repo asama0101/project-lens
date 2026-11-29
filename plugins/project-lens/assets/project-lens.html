@@ -379,7 +379,6 @@ tr.hl td{transition:background .3s}
 .g-lane{width:var(--lanew)}
 
 .filebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
-.fsep{width:1px;align-self:stretch;background:var(--line)}
 .chip-btn.pref[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:400}
 .cols.one{grid-template-columns:minmax(0,1fr) 14px}
 /* 右の列の開け閉めの取っ手。本体と右の列の境界線に置き、閉じても残る。900px 以下で列が 1 つに回り込むときは、横長の細い帯になる */
@@ -2716,7 +2715,7 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, loadInboxDraft, saveInboxDraft, SE
 })();
 
 /* src/ui/common.js */
-const { esc, fmtMD, wdJa, hm, hh, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 
 
@@ -2731,8 +2730,6 @@ const wdJa = (d) => WD_JA[weekday(d)];
 
 /** 分 → "9:05"（先頭の 0 なし） */
 const hm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
-/** 分 → "09:05" */
-const hh = toHHMM;
 
 /**
  * 日付の入力欄。文字の欄（data-date。2026/10/20・2026-10-20・20261020 を打てる。確定で app.js が YYYY-MM-DD に直す）と、
@@ -2784,7 +2781,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, fmtMD, wdJa, hm, hh, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, bannerHtml };
+return { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/deps.js */
@@ -3291,9 +3288,9 @@ function completeToday(data, taskId, actual, now) {
 /**
  * タスクの完了を、実績・状態・チェックでまとめて保存する。失敗は Error（純関数なので、入力のデータは変わらない）。
  * actual: { date, start, end }（3 つとも空・undefined なら実績なし）。status は To Do／In Progress／Done／Cancelled（選んだ状態が優先で、実績による In Progress への自動変更は上書きする）。
- * checks: { 項目 ID: done }。Done は、checks を当てたあとに未完了の項目が残っていれば Error（チェックするか、削除してから）。Done・Cancelled は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
+ * Done は、未完了のチェック項目が残っていれば Error（チェックするか、削除してから）。Done・Cancelled は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
  */
-function completeTask(data, taskId, { actual, status, checks = {} }, now) {
+function completeTask(data, taskId, { actual, status }, now) {
   const orig = data.tasks.find((t) => t.id === taskId);
   if (!orig) throw new Error(`タスク ${taskId} がありません`);
   if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done・Cancelled から選んでください");
@@ -3303,7 +3300,6 @@ function completeTask(data, taskId, { actual, status, checks = {} }, now) {
   let d = data;
   if (filled === 3) d = recordDayActual(d, orig, slot, now);
   d = updateTask(d, taskId, { status }, now.date);
-  for (const [id, done] of Object.entries(checks)) d = updateChecklistItem(d, taskId, id, { done });
   if (status === "Done" && (d.tasks.find((t) => t.id === taskId).checklist ?? []).some((c) => !c.done)) throw new Error("未完了の項目があります。チェックするか、削除してください");
   let released = 0;
   if (status === "Done" || status === "Cancelled") {
@@ -4435,10 +4431,10 @@ function taskFieldHtml(data, t, name, { ids = true } = {}) {
 }
 
 /**
- * 窓の編集の項目の HTML（縦に並べる。窓は常に full: true）。スケジュールの編集欄は別の並べ方（taskRowFieldsHtml）。
- * 軽い欄 = 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・重要・メモ。full で、チェックリスト・前のタスク・繰り返しを足す
+ * 窓の編集の項目の HTML（縦に並べる）。スケジュールの編集欄は別の並べ方（taskRowFieldsHtml）。
+ * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・重要・繰り返し・メモ
  */
-function taskFieldsHtml(data, t, { full, statusHtml }) {
+function taskFieldsHtml(data, t, { statusHtml }) {
   const f = (name) => taskFieldHtml(data, t, name);
   const field = (label, inner) => `<label class="tp-f"><span class="muted">${label}</span>${inner}</label>`;
   const waiting = t.status === "Waiting" ? `<div class="tp-r">${field("待ち先", f("party"))}${field("回答予定日", f("expected"))}</div>` : "";
@@ -4447,9 +4443,9 @@ function taskFieldsHtml(data, t, { full, statusHtml }) {
     <div class="tp-f"><span class="muted">状態</span><div>${statusHtml}</div></div>
     ${waiting}
     <div class="tp-r">${field("開始", f("start"))}${field("期限", f("due"))}</div>
-    ${full ? checklistEditorHtml(t) : ""}
-    ${full ? `<div class="tp-f"><span class="muted">前のタスク</span>${predEditHtml(data, t)}</div>` : ""}
-    <div class="tp-r">${field("重要", f("important"))}${full ? field("繰り返し", f("repeat")) : ""}</div>
+    ${checklistEditorHtml(t)}
+    <div class="tp-f"><span class="muted">前のタスク</span>${predEditHtml(data, t)}</div>
+    <div class="tp-r">${field("重要", f("important"))}${field("繰り返し", f("repeat"))}</div>
     ${field("メモ", f("memo"))}`;
 }
 
@@ -4463,7 +4459,7 @@ function renderTaskPop(data, pop, statusHtml) {
   const id = esc(t.id);
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
     <div class="tp-h"><b class="mono">${id}</b><span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>
-    ${taskFieldsHtml(data, t, { full: true, statusHtml })}
+    ${taskFieldsHtml(data, t, { statusHtml })}
     <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button><button class="btn danger" data-del="${id}">削除</button></div>
   </div>`;
 }
