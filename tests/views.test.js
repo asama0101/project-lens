@@ -2890,6 +2890,43 @@ test("削除の確認（askDelSess）: 実績だけの枠にも「実績 N 分�
   assert.ok(!sched(d, o).includes("data-delsessok"), "確認待ちでない");
 });
 
+test("今日の未確認をまとめて予定どおりにする: ボタン（data-bulkact）は、今日を含む表示で、今日の未確認の作業枠があるときだけ出る。過去の日・完了済みのタスク・未確認でない枠は対象に入らない", () => {
+  const d = load();
+  const put = (id, sid, date, start, end) => d.tasks.find((t) => t.id === id).sessions.push({ id: sid, date, start, end, kind: "planned" });
+  assert.ok(!sched(d, { view: "day", date: TODAY }).includes("data-bulkact"), "今日の未確認が無い");
+  put("AA-0005", "S80", "2026-10-19", "08:00", "09:00"); // 過去の日の未確認
+  put("AA-0001", "S81", TODAY, "06:00", "07:00"); // 完了済みのタスク
+  put("AA-0006", "S82", TODAY, "13:00", "14:00"); // まだ過ぎていない
+  assert.ok(!/data-bulkact[ >]/.test(sched(d, { view: "week", date: TODAY })), "対象が 0 件（過去の日・完了済み・未来）ではボタンを出さない");
+  put("AA-0004", "S83", TODAY, "07:00", "08:00");
+  const html = sched(d, { view: "week", date: TODAY });
+  assert.ok(/data-bulkact[ >]/.test(html), html);
+  assert.ok(!/data-bulkact[ >]/.test(sched(d, { view: "day", date: "2026-10-19" })), "今日を含まない表示では出さない");
+  assert.ok(!html.includes("data-bulkactok"), "確認は、ボタンを押すまで出ない");
+});
+
+test("今日の未確認をまとめて予定どおりにする: 確認（bulkAct）は、対象の枠の一覧（時刻・件名）と、状態の変化の 1 行（To Do・Waiting があるときだけ）、「対象外 N 件」（完了済みの枠があるときだけ）を出す", () => {
+  const d = load();
+  const put = (id, sid, start, end) => d.tasks.find((t) => t.id === id).sessions.push({ id: sid, date: TODAY, start, end, kind: "planned" });
+  put("AA-0004", "S83", "07:00", "08:00"); // To Do
+  put("AA-0005", "S84", "08:30", "09:00"); // In Progress
+  put("AA-0001", "S81", "06:00", "07:00"); // Done
+  const html = sched(d, { view: "day", date: TODAY, bulkAct: true });
+  const box = html.slice(html.indexOf('id="mtgslot"'), html.indexOf('id="calslot"'));
+  assert.ok(box.includes("2 件") && box.includes("07:00–08:00") && box.includes("08:30–09:00") && box.includes(d.tasks.find((t) => t.id === "AA-0004").title), box);
+  assert.ok(!box.includes("06:00–07:00"), "完了済みのタスクの枠は一覧に入れない");
+  assert.ok(box.includes("To Do・Waiting のタスクは In Progress になります（Waiting は待ち先の記録も外れます）"), "状態の変化の注意");
+  assert.ok(box.includes("対象外 1 件"), "完了済みの枠");
+  assert.ok(box.includes('data-bulkactok') && box.includes('data-bulkactno') && box.includes("やめる"));
+  assert.ok(!html.slice(0, html.indexOf('id="mtgslot"')).includes("data-bulkactok"));
+  // To Do・Waiting が無く、完了済みの枠も無いときは、2 つの行を出さない
+  const e = load();
+  e.tasks.find((t) => t.id === "AA-0005").sessions.push({ id: "S85", date: TODAY, start: "08:30", end: "09:00", kind: "planned" });
+  const eb = sched(e, { view: "day", date: TODAY, bulkAct: true });
+  assert.ok(eb.includes("data-bulkactok") && !eb.includes("In Progress になります") && !eb.includes("対象外"), eb);
+  assert.ok(!sched(load(), { view: "day", date: TODAY, bulkAct: true }).includes("data-bulkactok"), "対象が無ければ確認は出ない");
+});
+
 test("実績の入力欄の説明: actual を持つ枠は「更新します」、持たない枠は「入れます」", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0004").sessions = [{ id: "S30", date: TODAY, start: "08:00", end: "09:00", kind: "planned" }];

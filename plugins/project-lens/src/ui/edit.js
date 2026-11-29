@@ -3,7 +3,7 @@ import { addDays, diffDays, isDate, isWeekend, toMin, toHHMM, nowLocal } from ".
 import { calendarOf } from "../core/holidays.js";
 import { taskStart } from "../core/metrics.js";
 import { groupSections } from "../core/groups.js";
-import { addSession, addActual, setActual, allSessions, futurePlanned, removeSession } from "../core/sessions.js";
+import { addSession, addActual, setActual, allSessions, futurePlanned, removeSession, sessionKind, actualSlots } from "../core/sessions.js";
 import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
 import { HOLIDAY_KINDS, isClosed } from "../core/schema.js";
@@ -405,6 +405,24 @@ export function recordSlotActual(data, sessionId, slot, now) {
   const taskId = allSessions(data).find((s) => s.id === sessionId).taskId, from = data.tasks.find((x) => x.id === taskId).status;
   const statusChanged = from === "To Do" || from === "Waiting";
   return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from };
+}
+
+/**
+ * 未確認の予定の枠を、予定の日付・時刻のまま、まとめて実績にする（ids の各枠に recordSlotActual）。
+ * 渡されたデータの中で、枠があり、完了していないタスクの枠で、sessionKind が unconfirmed（実績が未入力）のものだけ書く。
+ * それ以外は飛ばす（例外にしない）。この判定は編集関数の中で行うので、競合の当て直しで最新のファイルに再適用されても、毎回やり直される。
+ * 1 件でも書けなければ Error（文言に件名を入れる。純関数なので、入力のデータは変わらない）。count は書いた枠の数
+ */
+export function confirmSlotsAsPlanned(data, ids, now) {
+  const actuals = actualSlots(data), sessions = allSessions(data);
+  let d = data, count = 0;
+  for (const id of ids) {
+    const s = sessions.find((x) => x.id === id);
+    if (!s || isClosed(data.tasks.find((t) => t.id === s.taskId)) || sessionKind(s, now, actuals) !== "unconfirmed") continue;
+    try { d = recordSlotActual(d, id, { date: s.date, start: s.start, end: s.end }, now).data; } catch (e) { throw new Error(`「${s.title}」の実績を入れられません: ${e.message}`); }
+    count++;
+  }
+  return { data: d, count };
 }
 
 const COMPLETE_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
