@@ -209,10 +209,18 @@ test("index.html: タブは ガントチャート・リスト・スケジュー�
   assert.deepEqual(tabs, ["gantt:ガントチャート", "list:リスト", "schedule:スケジュール", "todo:ToDo", "workload:稼働", "settings:設定"]);
 });
 
-test("app.js: S.pview は廃止し、S.screen の初期値は gantt（リストへ移る操作は S.screen = \"list\"）", () => {
+test("app.js: S.pview は廃止し、S.screen の初期値は保存したタブ（保存が無ければ gantt。リストへ移る操作は S.screen = \"list\"）", () => {
   assert.doesNotMatch(src, /pview/);
-  assert.match(src, /screen: "gantt"/);
+  assert.match(src, /screen: loadScreen\(\)/, "前回のタブを保存から読む（保存が無ければ gantt）");
   assert.match(src, /S\.screen = "list"/);
+});
+
+test("app.js: 「完了を隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
+  assert.match(src, /q\("\[data-hidedone\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, hideDone: !S\.prefs\.hideDone \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
+  assert.match(src, /hideDone: S\.prefs\.hideDone/, "描画へ渡す値は、保存する好みから");
+  assert.doesNotMatch(src, /S\.hideDone/, "保存しない二重の状態を持たない");
+  const r = src.slice(src.indexOf("function render() {"), src.indexOf("function render() {") + 400);
+  assert.match(r, /S\.screen !== savedScreen\) \{ savedScreen = S\.screen; saveScreen\(S\.screen\); \}/);
 });
 
 test("app.js: 描き直しのあとに drawDeps を呼び、バーへの mouseover・mouseout で focusDeps を呼ぶ。ドラッグの開始で線を隠す", () => {
@@ -557,6 +565,12 @@ test("app.js: ファイルを選ぶと store.choose(which)。2 つ揃ったら�
   assert.ok(bar.includes("renderFileChips(") && !bar.includes("data-open="), "上部のバーのファイルを選ぶボタンは、札の詳細（views/filechips.js）の中にある");
 });
 
+test("app.js: 「JSON を書き出す」（data-download）は、直接保存できるブラウザでも出す（編集の前に取る控え）", () => {
+  const line = src.split(/\r?\n/).find((l) => l.includes('$("filebar").innerHTML'));
+  assert.ok(line.includes("data-download") && line.includes("JSON を書き出す"));
+  assert.ok(!line.includes("showOpenFilePicker"), "直接保存の可否で出し分けない");
+});
+
 test("app.js: 読み直し（「更新」・バナーの再読込）は、失敗しても sync.reset() する（破棄すると伝えた編集を、あとで当て直さない）", () => {
   const fn = src.slice(src.indexOf("async function reloadFile"), src.indexOf("async function reloadFile") + 800);
   assert.ok(fn.length > 50);
@@ -773,6 +787,31 @@ test("app.js: 一括の「実績にする」（data-confirmall）は持たない
   assert.ok(!src.includes("data-confirmall"));
 });
 
+test("app.js: 今日の未確認のまとめての実績: data-bulkact は確認を開くだけ（データを変えない）。data-bulkactok だけが、1 回の apply で confirmSlotsAsPlanned を通す。やめる・clearSel・スケジュール以外の画面で閉じる", () => {
+  const open = src.slice(src.indexOf('if (q("[data-bulkact]"))'), src.indexOf('if (q("[data-bulkact]"))') + 200);
+  assert.match(open, /S\.bulkAct = bulkActTargets\(S\.data, now\)\.targets\.map\(\(x\) => x\.id\); render\(\); return;/, "開くとき、一覧に出す枠の ID を持つ");
+  assert.ok(!open.includes("apply("), "ボタンを押しただけでは、データを変えない");
+  const ok = src.slice(src.indexOf("const bk = q(\"[data-bulkactok]\")"), src.indexOf("const bk = q(\"[data-bulkactok]\")") + 900);
+  assert.match(ok, /Array\.isArray\(S\.bulkAct\) \? S\.bulkAct : \[\]/, "対象は、確認を開いたときに一覧に出した枠");
+  assert.ok(!ok.includes("bulkActTargets("), "実行の時点で対象を決め直さない");
+  assert.match(ok, /apply\(\(d\) => \{ r = confirmSlotsAsPlanned\(d, ids, now\); return r\.data; \}/, "1 回の apply");
+  assert.match(src, /q\("\[data-bulkactno\]"\)\) \{ S\.bulkAct = false; render\(\); return; \}/);
+  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.bulkAct = false;/);
+  assert.match(src, /S\.bulkAct && S\.screen !== "schedule"\) S\.bulkAct = false/);
+  assert.match(src, /bulkAct: S\.bulkAct/, "スケジュールの描画へ渡す");
+});
+
+test("app.js: 文字・状態の絞り込み（S.tq・S.tstatus）は、メモリだけに持ち（保存しない）、欄の change で更新して描き直す。解除（data-tclear）で両方空にする。フォーカスは欄ごとに戻す", () => {
+  assert.match(src, /tq: "", tstatus: ""/);
+  assert.match(src, /el\.dataset\.tq !== undefined\) \{ S\.tq = el\.value; render\(\); return; \}/);
+  assert.match(src, /el\.dataset\.tstatus !== undefined\) \{ S\.tstatus = el\.value; render\(\); return; \}/);
+  assert.match(src, /q\("\[data-tclear\]"\)\) \{ S\.tq = ""; S\.tstatus = ""; render\(\); return; \}/);
+  assert.match(src, /q: S\.tq, status: S\.tstatus/, "描画へ渡す");
+  assert.match(src, /d\.tq !== undefined\) return "\[data-tq\]"/);
+  assert.match(src, /d\.tstatus !== undefined\) return "\[data-tstatus\]"/);
+  assert.doesNotMatch(src, /savePrefs\([^)]*tq|localStorage[^\n]*tq/, "保存しない");
+});
+
 test("theme.css: スケジュールの重要の枠は、件名の紫の太字だけ（左の線は付けない）", () => {
   assert.ok(css.includes("#view .blk.imp .ttl{color:var(--imp);font-weight:700}"));
   assert.ok(!/\.blk\.imp\{[^}]*box-shadow/.test(css), "左の線（box-shadow）は持たない");
@@ -921,9 +960,11 @@ test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけ
 });
 
 test("枠の削除: actual を持つ予定の枠は S.askDelSess に入れて描き直し、すぐ消さない。data-delsessok で removeSession、data-delsessno で外す。ほかの枠は 1 回で削除", () => {
-  const i = src.indexOf("function deleteSelected()");
+  const i = src.indexOf("function deleteSelected(");
   const f = src.slice(i, src.indexOf("/** 表示の好み", i));
-  assert.match(f, /s\.kind === "planned" && s\.actual\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\n  removeSelectedSession\(s\);/);
+  assert.match(f, /s\.kind === "planned" && s\.actual\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  if \(key && s\.kind === "actual"\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  removeSelectedSession\(s\);/);
+  assert.match(src, /e\.preventDefault\(\); deleteSelected\(\{ key: true \}\); \}/, "キー操作だけ、key を渡す");
+  assert.match(src, /q\("\[data-delsel\]"\)\) \{ deleteSelected\(\); return; \}/, "ボタンは引数なし");
   assert.match(f, /function removeSelectedSession\(s\) \{[^]*?S\.askDelSess = null;[^]*?apply\(\(d\) => removeSession\(d, s\.id\)/);
   assert.match(f, /枠（実績つき）/);
   const ok = src.slice(src.indexOf("const dsok"), src.indexOf("const dsok") + 420);

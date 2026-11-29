@@ -1,5 +1,5 @@
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
-import { weekday, toHHMM } from "../core/dates.js";
+import { weekday } from "../core/dates.js";
 import { checklistCount } from "../core/checklist.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -12,8 +12,6 @@ export const wdJa = (d) => WD_JA[weekday(d)];
 
 /** 分 → "9:05"（先頭の 0 なし） */
 export const hm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
-/** 分 → "09:05" */
-export const hh = toHHMM;
 
 /**
  * 日付の入力欄。文字の欄（data-date。2026/10/20・2026-10-20・20261020 を打てる。確定で app.js が YYYY-MM-DD に直す）と、

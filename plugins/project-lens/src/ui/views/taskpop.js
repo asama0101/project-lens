@@ -48,10 +48,10 @@ export function taskFieldHtml(data, t, name, { ids = true } = {}) {
 }
 
 /**
- * 窓の編集の項目の HTML（縦に並べる。窓は常に full: true）。スケジュールの編集欄は別の並べ方（taskRowFieldsHtml）。
- * 軽い欄 = 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・重要・メモ。full で、チェックリスト・前のタスク・繰り返しを足す
+ * 窓の編集の項目の HTML（縦に並べる）。スケジュールの編集欄は別の並べ方（taskRowFieldsHtml）。
+ * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・重要・繰り返し・メモ
  */
-function taskFieldsHtml(data, t, { full, statusHtml }) {
+function taskFieldsHtml(data, t, { statusHtml }) {
   const f = (name) => taskFieldHtml(data, t, name);
   const field = (label, inner) => `<label class="tp-f"><span class="muted">${label}</span>${inner}</label>`;
   const waiting = t.status === "Waiting" ? `<div class="tp-r">${field("待ち先", f("party"))}${field("回答予定日", f("expected"))}</div>` : "";
@@ -60,9 +60,9 @@ function taskFieldsHtml(data, t, { full, statusHtml }) {
     <div class="tp-f"><span class="muted">状態</span><div>${statusHtml}</div></div>
     ${waiting}
     <div class="tp-r">${field("開始", f("start"))}${field("期限", f("due"))}</div>
-    ${full ? checklistEditorHtml(t) : ""}
-    ${full ? `<div class="tp-f"><span class="muted">前のタスク</span>${predEditHtml(data, t)}</div>` : ""}
-    <div class="tp-r">${field("重要", f("important"))}${full ? field("繰り返し", f("repeat")) : ""}</div>
+    ${checklistEditorHtml(t)}
+    <div class="tp-f"><span class="muted">前のタスク</span>${predEditHtml(data, t)}</div>
+    <div class="tp-r">${field("重要", f("important"))}${field("繰り返し", f("repeat"))}</div>
     ${field("メモ", f("memo"))}`;
 }
 
@@ -76,7 +76,7 @@ export function renderTaskPop(data, pop, statusHtml) {
   const id = esc(t.id);
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
     <div class="tp-h"><b class="mono">${id}</b><span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>
-    ${taskFieldsHtml(data, t, { full: true, statusHtml })}
+    ${taskFieldsHtml(data, t, { statusHtml })}
     <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button><button class="btn danger" data-del="${id}">削除</button></div>
   </div>`;
 }

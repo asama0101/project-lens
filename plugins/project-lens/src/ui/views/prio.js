@@ -2,6 +2,7 @@
 import { rankTasks } from "../../core/schedule.js";
 import { weekTasks, mondayOf } from "../../core/week.js";
 import { lateInfo } from "../../core/metrics.js";
+import { addDays } from "../../core/dates.js";
 import { sessionKind, actualSlots } from "../../core/sessions.js";
 import { isClosed, isImportantMark } from "../../core/schema.js";
 import { esc, checkMeterHtml, fmtMD } from "../common.js";
@@ -75,11 +76,13 @@ export function renderTodayTasks(data, today, opts = {}) {
  * 今週（today のある週）のタスク候補のうち未完了（weekTasks の完了の組を除く）を、優先順位（rankTasks の点数の順）に並べる。
  * 今日のタスクに入っているタスクは出さない（順位の計算は変えず、表示で除く）
  * @param opts.sched   true ならスケジュール画面用（ドラッグ可。「今日へ」は出さない）
+ * @param opts.weekStart 見る週の月曜日（省略は今日のある週。スケジュール画面は、表示中の週を渡す）。今日の週でないときは、見出しの下に週を出す
  */
 export function renderPrio(data, today, opts = {}) {
   const { sched = false } = opts;
   const inToday = new Set(todayTaskIds(data, today));
-  const cand = new Set(weekTasks(data, mondayOf(today), today).filter((r) => r.group !== "done").map((r) => r.task.id));
+  const weekStart = opts.weekStart ?? mondayOf(today);
+  const cand = new Set(weekTasks(data, weekStart, today).filter((r) => r.group !== "done").map((r) => r.task.id));
   const shown = rankTasks(data, today).filter((r) => cand.has(r.taskId) && !inToday.has(r.taskId));
   const items = shown.map((r, i) => {
     const t = data.tasks.find((x) => x.id === r.taskId);
@@ -91,7 +94,7 @@ export function renderPrio(data, today, opts = {}) {
   const note = sched
     ? "タスクをカレンダーへドラッグして配置します(15分刻み・長さ1時間)。今日のタスクの行からも、同じタスクをもう 1 つ置けます。配置済みの枠もドラッグで移動できます。"
     : "スケジュール画面で、時間枠に配置できます。";
-  return `<section class="panel prio" aria-labelledby="h-rk"><h2 id="h-rk">この週のタスク候補</h2>${shown.length ? `<ol class="rank">${items}</ol>` : `<p class="muted">この週のタスクはありません。</p>`}<p class="note" style="margin:10px 0 0">${note}</p></section>`;
+  return `<section class="panel prio" aria-labelledby="h-rk"><h2 id="h-rk">この週のタスク候補</h2>${weekStart === mondayOf(today) ? "" : `<p class="note" style="margin:0 0 8px">${fmtMD(weekStart)}〜${fmtMD(addDays(weekStart, 6))} の週</p>`}${shown.length ? `<ol class="rank">${items}</ol>` : `<p class="muted">この週のタスクはありません。</p>`}<p class="note" style="margin:10px 0 0">${note}</p></section>`;
 }
 
 /** 右の列: 今日のタスク（あれば）＋この週のタスク候補。列の直下の要素として固定表示（sticky）にするため、1 つの箱にまとめる */

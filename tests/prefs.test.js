@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_PREFS, loadPrefs, savePrefs, loadInboxDraft, saveInboxDraft } from "../plugins/project-lens/src/ui/prefs.js";
+import { DEFAULT_PREFS, loadPrefs, savePrefs, loadInboxDraft, saveInboxDraft, SCREENS, loadScreen, saveScreen } from "../plugins/project-lens/src/ui/prefs.js";
 
 const fake = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -13,19 +13,37 @@ test("loadPrefs: 保存が無い／壊れたJSON／getItem が例外を投げる
   assert.deepEqual(loadPrefs(fake({ "project-lens.prefs": "{oops" })), DEFAULT_PREFS);
   assert.deepEqual(loadPrefs(boom), DEFAULT_PREFS);
   assert.deepEqual(loadPrefs(null), DEFAULT_PREFS);
-  assert.deepEqual(DEFAULT_PREFS, { showPrio: true, showSkipped: false, showDue: true }); // スケジュールの期限の行は、初めは開いている
+  assert.deepEqual(DEFAULT_PREFS, { showPrio: true, showSkipped: false, showDue: true, hideDone: false }); // スケジュールの期限の行は、初めは開いている
 });
 
 test("loadPrefs: 保存された値だけを使い、真偽値以外や未知のキーは無視する", () => {
   const s = fake({ "project-lens.prefs": JSON.stringify({ showPrio: false, showActual: false, other: 1 }) });
-  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: false, showDue: true });
+  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: false, showDue: true, hideDone: false });
 });
 
 test("savePrefs→loadPrefs で往復でき、setItem が例外を投げても落ちない", () => {
   const s = fake();
-  savePrefs({ showPrio: false, showSkipped: true, showDue: false }, s);
-  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: true, showDue: false });
+  savePrefs({ showPrio: false, showSkipped: true, showDue: false, hideDone: true }, s);
+  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: true, showDue: false, hideDone: true });
   assert.doesNotThrow(() => savePrefs({ showPrio: true, showSkipped: false }, boom));
+});
+
+test("loadScreen: 保存が無い・壊れた値・一覧に無い値・storage が使えないときは gantt。一覧にある値は採用する", () => {
+  assert.deepEqual(SCREENS, ["gantt", "list", "schedule", "todo", "workload", "settings"]);
+  assert.equal(loadScreen(fake()), "gantt");
+  assert.equal(loadScreen(fake({ "project-lens.screen": "{oops" })), "gantt");
+  assert.equal(loadScreen(fake({ "project-lens.screen": "nope" })), "gantt");
+  assert.equal(loadScreen(fake({ "project-lens.screen": "__proto__" })), "gantt");
+  assert.equal(loadScreen(boom), "gantt");
+  assert.equal(loadScreen(null), "gantt");
+  for (const v of SCREENS) assert.equal(loadScreen(fake({ "project-lens.screen": v })), v);
+});
+
+test("saveScreen→loadScreen で往復でき、保存できなくても落ちない", () => {
+  const s = fake();
+  saveScreen("todo", s);
+  assert.equal(loadScreen(s), "todo");
+  assert.doesNotThrow(() => saveScreen("todo", boom));
 });
 
 test("loadInboxDraft / saveInboxDraft: 依頼の下書きを往復でき、無い・壊れた・storage が使えないときは空。保存の失敗で落ちない", () => {

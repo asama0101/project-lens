@@ -47,12 +47,13 @@ function proposed(w) {
   return r;
 }
 
-test("submit → list → claim → propose: 提案が書かれ、承認するまで tasks と changeLog は変わらない", () => {
+test("submit → get → claim → propose: 提案が書かれ、承認するまで tasks と changeLog は変わらない", () => {
   const w = work();
   const tasksBefore = JSON.stringify(w.json().tasks), logBefore = w.json().changeLog.length;
   const s = run("submit", w.data, "AA", "AA-0003 が 45 日遅れた");
   assert.deepEqual([s.status, s.out.id, s.out.status], [0, "R1", "pending"]);
-  assert.deepEqual(run("list", w.data).out.map((r) => [r.id, r.status, r.projectId, r.text]), [["R1", "pending", "AA", "AA-0003 が 45 日遅れた"]]);
+  const g = run("get", w.data, "R1").out;
+  assert.deepEqual([g.id, g.status, g.projectId, g.thread[0].text], ["R1", "pending", "AA", "AA-0003 が 45 日遅れた"]);
   const c = run("claim", w.data, "R1");
   assert.equal(c.out.status, "working");
   const p = proposed(work());
@@ -388,9 +389,9 @@ test("CLI は、BOM 付きの data.json も読める（画面は BOM を除い�
   try {
     const p = join(dir, "bom.json");
     writeFileSync(p, "﻿" + sharedText());
-    const r = spawnSync(process.execPath, [join(REPO, "tools/inbox.js"), "list", p], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    assert.ok(Array.isArray(JSON.parse(r.stdout)));
+    const r = spawnSync(process.execPath, [join(REPO, "tools/inbox.js"), "get", p, "R1"], { encoding: "utf8" });
+    assert.equal(r.status, 1, "依頼 R1 が無いので終了コード 1。BOM で JSON が読めなければ、別の文言になる");
+    assert.match(r.stderr, /依頼 R1 がありません/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -428,7 +429,7 @@ test("--mine: 別の場所の個人ファイルが読み書きされ、既定の
   const s = run("submit", w.data, "AA", "別の場所へ", "--mine", other);
   assert.equal(s.status, 0, s.err);
   assert.equal(rdJson(other).inbox.requests[0].thread[0].text, "別の場所へ");
-  assert.equal(run("list", w.data, "--mine", other).out.length, 1);
+  assert.equal(run("get", w.data, "R1", "--mine", other).out.id, "R1");
   assert.equal(run("claim", "--mine", other, w.data, "R1").status, 0, "--mine は位置引数の前でもよい");
   assert.equal(existsSync(pp), false, "既定の場所に新しく作らない");
 });
@@ -436,7 +437,7 @@ test("--mine: 別の場所の個人ファイルが読み書きされ、既定の
 test("--mine の指定先が無い: 終了コード 1 で理由を出し、何も作らない（wait も最初に止まる）", () => {
   const w = work(), pp = join(w.dir, "personal.json"), nope = join(w.dir, "nope.json");
   const before = w.read();
-  for (const args of [["submit", w.data, "AA", "x"], ["list", w.data], ["claim", w.data, "R1"]]) {
+  for (const args of [["submit", w.data, "AA", "x"], ["get", w.data, "R1"], ["claim", w.data, "R1"]]) {
     const r = run(...args, "--mine", nope);
     assert.equal(r.status, 1, args[0]);
     assert.match(r.err, /個人ファイル .*nope\.json がありません。--mine の指定を確かめてください/);

@@ -725,11 +725,11 @@ const { completeTask } = editMod;
 const ACT = { date: TODAY, start: "09:00", end: "10:00" };
 const NOW = at("10:15");
 
-test("completeTask: 実績つきで Done は、実績の枠・状態・doneAt・チェックを保存する。元のデータは変えない", () => {
+test("completeTask: 実績つきで Done は、実績の枠・状態・doneAt を保存する。元のデータは変えない", () => {
   const d = load();
-  task(d, "AA-0004").checklist = [{ id: "c1", text: "a", done: false }, { id: "c2", text: "b", done: false }];
+  task(d, "AA-0004").checklist = [{ id: "c1", text: "a", done: true }, { id: "c2", text: "b", done: true }];
   const before = JSON.stringify(d);
-  const r = completeTask(d, "AA-0004", { actual: ACT, status: "Done", checks: { c1: true, c2: true } }, NOW);
+  const r = completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW);
   const t = task(r.data, "AA-0004");
   assert.deepEqual([t.status, t.doneAt, t.checklist.map((c) => c.done)], ["Done", TODAY, [true, true]]);
   assert.deepEqual(t.sessions.map((s) => [s.kind, s.start, s.end]), [["actual", "09:00", "10:00"]]);
@@ -779,14 +779,14 @@ test("completeTask: 定例の Done で次回のタスクが 1 件できる（spa
   assert.equal(completeTask(load(), "AA-0004", { status: "Done" }, NOW).spawned, false);
 });
 
-test("completeTask: Done は、checks を当てたあとに未完了の項目が残れば Error（データは変わらない）。Done 以外・項目なしは止めない", () => {
+test("completeTask: Done は、未完了の項目が残れば Error（データは変わらない）。Done 以外・項目なしは止めない", () => {
   const d = load();
   task(d, "AA-0004").checklist = [{ id: "c1", text: "a", done: false }, { id: "c2", text: "b", done: true }];
   const before = JSON.stringify(d);
   assert.throws(() => completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW), /未完了の項目があります。チェックするか、削除してください/);
-  assert.throws(() => completeTask(d, "AA-0004", { status: "Done", checks: { c1: true, c2: false } }, NOW), /未完了の項目/, "checks で外した項目も数える");
   assert.equal(JSON.stringify(d), before);
-  assert.deepEqual(task(completeTask(d, "AA-0004", { status: "Done", checks: { c1: true } }, NOW).data, "AA-0004").checklist.map((c) => c.done), [true, true]);
+  const checked = editMod.updateChecklistItem(d, "AA-0004", "c1", { done: true });
+  assert.deepEqual(task(completeTask(checked, "AA-0004", { status: "Done" }, NOW).data, "AA-0004").checklist.map((c) => c.done), [true, true]);
   for (const status of ["Cancelled", "In Progress", "To Do"]) assert.equal(task(completeTask(d, "AA-0004", { status }, NOW).data, "AA-0004").status, status);
   const n = load();
   task(n, "AA-0004").checklist = [];
@@ -825,4 +825,49 @@ test("markChased: Waiting で waitingOn が無いときはエラー", () => {
   const d = load();
   const w = { ...d, tasks: d.tasks.map((t) => (t.id === "AA-0004" ? { ...t, status: "Waiting", waitingOn: null } : t)) };
   assert.throws(() => markChased(w, "AA-0004", 3, TODAY), /待ち先/);
+});
+
+// ---- 今日の未確認の枠を、まとめて予定どおりの実績にする（confirmSlotsAsPlanned） ----
+const BULK_IDS = ["S60", "S61", "S62", "S63", "S64"];
+const bulkData = () => {
+  let d = load();
+  d = plan(d, "AA-0004", { id: "S60", date: TODAY, start: "07:00", end: "08:00" }); // To Do・未確認
+  d = plan(d, "AA-0003", { id: "S61", date: TODAY, start: "08:00", end: "09:00" }); // Waiting・未確認
+  d = plan(d, "AA-0001", { id: "S62", date: TODAY, start: "06:00", end: "07:00" }); // Done（完了済み）
+  d = plan(d, "AA-0005", { id: "S63", date: TODAY, start: "11:00", end: "12:00" }); // まだ過ぎていない
+  d = plan(d, "AA-0006", { id: "S64", date: TODAY, start: "05:00", end: "06:00", actual: { date: TODAY, start: "05:10", end: "06:10" } }); // すでに実績がある
+  return d;
+};
+
+test("confirmSlotsAsPlanned: 未確認の作業枠だけに、予定と同じ日付・時刻の実績が付く。To Do・Waiting は In Progress になる（Waiting は待ち先が外れる）。完了済み・まだ過ぎていない・実績がすでにある枠は変えない", () => {
+  const d = bulkData(), before = JSON.stringify(d);
+  const r = editMod.confirmSlotsAsPlanned(d, BULK_IDS, at("10:15"));
+  assert.deepEqual(sessOf(r.data, "S60").actual, { date: TODAY, start: "07:00", end: "08:00" });
+  assert.deepEqual(sessOf(r.data, "S61").actual, { date: TODAY, start: "08:00", end: "09:00" });
+  assert.deepEqual([task(r.data, "AA-0004").status, task(r.data, "AA-0003").status, task(r.data, "AA-0003").waitingOn], ["In Progress", "In Progress", null]);
+  assert.equal(sessOf(r.data, "S62").actual, undefined, "完了済みのタスクの枠");
+  assert.equal(task(r.data, "AA-0001").status, "Done");
+  assert.equal(sessOf(r.data, "S63").actual, undefined, "まだ過ぎていない枠");
+  assert.deepEqual(sessOf(r.data, "S64").actual, { date: TODAY, start: "05:10", end: "06:10" }, "実績がすでにある枠は、予定の時刻で上書きしない");
+  assert.equal(r.count, 2);
+  assert.equal(JSON.stringify(d), before, "元のデータは変えない");
+  ok(r.data);
+});
+
+test("confirmSlotsAsPlanned: 最新のファイルに当て直しても、そのときに実績が入っている枠は上書きしない・無くなった枠は飛ばす", () => {
+  const latest = bulkData();
+  sessOf(latest, "S60").actual = { date: TODAY, start: "07:05", end: "07:50" }; // 画面を開いたあとに、ほかが先に入れた実績
+  latest.tasks.find((t) => t.id === "AA-0003").sessions = []; // 枠が消えた
+  const r = editMod.confirmSlotsAsPlanned(latest, ["S60", "S61"], at("10:15"));
+  assert.deepEqual(sessOf(r.data, "S60").actual, { date: TODAY, start: "07:05", end: "07:50" });
+  assert.equal(r.count, 0);
+});
+
+test("confirmSlotsAsPlanned: 1 件でも失敗したら、例外にして、件名を文言に入れる（データは変わらない）", () => {
+  let d = load();
+  d = plan(d, "AA-0004", { id: "S70", date: TODAY, start: "09:00", end: "10:00" });
+  d = plan(d, "AA-0006", { id: "S71", date: TODAY, start: "09:30", end: "10:10" }); // 予定どうしが重なる不正なデータ。1 件目の実績と、2 件目の実績が重なる
+  const before = JSON.stringify(d);
+  assert.throws(() => editMod.confirmSlotsAsPlanned(d, ["S70", "S71"], at("10:15")), new RegExp(task(d, "AA-0006").title));
+  assert.equal(JSON.stringify(d), before);
 });

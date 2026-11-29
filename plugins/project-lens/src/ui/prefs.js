@@ -1,8 +1,8 @@
-// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行を出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
+// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了を出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
 const KEY = "project-lens.prefs";
-export const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true };
+export const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true, hideDone: false };
 
 /** localStorage。サイトのデータが止められているなど、使えないときは null */
 const browserStorage = () => {
@@ -25,6 +25,16 @@ export function loadPrefs(storage = browserStorage()) {
 }
 
 export const savePrefs = (prefs, storage = browserStorage()) => write(storage, KEY, JSON.stringify(prefs));
+
+// 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値は、既定の gantt にする。
+const SCREEN_KEY = "project-lens.screen";
+export const SCREENS = ["gantt", "list", "schedule", "todo", "workload", "settings"];
+
+export function loadScreen(storage = browserStorage()) {
+  try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }
+}
+
+export const saveScreen = (screen, storage = browserStorage()) => write(storage, SCREEN_KEY, screen);
 
 // Claude Code への依頼の下書き。送るまで、入力の途中の文章を、このブラウザに覚える（閉じても残る）。
 const DRAFT_KEY = "project-lens.inboxDraft";

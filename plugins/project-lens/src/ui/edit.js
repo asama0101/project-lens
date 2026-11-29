@@ -3,7 +3,7 @@ import { addDays, diffDays, isDate, isWeekend, toMin, toHHMM, nowLocal } from ".
 import { calendarOf } from "../core/holidays.js";
 import { taskStart } from "../core/metrics.js";
 import { groupSections } from "../core/groups.js";
-import { addSession, addActual, setActual, allSessions, futurePlanned, removeSession } from "../core/sessions.js";
+import { addSession, addActual, setActual, allSessions, futurePlanned, removeSession, sessionKind, actualSlots } from "../core/sessions.js";
 import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
 import { HOLIDAY_KINDS, isClosed } from "../core/schema.js";
@@ -407,6 +407,24 @@ export function recordSlotActual(data, sessionId, slot, now) {
   return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from };
 }
 
+/**
+ * 未確認の予定の枠を、予定の日付・時刻のまま、まとめて実績にする（ids の各枠に recordSlotActual）。
+ * 渡されたデータの中で、枠があり、今日の枠で、完了していないタスクの枠で、sessionKind が unconfirmed（実績が未入力）のものだけ書く。
+ * それ以外は飛ばす（例外にしない）。この判定は編集関数の中で行うので、競合の当て直しで最新のファイルに再適用されても、毎回やり直される。
+ * 1 件でも書けなければ Error（文言に件名を入れる。純関数なので、入力のデータは変わらない）。count は書いた枠の数
+ */
+export function confirmSlotsAsPlanned(data, ids, now) {
+  const actuals = actualSlots(data), sessions = allSessions(data);
+  let d = data, count = 0;
+  for (const id of ids) {
+    const s = sessions.find((x) => x.id === id);
+    if (!s || s.date !== now.date || isClosed(data.tasks.find((t) => t.id === s.taskId)) || sessionKind(s, now, actuals) !== "unconfirmed") continue;
+    try { d = recordSlotActual(d, id, { date: s.date, start: s.start, end: s.end }, now).data; } catch (e) { throw new Error(`「${s.title}」の実績を入れられません: ${e.message}`); }
+    count++;
+  }
+  return { data: d, count };
+}
+
 const COMPLETE_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
 
 /** その日の実績を書く。その日の、実績のない予定の枠があれば、最初の枠の実績にする。なければ、実績の枠を足す */
@@ -430,9 +448,9 @@ export function completeToday(data, taskId, actual, now) {
 /**
  * タスクの完了を、実績・状態・チェックでまとめて保存する。失敗は Error（純関数なので、入力のデータは変わらない）。
  * actual: { date, start, end }（3 つとも空・undefined なら実績なし）。status は To Do／In Progress／Done／Cancelled（選んだ状態が優先で、実績による In Progress への自動変更は上書きする）。
- * checks: { 項目 ID: done }。Done は、checks を当てたあとに未完了の項目が残っていれば Error（チェックするか、削除してから）。Done・Cancelled は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
+ * Done は、未完了のチェック項目が残っていれば Error（チェックするか、削除してから）。Done・Cancelled は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
  */
-export function completeTask(data, taskId, { actual, status, checks = {} }, now) {
+export function completeTask(data, taskId, { actual, status }, now) {
   const orig = data.tasks.find((t) => t.id === taskId);
   if (!orig) throw new Error(`タスク ${taskId} がありません`);
   if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done・Cancelled から選んでください");
@@ -442,7 +460,6 @@ export function completeTask(data, taskId, { actual, status, checks = {} }, now)
   let d = data;
   if (filled === 3) d = recordDayActual(d, orig, slot, now);
   d = updateTask(d, taskId, { status }, now.date);
-  for (const [id, done] of Object.entries(checks)) d = updateChecklistItem(d, taskId, id, { done });
   if (status === "Done" && (d.tasks.find((t) => t.id === taskId).checklist ?? []).some((c) => !c.done)) throw new Error("未完了の項目があります。チェックするか、削除してください");
   let released = 0;
   if (status === "Done" || status === "Cancelled") {
