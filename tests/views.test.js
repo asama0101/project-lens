@@ -694,7 +694,7 @@ test("renderGantt: g-grp の区切り行が group ごとに出る。「（なし
   assert.equal(count(gantt(noGroups(), ["AA"]), head), 1, "編集画面は「（なし）」だけ出る");
 });
 
-const rowOrder = (html) => [...html.matchAll(/<tr data-row="([^"]+)"/g)].map((m) => m[1]);
+const rowOrder = (html) => [...html.matchAll(/<tr(?: class="[^"]*")? data-row="([^"]+)"/g)].map((m) => m[1]);
 const listOf = (d, pid, extra = {}) => renderProjects(d, TODAY, { filter: pid, view: "list", ...extra });
 
 test("リスト: 大項目・中項目ごとの見出し行があり、同じグループのタスクが続けて並ぶ", () => {
@@ -1033,16 +1033,18 @@ const items = (html) => [...html.matchAll(/<li[^>]*data-today="([^"]+)"[^>]*>([\
 
 test("todayTaskIds・renderTodayTasks: 今日に枠があるタスクだけを、最初の枠の開始順に出す。Done は薄く、ボタン無しで末尾。枠が無ければ空", () => {
   const { d, done } = withToday();
-  assert.deepEqual(todayTaskIds(d, TODAY).sort(), ["AA-0005", "AA-0007", done.id].sort());
+  assert.deepEqual(todayTaskIds(d, TODAY).sort(), ["AA-0005", "AA-0007", "AB-0002", done.id].sort()); // AB-0002 は、サンプルが持つ今日の枠（登録済みのデモ）
   const html = renderTodayTasks(d, TODAY);
-  assert.deepEqual(items(html).map((x) => x.id), ["AA-0005", "AA-0007", done.id], "Done は末尾（開始は一番早くても）");
-  const [a5, a7, dn] = items(html);
+  assert.deepEqual(items(html).map((x) => x.id), ["AA-0005", "AA-0007", "AB-0002", done.id], "Done は末尾（開始は一番早くても）");
+  const [a5, a7, , dn] = items(html);
   assert.ok(a5.html.includes("In Progress") && a5.html.includes("11:00–12:00"), "状態と今日の枠の時間");
   assert.ok(a7.html.includes("14:00–15:00"), "To Do も");
   assert.ok(!html.includes("data-setstatus") && !html.includes("着手</button>") && !html.includes("完了</button>") && !html.includes("data-rec-"), "着手・完了・開始・終了のボタンは無い");
   assert.ok(dn.html.includes("09:30–10:00") && html.includes('class="closed"'), "Done は薄い");
-  assert.equal(renderTodayTasks(load(), TODAY), "", "今日の枠が無ければ出さない");
-  assert.deepEqual(todayTaskIds(load(), TODAY), []);
+  const bare = load(); // サンプルの今日の枠（AB-0002 の登録済みのデモ）を外す
+  bare.tasks.find((t) => t.id === "AB-0002").sessions = bare.tasks.find((t) => t.id === "AB-0002").sessions.filter((x) => x.date !== TODAY);
+  assert.equal(renderTodayTasks(bare, TODAY), "", "今日の枠が無ければ出さない");
+  assert.deepEqual(todayTaskIds(bare, TODAY), []);
 });
 
 test("renderTodayTasks: スケジュール画面では、終わっていない行がドラッグできる（同じタスクをもう 1 つ置ける）。Done・ガント・リストでは付けない", () => {
