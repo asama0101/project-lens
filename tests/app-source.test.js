@@ -557,6 +557,12 @@ test("app.js: ファイルを選ぶと store.choose(which)。2 つ揃ったら�
   assert.ok(bar.includes("renderFileChips(") && !bar.includes("data-open="), "上部のバーのファイルを選ぶボタンは、札の詳細（views/filechips.js）の中にある");
 });
 
+test("app.js: 「JSON を書き出す」（data-download）は、直接保存できるブラウザでも出す（編集の前に取る控え）", () => {
+  const line = src.split(/\r?\n/).find((l) => l.includes('$("filebar").innerHTML'));
+  assert.ok(line.includes("data-download") && line.includes("JSON を書き出す"));
+  assert.ok(!line.includes("showOpenFilePicker"), "直接保存の可否で出し分けない");
+});
+
 test("app.js: 読み直し（「更新」・バナーの再読込）は、失敗しても sync.reset() する（破棄すると伝えた編集を、あとで当て直さない）", () => {
   const fn = src.slice(src.indexOf("async function reloadFile"), src.indexOf("async function reloadFile") + 800);
   assert.ok(fn.length > 50);
