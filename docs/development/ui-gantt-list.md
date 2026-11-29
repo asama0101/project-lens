@@ -2,7 +2,7 @@
 
 画面全体の構造と、ガントチャート・リスト。[開発者向けの情報](../development.md)の一部。
 
-画面上部のナビは、ガントチャート・リスト・スケジュール・ToDo・稼働・設定の 6 つ。`S.screen` が `gantt`・`list`・`schedule`・`todo`・`workload`・`settings`（初期値は `gantt`）で、保存はしない。ガントチャートとリストは、同じ `renderProjects`（`opts.view`）で、絞り込み・「完了を隠す」の状態を共有する。画面内の「ガント／リスト」の切り替えボタンは持たない（`S.pview` は廃止）。
+画面上部のナビは、ガントチャート・リスト・スケジュール・ToDo・稼働・設定の 6 つ。`S.screen` が `gantt`・`list`・`schedule`・`todo`・`workload`・`settings`で、前回のタブを `project-lens.screen` に保存し（`prefs.js` の `loadScreen`・`saveScreen`。保存が無い・一覧に無い値・storage が使えないときは `gantt`）、次に開いたときの初期値にする。保存は `render()` の入口で、前回保存した値と違うときだけ行う（`S.screen` を変える経路が多いため）。ガントチャートとリストは、同じ `renderProjects`（`opts.view`）で、絞り込み・「完了を隠す」の状態を共有するが、「完了を隠す」（`S.prefs.hideDone`）が効くのはガントだけで、リストは読まない。絞り込み（`S.filter`）と表示期間（`S.gwin`）は保存しない。画面内の「ガント／リスト」の切り替えボタンは持たない（`S.pview` は廃止）。
 
 ## 全体
 
@@ -13,6 +13,7 @@
   - 再描画（`render`）のとき、ガントの横位置（`scrollLeft`。全プロジェクトで同じ）とページの縦の位置（`scrollY`）を保つ。描き直しの間、`#view` に `min-height` を付けて、ページが縮んで `scrollY` が飛ぶのを防ぐ。`#view{overflow-anchor:none}`: 切らないと、ブラウザのスクロールアンカーが、描き直しのたびに縦の位置を +2px ずつずらした（実測）。`alignGScrolls` は、動かした枠の `scrollLeft` を他の枠にそろえる。代入で起きる `scroll` は無視する（`WeakMap` の `aligned`）。無視しないと、動いている最中の枠を、古い位置へ引き戻した（「今日へ移動」が 1px で止まった。実測）。「今日へ移動」のなめらかなスクロールは、先頭の枠だけに掛け、他の枠は `alignGScrolls` が追う。
   - **リスト**: プロジェクトの見出し全体は、`section.panel` の直下の `.pstick` にあり、`sticky`（ヘッダー・フィルタ行の下）。中身は、名前と状態の行 `.prow`（編集できる入力欄 `data-pf="name"`・`data-pf="status"`）と、その下の `.phead`（種別・開始・期限・進捗・稼働・注意の印）。利用者の希望で、注意の印（期限超過など）も固定する（印が折り返すと、固定の高さが増える）。未測定: 印が折り返したとき（3 行など）の高さ。画面の高さが低い（500px 前後）と、固定部分が増え、表の見える高さが減る（上限や折りたたみは足していない）。Tab で表の入力欄にフォーカスすると、固定部分の裏に隠れうる（`scroll-padding-top` がない。未実測）。列見出しは、表を包む `.twrap` の先頭の**複製**（`.thstrip`、`aria-hidden`。`renderList` が空で出し、`syncThStrips` が、本物の `thead` の各列の幅・余白・文字を測って写す）で固定する。`.thstrip` は `sticky`（`top: --hh + --th + --ph`。`--ph` は `.pstick` の高さで、`syncThStrips` が `section.panel` に入れる）。`.twrap` は表だけを含む（マイルストーン・履歴は外）。`padding-bottom: --sh + --sb` と、表の枠の負の `margin-bottom` で、`sticky` の範囲を短くし、複製が表の下端を越えない。固定していないときは、本物の `thead` に重なる（差 0px）ので、出し分けの JS（`thStripOn`・`updateThStrips`）は持たない。横スクロールの位置は、表の枠の `scroll` イベントで、複製の `translateX(-scrollLeft)` にそろえる（横方向だけ JS）。本物の `thead` が非表示（幅 860px 以下）のときは、複製を空にする（`:empty` で隠れる）。複製は、描き直し・画面の大きさの変更のたびに（`syncSticky` から）作り直す。リストの表は `pinTableHeads` の対象外。
   - 設定・稼働の表（`.tscroll` で `.tlist` でないもの）の列見出しは、従来どおり `pinTableHeads` がずらす。
+- 保存する表示設定（`prefs.js` の `DEFAULT_PREFS`。このブラウザの localStorage）: `showPrio`・`showSkipped`・`showDue`・`hideDone`（ガントの「完了を隠す」）。タブは別の保存先（`project-lens.screen`）。
 - 右の列の開け閉め（`showPrio`）は、このブラウザに保存する。本体と右の列の境界線の取っ手（`.side-toggle`、`data-pref="prio"`）で行う。閉じても取っ手は残る。幅 900px 以下では、列が 1 つに回り込み、取っ手は横長の帯になる。取っ手の名前に「この週のタスク候補」が入るので、パネルの有無は見出しの id（`h-rk`・`h-td`）で見る。
 - **読み込み中のファイルの札（ヘッダー）**: 「更新」のとなりに、札を 2 つ出す（共有・個人。`renderFileChips(data, info, open)`、`views/filechips.js` の純関数）。札は、点（書き込める＝緑、読み込み専用＝橙）・「共有」か「個人」・ファイル名。ファイル名が分からないときは「選んだファイル」。
   - 詳細（札を押すと、その札の下に開く）: 共有は、ファイル名・プロジェクト（先頭 3 件の名前。4 件以上は「ほか N 件」）・タスク（N 件、うち Done M 件）・更新日時・保存。個人は、ファイル名・作業枠・実績（`sessions` と `orphanSessions` の合計件数）・会議（`events` の件数）・更新日時・保存。どちらも、末尾にボタン「別の共有ファイルを選ぶ」・「別の個人ファイルを選ぶ」（`data-open`）を持つ。ヘッダーに直接置いていた同名のボタンは、詳細へ移した（ファイルを開いていない画面の案内とボタンは、そのまま）。

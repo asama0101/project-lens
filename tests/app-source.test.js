@@ -209,10 +209,18 @@ test("index.html: タブは ガントチャート・リスト・スケジュー�
   assert.deepEqual(tabs, ["gantt:ガントチャート", "list:リスト", "schedule:スケジュール", "todo:ToDo", "workload:稼働", "settings:設定"]);
 });
 
-test("app.js: S.pview は廃止し、S.screen の初期値は gantt（リストへ移る操作は S.screen = \"list\"）", () => {
+test("app.js: S.pview は廃止し、S.screen の初期値は保存したタブ（保存が無ければ gantt。リストへ移る操作は S.screen = \"list\"）", () => {
   assert.doesNotMatch(src, /pview/);
-  assert.match(src, /screen: "gantt"/);
+  assert.match(src, /screen: loadScreen\(\)/, "前回のタブを保存から読む（保存が無ければ gantt）");
   assert.match(src, /S\.screen = "list"/);
+});
+
+test("app.js: 「完了を隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
+  assert.match(src, /q\("\[data-hidedone\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, hideDone: !S\.prefs\.hideDone \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
+  assert.match(src, /hideDone: S\.prefs\.hideDone/, "描画へ渡す値は、保存する好みから");
+  assert.doesNotMatch(src, /S\.hideDone/, "保存しない二重の状態を持たない");
+  const r = src.slice(src.indexOf("function render() {"), src.indexOf("function render() {") + 400);
+  assert.match(r, /S\.screen !== savedScreen\) \{ savedScreen = S\.screen; saveScreen\(S\.screen\); \}/);
 });
 
 test("app.js: 描き直しのあとに drawDeps を呼び、バーへの mouseover・mouseout で focusDeps を呼ぶ。ドラッグの開始で線を隠す", () => {
