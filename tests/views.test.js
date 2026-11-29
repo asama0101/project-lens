@@ -1814,6 +1814,14 @@ test("renderProjects(list): 毎月の定例の「繰り返し」の select に�
   assert.ok(html.slice(p, html.indexOf("</select>", p)).includes("毎月（15 日）"));
 });
 
+test("renderProjects(list): 定例のタスクの行に ↻ の印は出ない。「繰り返し」の select は出る", () => {
+  const d = load();
+  d.tasks.find((t) => t.id === "AA-0005").repeat = { unit: "week" };
+  const html = renderProjects(d, TODAY, { view: "list", filter: "AA" });
+  assert.ok(!html.includes("↻"));
+  assert.ok(html.includes('data-f="repeat" data-id="AA-0005"'));
+});
+
 test("renderProjects(list): 削除のボタンは縦に折り返さない（CSS で固定）。削除の確認は、狭い欄でなく、全幅の askrow に出す", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
   assert.ok(css.includes('.tbl.edit td[data-l=""]{min-width:4.5em;white-space:nowrap}'));
