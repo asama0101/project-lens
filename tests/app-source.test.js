@@ -1184,3 +1184,66 @@ test("theme.css: 「重要」は紫（--imp・--imp-soft）で、期限超過の
     assert.ok(line && /var\(--imp(-soft)?\)/.test(line) && !line.includes("var(--bad"), `${sel}: ${line}`);
   }
 });
+
+test("app.js: render() の先頭で、入力欄のタスクが変わったときだけ S.ckBase を checkBase で作り直し、欄が無ければ null にする。スケジュールは actualFormTask、ToDo は S.tdOpen（モードによらず）", () => {
+  const r = fnSource("render"), f = fnSource("syncCkBase");
+  assert.ok(r.includes("syncCkBase();") && r.indexOf("syncCkBase();") < r.indexOf("view.innerHTML = "), "描く前に決める");
+  assert.ok(f.includes("actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft"), "スケジュールの入力欄のタスク");
+  assert.ok(f.includes("S.data.tasks.find((t) => t.id === S.tdOpen)") && !f.includes("tdMode"), "ToDo は開いているタスク（モードを見ない）");
+  assert.match(f, /\(ft\?\.id \?\? null\) !== \(S\.ckBase\?\.id \?\? null\)/);
+  assert.match(f, /S\.ckBase = ft \? \{ id: ft\.id, \.\.\.checkBase\(ft\) \} : null/);
+});
+
+test("app.js: render() は、画面を描いたあと、S.actAsk があれば先頭に actAskHtml（Done の確認）を足す", () => {
+  const r = fnSource("render");
+  assert.ok(r.includes('view.insertAdjacentHTML("afterbegin", actAskHtml(S.data, S.actAsk, clock()))'), r);
+  assert.ok(r.indexOf("view.innerHTML = renderBody()") < r.indexOf("actAskHtml("), "本体を描いたあと");
+});
+
+test("app.js: 予定の枠の実績の保存は、初回（更新でない）のときだけ actualGate を apply の前に通し、文言があれば toast して return する。成功で、更新でなければ askDone する", () => {
+  const i = src.indexOf('q("[data-actsave]")');
+  const a = src.slice(i, src.indexOf('q("[data-actcancel]")'));
+  const slotPath = a.slice(0, a.indexOf("recordActual(d, taskId"));
+  assert.match(slotPath, /!had[^\n]*actualGate\(/, slotPath);
+  assert.ok(slotPath.indexOf("actualGate(") < slotPath.indexOf("if (apply("), "apply の前");
+  assert.match(slotPath, /if \(why\) \{ toast\(why\); return; \}/);
+  assert.match(slotPath, /if \(!had\) askDone\(r\.taskId\);\s*clearSel\(\); render\(\);/);
+});
+
+test("app.js: 「＋ 実績を追加」の保存は、apply の前に actualGate を通し、成功で askDone する", () => {
+  const i = src.indexOf('q("[data-actsave]")');
+  const a = src.slice(i, src.indexOf('q("[data-actcancel]")'));
+  const addPath = a.slice(a.indexOf("recordActual(d, taskId") - 400);
+  assert.ok(addPath.indexOf("actualGate(") >= 0 && addPath.indexOf("actualGate(") < addPath.indexOf("recordActual(d, taskId"), "apply の前");
+  assert.match(addPath, /askDone\(taskId\);\s*clearSel\(\); render\(\);/);
+});
+
+test("app.js: 「今日の分を完了」の保存は actualGate を apply の前に通し、成功で askDone する。「タスクを完了」は通さない", () => {
+  const i = src.indexOf('S.tdMode === "today"'), j = src.indexOf("let r;", i);
+  const today = src.slice(i, j);
+  assert.ok(today.includes("actualGate(") && today.indexOf("actualGate(") < today.indexOf("completeToday("), today);
+  assert.ok(today.includes("askDone(id)"), today);
+  assert.ok(!src.slice(j, src.indexOf("data-tdcancel", j)).includes("actualGate("), "タスクを完了では通さない");
+});
+
+test("app.js: askDone は、完了していないタスクが allChecked のときだけ S.actAsk を立てる", () => {
+  const f = fnSource("askDone");
+  assert.ok(f.includes("S.actAsk = actAskTask(S.data, { id }) ? { id } : null"), "条件を満たさないときは、前の確認も消す: " + f);
+  const d = fnSource("dropStaleAsk");
+  assert.ok(d.includes("actAskTask(S.data, S.actAsk)") && d.includes("S.actAsk = null"), d);
+  assert.ok(fnSource("render").includes("dropStaleAsk();") && fnSource("render").indexOf("dropStaleAsk();") < fnSource("render").indexOf("view.innerHTML = "), "描く前に、古い確認を捨てる");
+  const s = fnSource("syncCkBase");
+  assert.ok(s.includes("isClosed(") && s.includes("ft0"), "完了したタスクには基準（条件）を立てない: " + s);
+});
+
+test("app.js: data-actdone は S.actAsk を外し、futurePlanned で数え直した枠を解除して setStatus(id, \"Done\", …) を呼ぶ。data-actkeep は S.actAsk を外して render する", () => {
+  assert.match(src, /const ad = q\("\[data-actdone\]"\);[^\n]*\n\s*if \(ad\) \{[^\n]*S\.actAsk = null;[^\n]*setStatus\(id, "Done", futurePlanned\(S\.data, id, clock\(\)\)\)/);
+  assert.match(src, /if \(q\("\[data-actkeep\]"\)\) \{ S\.actAsk = null; render\(\); return; \}/);
+});
+
+test("app.js: 実績の入力欄のタスクの select（data-ac=\"task\"）を変えたら、下書きへ写したあと render する。タブを切り替えたら S.actAsk を外す", () => {
+  assert.match(src, /S\.actDraft = \{ key: mid[^\n]*\n\s*if \(el\.dataset\.ac === "task"\) render\(\);[^\n]*\n\s*return;/);
+  const nav = src.slice(src.indexOf('document.querySelector("nav").addEventListener("click"'));
+  assert.ok(nav.slice(0, 400).includes("S.actAsk = null;"), "タブの切り替え");
+  assert.match(src, /ckBase: null, actAsk: null/);
+});

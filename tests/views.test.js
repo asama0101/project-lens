@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, assignLevels, layoutMilestones } from "../plugins/project-lens/src/ui/views/gantt.js";
-import { renderPrio, renderSide, renderTodayTasks, todayTaskIds, doneAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
+import { renderPrio, renderSide, renderTodayTasks, todayTaskIds, doneAskHtml, actAskHtml, actAskTask } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml } from "../plugins/project-lens/src/ui/common.js";
@@ -12,10 +12,10 @@ import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checkl
 import { renderTaskPop, renderTaskEditPanel, predEditHtml } from "../plugins/project-lens/src/ui/views/taskpop.js";
 import { renderInboxBar, ibExamples } from "../plugins/project-lens/src/ui/views/inboxpanel.js";
 import { ruleMeetingCounts } from "../plugins/project-lens/src/core/rules.js";
-import { renderSchedule, renderCalendar, selectionKey, sessionSelection, revealSelection, snapStart, calendarGeometry, urgentDefaultStart, urgentInput } from "../plugins/project-lens/src/ui/views/schedule.js";
+import { renderSchedule, renderCalendar, actualFormTask, selectionKey, sessionSelection, revealSelection, snapStart, calendarGeometry, urgentDefaultStart, urgentInput } from "../plugins/project-lens/src/ui/views/schedule.js";
 import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
-import { validate } from "../plugins/project-lens/src/core/schema.js";
+import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
 import { renderTodo, completeInput, planDefault } from "../plugins/project-lens/src/ui/views/todo.js";
 import { completeTask, completeToday, checkAllChecklist } from "../plugins/project-lens/src/ui/edit.js";
@@ -438,6 +438,55 @@ test("actualForm: actual を持つ予定の枠では、初期値が actual の�
   assert.deepEqual([acv(html, "date"), acv(html, "start"), acv(html, "end")], ["2026-10-19", "08:15", "09:30"]);
   assert.ok(html.includes('data-actsave="S9">実績を更新</button>'), html);
   assert.ok(html.includes('data-actclear="S9">実績を消す</button>'), html);
+});
+
+test("actualForm: チェックリストのあるタスクの枠から入れる欄に、チェックの編集欄（data-ckbox）を出す。無いタスクでは出さない", () => {
+  const html = sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" }), { selSess: "S9" });
+  assert.ok(html.includes('class="actform"') && /data-ckbox="AA-0005"/.test(html.slice(html.indexOf('class="actform"'))), html);
+  const d = load();
+  d.tasks.find((t) => t.id === "AA-0006").sessions.push({ id: "S9", kind: "planned", date: TODAY, start: "08:00", end: "09:00" });
+  const none = sched(d, { selSess: "S9" });
+  assert.ok(none.includes('class="actform"') && !none.includes("data-ckbox"), "チェックリストなし");
+});
+
+test("actualForm: 「実績を追加」は、選んだタスク（下書きの task）のチェックの編集欄を出す。下書きが無ければ、先頭のタスクの", () => {
+  const d = load();
+  const first = d.tasks.find((t) => !isClosed(t));
+  const withDraft = sched(d, { actAdd: { date: TODAY }, actDraft: { key: "add", task: "AA-0005", date: TODAY, start: "10:00", end: "10:15" } });
+  assert.ok(withDraft.includes('data-ckbox="AA-0005"'), "下書きのタスク");
+  const dflt = sched(d, { actAdd: { date: TODAY } });
+  assert.equal(dflt.includes("data-ckbox"), !!(first.checklist ?? []).length, "先頭のタスクに合わせる");
+  if ((first.checklist ?? []).length) assert.ok(dflt.includes(`data-ckbox="${first.id}"`));
+});
+
+test("actualFormTask: 欄が出ないとき（選択なし）は null。出るときは、欄が書く先のタスク", () => {
+  const d = withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" });
+  const ctx = { selSess: null, add: null, draft: null, today: TODAY, now: NOW };
+  assert.equal(actualFormTask(d, ctx), null);
+  assert.equal(actualFormTask(d, { ...ctx, selSess: "S9" }).id, "AA-0005");
+  assert.equal(actualFormTask(d, { ...ctx, add: { date: TODAY }, draft: { key: "add", task: "AA-0006" } }).id, "AA-0006");
+  assert.equal(actualFormTask(d, { ...ctx, add: { date: TODAY } }).id, d.tasks.find((t) => !isClosed(t)).id, "下書きが無ければ、先頭の未完了のタスク");
+});
+
+test("actualForm: 完了した（Cancelled）タスクの枠から入れる欄には、チェックの編集欄を出さない（実績の欄は出る）", () => {
+  const d = withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" });
+  d.tasks.find((t) => t.id === "AA-0005").status = "Cancelled";
+  const html = sched(d, { selSess: "S9" });
+  assert.ok(html.includes('data-actsave="S9"') && !html.includes("data-ckbox"), html);
+});
+
+test("actAskTask: 確認の対象のタスク。未チェックが無く完了していないときだけ返し、ask が null・タスクが無い・Done・未チェックが残るは null", () => {
+  const d = askData({ checklist: undefined });
+  assert.equal(actAskTask(d, { id: "AA-0005" }).id, "AA-0005");
+  assert.equal(actAskTask(d, null), null);
+  assert.equal(actAskTask(d, { id: "NOPE" }), null);
+  assert.equal(actAskTask(askData({}), { id: "AA-0005" }), null, "未チェックが残る");
+  assert.equal(actAskTask(askData({ checklist: undefined, status: "Done" }), { id: "AA-0005" }), null);
+});
+
+test("actualForm: 実績（actual）を持つ予定の枠の「実績を更新」の欄には、チェックの編集欄を出さない", () => {
+  const html = sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00", actual: { date: TODAY, start: "08:15", end: "09:00" } }), { selSess: "S9" });
+  assert.ok(html.includes('data-actsave="S9">実績を更新</button>') && !html.includes("data-ckbox"), html);
 });
 
 test("actualForm: 開始が今より後の予定の枠でも、actual を持てば出る（持たなければ出ない）", () => {
@@ -1866,6 +1915,33 @@ test("renderTaskPop: チェックリストの欄を、期限の下・前のタ�
 });
 
 // ---- Done にするときの警告 ----
+const askData = (patch) => { const d = load(); Object.assign(d.tasks.find((t) => t.id === "AA-0005"), { status: "In Progress", sessions: [], ...patch }); return d; };
+const NOW_ASK = { date: "2026-10-20", time: "10:15" };
+
+test("actAskHtml: チェックリストなしのタスクは、文言「チェックリストはありません」と data-actdone・data-actkeep を出し、チェックの編集欄は出さない", () => {
+  const h = actAskHtml(askData({ checklist: undefined }), { id: "AA-0005" }, NOW_ASK);
+  assert.ok(h.includes('role="alert"') && h.includes("切替手順書の作成") && h.includes("実績を保存しました") && h.includes("チェックリストはありません") && h.includes("Done にしますか？"), h);
+  assert.ok(h.includes('data-actdone="AA-0005"') && h.includes("data-actkeep") && !h.includes("data-ckbox"), h);
+});
+
+test("actAskHtml: 全部チェック済みのタスクは、文言「すべて済みです」と data-ckbox（追加欄）を出す", () => {
+  const h = actAskHtml(askData({ checklist: [{ id: "c1", text: "a", done: true }] }), { id: "AA-0005" }, NOW_ASK);
+  assert.ok(h.includes("チェックリストはすべて済みです") && h.includes('data-ckbox="AA-0005"') && h.includes("data-ckadd"), h);
+});
+
+test("actAskHtml: 未チェックが残る・Done のタスク・ask が null・タスクが無いは空文字", () => {
+  assert.equal(actAskHtml(askData({}), { id: "AA-0005" }, NOW_ASK), "", "AA-0005 は未チェックが残る");
+  assert.equal(actAskHtml(askData({ checklist: undefined, status: "Done" }), { id: "AA-0005" }, NOW_ASK), "");
+  assert.equal(actAskHtml(askData({ checklist: undefined }), null, NOW_ASK), "");
+  assert.equal(actAskHtml(askData({ checklist: undefined }), { id: "NOPE" }, NOW_ASK), "");
+});
+
+test("actAskHtml: 未来の予定の枠があれば、解除する件数を出す。無ければ出さない", () => {
+  const sess = [{ id: "S7", kind: "planned", date: "2026-10-21", start: "09:00", end: "10:00" }, { id: "S8", kind: "planned", date: "2026-10-22", start: "09:00", end: "10:00" }];
+  assert.ok(actAskHtml(askData({ checklist: undefined, sessions: sess }), { id: "AA-0005" }, NOW_ASK).includes("未来の予定の枠 2 件を解除します"));
+  assert.ok(!actAskHtml(askData({ checklist: undefined }), { id: "AA-0005" }, NOW_ASK).includes("解除します"));
+});
+
 test("doneAskHtml: stage が check なら、未完了の項目の一覧と 2 つのボタン（残りをチェック・やめる）。文言はエスケープする", () => {
   const h = doneAskHtml({ id: "AA-0005", status: "Done", n: 0, future: [], open: ["a<b>", "b"], stage: "check", checkAll: false });
   assert.ok(h.includes("未完了の項目が 2 件あります") && h.includes('role="alert"'));

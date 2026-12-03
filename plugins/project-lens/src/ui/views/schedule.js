@@ -9,6 +9,7 @@ import { esc, fmtMD, wdJa, STATUS_UI, dateInputHtml } from "../common.js";
 import { renderSide, renderSideToggle, todayTaskIds } from "./prio.js";
 import { statusCellHtml } from "./project.js";
 import { renderTaskEditPanel } from "./taskpop.js";
+import { checklistEditorHtml } from "./checklist.js";
 import { taskFlags } from "../../core/metrics.js";
 
 const SLOT_STEP = 15;
@@ -173,12 +174,12 @@ const started = (x, now) => x.date < now.date || (x.date === now.date && x.start
  * 実績の欄（予定の枠と会議で共通。#mtgslot の先頭に出す）。並び: 「実績」のラベル・日付・開始・終了・ボタン（右端。保存か更新、あれば消す）。
  * date.editable が false（会議。日付は会議の日付で固定）なら、日付は文字で出す。attr は時刻の入力欄の属性（枠は ac、会議は ma）。buttons は [属性, 文言] の列
  */
-function actualBox({ note = "", date, start, end, attr, buttons }) {
+function actualBox({ note = "", date, start, end, attr, buttons, extra = "" }) {
   const time = (k, v) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-${attr}="${k}" value="${esc(v)}"></label>`;
   const dateHtml = date.editable ? `<label>日付${dateInputHtml({ value: date.value, attrs: 'data-ac="date"', label: "実績の日付" })}</label>` : `<span class="acdt">日付<b>${esc(fmtMD(date.value))}(${wdJa(date.value)})</b></span>`;
   return `<div class="actform" role="group" aria-label="実績の入力">
     ${note ? `<span class="note" style="flex-basis:100%;margin:0">${note}</span>` : ""}<span class="aclb">実績</span>${dateHtml}${time("start", start)}${time("end", end)}
-    <div class="acbtns">${buttons.map(([a, label]) => `<button class="btn" ${a}>${label}</button>`).join("")}</div>
+    ${extra}<div class="acbtns">${buttons.map(([a, label]) => `<button class="btn" ${a}>${label}</button>`).join("")}</div>
   </div>`;
 }
 
@@ -264,6 +265,18 @@ const bulkActAsk = (data, now, open) => {
 };
 
 /**
+ * 実績の入力欄が書く先のタスク（欄が出ないときは null）。ctx は actualForm と同じ。
+ * 予定の枠から入れる欄は、その枠のタスク。「＋ 実績を追加」は、下書き（key が "add"）で選んだタスク、なければ Done・Cancelled 以外の先頭のタスク（select の初期の選択と同じ）
+ */
+export function actualFormTask(data, ctx) {
+  const s = allSessions(data).find((x) => x.id === ctx.selSess);
+  if (s && s.kind === "planned" && (started(s, ctx.now) || !!s.actual)) return data.tasks.find((t) => t.id === s.taskId) ?? null;
+  if (!ctx.add) return null;
+  const open = data.tasks.filter((t) => !isClosed(t));
+  return open.find((t) => t.id === (ctx.draft?.key === "add" ? ctx.draft.task : "")) ?? open[0] ?? null;
+}
+
+/**
  * 実績の入力欄。始まった予定の枠か、実績（actual）を持つ予定の枠を選んでいるときは、その枠の actual を書く欄（日付・開始・終了。持ち主は枠のタスク）。actual があれば「実績を更新」と「実績を消す」。
  * 「＋ 実績を追加」（ctx.add = { date }）のときは、タスク（Done・Cancelled 以外）・日付も選ぶ。どちらでもなければ出さない。
  * 入力の値は、保存を押したときに画面から読む（app.js）。入力中の値は下書き（ctx.draft = { key, task, date, start, end }。key は枠の ID・"add"）に残り、key が同じ欄は下書きの値で描く
@@ -274,11 +287,13 @@ export function actualForm(data, ctx) {
   const fromPlan = s && s.kind === "planned" && (started(s, ctx.now) || !!s.actual);
   if (!fromPlan && !ctx.add) return "";
   const dr = ctx.draft?.key === (fromPlan ? s.id : "add") ? ctx.draft : null;
+  const task = actualFormTask(data, ctx);
+  const checks = task && !isClosed(task) && (task.checklist ?? []).length && !(fromPlan && s.actual) ? checklistEditorHtml(task) : ""; // 実績を更新するだけの欄・完了したタスクには出さない
   const time = (k, v) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-ac="${k}" value="${esc(dr?.[k] ?? v)}"></label>`;
   if (fromPlan) { // 初期値は、実績（actual）があればその値、なければ枠の日付と予定の時刻
     const a = s.actual ?? s;
     const buttons = [[`data-actsave="${esc(s.id)}"`, s.actual ? "実績を更新" : "実績を保存"], ...(s.actual ? [[`data-actclear="${esc(s.id)}"`, "実績を消す"]] : [])];
-    return actualBox({ note: `「${esc(s.title)}」の実績を${s.actual ? "更新します" : "入れます"}（予定の枠は残ります）`, date: { value: dr?.date || a.date, editable: true }, start: dr?.start ?? a.start, end: dr?.end ?? a.end, attr: "ac", buttons });
+    return actualBox({ note: `「${esc(s.title)}」の実績を${s.actual ? "更新します" : "入れます"}（予定の枠は残ります）`, date: { value: dr?.date || a.date, editable: true }, start: dr?.start ?? a.start, end: dr?.end ?? a.end, attr: "ac", buttons, extra: checks });
   }
   const pn = (t) => (data.projects ?? []).find((p) => p.id === t.projectId)?.name;
   const taskOpts = data.tasks.filter((t) => !isClosed(t)).map((t) => `<option value="${esc(t.id)}"${dr?.task === t.id ? " selected" : ""}>${esc(pn(t) ? `${t.title}（${pn(t)}）` : t.title)}</option>`).join("");
@@ -288,7 +303,7 @@ export function actualForm(data, ctx) {
     <label>タスク<select class="in" data-ac="task" aria-label="実績のタスク">${taskOpts}</select></label>
     <label>日付${dateInputHtml({ value: date, attrs: 'data-ac="date"', label: "実績の日付" })}</label>
     ${time("start", start)}${time("end", end)}
-    <div style="display:flex;gap:6px;align-items:center"><button class="btn" data-actsave="">実績を保存</button><button class="btn" data-actcancel>キャンセル</button></div>
+    ${checks}<div style="display:flex;gap:6px;align-items:center"><button class="btn" data-actsave="">実績を保存</button><button class="btn" data-actcancel>キャンセル</button></div>
   </div>`;
 }
 
