@@ -1,4 +1,4 @@
-状態: 進行中
+状態: 完了
 
 # 実績の入力とチェックリスト・Done の連動 Implementation Plan
 
