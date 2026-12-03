@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, assignLevels, layoutMilestones } from "../plugins/project-lens/src/ui/views/gantt.js";
-import { renderPrio, renderSide, renderTodayTasks, todayTaskIds, doneAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
+import { renderPrio, renderSide, renderTodayTasks, todayTaskIds, doneAskHtml, actAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml } from "../plugins/project-lens/src/ui/common.js";
@@ -1899,6 +1899,33 @@ test("renderTaskPop: チェックリストの欄を、期限の下・前のタ�
 });
 
 // ---- Done にするときの警告 ----
+const askData = (patch) => { const d = load(); Object.assign(d.tasks.find((t) => t.id === "AA-0005"), { status: "In Progress", sessions: [], ...patch }); return d; };
+const NOW_ASK = { date: "2026-10-20", time: "10:15" };
+
+test("actAskHtml: チェックリストなしのタスクは、文言「チェックリストはありません」と data-actdone・data-actkeep を出し、チェックの編集欄は出さない", () => {
+  const h = actAskHtml(askData({ checklist: undefined }), { id: "AA-0005" }, NOW_ASK);
+  assert.ok(h.includes('role="alert"') && h.includes("切替手順書の作成") && h.includes("実績を保存しました") && h.includes("チェックリストはありません") && h.includes("Done にしますか？"), h);
+  assert.ok(h.includes('data-actdone="AA-0005"') && h.includes("data-actkeep") && !h.includes("data-ckbox"), h);
+});
+
+test("actAskHtml: 全部チェック済みのタスクは、文言「すべて済みです」と data-ckbox（追加欄）を出す", () => {
+  const h = actAskHtml(askData({ checklist: [{ id: "c1", text: "a", done: true }] }), { id: "AA-0005" }, NOW_ASK);
+  assert.ok(h.includes("チェックリストはすべて済みです") && h.includes('data-ckbox="AA-0005"') && h.includes("data-ckadd"), h);
+});
+
+test("actAskHtml: 未チェックが残る・Done のタスク・ask が null・タスクが無いは空文字", () => {
+  assert.equal(actAskHtml(askData({}), { id: "AA-0005" }, NOW_ASK), "", "AA-0005 は未チェックが残る");
+  assert.equal(actAskHtml(askData({ checklist: undefined, status: "Done" }), { id: "AA-0005" }, NOW_ASK), "");
+  assert.equal(actAskHtml(askData({ checklist: undefined }), null, NOW_ASK), "");
+  assert.equal(actAskHtml(askData({ checklist: undefined }), { id: "NOPE" }, NOW_ASK), "");
+});
+
+test("actAskHtml: 未来の予定の枠があれば、解除する件数を出す。無ければ出さない", () => {
+  const sess = [{ id: "S7", kind: "planned", date: "2026-10-21", start: "09:00", end: "10:00" }, { id: "S8", kind: "planned", date: "2026-10-22", start: "09:00", end: "10:00" }];
+  assert.ok(actAskHtml(askData({ checklist: undefined, sessions: sess }), { id: "AA-0005" }, NOW_ASK).includes("未来の予定の枠 2 件を解除します"));
+  assert.ok(!actAskHtml(askData({ checklist: undefined }), { id: "AA-0005" }, NOW_ASK).includes("解除します"));
+});
+
 test("doneAskHtml: stage が check なら、未完了の項目の一覧と 2 つのボタン（残りをチェック・やめる）。文言はエスケープする", () => {
   const h = doneAskHtml({ id: "AA-0005", status: "Done", n: 0, future: [], open: ["a<b>", "b"], stage: "check", checkAll: false });
   assert.ok(h.includes("未完了の項目が 2 件あります") && h.includes('role="alert"'));
