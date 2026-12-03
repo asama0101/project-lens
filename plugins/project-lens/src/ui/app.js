@@ -84,7 +84,7 @@ function drawAllDeps() {
 
 /** 実績の入力欄のタスク（スケジュールの枠・「＋ 実績を追加」、ToDo の完了の入力欄）が変わったときだけ、開いた時点のチェックを S.ckBase に控え直す（保存の条件に使う。欄が無ければ null） */
 function syncCkBase() {
-  const ft = !S.data ? null : S.screen === "schedule" ? actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft, today: clock().date, now: clock() }) : S.screen === "todo" ? S.data.tasks.find((t) => t.id === S.tdOpen) : null;
+  const ft0 = !S.data ? null : S.screen === "schedule" ? actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft, today: clock().date, now: clock() }) : S.screen === "todo" ? S.data.tasks.find((t) => t.id === S.tdOpen) : null, ft = ft0 && !isClosed(ft0) ? ft0 : null; // 完了したタスクには、条件を付けない
   if ((ft?.id ?? null) !== (S.ckBase?.id ?? null)) S.ckBase = ft ? { id: ft.id, ...checkBase(ft) } : null;
 }
 let lastSelKey = null; // 前の描き直しの選択の鍵（selectionKey）
@@ -101,7 +101,7 @@ function render() {
   if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 読み直しなどでタスクが無くなったら（開いた列が不正でも）、完了の入力欄を閉じる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
-  syncCkBase();
+  syncCkBase(); dropStaleAsk();
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
@@ -881,8 +881,12 @@ function submitUrgent() {
 
 /** 実績を保存したあと、完了していないタスクに未チェックが無ければ（チェックリストなしを含む）、Done の確認（S.actAsk）を立てる。呼んだあとで render する */
 function askDone(id) {
-  const t = S.data.tasks.find((x) => x.id === id);
-  if (t && !isClosed(t) && allChecked(t)) S.actAsk = { id };
+  S.actAsk = actAskTask(S.data, { id }) ? { id } : null; // 条件を満たさないときは、前の確認も消す
+}
+
+/** Done の確認の対象が、もう確認の条件を満たさない（項目が増えた・Done になった・消えた）ときは、確認の状態も捨てる（あとで条件が戻っても、古い確認を出さない） */
+function dropStaleAsk() {
+  if (S.actAsk && !(S.data && actAskTask(S.data, S.actAsk))) S.actAsk = null;
 }
 
 /** 状態の変更（リストの select・編集の窓・スケジュールの編集欄）。待ち先・未来の予定枠の確認が要るときは、確認待ちにする */

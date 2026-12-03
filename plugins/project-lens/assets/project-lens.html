@@ -1228,9 +1228,9 @@ const allChecked = (t) => checklistCount(t).open === 0;
 /** 実績の入力欄を開いた時点の、チェック済みの項目の ID と、未チェックの件数 */
 const checkBase = (t) => ({ done: checklistOf(t).filter((x) => x.done).map((x) => x.id), open: checklistCount(t).open });
 
-/** 実績を保存できないときの理由（できるなら null）。開いた時点で未チェックがあるなら、開いてから新たに 1 つ以上チェックしていること */
+/** 実績を保存できないときの理由（できるなら null）。開いた時点で未チェックがあるなら、開いてから新たに 1 つ以上チェックしていること（未チェックを削除して、今は 0 件なら不要） */
 function actualGate(t, base) {
-  if (base.open === 0 || checklistOf(t).some((x) => x.done && !base.done.includes(x.id))) return null;
+  if (allChecked(t) || base.open === 0 || checklistOf(t).some((x) => x.done && !base.done.includes(x.id))) return null;
   return "チェックリストの項目を、1 つ以上チェックしてから保存してください";
 }
 
@@ -3765,7 +3765,7 @@ return { checklistEditorHtml };
 })();
 
 /* src/ui/views/prio.js */
-const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskHtml, todayTaskIds, renderTodayTasks, renderPrio, renderSide, renderSideToggle } = (() => {
+const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskTask, actAskHtml, todayTaskIds, renderTodayTasks, renderPrio, renderSide, renderSideToggle } = (() => {
 // 「今日のタスク」「この週のタスク候補」パネル（プロジェクト画面・スケジュール画面で共通。右の列に並ぶ）
 
 
@@ -3812,13 +3812,19 @@ function doneAskHtml(pd) {
   return `<div class="ask" style="max-width:none">このタスクの未来の予定の枠 ${pd.n} 件を解除して ${esc(pd.status)} にします。<div style="display:flex;gap:6px;margin-top:4px"><button class="btn danger" data-doneok="${id}">解除して ${esc(pd.status)} にする</button><button class="btn" data-doneno>やめる</button></div></div>`;
 }
 
+/** 実績のあとの Done の確認（ask は { id } か null）の対象のタスク。未チェックが無い（項目なしを含む）、完了していないタスクだけ。なければ null */
+function actAskTask(data, ask) {
+  const t = ask && data.tasks.find((x) => x.id === ask.id);
+  return t && !isClosed(t) && allChecked(t) ? t : null;
+}
+
 /**
  * 実績を保存したあとの「Done にしますか？」（ask は { id } か null）。未チェックが無い（チェックリストなしを含む）、完了していないタスクのときだけ出す。
  * チェックリストがあれば、その編集欄（項目の追加欄つき）を中に出す。項目を足す・チェックを外すと、未チェックが残るので、この確認は消える
  */
 function actAskHtml(data, ask, now) {
-  const t = ask && data.tasks.find((x) => x.id === ask.id);
-  if (!t || isClosed(t) || !allChecked(t)) return "";
+  const t = actAskTask(data, ask);
+  if (!t) return "";
   const id = esc(t.id), n = futurePlanned(data, t.id, now).length, hasList = checklistOf(t).length > 0;
   return `<div class="ask" role="alert" style="max-width:none"><b>「${esc(t.title)}」の実績を保存しました。</b> ${hasList ? "チェックリストはすべて済みです。" : "チェックリストはありません。"}Done にしますか？${n ? `<div class="muted">Done にすると、未来の予定の枠 ${n} 件を解除します。</div>` : ""}${hasList ? `<div class="muted">続けるなら、項目を足せます（足すと、この確認は閉じます）。</div>${checklistEditorHtml(t)}` : ""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-actdone="${id}">Done にする</button><button class="btn" data-actkeep>続ける</button></div></div>`;
 }
@@ -3887,7 +3893,7 @@ function renderSide(data, today, opts = {}) {
 const renderSideToggle = (open) =>
   `<button class="side-toggle" data-pref="prio" aria-expanded="${open}" aria-label="${open ? "この週のタスク候補を閉じる" : "この週のタスク候補を開く"}" title="${open ? "右の「今日のタスク」「この週のタスク候補」を閉じます" : "右の「今日のタスク」「この週のタスク候補」を開きます"}">${open ? "›" : "‹"}</button>`;
 
-return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskHtml, todayTaskIds, renderTodayTasks, renderPrio, renderSide, renderSideToggle };
+return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskTask, actAskHtml, todayTaskIds, renderTodayTasks, renderPrio, renderSide, renderSideToggle };
 })();
 
 /* src/ui/views/gantt.js */
@@ -5018,7 +5024,7 @@ function actualForm(data, ctx) {
   if (!fromPlan && !ctx.add) return "";
   const dr = ctx.draft?.key === (fromPlan ? s.id : "add") ? ctx.draft : null;
   const task = actualFormTask(data, ctx);
-  const checks = task && (task.checklist ?? []).length && !(fromPlan && s.actual) ? checklistEditorHtml(task) : ""; // 実績を更新するだけの欄には出さない
+  const checks = task && !isClosed(task) && (task.checklist ?? []).length && !(fromPlan && s.actual) ? checklistEditorHtml(task) : ""; // 実績を更新するだけの欄・完了したタスクには出さない
   const time = (k, v) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-ac="${k}" value="${esc(dr?.[k] ?? v)}"></label>`;
   if (fromPlan) { // 初期値は、実績（actual）があればその値、なければ枠の日付と予定の時刻
     const a = s.actual ?? s;
@@ -5570,7 +5576,7 @@ function drawAllDeps() {
 
 /** 実績の入力欄のタスク（スケジュールの枠・「＋ 実績を追加」、ToDo の完了の入力欄）が変わったときだけ、開いた時点のチェックを S.ckBase に控え直す（保存の条件に使う。欄が無ければ null） */
 function syncCkBase() {
-  const ft = !S.data ? null : S.screen === "schedule" ? actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft, today: clock().date, now: clock() }) : S.screen === "todo" ? S.data.tasks.find((t) => t.id === S.tdOpen) : null;
+  const ft0 = !S.data ? null : S.screen === "schedule" ? actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft, today: clock().date, now: clock() }) : S.screen === "todo" ? S.data.tasks.find((t) => t.id === S.tdOpen) : null, ft = ft0 && !isClosed(ft0) ? ft0 : null; // 完了したタスクには、条件を付けない
   if ((ft?.id ?? null) !== (S.ckBase?.id ?? null)) S.ckBase = ft ? { id: ft.id, ...checkBase(ft) } : null;
 }
 let lastSelKey = null; // 前の描き直しの選択の鍵（selectionKey）
@@ -5587,7 +5593,7 @@ function render() {
   if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 読み直しなどでタスクが無くなったら（開いた列が不正でも）、完了の入力欄を閉じる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
-  syncCkBase();
+  syncCkBase(); dropStaleAsk();
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
@@ -6367,8 +6373,12 @@ function submitUrgent() {
 
 /** 実績を保存したあと、完了していないタスクに未チェックが無ければ（チェックリストなしを含む）、Done の確認（S.actAsk）を立てる。呼んだあとで render する */
 function askDone(id) {
-  const t = S.data.tasks.find((x) => x.id === id);
-  if (t && !isClosed(t) && allChecked(t)) S.actAsk = { id };
+  S.actAsk = actAskTask(S.data, { id }) ? { id } : null; // 条件を満たさないときは、前の確認も消す
+}
+
+/** Done の確認の対象が、もう確認の条件を満たさない（項目が増えた・Done になった・消えた）ときは、確認の状態も捨てる（あとで条件が戻っても、古い確認を出さない） */
+function dropStaleAsk() {
+  if (S.actAsk && !(S.data && actAskTask(S.data, S.actAsk))) S.actAsk = null;
 }
 
 /** 状態の変更（リストの select・編集の窓・スケジュールの編集欄）。待ち先・未来の予定枠の確認が要るときは、確認待ちにする */

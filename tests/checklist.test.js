@@ -52,6 +52,15 @@ test("actualGate: 開いたあとに足した未チェックの項目は、開�
   assert.equal(actualGate(t, base), null);
 });
 
+test("actualGate: 開いたあとに、要らない未チェックの項目をすべて削除したら（今は未チェックが 0 件）、新たなチェックが無くても null", () => {
+  const t = ck(false), base = checkBase(t);
+  t.checklist = [];
+  assert.equal(actualGate(t, base), null);
+  const u = ck(true, false), baseU = checkBase(u);
+  u.checklist = u.checklist.filter((x) => x.done);
+  assert.equal(actualGate(u, baseU), null);
+});
+
 test("allChecked: 未チェックが 0 件なら true。項目なしも true。1 件でも未チェックなら false", () => {
   assert.equal(allChecked(ck(true, true)), true);
   assert.equal(allChecked({}), true);

@@ -1228,7 +1228,12 @@ test("app.js: 「今日の分を完了」の保存は actualGate を apply の�
 
 test("app.js: askDone は、完了していないタスクが allChecked のときだけ S.actAsk を立てる", () => {
   const f = fnSource("askDone");
-  assert.ok(f.includes("isClosed(t)") && f.includes("allChecked(t)") && f.includes("S.actAsk = { id }"), f);
+  assert.ok(f.includes("S.actAsk = actAskTask(S.data, { id }) ? { id } : null"), "条件を満たさないときは、前の確認も消す: " + f);
+  const d = fnSource("dropStaleAsk");
+  assert.ok(d.includes("actAskTask(S.data, S.actAsk)") && d.includes("S.actAsk = null"), d);
+  assert.ok(fnSource("render").includes("dropStaleAsk();") && fnSource("render").indexOf("dropStaleAsk();") < fnSource("render").indexOf("view.innerHTML = "), "描く前に、古い確認を捨てる");
+  const s = fnSource("syncCkBase");
+  assert.ok(s.includes("isClosed(") && s.includes("ft0"), "完了したタスクには基準（条件）を立てない: " + s);
 });
 
 test("app.js: data-actdone は S.actAsk を外し、futurePlanned で数え直した枠を解除して setStatus(id, \"Done\", …) を呼ぶ。data-actkeep は S.actAsk を外して render する", () => {

@@ -17,9 +17,9 @@ export const allChecked = (t) => checklistCount(t).open === 0;
 /** 実績の入力欄を開いた時点の、チェック済みの項目の ID と、未チェックの件数 */
 export const checkBase = (t) => ({ done: checklistOf(t).filter((x) => x.done).map((x) => x.id), open: checklistCount(t).open });
 
-/** 実績を保存できないときの理由（できるなら null）。開いた時点で未チェックがあるなら、開いてから新たに 1 つ以上チェックしていること */
+/** 実績を保存できないときの理由（できるなら null）。開いた時点で未チェックがあるなら、開いてから新たに 1 つ以上チェックしていること（未チェックを削除して、今は 0 件なら不要） */
 export function actualGate(t, base) {
-  if (base.open === 0 || checklistOf(t).some((x) => x.done && !base.done.includes(x.id))) return null;
+  if (allChecked(t) || base.open === 0 || checklistOf(t).some((x) => x.done && !base.done.includes(x.id))) return null;
   return "チェックリストの項目を、1 つ以上チェックしてから保存してください";
 }
 

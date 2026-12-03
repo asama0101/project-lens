@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, assignLevels, layoutMilestones } from "../plugins/project-lens/src/ui/views/gantt.js";
-import { renderPrio, renderSide, renderTodayTasks, todayTaskIds, doneAskHtml, actAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
+import { renderPrio, renderSide, renderTodayTasks, todayTaskIds, doneAskHtml, actAskHtml, actAskTask } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml } from "../plugins/project-lens/src/ui/common.js";
@@ -466,6 +466,22 @@ test("actualFormTask: 欄が出ないとき（選択なし）は null。出る�
   assert.equal(actualFormTask(d, { ...ctx, selSess: "S9" }).id, "AA-0005");
   assert.equal(actualFormTask(d, { ...ctx, add: { date: TODAY }, draft: { key: "add", task: "AA-0006" } }).id, "AA-0006");
   assert.equal(actualFormTask(d, { ...ctx, add: { date: TODAY } }).id, d.tasks.find((t) => !isClosed(t)).id, "下書きが無ければ、先頭の未完了のタスク");
+});
+
+test("actualForm: 完了した（Cancelled）タスクの枠から入れる欄には、チェックの編集欄を出さない（実績の欄は出る）", () => {
+  const d = withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" });
+  d.tasks.find((t) => t.id === "AA-0005").status = "Cancelled";
+  const html = sched(d, { selSess: "S9" });
+  assert.ok(html.includes('data-actsave="S9"') && !html.includes("data-ckbox"), html);
+});
+
+test("actAskTask: 確認の対象のタスク。未チェックが無く完了していないときだけ返し、ask が null・タスクが無い・Done・未チェックが残るは null", () => {
+  const d = askData({ checklist: undefined });
+  assert.equal(actAskTask(d, { id: "AA-0005" }).id, "AA-0005");
+  assert.equal(actAskTask(d, null), null);
+  assert.equal(actAskTask(d, { id: "NOPE" }), null);
+  assert.equal(actAskTask(askData({}), { id: "AA-0005" }), null, "未チェックが残る");
+  assert.equal(actAskTask(askData({ checklist: undefined, status: "Done" }), { id: "AA-0005" }), null);
 });
 
 test("actualForm: 実績（actual）を持つ予定の枠の「実績を更新」の欄には、チェックの編集欄を出さない", () => {
