@@ -41,6 +41,9 @@ const ROWS = [
   { group: "設計", subgroup: "要件", title: "基本設計", due: "2026-11-20", predecessorKeys: ["設計/要件/要件の確認"] },
 ];
 
+/** wbs-plan の planKey を付けて wbs-apply する（--plan-key は必須） */
+const applyWbs = (w, pid, rows, ...extra) => run("wbs-apply", w.data, pid, rows, ...extra, "--plan-key", run("wbs-plan", w.data, pid, rows).out.planKey);
+
 test("wbs-plan は data.json を1バイトも変えない", () => {
   const w = work(); const before = w.read();
   const r = run("wbs-plan", w.data, "AA", w.put("rows.json", ROWS));
@@ -52,7 +55,7 @@ test("wbs-plan は data.json を1バイトも変えない", () => {
 test("wbs-apply: タスクが増え、2回目の wbs-plan は add が0件", () => {
   const w = work(); const rows = w.put("rows.json", ROWS);
   const before = w.json().tasks.length;
-  const r = run("wbs-apply", w.data, "AA", rows);
+  const r = applyWbs(w, "AA", rows);
   assert.equal(r.status, 0, r.err);
   assert.deepEqual(r.out.summary, { added: 2, updated: 0 });
   assert.equal(w.json().tasks.length, before + 2);
@@ -61,10 +64,10 @@ test("wbs-apply: タスクが増え、2回目の wbs-plan は add が0件", () =
 
 test("wbs-apply: --source のファイル名が取り込み記録に入る（なければ null）", () => {
   const w = work(); const rows = w.put("rows.json", ROWS);
-  assert.equal(run("wbs-apply", w.data, "AA", rows, "--source", "plan.xlsx").status, 0);
+  assert.equal(applyWbs(w, "AA", rows, "--source", "plan.xlsx").status, 0);
   assert.deepEqual(w.json().settings.wbsImports.AA, { file: "plan.xlsx", at: w.json().settings.wbsImports.AA.at, added: 2, updated: 0 });
   const w2 = work(); const rows2 = w2.put("rows.json", ROWS);
-  assert.equal(run("wbs-apply", w2.data, "AA", rows2).status, 0);
+  assert.equal(applyWbs(w2, "AA", rows2).status, 0);
   assert.equal(w2.json().settings.wbsImports.AA.file, null);
 });
 
@@ -73,7 +76,7 @@ test("wbs-apply: 前のタスクが循環する rows は、循環になる指定
   const rows = w.put("rows.json", [
     { title: "X1", due: "2026-11-01", predecessorKeys: ["X2"] }, { title: "X2", due: "2026-11-02", predecessorKeys: ["X1"] },
   ]);
-  const r = run("wbs-apply", w.data, "AA", rows);
+  const r = applyWbs(w, "AA", rows);
   assert.equal(r.status, 0, r.err);
   assert.equal(r.out.summary.added, 2);
   assert.ok(r.out.warnings.some((x) => /循環になるため設定しません/.test(x)), JSON.stringify(r.out.warnings));
@@ -371,6 +374,15 @@ test("wbs-apply: --plan-key に値が無いときは、照合を黙って省か�
   assert.equal(w.read(), before);
 });
 
+test("wbs-apply: --plan-key が無いときは、何も書かず、終了コード 1 で止まる", () => {
+  const w = work(); const before = w.read();
+  const rows = w.put("rows.json", [{ title: "x", due: "2026-12-01" }]);
+  const r = run("wbs-apply", w.data, "AA", rows);
+  assert.equal(r.status, 1);
+  assert.match(r.err, /--plan-key がありません/);
+  assert.equal(w.read(), before);
+});
+
 // ---- 共有ファイル（data.json）と個人ファイル（personal.json） ----
 const rdJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 
@@ -383,7 +395,7 @@ test("2 ファイル: calendar-apply は personal.json の events だけ、wbs-a
   assert.equal(readFileSync(w.data, "utf8"), sharedBefore, "共有は変わらない");
   assert.ok(rdJson(pp).events.some((e) => e.title === "新しい会議"));
   const mid = readFileSync(pp, "utf8");
-  assert.equal(run("wbs-apply", w.data, "AA", w.put("rows.json", ROWS)).status, 0);
+  assert.equal(applyWbs(w, "AA", w.put("rows.json", ROWS)).status, 0);
   assert.equal(readFileSync(pp, "utf8"), mid, "個人は変わらない");
   assert.ok(rdJson(w.data).tasks.some((t) => t.title === "基本設計"));
   assert.notEqual(readFileSync(w.data, "utf8"), sharedBefore);
