@@ -13,7 +13,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。ToDo 画面の週（月曜日）・完了の入力欄を開いているタスクと、開いた列（"today" か "week"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）
+  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。ToDo 画面の週（月曜日）・完了の入力欄を開いているタスクと、開いた列（"today" か "week"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -82,6 +82,11 @@ function drawAllDeps() {
   drawDeps(bodies);
 }
 
+/** 実績の入力欄のタスク（スケジュールの枠・「＋ 実績を追加」、ToDo の完了の入力欄）が変わったときだけ、開いた時点のチェックを S.ckBase に控え直す（保存の条件に使う。欄が無ければ null） */
+function syncCkBase() {
+  const ft = !S.data ? null : S.screen === "schedule" ? actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft, today: clock().date, now: clock() }) : S.screen === "todo" ? S.data.tasks.find((t) => t.id === S.tdOpen) : null;
+  if ((ft?.id ?? null) !== (S.ckBase?.id ?? null)) S.ckBase = ft ? { id: ft.id, ...checkBase(ft) } : null;
+}
 let lastSelKey = null; // 前の描き直しの選択の鍵（selectionKey）
 let savedScreen = S.screen; // 最後に保存したタブ。経路ごとには書かず、描き直しの入口で、変わったときだけ書く
 function render() {
@@ -96,6 +101,7 @@ function render() {
   if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 読み直しなどでタスクが無くなったら（開いた列が不正でも）、完了の入力欄を閉じる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
+  syncCkBase();
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
@@ -115,6 +121,7 @@ function render() {
     view.innerHTML = `<section class="panel"><h2>画面を描けません</h2><p class="ask" style="max-width:none" role="alert">${esc(e.message)}</p><p>データファイル（data.json・personal.json）を直してから、このページを再読み込みしてください。</p></section>`;
     refreshBanner();
   }
+  if (S.actAsk) view.insertAdjacentHTML("afterbegin", actAskHtml(S.data, S.actAsk, clock()));
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
   const reset = S.resetScroll;
@@ -478,6 +485,7 @@ document.querySelector("nav").addEventListener("click", (e) => {
   closeFileInfo();
   S.tpop = null;
   S.pendingDone = null;
+  S.actAsk = null;
   S.ruleError = "";
   clearSel();
   S.resetScroll = true;
@@ -627,6 +635,9 @@ view.addEventListener("click", (e) => {
   if (wk) { submitWait(wk.dataset.waitok); return; }
   if (q("[data-waitno]")) { S.pendingWait = null; render(); return; }
   if (q("[data-doneno]")) { S.pendingDone = null; render(); return; }
+  if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
+  const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
+  if (ad) { const id = ad.dataset.actdone; S.actAsk = null; setStatus(id, "Done", futurePlanned(S.data, id, clock())); return; }
   const ck = q("[data-ckall]"); // チェックの警告の「残りをチェックして Done」（「未完了のまま」は無い）
   if (ck && S.pendingDone) {
     const pd = S.pendingDone;
@@ -659,9 +670,11 @@ view.addEventListener("click", (e) => {
     const id = tds.dataset.tdsave;
     S.tdDraft = tdFormDraft(tds.closest(".tdform"), id);
     const draft = S.tdDraft, title = taskTitle(id);
-    if (S.tdMode === "today") { // 今日の分: 実績だけを書く（状態・チェック・予定の枠は変えない）
+    if (S.tdMode === "today") { // 今日の分: 実績だけを書く（状態・チェック・予定の枠は変えない）。チェックの条件を満たしていること
+      const why = S.ckBase?.id === id ? actualGate(S.data.tasks.find((x) => x.id === id), S.ckBase) : null;
+      if (why) { toast(why); return; }
       if (apply((d) => completeToday(d, id, completeInput(draft).actual, now).data, null, { quiet: true })) {
-        S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
+        askDone(id); S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
         toast(`「${title}」の今日の分を記録しました`);
       }
       return;
@@ -731,7 +744,10 @@ view.addEventListener("click", (e) => {
       const slot = { date: f("date"), start: f("start"), end: f("end") }, had = !!allSessions(S.data).find((x) => x.id === sid)?.actual;
       S.actDraft = { key: sid, task: "", ...slot };
       if (!isDate(slot.date) || !isTime(slot.start) || !isTime(slot.end)) { toast("日付・時刻を入力してください"); return; }
+      const tk = S.data.tasks.find((x) => x.id === allSessions(S.data).find((y) => y.id === sid)?.taskId), why = !had && tk && S.ckBase?.id === tk.id ? actualGate(tk, S.ckBase) : null; // 更新（実績が既にある枠）は、条件も確認も対象外
+      if (why) { toast(why); return; }
       if (apply((d) => { r = recordSlotActual(d, sid, slot, now); return r.data; }, null, { quiet: true })) {
+        if (!had) askDone(r.taskId);
         clearSel(); render();
         toast(had ? `${taskTitle(r.taskId)} の実績を ${slot.start}–${slot.end} に更新しました` : `${taskTitle(r.taskId)} の ${slot.start}–${slot.end} の実績を入れました${note(r)}`);
       }
@@ -739,7 +755,10 @@ view.addEventListener("click", (e) => {
     }
     const taskId = f("task"), slot = { date: f("date"), start: f("start"), end: f("end") };
     if (!taskId || !slot.date || !slot.start || !slot.end) { toast("タスク・日付・時刻を入力してください"); return; }
+    const tk = S.data.tasks.find((x) => x.id === taskId), why = tk && S.ckBase?.id === taskId ? actualGate(tk, S.ckBase) : null;
+    if (why) { toast(why); return; }
     if (apply((d) => { r = recordActual(d, taskId, slot, now); return r.data; }, null, { quiet: true })) {
+      askDone(taskId);
       clearSel(); render();
       toast(`${taskTitle(taskId)} の ${slot.start}–${slot.end} の実績を入れました${note(r)}`);
     }
@@ -858,6 +877,12 @@ function submitUrgent() {
     S.urgentDraft = null; if (S.screen !== "todo") S.sdate = input.date; render();
     toast(`${title} を ${input.start} に ${input.minutes} 分で登録しました${warning ? `(${warning})` : ""}`);
   }
+}
+
+/** 実績を保存したあと、完了していないタスクに未チェックが無ければ（チェックリストなしを含む）、Done の確認（S.actAsk）を立てる。呼んだあとで render する */
+function askDone(id) {
+  const t = S.data.tasks.find((x) => x.id === id);
+  if (t && !isClosed(t) && allChecked(t)) S.actAsk = { id };
 }
 
 /** 状態の変更（リストの select・編集の窓・スケジュールの編集欄）。待ち先・未来の予定枠の確認が要るときは、確認待ちにする */
@@ -1010,6 +1035,7 @@ function onChange(el) {
     const form = el.closest(".actform"), g = (a, k) => form?.querySelector(`[data-${a}="${k}"]`)?.value ?? "";
     const mid = form?.querySelector("[data-mtgact]")?.dataset.mtgact, sid = form?.querySelector("[data-actsave]")?.dataset.actsave;
     if (mid !== undefined || sid !== undefined) S.actDraft = { key: mid !== undefined ? `m:${mid}` : sid || "add", task: g("ac", "task"), date: g("ac", "date"), start: g(mid !== undefined ? "ma" : "ac", "start"), end: g(mid !== undefined ? "ma" : "ac", "end") };
+    if (el.dataset.ac === "task") render(); // タスクを選び直したら、そのタスクのチェックの編集欄に出し直す
     return;
   }
   // ToDo 画面
