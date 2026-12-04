@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="Segoe UI, Yu Gothic UI, Meiryo, sans-serif">
+<title>最終確認 画面案（スケジュール画面に集約した後）</title>
+<style>
+:root{--bg:#d9e1de;--panel:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--weak:#d0dad7;--sel:#0e6657;--selweak:#d2ebe5;--warn:#a65500;--warnsoft:#fbeed2}
+.t{fill:var(--text);font-size:13px}.m{fill:var(--muted);font-size:11px}.h{fill:var(--text);font-size:14px;font-weight:700}
+.p{fill:var(--panel);stroke:var(--line)}.btn{fill:var(--panel);stroke:var(--sel)}.bt{fill:var(--sel);font-size:11px}
+</style>
+<rect width="1200" height="760" fill="var(--bg)"/>
+<rect x="10" y="10" width="1180" height="48" class="p"/>
+<text x="24" y="40" class="h">project-lens</text>
+<text x="170" y="40" class="t">ガント</text><text x="230" y="40" class="t">リスト</text>
+<rect x="290" y="22" width="110" height="28" fill="var(--selweak)" stroke="var(--sel)"/><text x="302" y="41" class="t" font-weight="700">スケジュール</text>
+<text x="420" y="40" class="t">ボード</text><text x="480" y="40" class="t">稼働</text><text x="530" y="40" class="t">設定</text>
+<text x="600" y="40" class="m">（ToDo タブはなくなる。名前は「タスク」に統一）</text>
+<rect x="930" y="18" width="250" height="32" fill="var(--sel)"/><text x="945" y="39" font-size="13" fill="#fff" font-weight="700">＋ 追加 ▾（タスク追加・会議・プロジェクト）</text>
+<rect x="10" y="68" width="830" height="682" class="p"/>
+<text x="24" y="92" class="h">10/19〜10/25 の週</text>
+<text x="190" y="92" class="m">予定 実績✓ 未確認 会議</text>
+<g class="m"><text x="80" y="124">月</text><text x="190" y="124">火 今日</text><text x="300" y="124">水</text><text x="410" y="124">木</text><text x="520" y="124">金</text></g>
+<g stroke="var(--weak)"><line x1="60" y1="134" x2="830" y2="134"/><line x1="60" y1="134" x2="60" y2="740"/><line x1="170" y1="134" x2="170" y2="740"/><line x1="280" y1="134" x2="280" y2="740"/><line x1="390" y1="134" x2="390" y2="740"/><line x1="500" y1="134" x2="500" y2="740"/><line x1="610" y1="134" x2="610" y2="740"/></g>
+<text x="24" y="170" class="m">8:00</text><text x="24" y="270" class="m">10:00</text><text x="24" y="370" class="m">12:00</text><text x="24" y="470" class="m">14:00</text>
+<rect x="174" y="150" width="104" height="60" fill="var(--selweak)" stroke="var(--sel)"/><text x="180" y="170" class="t">実績 08:10-09:20 ✓</text>
+<rect x="174" y="440" width="104" height="90" fill="var(--selweak)" stroke="var(--sel)" stroke-width="3"/><text x="180" y="460" class="t">見積書の作成</text><text x="180" y="478" class="m">14:00-16:00（選択中）</text>
+<rect x="20" y="560" width="540" height="180" fill="var(--warnsoft)" stroke="var(--warn)"/>
+<text x="34" y="584" class="h">見積書の作成（予定の枠）</text>
+<text x="34" y="612" class="t">日付</text><rect x="74" y="598" width="110" height="24" fill="#fff" stroke="var(--line)"/><text x="82" y="615" class="t">10/20</text>
+<text x="200" y="612" class="t">開始</text><rect x="236" y="598" width="76" height="24" fill="#fff" stroke="var(--line)"/><text x="244" y="615" class="t">14:00</text>
+<text x="328" y="612" class="t">終了</text><rect x="364" y="598" width="76" height="24" fill="#fff" stroke="var(--line)"/><text x="372" y="615" class="t">16:00</text>
+<rect x="456" y="598" width="90" height="24" class="btn"/><text x="470" y="615" class="bt">時刻を保存</text>
+<text x="34" y="650" class="m">重なり・休みの日・23:59 超えは、ドラッグと同じ検査で断る。実績のある枠は「実績を消す」が先。</text>
+<text x="34" y="680" class="t">状態・期限・メモ …（いまの編集欄と同じ）</text>
+<rect x="850" y="68" width="340" height="682" class="p"/>
+<text x="864" y="92" class="h">今日のタスク（10/20）</text>
+<rect x="860" y="104" width="320" height="120" fill="#fff" stroke="var(--line)"/>
+<text x="870" y="124" class="t" font-weight="700">見積書の作成</text><text x="1080" y="124" class="m">In Progress</text>
+<text x="870" y="144" class="m">予定 14:00–16:00　実績 08:10–09:20 ✓</text>
+<rect x="870" y="156" width="64" height="24" class="btn"/><text x="880" y="172" class="bt">時刻を直す</text>
+<rect x="940" y="156" width="64" height="24" class="btn"/><text x="950" y="172" class="bt">今日の分を完了</text>
+<rect x="1010" y="156" width="64" height="24" class="btn"/><text x="1020" y="172" class="bt">完了</text>
+<rect x="1080" y="156" width="64" height="24" class="btn"/><text x="1092" y="172" class="bt">編集</text>
+<text x="870" y="206" class="m">ToDo タブの「今日の ToDo」は、この組に統合</text>
+<rect x="860" y="236" width="320" height="86" fill="var(--warnsoft)" stroke="var(--warn)"/>
+<text x="870" y="256" class="t" font-weight="700">催促（1 件）</text><text x="870" y="276" class="t">発注書 — 待ち先: 営業部 ・ 回答待ち 3 日</text>
+<rect x="870" y="288" width="80" height="24" class="btn"/><text x="880" y="304" class="bt">催促した</text>
+<text x="864" y="352" class="h">この週のタスク候補　← 今週 →</text>
+<rect x="860" y="364" width="320" height="76" fill="#fff" stroke="var(--line)"/>
+<text x="870" y="384" class="t" font-weight="700">仕様書の確認</text><text x="870" y="404" class="m">期限 10/23 ・ プロジェクトなし</text>
+<text x="870" y="424" fill="var(--warn)" font-size="11">候補の提案を待っています</text>
+<rect x="1090" y="396" width="80" height="24" class="btn"/><text x="1102" y="412" class="bt">今日へ</text>
+<rect x="860" y="450" width="320" height="76" fill="#fff" stroke="var(--line)"/>
+<text x="870" y="470" class="t" font-weight="700">議事録の共有</text><text x="870" y="490" class="m">期限 10/22 ・ 案件 A</text>
+<rect x="1090" y="482" width="80" height="24" class="btn"/><text x="1102" y="498" class="bt">今日へ</text>
+<text x="864" y="560" class="m">今日のタスクに登録済み（N 件）／完了 の組も、この列に並ぶ</text>
+<rect x="860" y="600" width="320" height="140" fill="var(--selweak)" stroke="var(--sel)"/>
+<text x="870" y="620" class="h">提案カード（Claude Code が作成）</text>
+<text x="870" y="642" class="t">「仕様書の確認」のプロジェクト候補</text>
+<text x="870" y="662" class="t">○ 案件 A　理由: 件名に「仕様書」</text>
+<text x="870" y="680" class="t">○ 案件 B　理由: 同じ期限のタスクが多い</text>
+<rect x="870" y="696" width="70" height="26" fill="var(--sel)"/><text x="886" y="713" font-size="12" fill="#fff">承認</text>
+<rect x="950" y="696" width="70" height="26" class="btn"/><text x="966" y="713" class="bt">却下</text>
+</svg>
