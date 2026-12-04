@@ -47,10 +47,31 @@ test("updateTask: 不正な値は例外（件名・日付・開始>期限・循�
   const d = load();
   assert.throws(() => updateTask(d, "AA-0004", { title: "  " }, TODAY));
   assert.throws(() => updateTask(d, "AA-0004", { due: "2026/11/27" }, TODAY));
-  assert.throws(() => updateTask(d, "AA-0005", { start: "2027-01-10" }, TODAY), "前のタスクなしで開始>期限");
+  assert.throws(() => updateTask(d, "AA-0005", { start: "2027-01-10", due: "2026-12-25" }, TODAY), "開始>期限（期限も渡したときは、その期限で判定する）");
   assert.throws(() => updateTask(d, "AA-0004", { predecessors: ["AA-0007"] }, TODAY), "次のタスクを前のタスクにすると循環");
   assert.throws(() => updateTask(d, "ZZ", { memo: "x" }, TODAY));
   assert.equal(task(updateTask(d, "AA-0004", { important: true, memo: "m", title: " 新件名 " }, TODAY), "AA-0004").title, "新件名");
+});
+
+test("updateTask: 開始が元の期限より後になると、期限が期間を保って動く。そうでなければ期限は変わらない", () => {
+  const d = load(); // AA-0005: 2026-10-12〜2026-12-25（74 日）
+  const a = task(updateTask(d, "AA-0005", { start: "2027-01-10" }, TODAY), "AA-0005");
+  assert.deepEqual([a.start, a.due], ["2027-01-10", "2027-03-25"]);
+  const b = task(updateTask(d, "AA-0005", { start: "2026-12-25" }, TODAY), "AA-0005");
+  assert.deepEqual([b.start, b.due], ["2026-12-25", "2026-12-25"], "開始＝期限なら動かさない");
+  const c = task(updateTask(d, "AA-0005", { start: "2026-10-01" }, TODAY), "AA-0005");
+  assert.equal(c.due, "2026-12-25", "前へ動かしても期限は変わらない");
+  const e = task(updateTask(d, "AA-0005", { start: "" }, TODAY), "AA-0005");
+  assert.deepEqual([e.start, e.due], [null, "2026-12-25"], "開始を空にしても期限は変わらない");
+  const f = task(updateTask(d, "AA-0005", { start: "2027-01-10", due: "2027-02-01" }, TODAY), "AA-0005");
+  assert.equal(f.due, "2027-02-01", "patch の期限を優先する");
+});
+
+test("updateTask: 開始日が空のタスクは、前のタスクから決まる開始日を元に期間を保つ", () => {
+  const d = load(); // AA-0004: 開始日なし・期限 2026-11-27
+  const s0 = taskStart(d, "AA-0004"), span = (a, b) => Date.parse(b) - Date.parse(a);
+  const n = task(updateTask(d, "AA-0004", { start: "2027-01-04" }, TODAY), "AA-0004");
+  assert.equal(span("2027-01-04", n.due), span(s0, "2026-11-27"));
 });
 
 test("updateTask: important は true で付き、false で項目が消える", () => {
@@ -348,9 +369,9 @@ test("holidayRangeDays・addHolidayRange: オンのとき期間の全日を対�
   assert.deepEqual(hol(added).map((h) => h.date), ["2026-10-31", "2026-11-01"]);
 });
 
-test("updateTask: 前のタスクがあるタスクでも、開始日が期限より後になる更新は拒む（start は前のタスクがあっても有効なため）", () => {
+test("updateTask: 前のタスクがあるタスクでも、開始日が期限より後になる更新は拒む（期限も渡したとき）（start は前のタスクがあっても有効なため）", () => {
   const d = load();
-  assert.throws(() => updateTask(d, "AA-0004", { start: "2027-03-01" }), /開始日は期限以前/);
+  assert.throws(() => updateTask(d, "AA-0004", { start: "2027-03-01", due: "2026-11-27" }), /開始日は期限以前/);
   assert.equal(task(updateTask(d, "AA-0004", { start: "2026-11-20" }), "AA-0004").start, "2026-11-20");
 });
 

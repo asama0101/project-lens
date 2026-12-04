@@ -1,5 +1,5 @@
 // 画面からの編集（追加・削除・更新）。すべて不変更新で、不正な入力は例外にする（呼び出し側が理由を表示する）。
-import { addDays, diffDays, isDate, isWeekend, toMin, toHHMM, nowLocal } from "../core/dates.js";
+import { addDays, diffDays, isDate, isWeekend, toMin, toHHMM, nowLocal, followEndDate } from "../core/dates.js";
 import { calendarOf } from "../core/holidays.js";
 import { taskStart } from "../core/metrics.js";
 import { groupSections } from "../core/groups.js";
@@ -60,6 +60,8 @@ export function updateTask(data, taskId, patch, today = nowLocal().date) {
     if ("start" in patch) {
       if (patch.start != null && patch.start !== "" && !isDate(patch.start)) throw new Error("開始日は YYYY-MM-DD の形式で入力してください");
       n.start = patch.start || null;
+      // 新しい開始が元の期限より後なら、期限が期間を保って動く（patch に期限があるときは、その期限を使う）
+      if (n.start && !("due" in patch) && isDate(t.due)) n.due = followEndDate(t.start || taskStart(data, taskId), t.due, n.start);
     }
     if ("important" in patch) { if (patch.important) n.important = true; else delete n.important; }
     if ("repeat" in patch) {
