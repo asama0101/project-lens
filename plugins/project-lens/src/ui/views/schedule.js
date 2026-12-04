@@ -239,6 +239,16 @@ export function actAddSpan(date, now) {
   return [toHHMM(s), toHHMM(Math.min(s + 60, 24 * 60 - 1))];
 }
 
+/**
+ * 選んだ枠の時刻を直す欄（日付・開始・終了・「時刻を保存」）。値は、保存を押したときに画面から読む（app.js）。
+ * 実績（actual）を持つ枠は、先に「実績を消す」が要るので、案内を出して入力欄を無効にし、保存は出さない
+ */
+const retimeForm = (s) => {
+  const lock = s.actual ? " disabled" : "";
+  const inp = (k, label, v) => `<label>${label} <input class="in" type="text" inputmode="numeric" autocomplete="off" data-rt="${k}" value="${esc(v)}" placeholder="${k === "date" ? "2026-10-20" : "9:30"}"${lock}></label>`;
+  return `<div class="retime" role="group" aria-label="時刻を直す"><b>${esc(s.title)}（${s.kind === "actual" ? "実績の枠" : "予定の枠"}）</b><div class="rtrow">${inp("date", "日付", s.date)}${inp("start", "開始", s.start)}${inp("end", "終了", s.end)}${s.actual ? '<span class="note">先に「実績を消す」を押してください</span>' : `<button class="btn sm primary" data-retimesave="${esc(s.id)}">時刻を保存</button>`}</div><div class="note">開始を元の終了より後にすると、終了が期間を保って動きます。重なり・休みの日・23:59 超えは、ドラッグと同じ検査で断ります。</div></div>`;
+};
+
 /** 実績つきの予定の枠・実績だけの枠の削除の確認（opts.askDelSess が選択中の枠の id のとき）。N は、実績だけの枠なら枠の分数、予定の枠ならその枠の actual の分数 */
 const delAsk = (s, askId) => s && (s.actual || s.kind === "actual") && askId === s.id
   ? `<div class="ask" role="alert"><span class="note">実績 ${s.kind === "actual" ? toMin(s.end) - toMin(s.start) : toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
@@ -379,6 +389,6 @@ export function renderSchedule(data, today, opts) {
   const et = selSess && opts.taskEdit ? data.tasks.find((t) => t.id === opts.taskEdit.id) : null; // 編集欄は、表示中の枠を選んでいる間だけ出す（枠を選ぶと、そのタスクの編集欄になる）
   const mtgCtx = { mtgDraft: opts.mtgDraft, selMtg: selMtg?.id, actDraft: opts.actDraft, now };
   const editPanel = et ? renderTaskEditPanel(data, opts.taskEdit, statusCellHtml(et, { ...opts, todayIds: opts.showPrio === false ? new Set() : new Set(todayTaskIds(data, today)) }, taskFlags(et, today, data.settings).includes("overdue"))) : "";
-  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, add: opts.actAdd, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div></section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSide(data, today, { sched: true, pendingDone: opts.pendingDone, now, weekStart: weekStartOf(date) })}</div>`;
+  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, add: opts.actAdd, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div></section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSide(data, today, { sched: true, pendingDone: opts.pendingDone, now, weekStart: weekStartOf(date) })}</div>`;
 }
 

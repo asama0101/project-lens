@@ -1247,3 +1247,13 @@ test("app.js: 実績の入力欄のタスクの select（data-ac=\"task\"）を�
   assert.ok(nav.slice(0, 400).includes("S.actAsk = null;"), "タブの切り替え");
   assert.match(src, /ckBase: null, actAsk: null/);
 });
+
+test("app.js: 枠の時刻を保存（data-retimesave）は、形を検査して欄の名前で通知し（描き直さず入力を残す）、retimeSession を 1 回の apply で保存する。.retime の中のクリックでは選択を外さない", () => {
+  const i = src.indexOf('q("[data-retimesave]")');
+  assert.ok(i > 0, "data-retimesave のハンドラ");
+  const a = src.slice(i, src.indexOf('q("[data-actsave]")'));
+  assert.ok(a.includes("isDate(slot.date)") && a.includes("isTime(slot.start)") && a.includes("isTime(slot.end)") && a.includes("が空です") && a.includes("の形が正しくありません"), a);
+  assert.ok(a.includes("retimeSession(d, sid, slot, now)") && a.includes("try { edit(S.data); } catch (e) { toast(e.message); return; }"), "先に試して、失敗なら描き直さない");
+  assert.equal(a.match(/apply\(/g).length, 1);
+  assert.ok(src.includes(".mtgform,.actform,.retime,"), "選択を外さない対象");
+});

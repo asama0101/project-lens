@@ -2165,7 +2165,7 @@ test("スケジュールの編集欄: 枠を選ぶと（selSess と taskEdit）�
   for (const x of ['data-f="repeat"', 'data-tedit-del="AA-0007"', "前のタスク"]) assert.ok(full.includes(x), `full: ${x}`);
   assert.ok(!full.includes("data-dup"), "複製のボタンは持たない");
   assert.ok(/data-f="important" data-id="AA-0007"/.test(light));
-  assert.equal(slot(sched(d, { selSess: "S10", taskEdit: { id: "ZZ", full: false } })), "", "対象のタスクが無いときは空");
+  assert.ok(!slot(sched(d, { selSess: "S10", taskEdit: { id: "ZZ", full: false } })).includes("data-tedit"), "対象のタスクが無いときは、編集欄は出さない（時刻を直す欄は枠の分だけ残る）");
   assert.equal(renderTaskEditPanel(d, { id: "ZZ", full: false }, ""), "");
 });
 
@@ -3388,4 +3388,19 @@ test("右の列（この週のタスク候補）に「今日へ」は出ない�
   const { d } = withToday();
   assert.ok(!renderPrio(d, TODAY, { sched: false }).includes("今日へ") && !renderSide(d, TODAY, { sched: false }).includes("data-prioplan"));
   assert.ok(tdRow(tdHtml(tdData()), "AA-0001").includes("data-tdplan="), "ToDo タブの右の列");
+});
+
+test("枠の編集欄: 予定の枠を選ぶと日付・開始・終了の入力欄と「時刻を保存」を出す。実績つきの枠は、案内を出して入力欄を無効にする", () => {
+  const d = load();
+  const html = sched(d, { selSess: "S5", date: "2026-10-22" });
+  assert.ok(html.includes('class="retime"') && html.includes('data-retimesave="S5"') && html.includes(">時刻を保存</button>"), html);
+  assert.match(html, /<input[^>]*data-rt="start"[^>]*value="10:00"/);
+  assert.match(html, /<input[^>]*data-rt="end"[^>]*value="12:00"/);
+  assert.match(html, /<input[^>]*data-rt="date"[^>]*value="2026-10-22"/);
+  assert.ok(!html.includes("先に「実績を消す」を押してください"));
+  const a = sched(d, { selSess: "S8", date: "2026-10-15" });
+  assert.ok(a.includes("先に「実績を消す」を押してください"), a);
+  assert.match(a, /<input[^>]*data-rt="start"[^>]*disabled/);
+  assert.ok(!a.includes("data-retimesave"), "保存は出さない");
+  assert.ok(!sched(d, { date: "2026-10-22" }).includes('class="retime"'), "選択なし");
 });
