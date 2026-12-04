@@ -717,7 +717,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 <div id="claudebar"></div>
 <div id="toast" class="toast" hidden role="status"></div>
 <script>/* src/core/dates.js */
-const { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal } = (() => {
+const { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal, followEndDate, followEndTime } = (() => {
 // 日付(YYYY-MM-DD)・時刻(HH:MM)の文字列演算。Date の UTC 変換によるずれを避けるため、数値分解で計算する。
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -840,7 +840,22 @@ function nowLocal() {
   return { date: today(), time: `${pad(n.getHours())}:${pad(n.getMinutes())}` };
 }
 
-return { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal };
+/**
+ * 開始を oldStart → newStart に動かしたときの終了日。newStart が oldEnd より後のときだけ、元の期間（開始から終了まで）を保って動かす。
+ * それ以外、または oldStart・oldEnd が空のときは、oldEnd のまま
+ */
+function followEndDate(oldStart, oldEnd, newStart) {
+  if (!oldStart || !oldEnd || !newStart || diffDays(newStart, oldEnd) <= 0) return oldEnd;
+  return addDays(newStart, diffDays(oldEnd, oldStart));
+}
+
+/** followEndDate の時刻版。23:59 を超えたら 23:59 */
+function followEndTime(oldStart, oldEnd, newStart) {
+  if (!oldStart || !oldEnd || !newStart || toMin(newStart) <= toMin(oldEnd)) return oldEnd;
+  return toHHMM(Math.min(toMin(newStart) + toMin(oldEnd) - toMin(oldStart), 23 * 60 + 59));
+}
+
+return { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal, followEndDate, followEndTime };
 })();
 
 /* src/core/holidays.js */
