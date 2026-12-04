@@ -704,3 +704,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .todaysum{margin-top:12px}
 #view .todaysum h3{margin:0 0 6px;font-size:14px}
 #view .side.full .retime .in{width:96px}
+
+/* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
+#view .bulk{position:sticky;top:var(--hh,0px);z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
+#view .bulk .in{background:var(--surface)}
+#view .tbl.edit td.bksel{width:2em}

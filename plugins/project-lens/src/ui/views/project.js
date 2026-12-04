@@ -37,13 +37,24 @@ function checkCell(t, opts) {
   return `<button class="ck-toggle${total ? "" : " ck-empty"}" data-cktoggle="${esc(t.id)}" aria-expanded="${open}" aria-label="${esc(t.id)} のチェックリスト">${label}</button>`;
 }
 
+/** 一括操作の帯（リストで 1 件以上選んでいるとき）。入力の値は bk（下書き）から。確定は app.js の bulkRun */
+function bulkBarHtml(data, n, bk) {
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
+  return `<div class="bulk" role="group" aria-label="選んだタスクの一括操作"><b>${n} 件を選択中</b>
+    <select class="in sm" data-bkv="status" aria-label="変更後の状態">${TASK_STATUS.map((o) => opt(o, o, bk.status)).join("")}</select><button class="btn sm" data-bk="status">状態を変える</button>
+    期限 +<input class="in sm" type="text" inputmode="numeric" data-bkv="days" value="${esc(bk.days)}" data-enter="bkdays" aria-label="期限をずらす日数" style="width:3.5em">日<button class="btn sm" data-bk="shift">期限をずらす</button>
+    ${dateInputHtml({ value: bk.date, cls: "in sm", attrs: 'data-bkv="date" data-enter="bkdate" aria-label="期限にする日付"', label: "期限にする日付" })}<button class="btn sm" data-bk="date">この日にする</button>
+    <select class="in sm" data-bkv="project" aria-label="移し先のプロジェクト">${opt("", "プロジェクトを選ぶ", bk.project)}${opt("none", NO_PROJECT.name, bk.project)}${data.projects.map((o) => opt(o.id, o.name, bk.project)).join("")}</select><button class="btn sm" data-bk="project">プロジェクトを変える</button>
+    <button class="btn sm" data-bk="clear">選択を解除</button></div>`;
+}
+
 function renderList(data, p, today, opts) {
   const none = p.id === null;
   const prog = none ? null : projectProgress(data, p.id);
   const allTasks = data.tasks.filter((t) => t.projectId === p.id);
   const tasks = opts.filtering ? filterTasks(allTasks, { q: opts.q, status: opts.status }) : allTasks; // 進捗・削除の件数は、絞り込みによらず全タスク
   const labels = groupLabels(data.settings);
-  const heads = ["ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "繰り返し", "前のタスク", "待ち先", "重要", "メモ", "チェック", ""];
+  const heads = ["", "ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "繰り返し", "前のタスク", "待ち先", "重要", "メモ", "チェック", ""];
   const cols = heads.length; // 全幅の行（グループ・チェックリスト・確認）の colspan
   const rowOf = (t) => {
     const needParty = t.status === "Waiting" && !t.waitingOn?.party ? `<span class="pill wait">待ち先を入力</span>` : "";
@@ -54,7 +65,7 @@ function renderList(data, p, today, opts) {
     const delCell = `<button class="btn" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">削除</button>`; // 確認は、狭い欄に入れず、全幅の行（askrow）に出す
     const late = taskFlags(t, today, data.settings).includes("overdue"), li = lateInfo(t, today);
     const rowCls = [isImportantMark(t) ? "imp" : "", li.overdue || li.lapsed ? "late" : ""].filter(Boolean).join(" ");
-    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="id" data-l="ID">${opts.filtering ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
+    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"></td><td class="id" data-l="ID">${opts.filtering ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
       <td data-l="${esc(labels.group)}"><input class="in gi" data-f="group" data-id="${esc(t.id)}" value="${esc(t.group ?? "")}" aria-label="${esc(t.id)} の${esc(labels.group)}"></td>
       <td data-l="${esc(labels.subgroup)}"><input class="in gi" data-f="subgroup" data-id="${esc(t.id)}" value="${esc(t.subgroup ?? "")}" aria-label="${esc(t.id)} の${esc(labels.subgroup)}"></td>
       <td data-l="件名"><input class="in" id="f-${esc(t.id)}-t" data-f="title" data-id="${esc(t.id)}" value="${esc(t.title)}" aria-label="${esc(t.id)} の件名"></td>
@@ -130,7 +141,7 @@ export function renderProjects(data, today, opts = {}) {
   const todayIds = showPrio ? new Set(todayTaskIds(data, today)) : new Set();
   const body = view === "gantt"
     ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, filtering, q: opts.q, status: opts.status })}</section>`
-    : `<div style="display:flex;flex-direction:column;gap:16px">${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, todayIds, filtering })).join("")}</div>`;
+    : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, todayIds, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds }, taskFlags(pt, today, data.settings).includes("overdue"))) : "";
   // チップはプロジェクトの数だけ並ぶので、1 行に収めて横にスクロールする(折り返すと、固定の行が高くなり、表が見えなくなる)。プロジェクト名のプルダウンと追加ボタンは、スクロールの外

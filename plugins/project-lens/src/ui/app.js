@@ -8,7 +8,7 @@ const S = {
   data: null, openError: "",
   screen: loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, checkOpen: new Set(),
+  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actAdd: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
@@ -53,7 +53,11 @@ function renderBody() {
   const { date: today } = clock();
   if (!S.data) return startScreen();
   if (S.screen === "gantt" || S.screen === "list") {
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, showPrio: S.prefs.showPrio, now: clock(), candidatesOpen: S.candOpen });
+    // リストの一括操作の選択は、画面・絞り込み（プロジェクト・文字・状態）が変わったら外す。消えたタスクも外す（隠れた行を、気づかずに変えない）
+    const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
+    if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
+    for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, showPrio: S.prefs.showPrio, now: clock(), candidatesOpen: S.candOpen, sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock() });
@@ -625,6 +629,7 @@ view.addEventListener("click", (e) => {
   /* プロジェクト画面 */
   const gw = q("[data-gwin]"); if (gw) { S.gwin = gw.dataset.gwin; S.resetScroll = true; render(); return; }
   if (q("[data-tclear]")) { S.tq = ""; S.tstatus = ""; render(); return; }
+  const bkb = q("[data-bk]"); if (bkb) { bulkRun(bkb.dataset.bk); return; }
   if (q("[data-hidedone]")) { S.prefs = { ...S.prefs, hideDone: !S.prefs.hideDone }; savePrefs(S.prefs); render(); return; }
   if (q("[data-gotoday]")) { scrollToday(true); return; }
   const f = q("[data-filter]"); if (f) { S.filter = f.dataset.filter; S.resetScroll = true; render(); return; }
@@ -973,6 +978,30 @@ function setStatus(id, status, future, checkAll = false) {
   }
 }
 
+/** リストの一括操作の帯の確定。種類: status・shift（+N 日）・date（日付を指定）・project・clear。入力の誤りは、欄の名前つきで赤くしてフォーカス（badField）。保存は 1 回で、除いたタスクは件名と理由を通知に出す */
+function bulkRun(kind) {
+  if (kind === "clear") { S.sel.clear(); render(); return; }
+  const f = (k) => view.querySelector(`[data-bkv="${k}"]`)?.value ?? "";
+  let op;
+  if (kind === "status") op = { kind: "status", status: f("status") };
+  else if (kind === "shift") {
+    if (firstBad(view, [['[data-bkv="days"]', "日数", /^[1-9]\d*$/.test(f("days").trim()), f("days").trim()]])) return;
+    op = { kind: "dueShift", days: Number(f("days").trim()) };
+  } else if (kind === "date") {
+    if (firstBad(view, [['[data-bkv="date"]', "日付", isDate(f("date")), f("date").trim()]])) return;
+    op = { kind: "dueTo", date: f("date") };
+  } else {
+    if (firstBad(view, [['[data-bkv="project"]', "移し先のプロジェクト", !!f("project"), f("project")]])) return;
+    op = { kind: "project", projectId: f("project") === "none" ? null : f("project") };
+  }
+  const ids = [...S.sel], now = clock();
+  const r = bulkUpdate(S.data, ids, op, now);
+  const skip = r.skipped.length ? `。除いたもの: ${r.skipped.map((s) => `${taskTitle(s.id)}（${s.reason}）`).join("、")}` : "";
+  const done = (n) => ({ status: `${n} 件を ${op.status} にしました`, dueShift: `${n} 件の期限を +${op.days} 日にしました`, dueTo: `${n} 件の期限を ${op.date} にしました`, project: `${n} 件のプロジェクトを変えました` })[op.kind];
+  if (r.data === S.data) { toast(`変えられるタスクがありませんでした${skip}`); return; } // 全部が除外のとき: 保存しない
+  apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`);
+}
+
 function submitWait(id) {
   const input = view.querySelector(`[data-waitparty="${id}"]`);
   const party = input.value.trim();
@@ -1111,6 +1140,8 @@ function onChange(el) {
     if (el.dataset.ac === "task") render(); // タスクを選び直したら、そのタスクのチェックの編集欄に出し直す
     return;
   }
+  if (el.dataset.bksel !== undefined) { if (el.checked) S.sel.add(el.dataset.bksel); else S.sel.delete(el.dataset.bksel); render(); return; } // 行頭のチェック。帯の出し入れのため描き直す
+  if (el.dataset.bkv !== undefined) { S.bk[el.dataset.bkv] = el.value; return; } // 帯の入力は、描き直しで消さないよう下書きに残す
   // スケジュールの右の列
   if (el.dataset.tf !== undefined) { // 完了の入力欄の下書き（描き直しても入力を残す）。この欄を開いたままのときだけ
     const form = el.closest(".tdform"), key = form?.querySelector("[data-tdsave]")?.dataset.tdsave;
@@ -1471,6 +1502,8 @@ const ENTER = {
   extraday: () => addWorkdayFromInput(),
   wait: (el) => submitWait(el.dataset.waitparty),
   ckadd: (el) => submitCkAdd(el),
+  bkdays: () => bulkRun("shift"),
+  bkdate: () => bulkRun("date"),
 };
 view.addEventListener("keydown", (e) => {
   const en = e.target.closest?.("[data-enter]");

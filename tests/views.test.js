@@ -3584,3 +3584,17 @@ test("Enter で確定する欄は、共通の属性 data-enter を持つ（タ�
   has(st, "data-wnew", "extraday"); has(st, "data-wnote", "extraday");
   has(st, "data-rnew ", "rule");
 });
+
+test("renderProjects(list): 行頭に選ぶチェックがあり、選んだ間だけ一括操作の帯（状態・期限・プロジェクト・選択を解除）が出る。ガントには出ない", () => {
+  const d = load(), bk = { status: "Done", days: "3", date: "", project: "" };
+  const none = renderProjects(d, TODAY, { filter: "AA", view: "list", sel: new Set(), bk });
+  assert.equal(count(none, /data-bksel="/g), d.tasks.filter((t) => t.projectId === "AA").length);
+  assert.ok(!none.includes('class="bulk"'));
+  const on = renderProjects(d, TODAY, { filter: "AA", view: "list", sel: new Set(["AA-0004", "AA-0005"]), bk });
+  assert.equal(count(on, /data-bksel="[^"]*" checked/g), 2);
+  assert.ok(on.includes("2 件を選択中"));
+  for (const k of ["status", "shift", "date", "project", "clear"]) assert.ok(on.includes(`data-bk="${k}"`), k);
+  assert.ok(!on.includes("data-bk=\"delete\"") && !/一括.{0,4}削除/.test(on), "一括の削除はない");
+  const g = renderProjects(d, TODAY, { filter: "AA", view: "gantt", sel: new Set(["AA-0004"]), bk });
+  assert.ok(!g.includes('class="bulk"'));
+});
