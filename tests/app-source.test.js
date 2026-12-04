@@ -1257,3 +1257,12 @@ test("app.js: 枠の時刻を保存（data-retimesave）は、形を検査して
   assert.equal(a.match(/apply\(/g).length, 1);
   assert.ok(src.includes(".mtgform,.actform,.retime,"), "選択を外さない対象");
 });
+
+test("app.js: 実績の開始時刻（data-ac=start）を変えると、形式を検査してから followEndTime で終了の欄も動かし、下書きは動かした後の値を写す", () => {
+  const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 3500);
+  const i = onChange.indexOf('el.dataset.ac === "start"');
+  assert.ok(i > 0, "開始時刻の分岐");
+  const b = onChange.slice(i, onChange.indexOf("S.actDraft = {", i));
+  assert.ok(b.includes("isTime(old) && isTime(el.value) && isTime(endEl.value)") && b.includes("followEndTime(old, endEl.value, el.value)"), b);
+});
+

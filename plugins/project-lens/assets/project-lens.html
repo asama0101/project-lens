@@ -2989,6 +2989,8 @@ function updateTask(data, taskId, patch, today = nowLocal().date) {
     if ("start" in patch) {
       if (patch.start != null && patch.start !== "" && !isDate(patch.start)) throw new Error("開始日は YYYY-MM-DD の形式で入力してください");
       n.start = patch.start || null;
+      // 新しい開始が元の期限より後なら、期限が期間を保って動く（patch に期限があるときは、その期限を使う）
+      if (n.start && !("due" in patch) && isDate(t.due)) n.due = followEndDate(t.start || taskStart(data, taskId), t.due, n.start);
     }
     if ("important" in patch) { if (patch.important) n.important = true; else delete n.important; }
     if ("repeat" in patch) {
@@ -6588,6 +6590,11 @@ function onChange(el) {
   // 実績の欄も同じ。どの欄の下書きかを key で持ち、描き直しても入力を残す（保存の成功・キャンセル・選択の変更で消す）
   if (el.dataset.ac !== undefined || el.dataset.ma !== undefined) {
     const form = el.closest(".actform"), g = (a, k) => form?.querySelector(`[data-${a}="${k}"]`)?.value ?? "";
+    if (el.dataset.ac === "start") { // 開始時刻を変えたら、終了も同じ規則で動かす（開始が元の終了より後のとき、期間を保つ）
+      const endEl = form?.querySelector('[data-ac="end"]'), old = el.dataset.prev ?? el.defaultValue;
+      if (endEl && isTime(old) && isTime(el.value) && isTime(endEl.value)) endEl.value = followEndTime(old, endEl.value, el.value);
+      el.dataset.prev = el.value;
+    }
     const mid = form?.querySelector("[data-mtgact]")?.dataset.mtgact, sid = form?.querySelector("[data-actsave]")?.dataset.actsave;
     if (mid !== undefined || sid !== undefined) S.actDraft = { key: mid !== undefined ? `m:${mid}` : sid || "add", task: g("ac", "task"), date: g("ac", "date"), start: g(mid !== undefined ? "ma" : "ac", "start"), end: g(mid !== undefined ? "ma" : "ac", "end") };
     if (el.dataset.ac === "task") render(); // タスクを選び直したら、そのタスクのチェックの編集欄に出し直す
