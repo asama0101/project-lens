@@ -1313,3 +1313,16 @@ test("枠の時刻を保存（data-retimesave）の通知は、保存した枠�
   const i = src.indexOf('q("[data-retimesave]")'), a = src.slice(i, src.indexOf('q("[data-actsave]")'));
   assert.ok(a.includes("const s = allSessions(S.data).find((x) => x.id === sid);") && a.includes("の時刻を ${s?.start}–${s?.end} に直しました") && !a.includes("${slot.end} に直しました"), a);
 });
+
+test("スケジュール: 実績の入力欄は同時に 2 つ開かない（チェックの条件 S.ckBase を素通りさせない）。枠を選ぶと右の列の完了・時刻を直す欄を閉じ、右の列の完了・時刻を直す・「＋ 実績を追加」は枠の選択と実績の欄を閉じる", () => {
+  const i = src.indexOf('const sb = q("[data-dragsess],[data-actbar],[data-ghost]")'), h = src.slice(i, src.indexOf("return; }", i));
+  assert.ok(i > 0, "枠を選ぶハンドラ");
+  assert.ok(h.includes("S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.rtOpen = null;"), h);
+  // 右の列のボタン（data-tdopen・data-rtopen・data-tdplan・data-tdedit）は、欄外のクリックの除外に入らない → clearSel で枠の選択・「＋ 実績を追加」を閉じる
+  const g = src.slice(src.indexOf("// 欄外のクリックで"), src.indexOf("{ clearSel(); cleared = true; }", src.indexOf("// 欄外のクリックで")));
+  for (const a of ["data-tdopen", "data-rtopen", "data-tdplan", "data-tdedit", "data-chasedone", "data-chaseedit", ".tdform", ".tdplan"]) assert.ok(!g.includes(a), a);
+  assert.ok(g.includes("S.selSess") && g.includes("S.actAdd"), g);
+  const f = src.slice(src.indexOf('if (e.target.closest("[data-actadd]"))'), src.indexOf("S.actAdd = { date };"));
+  assert.ok(f.includes("clearSel();"), "「＋ 実績を追加」は clearSel で右の列の完了の欄も閉じる");
+  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.tdOpen = null;[^\n]*S\.rtOpen = null;/);
+});
