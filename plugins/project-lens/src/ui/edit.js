@@ -382,6 +382,7 @@ export function addTaskFull(data, { title, projectId, start, due }) {
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const name = String(title ?? "").trim();
   if (!name) throw new Error("件名を入力してください");
+  if (!due) throw new Error("期限が空です");
   if (start && due < start) throw new Error("期限が開始日より前です");
   const t = newTask(data, projectId, name, due, { start: start || null });
   return { data: { ...data, tasks: [...data.tasks, t] }, id: t.id };

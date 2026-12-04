@@ -3353,6 +3353,7 @@ function addTaskFull(data, { title, projectId, start, due }) {
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const name = String(title ?? "").trim();
   if (!name) throw new Error("件名を入力してください");
+  if (!due) throw new Error("期限が空です");
   if (start && due < start) throw new Error("期限が開始日より前です");
   const t = newTask(data, projectId, name, due, { start: start || null });
   return { data: { ...data, tasks: [...data.tasks, t] }, id: t.id };
@@ -6073,6 +6074,7 @@ function addRule() {
   view.querySelector(".note.err[role=alert]")?.remove();
   const kw = view.querySelector("[data-rnew]")?.value ?? "", pid = view.querySelector("[data-rnewpj]")?.value;
   if (!pid) { toast("先にプロジェクトを追加してください"); return; }
+  if (firstBad(view, [["[data-rnew]", "キーワード", !!kw.trim(), kw]])) return;
   const edit = (d) => setProjectRule(d, kw, pid);
   try { edit(S.data); } catch (e) { toast(e.message); return; }
   apply(edit, "規則を保存しました（同じキーワードは置き換えます）");
@@ -6083,6 +6085,7 @@ function addHolidayFromInput() {
   const val = (k) => view.querySelector(`[data-${k}]`)?.value ?? "";
   const from = val("hnew"), to = val("hto"), kind = val("hkind"), note = val("hnote");
   const range = to !== "";
+  if (firstBad(view, [["[data-hnew]", "休みの開始日", !!from.trim(), from]])) return;
   let msg = "休みを追加しました";
   const edit = (d) => (range ? addHolidayRange(d, { from, to, kind, note }) : addHoliday(d, { date: from, kind, note }));
   try {
@@ -6099,6 +6102,7 @@ function addHolidayFromInput() {
 /** 設定タブの営業日の指定の追加 */
 function addWorkdayFromInput() {
   const date = view.querySelector("[data-wnew]")?.value ?? "", note = view.querySelector("[data-wnote]")?.value ?? "";
+  if (firstBad(view, [["[data-wnew]", "営業日", !!date.trim(), date]])) return;
   const edit = (d) => addWorkday(d, { date, note });
   try { edit(S.data); } catch (e) { toast(e.message); return; }
   apply(edit, "営業日の指定を追加しました");
@@ -6406,7 +6410,7 @@ view.addEventListener("click", (e) => {
     const id = tps.dataset.tdplansave;
     S.tdPlan = tdPlanDraft(tps.closest(".tdplan"), id);
     const { start, minutes } = S.tdPlan, title = taskTitle(id);
-    if (!isTime(start)) { toast("開始を入力してください"); return; }
+    if (firstBad(tps.closest(".tdplan"), [['[data-tp="start"]', "開始時刻", isTime(start), start]])) return;
     const end = toHHMM(toMin(start) + minutes); // 23:59 を超えるときは、addSession のエラーに任せる
     let r;
     if (apply((d) => { r = addSession(d, id, { date: today, start, end }); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) {
@@ -6423,9 +6427,10 @@ view.addEventListener("click", (e) => {
     const id = chs.dataset.chasesave;
     S.tdChase = tdChaseDraft(chs.closest(".tdchaseform"), id, S.tdChase?.mode);
     const { mode, days, party, expected } = S.tdChase, title = taskTitle(id);
+    if (mode === "edit" && firstBad(chs.closest(".tdchaseform"), [['[data-ch="party"]', "待ち先", !!party.trim(), party]])) return;
     const edit = mode === "done"
       ? (d) => markChased(d, id, days, today)
-      : (d) => { if (!party.trim()) throw new Error("待ち先を入力してください"); return updateTask(d, id, { waitingOn: { party, expected: expected || null } }, today); };
+      : (d) => updateTask(d, id, { waitingOn: { party, expected: expected || null } }, today);
     if (apply(edit, null, { quiet: true })) {
       S.tdChase = null; render();
       toast(mode === "done" ? `「${title}」の催促を記録しました（${days} 日後に回答予定）` : `「${title}」の待ち先・予定日を直しました`);
@@ -6466,7 +6471,7 @@ view.addEventListener("click", (e) => {
     if (sid) { // 失敗しても打った値が消えないよう、検査の前に下書きへ写す
       const slot = { date: f("date"), start: f("start"), end: f("end") }, had = !!allSessions(S.data).find((x) => x.id === sid)?.actual;
       S.actDraft = { key: sid, task: "", ...slot };
-      if (!isDate(slot.date) || !isTime(slot.start) || !isTime(slot.end)) { toast("日付・時刻を入力してください"); return; }
+      if (firstBad(view, [['[data-ac="date"]', "日付", isDate(slot.date), slot.date], ['[data-ac="start"]', "開始時刻", isTime(slot.start), slot.start], ['[data-ac="end"]', "終了時刻", isTime(slot.end), slot.end]])) return;
       const tk = S.data.tasks.find((x) => x.id === allSessions(S.data).find((y) => y.id === sid)?.taskId), why = !had && tk && S.ckBase?.id === tk.id ? actualGate(tk, S.ckBase) : null; // 更新（実績が既にある枠）は、条件も確認も対象外
       if (why) { toast(why); return; }
       if (apply((d) => { r = recordSlotActual(d, sid, slot, now); return r.data; }, null, { quiet: true })) {
@@ -6477,7 +6482,7 @@ view.addEventListener("click", (e) => {
       return;
     }
     const taskId = f("task"), slot = { date: f("date"), start: f("start"), end: f("end") };
-    if (!taskId || !slot.date || !slot.start || !slot.end) { toast("タスク・日付・時刻を入力してください"); return; }
+    if (firstBad(view, [['[data-ac="task"]', "タスク", !!taskId, taskId], ['[data-ac="date"]', "日付", !!slot.date, slot.date], ['[data-ac="start"]', "開始時刻", !!slot.start, slot.start], ['[data-ac="end"]', "終了時刻", !!slot.end, slot.end]])) return;
     const tk = S.data.tasks.find((x) => x.id === taskId), why = tk && S.ckBase?.id === taskId ? actualGate(tk, S.ckBase) : null;
     if (why) { toast(why); return; }
     if (apply((d) => { r = recordActual(d, taskId, slot, now); return r.data; }, null, { quiet: true })) {
@@ -6590,6 +6595,14 @@ function badField(el, msg) {
   el.addEventListener("input", () => el.classList.remove("bad"), { once: true });
   el.addEventListener("change", () => el.classList.remove("bad"), { once: true });
   el.focus();
+}
+
+/** 入力の検査: items = [[セレクタ, 欄の名前, 正しいか, 打った値]]。最初の悪い欄を、空なら「…が空です」、形が悪ければ「…の形が正しくありません」で知らせ（badField）、真を返す。全部よければ偽 */
+function firstBad(root, items) {
+  const bad = items.find((x) => !x[2]);
+  if (!bad) return false;
+  badField(root.querySelector(bad[0]), bad[3] ? `${bad[1]}の形が正しくありません` : `${bad[1]}が空です`);
+  return true;
 }
 
 /** タスク追加の入力欄の確定。足りない欄は、欄の名前つきの通知・赤い欄・フォーカスで知らせ、入力欄を残す。プロジェクトなしなら、候補の依頼を同じ保存で積む */
@@ -6818,13 +6831,13 @@ function onChange(el) {
       return;
     }
     if (S.mtgDraft) {
-      if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; toast("日付と時刻を入力してください"); return; }
+      if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
       S.mtgDraft = { ...m, [f]: v };
       if (toMin(S.mtgDraft.end) <= toMin(S.mtgDraft.start)) { S.mtgDraft = m; el.value = old; toast("終了は開始より後にしてください"); return; }
       renderCal();
       return;
     }
-    if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; toast("日付と時刻を入力してください"); return; }
+    if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
     if (!apply((d) => updateMeeting(d, m.id, { [f]: v }), f === "skip" ? (v ? "参加しない会議にしました。稼働に数えず、作業枠と重なっても注意しません" : "参加する会議に戻しました") : "会議を更新しました", { partial: true })) { el.value = old; }
     return;
   }
@@ -7198,7 +7211,7 @@ const barSignature = () => JSON.stringify([S.data?.inbox?.requests, S.data?.proj
 function sendRequest() {
   captureBar();
   const text = S.ib.text.trim();
-  if (!text) { toast("依頼を入力してください"); return; }
+  if (!text) { badField($("claudebar").querySelector("[data-ib-text]"), "依頼が空です"); return; }
   const projectId = S.ib.projectId || null, now = nowIso();
   if (apply((d) => submitRequest(d, { text, projectId, now }), "依頼を送りました。Claude Code が受け取ると、状態が変わります")) {
     $("claudebar").querySelector("[data-ib-text]").value = ""; //描き直しは、画面の入力欄の値を先に取り込むので、画面側も空にする
@@ -7211,7 +7224,7 @@ function sendRequest() {
 function replyRequest(id) {
   captureBar();
   const text = (S.ib.replies[id] ?? "").trim();
-  if (!text) { toast("返信を入力してください"); return; }
+  if (!text) { badField($("claudebar").querySelector(`[data-ib-reply="${CSS.escape(id)}"]`), "返信が空です"); return; }
   const now = nowIso();
   if (apply((d) => replyToRequest(d, id, text, now), "返信しました")) { delete S.ib.replies[id]; renderBar(); }
 }
@@ -7223,7 +7236,7 @@ function approveRequest(id) {
   if (!req || req.status !== "proposed") { toast("この依頼は、すでに処理されています"); sync.pollInbox(true); return; }
   const reason = String(S.ib.reasons[id] ?? req.proposal.reason ?? "").trim();
   const cause = S.ib.causes[id] ?? req.proposal.cause ?? "その他";
-  if (!reason) { toast("変更履歴に残す理由を入力してください"); return; }
+  if (!reason) { badField($("claudebar").querySelector(`[data-ib-reason="${CSS.escape(id)}"]`), "変更履歴に残す理由が空です"); return; }
   const today = clock().date, now = nowIso();
   const choice = S.ib.picks[id] ?? 0; // プロジェクトの候補の番号（候補の無い提案では使わない）
   const ok = apply((d) => approveEdit(d, id, { reason, cause, today, now, choice }), null);

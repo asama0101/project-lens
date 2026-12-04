@@ -865,3 +865,9 @@ test("confirmSlotsAsPlanned: 1 件でも失敗したら、例外にして、件�
   assert.throws(() => editMod.confirmSlotsAsPlanned(d, ["S70", "S71"], at("10:15")), new RegExp(task(d, "AA-0006").title));
   assert.equal(JSON.stringify(d), before);
 });
+
+test("addTaskFull: 期限が空・未指定は Error（schema は task.due に日付を要る）。開始が空は許す", () => {
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, due: "" }), /期限が空です/);
+  assert.throws(() => addTaskFull(load(), { title: "x", projectId: null }), /期限が空です/);
+  assert.equal(task(addTaskFull(load(), { ...NEWTASK, start: "" }).data, "ZZ-0002").start, null);
+});

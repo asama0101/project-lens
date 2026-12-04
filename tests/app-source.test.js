@@ -889,7 +889,7 @@ test("app.js: 予定の枠の実績の保存（data-actsave に枠の ID）は�
   const i = src.indexOf('q("[data-actsave]")');
   const a = src.slice(i, src.indexOf('q("[data-actcancel]")'));
   const slotPath = a.slice(0, a.indexOf("recordActual(d, taskId"));
-  assert.match(slotPath, /S\.actDraft = \{ key: sid, task: "", \.\.\.slot \};[\s\S]*isDate\(slot\.date\)[^\n]*toast\("日付・時刻を入力してください"\); return; \}/, slotPath);
+  assert.match(slotPath, /S\.actDraft = \{ key: sid, task: "", \.\.\.slot \};[\s\S]*firstBad\(view, \[\['\[data-ac="date"\]', "日付", isDate\(slot\.date\)[^\n]*\)\) return;/, slotPath);
   assert.ok(slotPath.indexOf("S.actDraft = { key: sid") < slotPath.indexOf("isDate(slot.date)"), "検査の前に下書きへ写す");
   assert.match(slotPath, /apply\(\(d\) => \{ r = recordSlotActual\(d, sid, slot, now\); return r\.data; \}, null, \{ quiet: true \}\)/);
   assert.ok(!slotPath.slice(0, slotPath.indexOf("if (apply(")).includes("S.actDraft = null"), "失敗の経路では下書きを消さない");
@@ -1176,7 +1176,7 @@ test("右の列: 催促の保存（data-chasesave）は、先に S.tdChase へ�
   const w = a.indexOf("S.tdChase = tdChaseDraft("), ap = a.indexOf("apply(");
   assert.ok(w > 0 && ap > w, "写すのが先");
   assert.ok(a.includes("markChased(d, id,") && a.includes("updateTask(d, id, { waitingOn:"), a);
-  assert.ok(/throw new Error\("待ち先を入力してください"\)/.test(a), "空は throw");
+  assert.ok(/mode === "edit" && firstBad\([^\n]*"待ち先", !!party\.trim\(\)/.test(a) && a.indexOf("firstBad(") < ap, "空は apply の前に、欄の名前つきで断る");
   assert.match(a, /\)\) \{\s*S\.tdChase = null; render\(\);/);
   assert.equal(a.split("S.tdChase = null").length, 2, "外すのは成功のときだけ");
   assert.match(src, /function tdChaseDraft\(form, key, mode\) \{[^]*?return \{ key, mode, days:/);
@@ -1386,4 +1386,20 @@ test("app.js: 入力エラーは badField で、欄の名前つきの通知・�
   assert.match(fnSource("submitGAdd"), /badField\(input, "タスク名が空です"\)/);
   assert.match(fnSource("submitWait"), /badField\(input, "待ち先が空です"\)/);
   assert.match(src, /badField\(box\.querySelector\(`\[data-rt="\$\{bad\[1\]\}"\]`\)/, "時刻を直す欄の、悪い欄を赤くする");
+});
+
+test("app.js: 残りの入力エラーも、欄の名前つきの通知・赤い欄・フォーカス（badField）。toast だけで知らせる経路を持たない", () => {
+  for (const old of ['toast("開始を入力してください")', 'toast("日付・時刻を入力してください")', 'toast("タスク・日付・時刻を入力してください")', 'toast("日付と時刻を入力してください")', 'toast("依頼を入力してください")', 'toast("返信を入力してください")', 'toast("変更履歴に残す理由を入力してください")', 'throw new Error("待ち先を入力してください")']) assert.ok(!src.includes(old), old);
+  assert.match(src, /firstBad\(tps\.closest\("\.tdplan"\), \[\['\[data-tp="start"\]', "開始時刻"/, "今日へ");
+  assert.match(fnSource("sendRequest"), /badField\([\s\S]*?data-ib-text[\s\S]*?"依頼が空です"\)/);
+  assert.match(fnSource("replyRequest"), /badField\([\s\S]*?data-ib-reply[\s\S]*?"返信が空です"\)/);
+  assert.match(fnSource("approveRequest"), /badField\([\s\S]*?data-ib-reason[\s\S]*?"変更履歴に残す理由が空です"\)/);
+  assert.ok(src.includes('"待ち先が空です"') && src.includes('[data-ch="party"]'), "催促の編集");
+  assert.ok(src.includes("function firstBad("), "複数の欄が悪いときは、最初の欄に移す");
+});
+
+test("app.js: 規則・休み・営業日の追加も、必須の欄が空なら firstBad で欄の名前つきに断る", () => {
+  assert.ok(fnSource("addRule").includes('"キーワード", !!kw.trim()'));
+  assert.ok(fnSource("addHolidayFromInput").includes('"休みの開始日", !!from.trim()'));
+  assert.ok(fnSource("addWorkdayFromInput").includes('"営業日", !!date.trim()'));
 });
