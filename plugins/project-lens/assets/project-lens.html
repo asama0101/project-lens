@@ -663,7 +663,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .dpick{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:4px 4px;cursor:pointer}
 #view .dpick:disabled{opacity:.4;cursor:default}
 #view .dpick-in{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
-#view .din.bad{outline:2px solid var(--bad);outline-offset:1px}
+#view .din.bad,#view .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 /* ガントも、リストと同じく、プロジェクトごとに 1 枚のカード（section.pg。リストの section.panel と同じ線・角丸・背景・余白）に分け、カードの間を 16px 空ける。操作の帯（.gtop）も 1 枚のカード。
    外側の panel は枠を持たず、.gtop の sticky の範囲（全プロジェクト）としてだけ残す。カードの上の余白は .pgstick の中に持たせる（固定したとき、見出しの上にも同じ余白） */
 #view section.panel:has(> .gtop){background:none;border:0;border-radius:0;padding:0}
@@ -2962,7 +2962,7 @@ return { depPath, depMarkup, drawDeps, focusDeps };
 })();
 
 /* src/ui/edit.js */
-const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addUrgentTask, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
+const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
 // 画面からの編集（追加・削除・更新）。すべて不変更新で、不正な入力は例外にする（呼び出し側が理由を表示する）。
 
 
@@ -3342,15 +3342,14 @@ function addTaskQuick(data, projectId, title, today = nowLocal().date, place = {
   return { ...data, tasks: [...data.tasks, newTask(data, projectId, title, addDays(today, 7), { start: today, ...extra })] };
 }
 
-/** 突発タスク。タスク（開始・期限は当日、In Progress）と作業枠を 1 操作で作る。projectId は null でもよい。失敗は Error（データは変わらない） */
-function addUrgentTask(data, { title, projectId, date, start, minutes }) {
+/** 「タスク追加」。To Do のタスクを 1 件作る（作業枠は作らない。今日の作業にするときは「今日へ」）。projectId は null でもよい。失敗は Error（データは変わらない） */
+function addTaskFull(data, { title, projectId, start, due }) {
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const name = String(title ?? "").trim();
   if (!name) throw new Error("件名を入力してください");
-  const t = newTask(data, projectId, name, date, { start: date, status: "In Progress" });
-  const r = addSession({ ...data, tasks: [...data.tasks, t] }, t.id, { date, start, end: toHHMM(toMin(start) + minutes) });
-  if (r.error) throw new Error(r.error);
-  return { data: r.data, id: t.id, ...(r.warning && { warning: r.warning }) };
+  if (start && due < start) throw new Error("期限が開始日より前です");
+  const t = newTask(data, projectId, name, due, { start: start || null });
+  return { data: { ...data, tasks: [...data.tasks, t] }, id: t.id };
 }
 
 /**
@@ -3565,7 +3564,7 @@ function deleteProject(data, projectId) {
   return { ...data, settings, events, ...(inbox ? { inbox } : {}), projects: data.projects.filter((p) => p.id !== projectId), tasks: data.tasks.filter((t) => t.projectId !== projectId) };
 }
 
-return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addUrgentTask, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
+return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
 })();
 
 /* src/ui/donecheck.js */
@@ -4878,7 +4877,7 @@ return { statusCellHtml, renderProjects };
 /* src/ui/views/todo.js */
 const { urgentDefaultStart, urgentForm, retimeForm, planDefault, completeInput, renderSideFull } = (() => {
 // スケジュール画面の右の列の完全版（renderSideFull）: 「今日のタスク」（todayTasks。今日の枠の時刻と札）、Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の完了・「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tf*・data-tp*）。
-// 突発タスクの入力欄と、枠の時刻を直す欄（スケジュールの編集欄と共用）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
+// タスク追加の入力欄と、枠の時刻を直す欄（スケジュールの編集欄と共用）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 
 
 
@@ -4907,18 +4906,18 @@ function urgentDefaultStart(date, now) {
   return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, 24 * 60 - SLOT_STEP));
 }
 
-/** 突発タスクを登録する入力欄（件名・プロジェクト・長さ・日付・開始）。ヘッダーの「＋ 突発タスク」から開く。下書きがないときは出さない */
+/** タスク追加の入力欄（件名・プロジェクト・開始日・期限・状態）。ヘッダーの「＋ 追加」から開く。状態は To Do で固定、作業枠は作らない。下書きがないときは出さない */
 function urgentForm(data, draft) {
   if (!draft) return "";
   const projOpts = [`<option value=""${draft.projectId === "" ? " selected" : ""}>プロジェクトなし</option>`, ...(data.projects ?? []).map((p) => `<option value="${esc(p.id)}"${draft.projectId === p.id ? " selected" : ""}>${esc(p.name)}</option>`)].join("");
-  const minOpts = [15, 30, 45, 60].map((m) => `<option value="${m}"${draft.minutes === m ? " selected" : ""}>${m} 分</option>`).join("");
-  return `<div class="mtgform urgform" role="group" aria-label="突発タスクの追加">
-    <label>件名<input class="in" data-ug="title" value="${esc(draft.title)}" placeholder="突発タスクの件名" style="min-width:200px"></label>
-    <label>プロジェクト<select class="in" data-ug="projectId" aria-label="突発タスクのプロジェクト">${projOpts}</select></label>
-    <label>長さ<select class="in" data-ug="minutes" aria-label="突発タスクの長さ">${minOpts}</select></label>
-    <label>日付${dateInputHtml({ value: draft.date, attrs: 'data-ug="date"', label: "突発タスクの日付" })}</label>
-    <label>開始<input class="in" type="time" step="900" data-ug="start" value="${esc(draft.start)}"></label>
+  return `<div class="mtgform urgform" role="group" aria-label="タスク追加">
+    <label>件名<input class="in" data-ug="title" data-enter="urgent" value="${esc(draft.title)}" placeholder="例: 見積書の作成" style="min-width:200px"></label>
+    <label>プロジェクト<select class="in" data-ug="projectId" aria-label="タスクのプロジェクト">${projOpts}</select></label>
+    <label>開始日${dateInputHtml({ value: draft.start, attrs: 'data-ug="start"', label: "開始日" })}</label>
+    <label>期限${dateInputHtml({ value: draft.due, attrs: 'data-ug="due"', label: "期限" })}</label>
+    <label>状態<input class="in" value="To Do" disabled aria-label="状態"></label>
     <div style="display:flex;gap:6px;align-items:center"><button class="btn" data-urgsave>追加</button><button class="btn" data-urgcancel>キャンセル</button></div>
+    <span class="note" style="flex-basis:100%;margin:0">作業枠は作りません。今日の作業にするときは、追加したあと「今日へ」を押します。</span>
   </div>`;
 }
 
@@ -5261,11 +5260,14 @@ function dayBlocks(data, d, full, g, ctx) {
   return m.ghosts + s.ghosts + m.html + s.html;
 }
 
-/** 突発タスクの入力欄の値 → addUrgentTask への入力。件名・日付・開始のどれかが空なら null（何も作らない） */
+/** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */
 function urgentInput(f) {
-  const title = f.title.trim(), date = f.date.trim(), start = f.start.trim();
-  if (!title || !date || !start) return null;
-  return { input: { title, projectId: f.projectId || null, date, start, minutes: +f.minutes } };
+  const title = f.title.trim(), start = f.start.trim(), due = f.due.trim();
+  if (!title) return { field: "title", error: "件名が空です" };
+  if (!start) return { field: "start", error: "開始日が空です" };
+  if (!due) return { field: "due", error: "期限が空です" };
+  if (due < start) return { field: "due", error: "期限が開始日より前です" };
+  return { input: { title, projectId: f.projectId || null, start, due } };
 }
 
 /** 開始が今以前（今ちょうどを含む）か。実績を入れられるのは、始まった枠・会議だけ */
@@ -5433,7 +5435,7 @@ function renderCalendar(data, today, opts) {
  * @param opts.view      "week" | "day"
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
- * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中の突発タスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actAdd 「実績を追加」の入力欄 { date } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
+ * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中のタスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actAdd 「実績を追加」の入力欄 { date } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
  * @param opts.showPrio  false なら右の列（今日のタスク・催促・この週のタスク候補）を出さない
  * @param opts.side      右の列（renderSideFull）の状態 { week, open, col, draft, mode, plan, chase, editCol, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）。編集欄（opts.taskEdit）は、枠を選んでいない間だけ行の下に出す
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない。選択中の会議だけは、隠さない）
@@ -6173,7 +6175,7 @@ function openUrgent() {
   clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
   const date = S.screen === "schedule" ? S.sdate : clock().date;
   S.screen = "schedule"; S.sdate = date; S.resetScroll = true;
-  S.urgentDraft = { date, start: urgentDefaultStart(date, clock()), title: "", projectId: "", minutes: 30 };
+  S.urgentDraft = { start: date, due: "", title: "", projectId: "" };
   render(); view.querySelector('[data-ug="title"]')?.focus();
 }
 
@@ -6554,19 +6556,29 @@ function tdFormDraft(form, key) {
   return { key, date: f("date"), start: f("start"), end: f("end"), status: f("status") };
 }
 
-/** 突発タスクの入力欄の確定。件名が空なら何もしない。Error のときは通知だけで、入力欄を残す */
+/** 入力エラー: 通知に欄の名前つきの文言を出し、その欄を赤くして（日付欄は din.bad、ほかは in.bad）、フォーカスを移す。次に打つ・選ぶと赤を外す */
+function badField(el, msg) {
+  toast(msg);
+  if (!el) return;
+  el.classList.add("bad");
+  el.addEventListener("input", () => el.classList.remove("bad"), { once: true });
+  el.addEventListener("change", () => el.classList.remove("bad"), { once: true });
+  el.focus();
+}
+
+/** タスク追加の入力欄の確定。足りない欄は、欄の名前つきの通知・赤い欄・フォーカスで知らせ、入力欄を残す。プロジェクトなしなら、候補の依頼を同じ保存で積む */
 function submitUrgent() {
-  const u = S.urgentDraft, f = (k) => view.querySelector(`[data-ug="${k}"]`).value;
+  const u = S.urgentDraft, el = (k) => view.querySelector(`[data-ug="${k}"]`);
   if (!u) return;
-  const r = urgentInput({ title: f("title"), projectId: f("projectId"), minutes: f("minutes"), date: f("date"), start: f("start") });
-  S.urgentDraft = { ...u, title: f("title").trim(), projectId: f("projectId"), minutes: +f("minutes"), date: f("date"), start: f("start") }; // 空・Error で描き直しても、入力を残す
-  if (!r) return;
-  const { input } = r, title = input.title;
-  let warning;
+  const form = { title: el("title").value, projectId: el("projectId").value, start: el("start").value, due: el("due").value };
+  S.urgentDraft = { ...u, ...form, title: form.title.trim() }; // 失敗で描き直しても、入力を残す
+  const r = urgentInput(form);
+  if (r.error) { badField(el(r.field), r.error); return; }
+  const { input } = r;
   const suggest = !input.projectId && store.hasFile, now = nowIso(); // プロジェクトなしなら、候補の依頼を同じ保存で積む（依頼はファイルへの直接保存が要る）
-  if (apply((d) => { const r = addUrgentTask(d, input); warning = r.warning; return suggest ? submitProjectSuggestion(r.data, r.id, now) : r.data; }, null, { quiet: true })) {
-    S.urgentDraft = null; S.sdate = input.date; render();
-    toast(`${title} を ${input.start} に ${input.minutes} 分で登録しました${warning ? `(${warning})` : ""}${suggest ? "。候補の提案を待っています" : ""}`);
+  if (apply((d) => { const a = addTaskFull(d, input); return suggest ? submitProjectSuggestion(a.data, a.id, now) : a.data; }, null, { quiet: true })) {
+    S.urgentDraft = null; render();
+    toast(`「${input.title}」を追加しました${suggest ? "。候補の提案を待っています" : ""}`);
   }
 }
 
@@ -6724,7 +6736,16 @@ function onChange(el) {
   if (el.dataset.tq !== undefined) { S.tq = el.value; render(); return; } // 検索欄は、Enter・フォーカスが外れたとき（change）に反映する（1 文字ごとに描き直すと、日本語入力の変換中の文字が消える）
   if (el.dataset.tstatus !== undefined) { S.tstatus = el.value; render(); return; }
   // 突発タスクの欄は、確定した値を下書きに残す（読み直しの描き直しで、打った内容を消さない）
-  if (el.dataset.ug !== undefined) { if (S.urgentDraft) S.urgentDraft = { ...S.urgentDraft, [el.dataset.ug]: el.dataset.ug === "minutes" ? +el.value : el.value }; return; }
+  if (el.dataset.ug !== undefined) {
+    if (!S.urgentDraft) return;
+    S.urgentDraft = { ...S.urgentDraft, [el.dataset.ug]: el.value };
+    if (el.dataset.ug === "start") { // 開始日を変えたら、期限も同じ規則で動かす（開始が元の期限より後のとき、期間を保つ）
+      const dueEl = view.querySelector('[data-ug="due"]'), old = el.dataset.prev ?? el.defaultValue;
+      if (dueEl && isDate(old) && isDate(el.value) && isDate(dueEl.value)) { dueEl.value = followEndDate(old, dueEl.value, el.value); S.urgentDraft.due = dueEl.value; }
+      el.dataset.prev = el.value;
+    }
+    return;
+  }
   // 実績の欄も同じ。どの欄の下書きかを key で持ち、描き直しても入力を残す（保存の成功・キャンセル・選択の変更で消す）
   if (el.dataset.ac !== undefined || el.dataset.ma !== undefined) {
     const form = el.closest(".actform"), g = (a, k) => form?.querySelector(`[data-${a}="${k}"]`)?.value ?? "";

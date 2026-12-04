@@ -1997,25 +1997,28 @@ test("受信箱: 提案の形が壊れていても、例外にせず、帯だけ
   assert.match(ib(withInbox([]), { open: true }), /これまでの依頼|依頼を送る/, "正常なデータは、これまでどおり出る");
 });
 
-test("renderSchedule: urgentDraft があると突発タスクの入力欄を出す（プロジェクトなし・30 分が選択済み）。null なら出さない", () => {
+test("renderSchedule: urgentDraft があるとタスク追加の入力欄を出す（プロジェクトなしが選択済み・期限は空・状態は To Do 固定）。null なら出さない", () => {
   const d = load();
-  const draft = { date: TODAY, start: "13:00", title: "", projectId: "", minutes: 30 };
+  const draft = { start: TODAY, due: "", title: "", projectId: "" };
   const html = sched(d, { urgentDraft: draft });
-  for (const a of ["data-urgsave", "data-urgcancel", "data-ug=\"title\"", "data-ug=\"projectId\"", "data-ug=\"minutes\""]) assert.ok(html.includes(a), a);
+  for (const a of ["data-urgsave", "data-urgcancel", "data-ug=\"title\"", "data-ug=\"projectId\"", "data-ug=\"start\"", "data-ug=\"due\""]) assert.ok(html.includes(a), a);
+  assert.ok(!html.includes("data-ug=\"minutes\"") && !html.includes("data-ug=\"date\""), "長さ・時刻の欄は無い");
   assert.match(html, /<option value="" selected>プロジェクトなし<\/option>/);
   for (const p of d.projects) assert.ok(html.includes(`<option value="${p.id}">`), p.id);
-  assert.match(html, /<option value="30" selected>30 分<\/option>/);
-  for (const m of [15, 45, 60]) assert.ok(html.includes(`<option value="${m}">`), String(m));
+  assert.match(html, /data-ug="due" value=""/, "期限は空");
+  assert.match(html, /<input[^>]*value="To Do"[^>]*disabled|<input[^>]*disabled[^>]*value="To Do"/, "状態は To Do で固定");
+  assert.ok(!html.includes("突発"), "「突発」の文字を画面に出さない");
   assert.ok(!sched(d, { urgentDraft: null }).includes("data-urgsave"));
   assert.ok(!sched(d, {}).includes("data-urgcancel"));
 });
 
-test("renderSchedule: 突発タスクの入力欄は、下書きの件名・プロジェクト・長さを反映し、件名をエスケープする", () => {
+test("renderSchedule: タスク追加の入力欄は、下書きの件名・プロジェクト・開始日・期限を反映し、件名をエスケープする", () => {
   const d = load();
-  const html = sched(d, { urgentDraft: { date: TODAY, start: "13:00", title: "<b>x</b>", projectId: d.projects[0].id, minutes: 45 } });
+  const html = sched(d, { urgentDraft: { start: "2026-10-22", due: "2026-10-30", title: "<b>x</b>", projectId: d.projects[0].id } });
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;") && !html.includes("<b>x</b>"));
   assert.ok(html.includes(`<option value="${d.projects[0].id}" selected>`));
-  assert.match(html, /<option value="45" selected>/);
+  assert.match(html, /data-date="1" data-ug="start" value="2026-10-22"/);
+  assert.match(html, /data-date="1" data-ug="due" value="2026-10-30"/);
 });
 
 test("urgentDefaultStart: 突発タスクの開始の初期値。今日は現在時刻を 15 分刻みに切り上げ（23:45 まで）、ほかの日は 09:00", () => {
@@ -2029,18 +2032,14 @@ test("urgentDefaultStart: 突発タスクの開始の初期値。今日は現在
   assert.equal(urgentDefaultStart("2026-10-20", now("15:07")), "09:00", "過去の日も 09:00");
 });
 
-test("urgentForm: 日付・開始時刻の欄に下書きの値が入る", () => {
-  const html = sched(load(), { urgentDraft: { date: "2026-10-22", start: "14:15", title: "", projectId: "", minutes: 30 } });
-  assert.match(html, /<input[^>]*type="text"[^>]*data-date="1" data-ug="date" value="2026-10-22"/);
-  assert.match(html, /data-ug="start"[^>]*value="14:15"/);
-  assert.match(html, /type="time"[^>]*data-ug="start"|data-ug="start"[^>]*type="time"/);
-});
-
-test("urgentInput: 件名・日付・開始のどれかが空なら null、そろえば addUrgentTask への入力", () => {
-  const f = { title: " 障害対応 ", projectId: "", minutes: "45", date: "2026-10-22", start: "14:00" };
-  assert.deepEqual(urgentInput(f), { input: { title: "障害対応", projectId: null, date: "2026-10-22", start: "14:00", minutes: 45 } });
+test("urgentInput: 件名・開始日・期限のどれかが空なら、欄の名前つきの Error。そろえば addTaskFull への入力", () => {
+  const f = { title: " 見積書 ", projectId: "", start: "2026-10-22", due: "2026-10-30" };
+  assert.deepEqual(urgentInput(f), { input: { title: "見積書", projectId: null, start: "2026-10-22", due: "2026-10-30" } });
   assert.equal(urgentInput({ ...f, projectId: "AA" }).input.projectId, "AA");
-  for (const k of ["title", "date", "start"]) assert.equal(urgentInput({ ...f, [k]: "  " }), null, k);
+  assert.deepEqual(urgentInput({ ...f, title: "  " }), { field: "title", error: "件名が空です" });
+  assert.deepEqual(urgentInput({ ...f, start: " " }), { field: "start", error: "開始日が空です" });
+  assert.deepEqual(urgentInput({ ...f, due: "" }), { field: "due", error: "期限が空です" });
+  assert.deepEqual(urgentInput({ ...f, due: "2026-10-01" }), { field: "due", error: "期限が開始日より前です" });
 });
 
 // ---- プロジェクトなしのタスク（サンプルの ZZ-0001） ----
@@ -2327,10 +2326,10 @@ test("日付の欄は、すべて文字の欄（data-date）と「📅」。見�
     pop: renderProjects(d, TODAY, { filter: "AA", view: "gantt", tpop: { id: "AA-0005", x: 0, y: 0 } }),
     panel: renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S3", taskEdit: { id: "AA-0005", full: true } }),
     mtg: sched(d, { selMtg: "m2" }),
-    urgent: sched(d, { urgentDraft: { date: TODAY, start: "10:15", title: "", projectId: "", minutes: 30 } }),
+    urgent: sched(d, { urgentDraft: { start: TODAY, due: "", title: "", projectId: "" } }),
     settings: setv(d),
   };
-  const want = { list: ['data-f="due"', 'data-f="start"', 'data-f="expected"', 'data-pf="start"', 'data-pf="due"', 'data-mf="date"'], pop: ['data-f="due"', 'data-f="start"'], panel: ['data-f="due"', 'data-f="start"'], mtg: ['data-mt="date"'], urgent: ['data-ug="date"'], settings: ["data-hnew", "data-hto", "data-wnew"] };
+  const want = { list: ['data-f="due"', 'data-f="start"', 'data-f="expected"', 'data-pf="start"', 'data-pf="due"', 'data-mf="date"'], pop: ['data-f="due"', 'data-f="start"'], panel: ['data-f="due"', 'data-f="start"'], mtg: ['data-mt="date"'], urgent: ['data-ug="start"', 'data-ug="due"'], settings: ["data-hnew", "data-hto", "data-wnew"] };
   for (const [k, html] of Object.entries(pages)) {
     const typeDate = html.match(/<input[^>]*type="date"[^>]*>/g) ?? [];
     assert.ok(typeDate.every((x) => x.includes('class="dpick-in"')), `${k}: ${typeDate.join(" ")}`);
@@ -3175,7 +3174,7 @@ test("今日の強調: 週表示は今日の見出しだけ .dh.t・今日の列
 
 test("突発タスクの入力欄: urgentDraft を渡すと、スケジュール画面の上の欄（#mtgslot）に出る。右の列には出ず、右の列に「＋ 突発タスク」のボタンも無い（ヘッダーだけ）", () => {
   const d = load();
-  const draft = { date: TODAY, start: "13:00", title: "", projectId: "", minutes: 30 };
+  const draft = { start: TODAY, due: "", title: "", projectId: "" };
   const html = sched(d, { urgentDraft: draft });
   const top = html.slice(html.indexOf('<div id="mtgslot">'), html.indexOf('<div id="calslot">'));
   assert.ok(top.includes('data-ug="title"') && top.includes("data-urgsave") && top.includes("data-urgcancel"));

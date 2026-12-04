@@ -499,7 +499,7 @@ function openUrgent() {
   clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
   const date = S.screen === "schedule" ? S.sdate : clock().date;
   S.screen = "schedule"; S.sdate = date; S.resetScroll = true;
-  S.urgentDraft = { date, start: urgentDefaultStart(date, clock()), title: "", projectId: "", minutes: 30 };
+  S.urgentDraft = { start: date, due: "", title: "", projectId: "" };
   render(); view.querySelector('[data-ug="title"]')?.focus();
 }
 
@@ -880,19 +880,29 @@ function tdFormDraft(form, key) {
   return { key, date: f("date"), start: f("start"), end: f("end"), status: f("status") };
 }
 
-/** 突発タスクの入力欄の確定。件名が空なら何もしない。Error のときは通知だけで、入力欄を残す */
+/** 入力エラー: 通知に欄の名前つきの文言を出し、その欄を赤くして（日付欄は din.bad、ほかは in.bad）、フォーカスを移す。次に打つ・選ぶと赤を外す */
+function badField(el, msg) {
+  toast(msg);
+  if (!el) return;
+  el.classList.add("bad");
+  el.addEventListener("input", () => el.classList.remove("bad"), { once: true });
+  el.addEventListener("change", () => el.classList.remove("bad"), { once: true });
+  el.focus();
+}
+
+/** タスク追加の入力欄の確定。足りない欄は、欄の名前つきの通知・赤い欄・フォーカスで知らせ、入力欄を残す。プロジェクトなしなら、候補の依頼を同じ保存で積む */
 function submitUrgent() {
-  const u = S.urgentDraft, f = (k) => view.querySelector(`[data-ug="${k}"]`).value;
+  const u = S.urgentDraft, el = (k) => view.querySelector(`[data-ug="${k}"]`);
   if (!u) return;
-  const r = urgentInput({ title: f("title"), projectId: f("projectId"), minutes: f("minutes"), date: f("date"), start: f("start") });
-  S.urgentDraft = { ...u, title: f("title").trim(), projectId: f("projectId"), minutes: +f("minutes"), date: f("date"), start: f("start") }; // 空・Error で描き直しても、入力を残す
-  if (!r) return;
-  const { input } = r, title = input.title;
-  let warning;
+  const form = { title: el("title").value, projectId: el("projectId").value, start: el("start").value, due: el("due").value };
+  S.urgentDraft = { ...u, ...form, title: form.title.trim() }; // 失敗で描き直しても、入力を残す
+  const r = urgentInput(form);
+  if (r.error) { badField(el(r.field), r.error); return; }
+  const { input } = r;
   const suggest = !input.projectId && store.hasFile, now = nowIso(); // プロジェクトなしなら、候補の依頼を同じ保存で積む（依頼はファイルへの直接保存が要る）
-  if (apply((d) => { const r = addUrgentTask(d, input); warning = r.warning; return suggest ? submitProjectSuggestion(r.data, r.id, now) : r.data; }, null, { quiet: true })) {
-    S.urgentDraft = null; S.sdate = input.date; render();
-    toast(`${title} を ${input.start} に ${input.minutes} 分で登録しました${warning ? `(${warning})` : ""}${suggest ? "。候補の提案を待っています" : ""}`);
+  if (apply((d) => { const a = addTaskFull(d, input); return suggest ? submitProjectSuggestion(a.data, a.id, now) : a.data; }, null, { quiet: true })) {
+    S.urgentDraft = null; render();
+    toast(`「${input.title}」を追加しました${suggest ? "。候補の提案を待っています" : ""}`);
   }
 }
 
@@ -1050,7 +1060,16 @@ function onChange(el) {
   if (el.dataset.tq !== undefined) { S.tq = el.value; render(); return; } // 検索欄は、Enter・フォーカスが外れたとき（change）に反映する（1 文字ごとに描き直すと、日本語入力の変換中の文字が消える）
   if (el.dataset.tstatus !== undefined) { S.tstatus = el.value; render(); return; }
   // 突発タスクの欄は、確定した値を下書きに残す（読み直しの描き直しで、打った内容を消さない）
-  if (el.dataset.ug !== undefined) { if (S.urgentDraft) S.urgentDraft = { ...S.urgentDraft, [el.dataset.ug]: el.dataset.ug === "minutes" ? +el.value : el.value }; return; }
+  if (el.dataset.ug !== undefined) {
+    if (!S.urgentDraft) return;
+    S.urgentDraft = { ...S.urgentDraft, [el.dataset.ug]: el.value };
+    if (el.dataset.ug === "start") { // 開始日を変えたら、期限も同じ規則で動かす（開始が元の期限より後のとき、期間を保つ）
+      const dueEl = view.querySelector('[data-ug="due"]'), old = el.dataset.prev ?? el.defaultValue;
+      if (dueEl && isDate(old) && isDate(el.value) && isDate(dueEl.value)) { dueEl.value = followEndDate(old, dueEl.value, el.value); S.urgentDraft.due = dueEl.value; }
+      el.dataset.prev = el.value;
+    }
+    return;
+  }
   // 実績の欄も同じ。どの欄の下書きかを key で持ち、描き直しても入力を残す（保存の成功・キャンセル・選択の変更で消す）
   if (el.dataset.ac !== undefined || el.dataset.ma !== undefined) {
     const form = el.closest(".actform"), g = (a, k) => form?.querySelector(`[data-${a}="${k}"]`)?.value ?? "";

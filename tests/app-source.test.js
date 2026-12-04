@@ -513,7 +513,7 @@ test("app.js: 日付の欄（data-date）は、キャプチャ段階の change �
 
 test("app.js: 突発タスクの入力欄は、ヘッダーのボタンからだけ開く（空き時間を押す経路 data-free・data-freedate を持たない）。addUrgentTask で確定し、Enter は変換確定中は確定しない", () => {
   for (const s of ["data-free", "freedate", "snapFreeStart"]) assert.ok(!src.includes(s), s);
-  assert.ok(src.includes("addUrgentTask(d,"));
+  assert.ok(src.includes("addTaskFull(d, input)") && !src.includes("addUrgentTask"), "作業枠は作らない（addTaskFull）");
   assert.ok(src.includes('e.key === "Enter" && !e.isComposing && e.target.matches("[data-ug=\\"title\\"]")'));
   assert.match(src, /e\.key === "Escape" && S\.screen === "schedule" && \([^)]*S\.urgentDraft/);
 });
@@ -548,12 +548,12 @@ test("theme.css: 重要のバッジは 12px の太字、角の丸い帯（pill�
   for (const s of ["font-size:12px", "font-weight:700", "border-radius:999px", "padding:2px 9px"]) assert.ok(r.includes(s), s);
 });
 
-test("app.js: ヘッダーの「＋ 突発タスク」は、clearSel() で選択を外し、スケジュール画面へ移り、urgentDefaultStart で開始を決めて件名にフォーカスする", () => {
+test("app.js: ヘッダーの「＋ 突発タスク」は、clearSel() で選択を外し、スケジュール画面へ移り、開始日を決め、期限は空で、件名にフォーカスする", () => {
   assert.ok(src.includes("data-urgent-open") && src.includes("＋ 突発タスク"));
   const body = src.slice(src.indexOf("function openUrgent()"), src.indexOf('$("filebar").addEventListener("click"'));
   assert.match(body, /clearSel\(\)/);
   assert.match(body, /S\.screen = "schedule"/);
-  assert.match(body, /urgentDefaultStart\(date, clock\(\)\)/);
+  assert.match(body, /S\.urgentDraft = \{ start: date, due: "", title: "", projectId: "" \}/);
   assert.match(body, /\[data-ug="title"\]'?\)?\??\.focus/);
 });
 
@@ -645,7 +645,7 @@ test("app.js: 読み直しの描き直しを、打ちかけの入力の間は待
   assert.match(src, /const release = \(\) => \{ if \(!pressing\) return; pressing = false;[^\n]*flushSoon\(\); \};/);
   assert.match(src, /pointerdown[^\n]*setTimeout\(release, \d+\)/, "離した知らせが来なくても、待たせた描き直しを失わない");
   const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 1500);
-  assert.match(onChange, /el\.dataset\.ug !== undefined[^\n]*S\.urgentDraft = \{ \.\.\.S\.urgentDraft/, "突発タスクの欄は change で下書きへ");
+  assert.match(onChange, /el\.dataset\.ug !== undefined[\s\S]*S\.urgentDraft = \{ \.\.\.S\.urgentDraft/, "突発タスクの欄は change で下書きへ");
   assert.match(src, /if \(d\.ug\) return q\("data-ug", d\.ug\)/, "欄を移ったときの描き直しでも、フォーカスを保つ");
 });
 
@@ -1016,7 +1016,7 @@ test("app.js: 突発タスクは、どの画面からもスケジュール画面
   assert.ok(!h.includes('"todo"'), "ToDo タブの分岐は無い");
   assert.match(h, /clearSel\(\); S\.tpop = null;[^\n]*\n[^\n]*\n  S\.screen = "schedule"; S\.sdate = date; S\.resetScroll = true;/, "いつもスケジュール画面へ移す");
   const s = fnSource("submitUrgent");
-  assert.match(s, /S\.urgentDraft = null; S\.sdate = input\.date; render\(\);/, "保存の成功は、その日を出す");
+  assert.match(s, /S\.urgentDraft = null; render\(\);/, "保存の成功は、欄を閉じるだけ（作業枠は作らないので、日は動かさない）");
   assert.ok(!/S\.screen = /.test(s), "保存は画面を移さない");
   assert.match(src, /e\.key === "Escape" && S\.screen === "schedule" && \(/);
   assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*urgentDraft: S\.urgentDraft/, "スケジュール画面に下書きを渡す");

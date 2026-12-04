@@ -9,7 +9,7 @@ import {
   updateTask, updateProject, addMilestone, updateMilestone, deleteMilestone, moveTaskDates, moveProjectDates, moveMilestone,
   addTaskQuick, predecessorCandidates, addTask, deleteTask, addProject, deleteProject,
   addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask,
-  nextTaskId, nextProjectId, addUrgentTask, moveToProject, markChased,
+  nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased,
 } from "../plugins/project-lens/src/ui/edit.js";
 
 import { addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, recordActual, recordSlotActual } from "../plugins/project-lens/src/ui/edit.js";
@@ -554,55 +554,28 @@ test("nextTaskId: 接頭辞-4 桁。null は ZZ。タスクと変更履歴の最
   assert.throws(() => nextTaskId(mk(["AA-9999"]), "AA"), /タスクの番号が 9999 を超えます/);
 });
 
-const URGENT = { title: " 障害対応 ", projectId: null, date: TODAY, start: "13:00", minutes: 30 };
+const NEWTASK = { title: " 見積書の作成 ", projectId: null, start: TODAY, due: "2026-10-30" };
 
-test("addUrgentTask: プロジェクトなしのタスクと枠を 1 操作で作る（未来の枠は planned）", () => {
+test("addTaskFull: プロジェクトなしの To Do のタスクを作る。作業枠は作らない", () => {
   const d = load();
-  const r = addUrgentTask(d, URGENT);
+  const r = addTaskFull(d, NEWTASK);
   const t = task(r.data, "ZZ-0002");
   assert.equal(r.id, "ZZ-0002");
-  assert.deepEqual([t.projectId, t.title, t.due, t.start, t.status], [null, "障害対応", TODAY, TODAY, "In Progress"]);
-  assert.equal(t.sessions.length, 1);
-  assert.match(t.sessions[0].id, /^S\d+$/);
-  assert.deepEqual({ ...t.sessions[0], id: undefined }, { id: undefined, date: TODAY, start: "13:00", end: "13:30", kind: "planned" });
-  assert.equal(d.tasks.some((x) => x.id === "ZZ-0002"), false);
+  assert.deepEqual([t.projectId, t.title, t.start, t.due, t.status], [null, "見積書の作成", TODAY, "2026-10-30", "To Do"]);
+  assert.deepEqual(t.sessions, []);
+  assert.equal(d.tasks.some((x) => x.id === "ZZ-0002"), false, "元のデータは変わらない");
 });
 
-test("addUrgentTask: 勤務時間の制限はなく、夜（23:15〜23:45）にも置ける。23:59 を超える終了は Error で何も作らない", () => {
-  const r = addUrgentTask(load(), { title: "x", projectId: null, date: "2026-10-19", start: "23:15", minutes: 30 });
-  assert.deepEqual(task(r.data, "ZZ-0002").sessions.map((s) => [s.start, s.end]), [["23:15", "23:45"]]);
-  assert.throws(() => addUrgentTask(load(), { title: "x", projectId: null, date: "2026-10-19", start: "23:45", minutes: 30 }), /23:59/);
+test("addTaskFull: 件名が空白だけ・プロジェクトが不明・期限が開始より前は Error", () => {
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, title: "  " }), /件名を入力してください/);
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, projectId: "ZZ" }), /プロジェクト ZZ がありません/);
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, due: "2026-10-01" }), /期限が開始日より前/);
 });
 
-test("addUrgentTask: 枠はいつでも planned（過去なら未確認として出て、確認で実績になる）", () => {
-  const r = addUrgentTask(load(), URGENT);
-  assert.equal(task(r.data, "ZZ-0002").sessions[0].kind, "planned");
-});
-
-test("addUrgentTask: 会議と重なると warning が付き、タスクと枠は作られる", () => {
-  const r = addUrgentTask(load(), URGENT);
-  assert.match(r.warning, /ベンダーX 打合せ/);
-  assert.equal(task(r.data, "ZZ-0002").sessions.length, 1);
-  assert.equal(addUrgentTask(load(), { ...URGENT, start: "15:00" }).warning, undefined);
-});
-
-test("addUrgentTask: 他の枠と重なると Error で、データは変わらない", () => {
+test("addTaskFull: projectId を指定すると、そのプロジェクトの採番になる", () => {
   const d = load();
-  const n = d.tasks.length;
-  assert.throws(() => addUrgentTask(d, { ...URGENT, date: "2026-10-21", start: "14:30" }), /他の枠/);
-  assert.equal(d.tasks.length, n);
-});
-
-test("addUrgentTask: 件名が空白だけ・プロジェクトが不明は Error", () => {
-  assert.throws(() => addUrgentTask(load(), { ...URGENT, title: "  " }), /件名を入力してください/);
-  assert.throws(() => addUrgentTask(load(), { ...URGENT, projectId: "ZZ" }), /プロジェクト ZZ がありません/);
-});
-
-test("addUrgentTask: projectId を指定すると、そのプロジェクトの採番になる", () => {
-  const d = load();
-  const r = addUrgentTask(d, { ...URGENT, start: "15:00" });
-  const r2 = addUrgentTask(d, { ...URGENT, projectId: "AA", start: "15:00" });
-  assert.equal(r.id, nextTaskId(d, null));
+  assert.equal(addTaskFull(d, NEWTASK).id, nextTaskId(d, null));
+  const r2 = addTaskFull(d, { ...NEWTASK, projectId: "AA" });
   assert.equal(r2.id, nextTaskId(d, "AA"));
   assert.equal(task(r2.data, r2.id).projectId, "AA");
 });

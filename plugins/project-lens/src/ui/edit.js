@@ -1,9 +1,9 @@
 // 画面からの編集（追加・削除・更新）。すべて不変更新で、不正な入力は例外にする（呼び出し側が理由を表示する）。
-import { addDays, diffDays, isDate, isWeekend, toMin, toHHMM, nowLocal, followEndDate } from "../core/dates.js";
+import { addDays, diffDays, isDate, isWeekend, nowLocal, followEndDate } from "../core/dates.js";
 import { calendarOf } from "../core/holidays.js";
 import { taskStart } from "../core/metrics.js";
 import { groupSections } from "../core/groups.js";
-import { addSession, addActual, setActual, allSessions, futurePlanned, removeSession, sessionKind, actualSlots } from "../core/sessions.js";
+import { addActual, setActual, allSessions, futurePlanned, removeSession, sessionKind, actualSlots } from "../core/sessions.js";
 import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
 import { HOLIDAY_KINDS, isClosed } from "../core/schema.js";
@@ -377,15 +377,14 @@ export function addTaskQuick(data, projectId, title, today = nowLocal().date, pl
   return { ...data, tasks: [...data.tasks, newTask(data, projectId, title, addDays(today, 7), { start: today, ...extra })] };
 }
 
-/** 突発タスク。タスク（開始・期限は当日、In Progress）と作業枠を 1 操作で作る。projectId は null でもよい。失敗は Error（データは変わらない） */
-export function addUrgentTask(data, { title, projectId, date, start, minutes }) {
+/** 「タスク追加」。To Do のタスクを 1 件作る（作業枠は作らない。今日の作業にするときは「今日へ」）。projectId は null でもよい。失敗は Error（データは変わらない） */
+export function addTaskFull(data, { title, projectId, start, due }) {
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const name = String(title ?? "").trim();
   if (!name) throw new Error("件名を入力してください");
-  const t = newTask(data, projectId, name, date, { start: date, status: "In Progress" });
-  const r = addSession({ ...data, tasks: [...data.tasks, t] }, t.id, { date, start, end: toHHMM(toMin(start) + minutes) });
-  if (r.error) throw new Error(r.error);
-  return { data: r.data, id: t.id, ...(r.warning && { warning: r.warning }) };
+  if (start && due < start) throw new Error("期限が開始日より前です");
+  const t = newTask(data, projectId, name, due, { start: start || null });
+  return { data: { ...data, tasks: [...data.tasks, t] }, id: t.id };
 }
 
 /**

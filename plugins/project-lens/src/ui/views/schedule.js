@@ -153,11 +153,14 @@ function dayBlocks(data, d, full, g, ctx) {
   return m.ghosts + s.ghosts + m.html + s.html;
 }
 
-/** 突発タスクの入力欄の値 → addUrgentTask への入力。件名・日付・開始のどれかが空なら null（何も作らない） */
+/** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */
 export function urgentInput(f) {
-  const title = f.title.trim(), date = f.date.trim(), start = f.start.trim();
-  if (!title || !date || !start) return null;
-  return { input: { title, projectId: f.projectId || null, date, start, minutes: +f.minutes } };
+  const title = f.title.trim(), start = f.start.trim(), due = f.due.trim();
+  if (!title) return { field: "title", error: "件名が空です" };
+  if (!start) return { field: "start", error: "開始日が空です" };
+  if (!due) return { field: "due", error: "期限が空です" };
+  if (due < start) return { field: "due", error: "期限が開始日より前です" };
+  return { input: { title, projectId: f.projectId || null, start, due } };
 }
 
 /** 開始が今以前（今ちょうどを含む）か。実績を入れられるのは、始まった枠・会議だけ */
@@ -325,7 +328,7 @@ export function renderCalendar(data, today, opts) {
  * @param opts.view      "week" | "day"
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
- * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中の突発タスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actAdd 「実績を追加」の入力欄 { date } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
+ * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中のタスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actAdd 「実績を追加」の入力欄 { date } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
  * @param opts.showPrio  false なら右の列（今日のタスク・催促・この週のタスク候補）を出さない
  * @param opts.side      右の列（renderSideFull）の状態 { week, open, col, draft, mode, plan, chase, editCol, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）。編集欄（opts.taskEdit）は、枠を選んでいない間だけ行の下に出す
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない。選択中の会議だけは、隠さない）
