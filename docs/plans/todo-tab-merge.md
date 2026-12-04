@@ -30,7 +30,7 @@
 
 ---
 
-### タスク 1: 開始に合わせて動く終了（純関数）　SPEC 節 2
+### Task 1: 開始に合わせて動く終了（純関数）　SPEC 節 2
 
 **ファイル:** 変更 `src/core/dates.js`、テスト `tests/dates.test.js`
 
@@ -42,7 +42,7 @@
 - [ ] **手順 3:** 上の 2 関数を `src/core/dates.js` に足す。「新しい開始が、元の終了より後」のときだけ、元の期間（開始から終了まで）を保って動かす。
 - [ ] **手順 4:** テストが通ることを確かめ、コミットする（`feat: 開始に合わせて終了を動かす関数を足す`）。
 
-### タスク 2: 枠の日付・開始・終了を入力で直す　SPEC 節 2、受入条件 5 項目目
+### Task 2: 枠の日付・開始・終了を入力で直す　SPEC 節 2、受入条件 5 項目目
 
 **ファイル:** 変更 `src/core/sessions.js`、`src/ui/views/schedule.js`（編集欄）、`src/ui/app.js`（確定の処理）、テスト `tests/calendar.test.js`
 
@@ -56,7 +56,7 @@
 - [ ] **手順 4:** カレンダーの枠の編集欄に、日付・開始・終了の入力欄と「時刻を保存」を足す。エラーは通知に欄の名前を入れ、入力を欄に残す。実績つきの枠には、「先に『実績を消す』を押してください」と出し、入力欄を無効にする。
 - [ ] **手順 5:** `npm test` が通ることを確かめ、コミットする。
 
-### タスク 3: タスクの開始日・期限と実績の追加に、同じ規則　SPEC 節 2
+### Task 3: タスクの開始日・期限と実績の追加に、同じ規則　SPEC 節 2
 
 **ファイル:** 変更 `src/ui/edit.js`（`updateTask`）、`src/ui/app.js`（編集の窓・リスト・ガントのバー・「＋ 実績を追加」）、テスト `tests/edit.test.js`
 
@@ -67,7 +67,7 @@
 - [ ] **手順 3:** `updateTask` に規則を入れる。編集の窓の開始日の欄と、「＋ 実績を追加」の開始時刻の欄の変更時に、終了の欄も動かす。
 - [ ] **手順 4:** `npm test` が通ることを確かめ、コミットする。
 
-### タスク 4: 右の列を、スケジュール画面で完全版にする　SPEC 節 1（画面）、9
+### Task 4: 右の列を、スケジュール画面で完全版にする　SPEC 節 1（画面）、9
 
 **ファイル:** 変更 `src/ui/views/prio.js`（`renderSide`）、`src/ui/views/todo.js`（行・完了の入力欄・催促・「今日へ」の部品を、export して使い回す）、`src/ui/views/schedule.js`、`src/ui/views/workload.js`（今日の合計）、テスト `tests/app-source.test.js` ほか画面の HTML を見るテスト
 
@@ -81,7 +81,7 @@
 - [ ] **手順 4:** 幅 900px 以下で、列が下に回ることを確かめる（実ブラウザ。確かめた結果は `docs/development/ui-today-todo.md` に、「未確認」か確認済みとして書く）。
 - [ ] **手順 5:** `npm test` が通ることを確かめ、コミットする。
 
-### タスク 5: ToDo タブを外し、結線を右の列へ移す　SPEC 節 1・5
+### Task 5: ToDo タブを外し、結線を右の列へ移す　SPEC 節 1・5
 
 **ファイル:** 変更 `src/ui/app.js`（`S.tdOpen`・`S.tdPlan`・`S.tdChase`・`S.urgentDraft`・`S.todoWeek` の処理、タブの一覧、ドラッグ）、`src/ui/prefs.js`（`SCREENS` から `"todo"` を外す。保存済みの `"todo"` は既定に戻る）、`src/ui/index.html`、`src/ui/theme.css`、テスト `tests/prefs.test.js`・`tests/app-source.test.js`
 
@@ -93,7 +93,7 @@
 - [ ] **手順 4:** 受入条件 2・3 項目目の 5 つの機能を、画面で 1 つずつ確かめる（Playwright で、`docs/spec` の条件の順に）。
 - [ ] **手順 5:** `npm run build` と `npm test` が通ることを確かめ、コミットする。
 
-### タスク 6: プロジェクトを付ける操作と、自動の依頼　SPEC 節 4
+### Task 6: プロジェクトを付ける操作と、自動の依頼　SPEC 節 4
 
 **ファイル:** 変更 `src/core/schema.js`（`PROPOSE_OPS`）、`src/ui/inboxops.js`、`src/core/inbox.js`、`tools/inbox.js`、`agents/inbox.md`、`src/ui/app.js`（追加の確定時）、`src/ui/views/`（待ち表示）、テスト `tests/inboxops.test.js`・`tests/inbox.test.js`・`tests/inbox-cli.test.js`・`tests/agents.test.js`
 
@@ -108,7 +108,7 @@
 - [ ] **手順 4:** タスク追加の確定の処理で、プロジェクトなしのときだけ `submitProjectSuggestion` を呼ぶ。タスクの行と通知に「候補の提案を待っています」を出す。承認・却下・候補なし（「候補を出せませんでした」）・手動付与・削除で消す。提案カードで候補を選べるようにする（既存の提案カードの部品を使う）。
 - [ ] **手順 5:** `npm test` が通ることを確かめ、コミットする。見張りの Claude の動きは、手で確かめる（SPEC の受入条件どおり）。
 
-### タスク 7: 「＋ 追加」メニューと「タスク追加」　SPEC 節 3・10
+### Task 7: 「＋ 追加」メニューと「タスク追加」　SPEC 節 3・10
 
 **ファイル:** 変更 `src/ui/app.js`（`filebar`・`openUrgent`・メニューの開閉）、`src/ui/views/schedule.js`（`urgentForm`）、`src/ui/views/project.js`（ガントの「＋」と同じ窓の呼び出し）、`src/ui/theme.css`、テスト `tests/app-source.test.js`
 
@@ -118,7 +118,7 @@
 - [ ] **手順 4:** 入力エラーの通知に欄の名前を入れ、欄を赤く（日付欄の `bad`）して、フォーカスを移す（SPEC 節 7）。Enter で確定する欄を `data-enter` に一本化し、変換中（`isComposing`・`keyCode` 229）は確定しない（SPEC 節 8）。日本語入力は実機で確かめる。
 - [ ] **手順 5:** `npm test` が通ることを確かめ、コミットする。
 
-### タスク 8: リストの一括操作　SPEC 節 11
+### Task 8: リストの一括操作　SPEC 節 11
 
 **ファイル:** 変更 `src/ui/edit.js`、`src/ui/views/project.js`（行頭のチェックと帯）、`src/ui/app.js`、テスト `tests/edit.test.js`
 
@@ -130,7 +130,7 @@
 - [ ] **手順 3:** `bulkUpdate` を実装し、リストの行頭のチェックと帯（状態・期限・プロジェクト・選択を解除）をつなぐ。報告は通知に、除いたタスクの件名と理由で出す。一括の削除は作らない。
 - [ ] **手順 4:** `npm test` が通ることを確かめ、コミットする。
 
-### タスク 9: ボード（カンバン）　SPEC 節 12
+### Task 9: ボード（カンバン）　SPEC 節 12
 
 **ファイル:** 新規 `src/ui/views/board.js`、変更 `src/ui/app.js`・`src/ui/prefs.js`（`SCREENS` に `"board"`）・`src/ui/theme.css`、テスト `tests/board.test.js`
 
@@ -141,7 +141,7 @@
 - [ ] **手順 3:** `renderBoard` と、ドラッグの処理（`dnd.js` の判定を使う）を実装する。タブの並びは、ガント・リスト・スケジュール・ボード・稼働・設定の 6 つ。
 - [ ] **手順 4:** `npm run build` と `npm test` が通ることを確かめ、コミットする。ドラッグの実際の操作は、手で確かめる。
 
-### タスク 10: 設定の「起動時の画面」　SPEC 節 6
+### Task 10: 設定の「起動時の画面」　SPEC 節 6
 
 **ファイル:** 変更 `src/ui/prefs.js`、`src/ui/views/settings.js`、`src/ui/app.js`、テスト `tests/prefs.test.js`
 
@@ -152,7 +152,7 @@
 - [ ] **手順 3:** 実装し、設定に選択を足し、起動時に `"schedule"` ならスケジュール画面を開く。
 - [ ] **手順 4:** `npm test` が通ることを確かめ、コミットする。
 
-### タスク 11: 文言の整理・docs・仕上げ　SPEC 節 5・受入条件の「突発」「ToDo」の検査
+### Task 11: 文言の整理・docs・仕上げ　SPEC 節 5・受入条件の「突発」「ToDo」の検査
 
 **ファイル:** 変更 `docs/development/`（`ui-today-todo.md`・`ui-gantt-list.md`・`ui-files.md`・`inbox.md`・`design-decisions.md` の該当する節）、`docs/development.md`、`docs/guide.md`、`README.md`、画面の文言
 
@@ -161,7 +161,7 @@
 - [ ] **手順 3:** 名前を変えたら、旧名を `grep -rn "<旧名>" docs/` で探し、0 件になるまで直す。`docs/development.md` と `docs/development/` のバッククォートの名前が、コードに実在するか照合する。
 - [ ] **手順 4:** `npm run build` と `npm test` が通ることを確かめる。
 
-### タスク 12: 完了の手順（固定）
+### Task 12: 完了の手順（固定）
 
 - [ ] SPEC（`docs/spec/todo-tab-merge.md`）を、実装した動作に合わせる。
 - [ ] 重要な決定があれば ADR（`docs/adr/NNNN-題.md`）を足す（候補: 依頼の操作に `setProject` を足した判断）。
