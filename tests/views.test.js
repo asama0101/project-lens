@@ -3571,3 +3571,16 @@ test("提案カード（プロジェクトの候補）: 候補を選ぶ欄（dat
   const picked = [...ib(d, { open: true, picks: { R1: 1 } }).matchAll(/<input[^>]*data-ib-pick="R1"[^>]*>/g)].map((m) => m[0]);
   assert.ok(!picked[0].includes("checked") && picked[1].includes("checked"));
 });
+
+test("Enter で確定する欄は、共通の属性 data-enter を持つ（タスクの追加欄・タスク追加・待ち先・チェックの追加・休み・営業日・規則）", () => {
+  const d = load();
+  const has = (html, field, action) => assert.match(html, new RegExp(`<input[^>]*${field}[^>]*data-enter="${action}"|<input[^>]*data-enter="${action}"[^>]*${field}`), `${field} → ${action}`);
+  has(gantt(d, ["AA"], { addAt: { pid: "AA", group: "", subgroup: "" } }), 'data-gadd=', "gadd");
+  has(sched(d, { urgentDraft: { start: TODAY, due: "", title: "", projectId: "" } }), 'data-ug="title"', "urgent");
+  has(listAA(d, { pendingWait: "AA-0001" }), "data-waitparty=", "wait");
+  has(checklistEditorHtml(d.tasks[0]), "data-ckadd=", "ckadd");
+  const st = setv(d);
+  has(st, "data-hnew", "holiday"); has(st, "data-hto", "holiday"); has(st, "data-hnote", "holiday");
+  has(st, "data-wnew", "extraday"); has(st, "data-wnote", "extraday");
+  has(st, "data-rnew ", "rule");
+});

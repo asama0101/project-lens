@@ -428,7 +428,7 @@ const placeOf = (el) => ({ group: el.dataset.ag ?? "", subgroup: el.dataset.asg 
 /** ガントの名前入力から追加する。空の名前は何もしない。追加できたら入力を閉じる */
 function submitGAdd(input) {
   const name = input.value.trim(), pid = input.dataset.gadd, place = placeOf(input);
-  if (!name) { toast("タスク名を入力してください"); return; }
+  if (!name) { badField(input, "タスク名が空です"); return; }
   const before = S.data.tasks.map((t) => t.id);
   if (apply((d) => addTaskQuick(d, pid, name, clock().date, place))) {
     S.addAt = null; render();
@@ -770,7 +770,7 @@ view.addEventListener("click", (e) => {
     const hhmm = (v) => /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, "0") : v; // 9:30 → 09:30
     const slot = { date: f("date"), start: hhmm(f("start")), end: hhmm(f("end")) };
     const bad = [["日付", "date", isDate(slot.date)], ["開始時刻", "start", isTime(slot.start)], ["終了時刻", "end", isTime(slot.end)]].find((x) => !x[2]);
-    if (bad) { toast(f(bad[1]) ? `${bad[0]}の形が正しくありません（${bad[1] === "date" ? "2026-10-20" : "9:30 や 09:30"} の形）` : `${bad[0]}が空です`); return; }
+    if (bad) { badField(box.querySelector(`[data-rt="${bad[1]}"]`), f(bad[1]) ? `${bad[0]}の形が正しくありません（${bad[1] === "date" ? "2026-10-20" : "9:30 や 09:30"} の形）` : `${bad[0]}が空です`); return; }
     const sid = rts.dataset.retimesave, edit = (d) => retimeSession(d, sid, slot, now);
     try { edit(S.data); } catch (e) { toast(e.message); return; }
     if (apply(edit, null, { quiet: true })) { const s = allSessions(S.data).find((x) => x.id === sid); S.rtOpen = null; render(); toast(`${taskTitle(s?.taskId)} の時刻を ${s?.start}–${s?.end} に直しました`); } // 終了は、開始に合わせて動いたあとの値（保存した枠）で言う
@@ -967,23 +967,22 @@ function setStatus(id, status, future, checkAll = false) {
 function submitWait(id) {
   const input = view.querySelector(`[data-waitparty="${id}"]`);
   const party = input.value.trim();
-  if (!party) { toast("待ち先を入力してください"); return; }
+  if (!party) { badField(input, "待ち先が空です"); return; }
   S.pendingWait = null;
   apply((d) => updateTask(d, id, { status: "Waiting", waitingOn: { party, since: clock().date } }, clock().date), `${taskTitle(id)} を Waiting にしました`);
 }
 
 /* ---------- 入力の変更 ---------- */
 // 入力欄から次の欄へ移るとき、フォーカスの移動が終わってから描き直す(先に描き直すと移動先が消える)
-/** チェックリストの追加欄: Enter で追加する。日本語入力の変換確定の Enter（isComposing）では追加しない */
-view.addEventListener("keydown", (e) => {
-  const el = e.target.closest("[data-ckadd]");
-  if (!el || e.key !== "Enter" || e.isComposing) return;
-  e.preventDefault();
+/** チェックリストの追加欄の確定（Enter）。空は、何もしない */
+function submitCkAdd(el) {
   const text = el.value.trim(), id = el.dataset.ckadd;
   if (!text) return;
   S.focusSel = `[data-ckadd="${id}"]`;
   apply((d) => addChecklistItem(d, id, text));
-});
+}
+/** 日本語入力の変換中か（変換を確定する Enter。isComposing が false になったあとの keydown は keyCode 229 で来る）。Enter で確定する欄は、これが真のとき確定しない */
+const imeActive = (e) => e.isComposing || e.keyCode === 229;
 /**
  * 日付の欄（data-date）の確定: 打った文字（2026/10/20・20261020 など）を YYYY-MM-DD に直して el.value に入れる（以後の処理は、いつも YYYY-MM-DD を読む）。
  * 読めないときは、元の値に戻して通知し、false を返す（呼び出し側が、その確定を止める）。空は、欄ごとの扱いのまま通す
@@ -1013,7 +1012,7 @@ view.addEventListener("change", (e) => {
 }, true);
 // Enter で確定する欄（休み・営業日の追加）も、先に日付を直す
 view.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" || e.isComposing || !e.target.matches?.("[data-date]")) return;
+  if (e.key !== "Enter" || imeActive(e) || !e.target.matches?.("[data-date]")) return;
   if (!normalizeDateField(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 // 「📅」: 隠れた日付の欄に今の値を入れて、ブラウザの日付の選択を開く（showPicker が使えないときは、その欄を押す）
@@ -1454,15 +1453,20 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
   if (e.key === "Escape" && S.screen === "schedule" && (S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.actAdd || S.taskEdit)) { clearSel(); render(); }
 });
+/** Enter で確定する欄（data-enter="名前"）の確定処理。Escape で取り消すのは、データを持つ欄ごと（ガントの追加欄は下、ほかの入力欄は document の Escape） */
+const ENTER = {
+  gadd: (el) => submitGAdd(el),
+  urgent: () => submitUrgent(),
+  rule: () => addRule(),
+  holiday: () => addHolidayFromInput(),
+  extraday: () => addWorkdayFromInput(),
+  wait: (el) => submitWait(el.dataset.waitparty),
+  ckadd: (el) => submitCkAdd(el),
+};
 view.addEventListener("keydown", (e) => {
-  // 日本語入力の変換確定の Enter(isComposing)では追加しない
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-gadd]")) { e.preventDefault(); submitGAdd(e.target); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-ug=\"title\"]")) { e.preventDefault(); submitUrgent(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-rnew]")) { e.preventDefault(); addRule(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-hnew],[data-hto],[data-hnote]")) { e.preventDefault(); addHolidayFromInput(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-wnew],[data-wnote]")) { e.preventDefault(); addWorkdayFromInput(); return; }
+  const en = e.target.closest?.("[data-enter]");
+  if (en && e.key === "Enter" && !imeActive(e)) { e.preventDefault(); ENTER[en.dataset.enter]?.(en); return; }
   if (e.key === "Escape" && e.target.matches("[data-gadd]")) { S.addAt = null; render(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-waitparty]")) { e.preventDefault(); submitWait(e.target.dataset.waitparty); return; }
 });
 
 /* ---------- Claude Code への依頼（画面下の帯） ---------- */
@@ -1580,7 +1584,7 @@ $("claudebar").addEventListener("change", (e) => {
   if (e.target.matches("[data-ib-project],[data-ib-cause],[data-ib-reason],[data-ib-reply],[data-ib-pick]")) captureBar();
 });
 $("claudebar").addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" || e.isComposing) return;
+  if (e.key !== "Enter" || imeActive(e)) return;
   if (e.target.matches("[data-ib-reply]")) { e.preventDefault(); replyRequest(e.target.dataset.ibReply); }
   else if (e.target.matches("[data-ib-text]") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendRequest(); }
 });

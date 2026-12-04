@@ -76,8 +76,8 @@ test("app.js: 設定タブの data-set は updateSettings で保存し、data-rm
 test("app.js: 休みの追加（期間を含む）・区分の変更・削除と、営業日の指定の追加・削除は edit.js の関数を通る。期間は除外した日数を通知し、Enter でも追加する。focusSelector も新しい入力を扱う", () => {
   for (const f of ["addHoliday(", "addHolidayRange(", "holidayRangeDays(", "removeHoliday(", "addWorkday(", "removeWorkday("]) assert.ok(src.includes(f), f);
   for (const a of ["[data-hadd]", "[data-hdel]", "dataset.hrowkind", "[data-wadd]", "[data-wdel]"]) assert.ok(src.includes(a), a);
-  assert.ok(src.includes('e.key === "Enter" && !e.isComposing && e.target.matches("[data-hnew],[data-hto],[data-hnote]")'));
-  assert.ok(src.includes('e.key === "Enter" && !e.isComposing && e.target.matches("[data-wnew],[data-wnote]")'));
+  assert.ok(src.includes("holiday: () => addHolidayFromInput()"), "Enter は data-enter=holiday で追加する");
+  assert.ok(src.includes("extraday: () => addWorkdayFromInput()"), "Enter は data-enter=extraday で追加する");
   assert.match(src, /除外/);
   assert.match(src, /日本の祝日は未取得/);
   const fs = fnSource("focusSelector");
@@ -456,7 +456,7 @@ test("app.js: プロジェクト名のプルダウン（data-projectpick）で�
 
 // チェックリストの編集欄のイベントは、Task 6 の属性（data-ck*）を読んで、edit.js の関数に載せる（動作は実ブラウザで確認する）
 test("app.js: チェックリストの編集欄のイベントをつなぐ（開閉・チェック・文言・削除・追加・並び替え）。変換確定の Enter では追加しない", () => {
-  for (const a of ["[data-cktoggle]", "dataset.ckdone", "dataset.cktext", "[data-ckdel]", "[data-ckadd]", "[data-ckmv]"]) assert.ok(src.includes(a), a);
+  for (const a of ["[data-cktoggle]", "dataset.ckdone", "dataset.cktext", "[data-ckdel]", "dataset.ckadd", "[data-ckmv]"]) assert.ok(src.includes(a), a);
   for (const f of ["addChecklistItem", "updateChecklistItem", "removeChecklistItem", "moveChecklistItem"]) assert.ok(src.includes(f), f);
   assert.match(src, /e\.isComposing/);
   assert.match(src, /checkOpen: S\.checkOpen/, "リストの展開の状態を描画に渡す");
@@ -514,7 +514,7 @@ test("app.js: 日付の欄（data-date）は、キャプチャ段階の change �
 test("app.js: 突発タスクの入力欄は、ヘッダーのボタンからだけ開く（空き時間を押す経路 data-free・data-freedate を持たない）。addUrgentTask で確定し、Enter は変換確定中は確定しない", () => {
   for (const s of ["data-free", "freedate", "snapFreeStart"]) assert.ok(!src.includes(s), s);
   assert.ok(src.includes("addTaskFull(d, input)") && !src.includes("addUrgentTask"), "作業枠は作らない（addTaskFull）");
-  assert.ok(src.includes('e.key === "Enter" && !e.isComposing && e.target.matches("[data-ug=\\"title\\"]")'));
+  assert.ok(src.includes("urgent: () => submitUrgent()") && src.includes("!imeActive(e)"), "Enter は data-enter=urgent で確定。変換中は確定しない");
   assert.match(src, /e\.key === "Escape" && S\.screen === "schedule" && \([^)]*S\.urgentDraft/);
 });
 
@@ -1368,4 +1368,22 @@ test("app.js: 「＋ 追加」のメニューは、ボタンで開閉し、外�
 
 test("app.js: 「タスク追加」を開いたまま、メニューからもう一度「タスク追加」を選んでも、打った入力は残す（openUrgent は、スケジュール画面で下書きがあれば、件名へフォーカスするだけ）", () => {
   assert.match(src, /function openUrgent\(\) \{\s*if \(S\.screen === "schedule" && S\.urgentDraft\) \{ view\.querySelector\('\[data-ug="title"\]'\)\?\.focus\(\); return; \}/);
+});
+
+test("app.js: Enter で確定する欄は data-enter に一本化する。変換中（isComposing・keyCode 229）は確定しない。欄ごとのセレクタの列挙は持たない", () => {
+  assert.ok(src.includes("const imeActive = (e) => e.isComposing || e.keyCode === 229;"), "変換中の判定は 1 か所");
+  assert.match(src, /view\.addEventListener\("keydown", \(e\) => \{\s*const en = e\.target\.closest\?\.\("\[data-enter\]"\);\s*if \(en && e\.key === "Enter" && !imeActive\(e\)\) \{ e\.preventDefault\(\); ENTER\[en\.dataset\.enter\]\?\.\(en\); return; \}/);
+  const map = src.slice(src.indexOf("const ENTER = "), src.indexOf("const ENTER = ") + 1500);
+  for (const a of ["gadd", "urgent", "rule", "holiday", "extraday", "wait", "ckadd"]) assert.ok(new RegExp(`\\b${a}: `).test(map), a);
+  for (const old of ['matches("[data-rnew]")', 'matches("[data-hnew],[data-hto],[data-hnote]")', 'matches("[data-wnew],[data-wnote]")', 'matches("[data-waitparty]")', 'matches("[data-ug=\\"title\\"]")']) assert.ok(!src.includes(old), old);
+  assert.ok(!/e\.isComposing/.test(src.replace("const imeActive = (e) => e.isComposing || e.keyCode === 229;", "")), "isComposing だけで判定する箇所が残っていない（imeActive を使う）");
+});
+
+test("app.js: 入力エラーは badField で、欄の名前つきの通知・赤い欄（bad）・フォーカスにする（タスク追加・タスク名・待ち先・時刻の入力）", () => {
+  const f = fnSource("badField");
+  assert.match(f, /toast\(msg\)/); assert.match(f, /classList\.add\("bad"\)/); assert.match(f, /el\.focus\(\)/);
+  assert.match(fnSource("submitUrgent"), /badField\(el\(r\.field\), r\.error\)/);
+  assert.match(fnSource("submitGAdd"), /badField\(input, "タスク名が空です"\)/);
+  assert.match(fnSource("submitWait"), /badField\(input, "待ち先が空です"\)/);
+  assert.match(src, /badField\(box\.querySelector\(`\[data-rt="\$\{bad\[1\]\}"\]`\)/, "時刻を直す欄の、悪い欄を赤くする");
 });
