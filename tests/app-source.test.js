@@ -1414,3 +1414,12 @@ test("theme.css: 赤い欄（.in.bad）の規則は、#view の外にある依�
   const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
   assert.ok(/<main[^>]*id="view"[^>]*>[\s\S]*?<\/main>/.test(html) && !/<main[^>]*id="view"[^>]*>[\s\S]*id="claudebar"[\s\S]*?<\/main>/.test(html), "#claudebar は #view の外");
 });
+
+test("app.js: 一括操作の除外の報告は、文字数に比例した表示時間で出す（3.2 秒では読み切れない）", () => {
+  assert.match(src, /function toast\(msg, ms = 3200\)/);
+  assert.match(src, /setTimeout\(\(\) => \{ t\.hidden = true; \}, ms\)/);
+  const fn = src.slice(src.indexOf("function bulkRun("), src.indexOf("function submitWait("));
+  assert.match(fn, /Math\.min\(20000, 3200 \+ skip\.length \* 120\)/);
+  assert.match(fn, /toast\(`変えられるタスクがありませんでした\$\{skip\}`, ms\)/);
+  assert.match(fn, /\{ ms \}\)/);
+});

@@ -496,6 +496,7 @@ function bulkOne(d, t, op, now) {
   }
   if (op.kind === "dueShift") return t.due ? updateTask(d, t.id, { due: addDays(t.due, op.days) }, now.date) : "期限が空です";
   if (op.kind === "dueTo") return updateTask(d, t.id, { due: op.date }, now.date);
+  if ((t.predecessors ?? []).length || d.tasks.some((x) => (x.predecessors ?? []).includes(t.id))) return "前のタスク・次のタスクがあります"; // moveToProject の長い文言でなく、通知に収まる短さで
   return moveToProject(d, t.id, op.projectId);
 }
 

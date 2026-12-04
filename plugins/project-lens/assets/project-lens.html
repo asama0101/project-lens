@@ -3475,6 +3475,7 @@ function bulkOne(d, t, op, now) {
   }
   if (op.kind === "dueShift") return t.due ? updateTask(d, t.id, { due: addDays(t.due, op.days) }, now.date) : "期限が空です";
   if (op.kind === "dueTo") return updateTask(d, t.id, { due: op.date }, now.date);
+  if ((t.predecessors ?? []).length || d.tasks.some((x) => (x.predecessors ?? []).includes(t.id))) return "前のタスク・次のタスクがあります"; // moveToProject の長い文言でなく、通知に収まる短さで
   return moveToProject(d, t.id, op.projectId);
 }
 
@@ -5769,12 +5770,13 @@ const view = $("view");
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
 const taskTitle = (id) => S.data.tasks.find((t) => t.id === id)?.title ?? id;
 
-function toast(msg) {
+/** ms: 表示時間（省略は 3.2 秒）。長い通知（一括操作の除外の報告）は、読み切れる長さを渡す */
+function toast(msg, ms = 3200) {
   const t = $("toast");
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toast.h);
-  toast.h = setTimeout(() => { t.hidden = true; }, 3200);
+  toast.h = setTimeout(() => { t.hidden = true; }, ms);
 }
 
 /* ---------- 描画 ---------- */
@@ -6048,14 +6050,14 @@ const sync = createSync({
 
 /** 編集を適用して描画・保存する。edit は、いまのデータへの差分（data → data）で、例外を投げたら理由を表示して、データは変えない。
  *  決まった結果を返す編集（() => data）は、競合のとき、最新のファイルに当て直すと、他の更新を消すので、書かない */
-function apply(edit, msg, { partial = false, quiet = false } = {}) {
+function apply(edit, msg, { partial = false, quiet = false, ms } = {}) {
   const tf = view.querySelector(".tdform"); // 完了の入力欄を開いているときは、描き直しても入力が残るよう、先に下書きへ写す（チェックリストの操作は、その場で保存して描き直す）
   if (tf && S.tdOpen) S.tdDraft = tdFormDraft(tf, S.tdOpen);
   let next;
   try { next = edit(S.data); } catch (e) { toast(e.message); if (partial) renderCal(); else render(); return false; }
   S.data = next;
   if (partial) renderCal(); else if (!quiet) render();
-  if (msg) toast(msg);
+  if (msg) toast(msg, ms);
   sync.persist(edit);
   return true;
 }
@@ -6746,8 +6748,9 @@ function bulkRun(kind) {
   const r = bulkUpdate(S.data, ids, op, now);
   const skip = r.skipped.length ? `。除いたもの: ${r.skipped.map((s) => `${taskTitle(s.id)}（${s.reason}）`).join("、")}` : "";
   const done = (n) => ({ status: `${n} 件を ${op.status} にしました`, dueShift: `${n} 件の期限を +${op.days} 日にしました`, dueTo: `${n} 件の期限を ${op.date} にしました`, project: `${n} 件のプロジェクトを変えました` })[op.kind];
-  if (r.data === S.data) { toast(`変えられるタスクがありませんでした${skip}`); return; } // 全部が除外のとき: 保存しない
-  apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`);
+  const ms = Math.min(20000, 3200 + skip.length * 120); // 除外の報告は、文字数に比例して長く出す（読み切れるように）
+  if (r.data === S.data) { toast(`変えられるタスクがありませんでした${skip}`, ms); return; } // 全部が除外のとき: 保存しない
+  apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`, { ms });
 }
 
 function submitWait(id) {

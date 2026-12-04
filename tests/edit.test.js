@@ -952,3 +952,8 @@ test("applyStatus: 状態・チェックをすべて済み・予定の枠の解�
   const a = applyStatus(d, "AA-0005", "Done", { future: ["S90"], checkAll: true }, TODAY);
   assert.deepEqual([task(a, "AA-0005").status, task(a, "AA-0005").sessions.some((x) => x.id === "S90"), task(a, "AA-0005").checklist.every((c) => c.done)], ["Done", false, true]);
 });
+
+test("bulkUpdate(project): 除外の理由は通知に収まる短さ（moveToProject の長文を使わない）", () => {
+  const r = bulkUpdate(load(), ["AA-0007"], { kind: "project", projectId: "AC" }, at("10:15"));
+  assert.equal(reasonOf(r, "AA-0007"), "前のタスク・次のタスクがあります");
+});
