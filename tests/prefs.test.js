@@ -29,7 +29,7 @@ test("savePrefs→loadPrefs で往復でき、setItem が例外を投げても�
 });
 
 test("loadScreen: 保存が無い・壊れた値・一覧に無い値・storage が使えないときは gantt。一覧にある値は採用する", () => {
-  assert.deepEqual(SCREENS, ["gantt", "list", "schedule", "todo", "workload", "settings"]);
+  assert.deepEqual(SCREENS, ["gantt", "list", "schedule", "workload", "settings"]);
   assert.equal(loadScreen(fake()), "gantt");
   assert.equal(loadScreen(fake({ "project-lens.screen": "{oops" })), "gantt");
   assert.equal(loadScreen(fake({ "project-lens.screen": "nope" })), "gantt");
@@ -39,11 +39,16 @@ test("loadScreen: 保存が無い・壊れた値・一覧に無い値・storage 
   for (const v of SCREENS) assert.equal(loadScreen(fake({ "project-lens.screen": v })), v);
 });
 
+test("loadScreen: なくした ToDo タブ（保存済みの \"todo\"）は、既定の gantt に戻る", () => {
+  assert.ok(!SCREENS.includes("todo"));
+  assert.equal(loadScreen(fake({ "project-lens.screen": "todo" })), "gantt");
+});
+
 test("saveScreen→loadScreen で往復でき、保存できなくても落ちない", () => {
   const s = fake();
-  saveScreen("todo", s);
-  assert.equal(loadScreen(s), "todo");
-  assert.doesNotThrow(() => saveScreen("todo", boom));
+  saveScreen("schedule", s);
+  assert.equal(loadScreen(s), "schedule");
+  assert.doesNotThrow(() => saveScreen("schedule", boom));
 });
 
 test("loadInboxDraft / saveInboxDraft: 依頼の下書きを往復でき、無い・壊れた・storage が使えないときは空。保存の失敗で落ちない", () => {
