@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 334" font-family="'Yu Gothic','Meiryo','Hiragino Sans',sans-serif" role="img" aria-labelledby="t d">
   <title id="t">project-lens の機能</title>
-  <desc id="d">5 つの機能。一覧と優先は、進捗を見て、今日やる順を点数で並べ、重要の印を付けられる。ToDo タブでは、今日の枠があるタスクと今週の候補を並べ、回答予定日を過ぎた Waiting の催促も出す。日程の調整は、バーのドラッグか依頼の帯で行う。突発タスクは、画面上部の「＋ 突発タスク」から、日付と開始を選んで、タスクと作業枠を作る。取り込みは、Excel の WBS と予定表の会議を入れる。スケジュールと稼働は、タスクをドラッグで時間枠に置き、「実績を保存」で記録し、日・週・月の稼働と、タスクの完了・進捗を集計する。データは、全員で使う共有ファイル（data.json）と、各自の個人ファイル（personal.json）の 2 つ。</desc>
+  <desc id="d">5 つの機能。一覧と優先は、進捗を見て、今日やる順を点数で並べ、重要の印を付けられる。スケジュール画面の右の列には、今日の枠があるタスクと今週の候補を並べ、回答予定日を過ぎた Waiting の催促も出す。日程の調整は、バーのドラッグか依頼の帯で行う。タスク追加は、画面上部の「＋ 追加」から、件名・プロジェクト・開始日・期限を入れて、タスクを作る（プロジェクトなしなら、Claude Code が候補を提案する）。取り込みは、Excel の WBS と予定表の会議を入れる。スケジュールと稼働は、タスクをドラッグで時間枠に置き、「実績を保存」で記録し、日・週・月の稼働と、タスクの完了・進捗を集計する。データは、全員で使う共有ファイル（data.json）と、各自の個人ファイル（personal.json）の 2 つ。</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
@@ -32,10 +32,10 @@
   <rect x="378" y="40" width="44" height="14" fill="#c2410c" opacity="0.35"/>
   <rect x="378" y="78" width="44" height="20" fill="#ffffff" stroke="#c2410c" stroke-width="2" stroke-dasharray="4 3"/>
   <text x="400" y="93" text-anchor="middle" font-size="15" font-weight="bold" fill="#7c2d12">+</text>
-  <text x="400" y="140" text-anchor="middle" font-size="17" font-weight="bold" fill="#7c2d12">突発タスク</text>
-  <text x="400" y="170" text-anchor="middle" font-size="14" fill="#7c2d12">「＋ 突発タスク」で</text>
-  <text x="400" y="192" text-anchor="middle" font-size="14" fill="#7c2d12">日付と開始を選び</text>
-  <text x="400" y="214" text-anchor="middle" font-size="14" fill="#7c2d12">タスクと作業枠を作る</text>
+  <text x="400" y="140" text-anchor="middle" font-size="17" font-weight="bold" fill="#7c2d12">タスク追加</text>
+  <text x="400" y="170" text-anchor="middle" font-size="14" fill="#7c2d12">「＋ 追加」から</text>
+  <text x="400" y="192" text-anchor="middle" font-size="14" fill="#7c2d12">件名と期限を入れて</text>
+  <text x="400" y="214" text-anchor="middle" font-size="14" fill="#7c2d12">タスクを作る</text>
 
   <rect x="487" y="10" width="146" height="230" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
   <rect x="520" y="34" width="36" height="46" rx="3" fill="#ffffff" stroke="#15803d" stroke-width="2"/>
