@@ -717,6 +717,18 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
 #view .bulk .in{background:var(--surface)}
 #view .tbl.edit td.bksel{width:2em}
+
+/* ボード（カンバン）: 状態の 4 つの列。狭い画面では横にスクロールする */
+#view .board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto;margin-top:8px}
+#view .colb{background:var(--line-soft);border-radius:10px;padding:8px;min-height:300px}
+#view .colb.drop{outline:3px dashed var(--accent);outline-offset:-3px}
+#view .colb h3{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+#view .colb .cnt{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+#view .kc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:grab}
+#view .kc .t{font-weight:700;overflow-wrap:anywhere}
+#view .kc .m{font-size:12px;color:var(--muted)}
+#view .kc .pill.kimp{color:var(--imp);border-color:var(--imp)}
+#view .colb .ask{margin:-4px 0 8px}
 </style>
 </head>
 <body>
@@ -727,6 +739,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
       <button role="tab" id="tab-gantt" aria-selected="true">ガントチャート</button>
       <button role="tab" id="tab-list" aria-selected="false">リスト</button>
       <button role="tab" id="tab-schedule" aria-selected="false">スケジュール</button>
+      <button role="tab" id="tab-board" aria-selected="false">ボード</button>
       <button role="tab" id="tab-workload" aria-selected="false">稼働</button>
       <button role="tab" id="tab-settings" aria-selected="false">設定</button>
     </nav>
@@ -2799,7 +2812,7 @@ const savePrefs = (prefs, storage = browserStorage()) => write(storage, KEY, JSO
 
 // 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo" を含む）は、既定の gantt にする。
 const SCREEN_KEY = "project-lens.screen";
-const SCREENS = ["gantt", "list", "schedule", "workload", "settings"];
+const SCREENS = ["gantt", "list", "schedule", "board", "workload", "settings"];
 
 function loadScreen(storage = browserStorage()) {
   try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }
@@ -5851,6 +5864,7 @@ function renderBody() {
     return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, showPrio: S.prefs.showPrio, now: clock(), candidatesOpen: S.candOpen, sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed });
+  if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock() });
   return renderSchedule(S.data, today, scheduleOpts());
 }
@@ -7050,6 +7064,8 @@ function showTip(text, x, y) {
 function hideTip() { document.getElementById("dragtip")?.remove(); }
 
 view.addEventListener("dragstart", (e) => {
+  const bc = e.target.closest("[data-bcard]"); // ボードのカード → 別の状態の列（data-bcol）へ落として、状態を変える
+  if (bc) { drag = { kind: "board", id: bc.dataset.bcard }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "move"; return; }
   const tr = e.target.closest("[data-tdrag]"); // 右の列の候補の行 → 「今日のタスク」（data-tddrop）へ落として「今日へ」。カレンダーへ落として配置もできる（kind task）
   if (tr) { drag = { kind: "task", id: tr.dataset.tdrag, today: true }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "copyMove"; return; }
   const ckm = e.target.closest("[data-ckmv]");
@@ -7090,7 +7106,15 @@ function planCkOrder(e) {
 }
 const clearOrderLine = () => view.querySelectorAll(".drop-before,.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
 const clearTdDrop = () => view.querySelector("[data-tddrop].drop")?.classList.remove("drop");
+const clearBoardDrop = () => view.querySelector("[data-bcol].drop")?.classList.remove("drop");
 view.addEventListener("dragover", (e) => {
+  if (drag?.kind === "board") { // 落とせる列（いまと違う状態）の上にいる間だけ強調する。判断は dnd.js
+    const col = e.target.closest("[data-bcol]");
+    if (!col?.classList.contains("drop")) clearBoardDrop();
+    if (!planStatusAt(S.data, drag.id, col?.dataset.bcol)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "move"; col.classList.add("drop");
+    return;
+  }
   if (drag?.today) { // 「今日のタスク」（data-tddrop）の上で落とせる。上にいる間だけ強調する。外では、カレンダーの判定へ進む
     const z = e.target.closest("[data-tddrop]");
     view.querySelector("[data-tddrop]")?.classList.toggle("drop", !!z);
@@ -7124,6 +7148,13 @@ view.addEventListener("dragover", (e) => {
   if (p.error) hideTip(); else showTip(`${hm(p.st)}–${hm(p.end)}`, e.clientX, e.clientY);
 });
 view.addEventListener("drop", (e) => {
+  if (drag?.kind === "board") { // 状態の変更は、状態の欄と同じ changeStatus（Done の警告・待ち先の入力・予定の枠の解除・定例の次回・Waiting から出すと待ち先を外す）
+    e.preventDefault();
+    const id = drag.id, col = e.target.closest("[data-bcol]");
+    drag = null; clearBoardDrop();
+    const st = planStatusAt(S.data, id, col?.dataset.bcol); if (st) changeStatus(id, st);
+    return;
+  }
   if (drag?.today && e.target.closest("[data-tddrop]")) { e.preventDefault(); const id = drag.id; clearTdDrop(); drag = null; openPlan(id); return; }
   if (drag?.kind === "ckorder") {
     e.preventDefault();
@@ -7151,7 +7182,7 @@ view.addEventListener("drop", (e) => {
   if (p.error) { toast(p.error); return; }
   apply((d) => p.next(d), `${p.msg}${p.warning ? `(${p.warning})` : ""}`);
 });
-view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
+view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); clearBoardDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
 
 /* ---------- 枠・手入力の会議の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {

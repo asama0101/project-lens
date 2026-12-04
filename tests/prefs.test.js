@@ -29,7 +29,7 @@ test("savePrefs→loadPrefs で往復でき、setItem が例外を投げても�
 });
 
 test("loadScreen: 保存が無い・壊れた値・一覧に無い値・storage が使えないときは gantt。一覧にある値は採用する", () => {
-  assert.deepEqual(SCREENS, ["gantt", "list", "schedule", "workload", "settings"]);
+  assert.deepEqual(SCREENS, ["gantt", "list", "schedule", "board", "workload", "settings"]);
   assert.equal(loadScreen(fake()), "gantt");
   assert.equal(loadScreen(fake({ "project-lens.screen": "{oops" })), "gantt");
   assert.equal(loadScreen(fake({ "project-lens.screen": "nope" })), "gantt");

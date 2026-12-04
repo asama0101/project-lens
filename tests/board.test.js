@@ -73,3 +73,9 @@ test("Waiting から別の列へ出すと（状態の欄と同じ applyStatus）
   assert.equal(next.tasks.find((t) => t.id === "AA-0003").waitingOn, null);
 });
 
+test("app.js: ボードの落とし先は dnd.js の planStatusAt で判定し、状態の変更は状態の欄と同じ changeStatus を通す", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
+  assert.match(src, /planStatusAt\(S\.data, [^)]*\)/);
+  assert.match(src, /const st = planStatusAt\([^;]*;[^\n]*changeStatus\(id, st\)/);
+  assert.match(src, /S\.screen === "board"\) return renderBoard\(/);
+});
