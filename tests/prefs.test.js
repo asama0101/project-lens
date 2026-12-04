@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_PREFS, loadPrefs, savePrefs, loadInboxDraft, saveInboxDraft, SCREENS, loadScreen, saveScreen } from "../plugins/project-lens/src/ui/prefs.js";
+import { DEFAULT_PREFS, loadPrefs, savePrefs, loadInboxDraft, saveInboxDraft, SCREENS, loadScreen, saveScreen, loadStartup, saveStartup } from "../plugins/project-lens/src/ui/prefs.js";
 
 const fake = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -85,4 +85,23 @@ test("saveSettingsClosed→loadSettingsClosed で往復でき、保存できな�
   saveSettingsClosed(["hol", "rules"], s);
   assert.deepEqual(loadSettingsClosed(s), ["hol", "rules"]);
   assert.doesNotThrow(() => saveSettingsClosed(["hol"], boom));
+});
+
+test("loadStartup: 保存が無い・壊れた値・一覧に無い値・storage が使えないときは last。schedule は採用する", () => {
+  assert.equal(loadStartup(fake()), "last");
+  assert.equal(loadStartup(fake({ "project-lens.startup": "{oops" })), "last");
+  assert.equal(loadStartup(fake({ "project-lens.startup": "board" })), "last");
+  assert.equal(loadStartup(fake({ "project-lens.startup": "__proto__" })), "last");
+  assert.equal(loadStartup(boom), "last");
+  assert.equal(loadStartup(null), "last");
+  assert.equal(loadStartup(fake({ "project-lens.startup": "schedule" })), "schedule");
+});
+
+test("saveStartup→loadStartup で往復でき、保存できなくても落ちない", () => {
+  const s = fake();
+  saveStartup("schedule", s);
+  assert.equal(loadStartup(s), "schedule");
+  saveStartup("last", s);
+  assert.equal(loadStartup(s), "last");
+  assert.doesNotThrow(() => saveStartup("schedule", boom));
 });

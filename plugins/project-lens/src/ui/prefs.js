@@ -36,6 +36,16 @@ export function loadScreen(storage = browserStorage()) {
 
 export const saveScreen = (screen, storage = browserStorage()) => write(storage, SCREEN_KEY, screen);
 
+// 起動時の画面。"last" は前回の画面（loadScreen）、"schedule" は毎回スケジュール。一覧に無い値は "last"。
+const STARTUP_KEY = "project-lens.startup";
+export const STARTUPS = ["last", "schedule"];
+
+export function loadStartup(storage = browserStorage()) {
+  try { const v = storage?.getItem(STARTUP_KEY); return STARTUPS.includes(v) ? v : "last"; } catch { return "last"; }
+}
+
+export const saveStartup = (value, storage = browserStorage()) => write(storage, STARTUP_KEY, value);
+
 // Claude Code への依頼の下書き。送るまで、入力の途中の文章を、このブラウザに覚える（閉じても残る）。
 const DRAFT_KEY = "project-lens.inboxDraft";
 

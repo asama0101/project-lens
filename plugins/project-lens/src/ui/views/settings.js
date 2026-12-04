@@ -13,6 +13,7 @@ export function settingsInputValues(data) {
 }
 
 /** @param opts.ruleError  規則の追加・書き換えで出たエラーの文言
+ *  @param opts.startup    起動時の画面（"last"｜"schedule"）
  *  @param opts.closed     閉じている節の ID の配列（prefs.js の SETTINGS_FOLDS）。省略はすべて開く */
 export function renderSettings(data, today, opts = {}) {
   const projects = data.projects ?? [];
@@ -30,6 +31,10 @@ export function renderSettings(data, today, opts = {}) {
   const st = data.settings ?? {};
   const countOn = st.countWeekendsAndHolidays === true; // 土日祝を営業日に数える。true 以外（"true" など）はオフ
   const iv = settingsInputValues(data);
+  const startup = `<section class="panel"><h2>起動時の画面</h2>
+      <p class="note" style="margin:0 0 10px">このブラウザだけの設定です（ファイルには書きません）。</p>
+      <label><input type="radio" name="startup" data-startup value="last"${opts.startup === "schedule" ? "" : " checked"}> 前回の画面</label>
+      <label style="margin-left:16px"><input type="radio" name="startup" data-startup value="schedule"${opts.startup === "schedule" ? " checked" : ""}> スケジュール</label></section>`;
   const basic = fold("basic", "panel fold", "h2", "基本の設定", `
       <p class="note" style="margin:0 0 10px">変更はその場でファイルに保存されます。</p>
       <div class="tscroll"><table class="tbl edit"><tbody>
@@ -102,5 +107,5 @@ export function renderSettings(data, today, opts = {}) {
       <p class="note" style="margin:0 0 10px">プロジェクトごとに、最後に取り込んだ WBS です（追加か更新があった取り込みを、Claude Code が自動で記録します。変更がなかった取り込みは記録しません）。</p>
       ${projects.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>ファイル</th><th>日付</th><th>追加</th><th>更新</th></tr></thead><tbody>${wbsRows}</tbody></table></div>` : `<p class="muted" style="margin:0">プロジェクトがありません。</p>`}`);
 
-  return `<div style="display:flex;flex-direction:column;gap:16px">${basic}${days}${rulesSec}${wbsSec}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:16px">${startup}${basic}${days}${rulesSec}${wbsSec}</div>`;
 }

@@ -2,7 +2,7 @@
 
 画面全体の構造と、ガントチャート・リスト。[開発者向けの情報](../development.md)の一部。
 
-画面上部のナビは、ガントチャート・リスト・スケジュール・ToDo・稼働・設定の 6 つ。`S.screen` が `gantt`・`list`・`schedule`・`todo`・`workload`・`settings`で、前回のタブを `project-lens.screen` に保存し（`prefs.js` の `loadScreen`・`saveScreen`。保存が無い・一覧に無い値・storage が使えないときは `gantt`）、次に開いたときの初期値にする。保存は `render()` の入口で、前回保存した値と違うときだけ行う（`S.screen` を変える経路が多いため）。ガントチャートとリストは、同じ `renderProjects`（`opts.view`）で、絞り込み・「完了を隠す」の状態を共有するが、「完了を隠す」（`S.prefs.hideDone`）が効くのはガントだけで、リストは読まない。絞り込み（`S.filter`）と表示期間（`S.gwin`）は保存しない。画面内の「ガント／リスト」の切り替えボタンは持たない（`S.pview` は廃止）。
+画面上部のナビは、ガントチャート・リスト・スケジュール・ToDo・稼働・設定の 6 つ。`S.screen` が `gantt`・`list`・`schedule`・`todo`・`workload`・`settings`で、前回のタブを `project-lens.screen` に保存し（`prefs.js` の `loadScreen`・`saveScreen`。保存が無い・一覧に無い値・storage が使えないときは `gantt`）、次に開いたときの初期値にする。設定の「起動時の画面」（`S.startup`、`project-lens.startup`、`loadStartup`・`saveStartup`。`last`／`schedule` の 2 択で、ボードは選べない。一覧に無い値・storage が使えないときは `last`）が `schedule` なら、前回のタブに関係なくスケジュールで開く（保存したタブは書き換えない）。保存は `render()` の入口で、前回保存した値と違うときだけ行う（`S.screen` を変える経路が多いため）。ガントチャートとリストは、同じ `renderProjects`（`opts.view`）で、絞り込み・「完了を隠す」の状態を共有するが、「完了を隠す」（`S.prefs.hideDone`）が効くのはガントだけで、リストは読まない。絞り込み（`S.filter`）と表示期間（`S.gwin`）は保存しない。画面内の「ガント／リスト」の切り替えボタンは持たない（`S.pview` は廃止）。
 
 ## 全体
 

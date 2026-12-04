@@ -229,7 +229,7 @@ test("右の列の候補の週（S.todoWeek）は、カレンダーの表示週�
 
 test("app.js: S.pview は廃止し、S.screen の初期値は保存したタブ（保存が無ければ gantt。リストへ移る操作は S.screen = \"list\"）", () => {
   assert.doesNotMatch(src, /pview/);
-  assert.match(src, /screen: loadScreen\(\)/, "前回のタブを保存から読む（保存が無ければ gantt）");
+  assert.match(src, /screen: loadStartup\(\) === "schedule" \? "schedule" : loadScreen\(\)/, "起動時の画面が schedule ならスケジュール、last なら前回のタブを保存から読む（保存が無ければ gantt）");
   assert.match(src, /S\.screen = "list"/);
 });
 
@@ -268,7 +268,7 @@ test("app.js: 右の列を開け閉めすると、ガントの幅が変わるの
 
 test("app.js: 設定タブの節の開閉は、toggle イベント（バブリングしないのでキャプチャ）で S.settingsClosed に記録して保存する。開閉では描き直さない", () => {
   assert.match(src, /settingsClosed: loadSettingsClosed\(\)/);
-  assert.match(src, /renderSettings\(S\.data, today, \{ ruleError: S\.ruleError, closed: S\.settingsClosed \}\)/);
+  assert.match(src, /renderSettings\(S\.data, today, \{ ruleError: S\.ruleError, closed: S\.settingsClosed, startup: S\.startup \}\)/);
   const i = src.indexOf('view.addEventListener("toggle"');
   assert.ok(i > 0);
   const fn = src.slice(i, i + 450);

@@ -2781,7 +2781,7 @@ return { createSync };
 })();
 
 /* src/ui/prefs.js */
-const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
+const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
 // 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了を出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
@@ -2820,6 +2820,16 @@ function loadScreen(storage = browserStorage()) {
 
 const saveScreen = (screen, storage = browserStorage()) => write(storage, SCREEN_KEY, screen);
 
+// 起動時の画面。"last" は前回の画面（loadScreen）、"schedule" は毎回スケジュール。一覧に無い値は "last"。
+const STARTUP_KEY = "project-lens.startup";
+const STARTUPS = ["last", "schedule"];
+
+function loadStartup(storage = browserStorage()) {
+  try { const v = storage?.getItem(STARTUP_KEY); return STARTUPS.includes(v) ? v : "last"; } catch { return "last"; }
+}
+
+const saveStartup = (value, storage = browserStorage()) => write(storage, STARTUP_KEY, value);
+
 // Claude Code への依頼の下書き。送るまで、入力の途中の文章を、このブラウザに覚える（閉じても残る）。
 const DRAFT_KEY = "project-lens.inboxDraft";
 
@@ -2841,7 +2851,7 @@ function loadSettingsClosed(storage = browserStorage()) {
 
 const saveSettingsClosed = (ids, storage = browserStorage()) => write(storage, FOLD_KEY, JSON.stringify(ids));
 
-return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed };
+return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed };
 })();
 
 /* src/ui/common.js */
@@ -4398,6 +4408,7 @@ function settingsInputValues(data) {
 }
 
 /** @param opts.ruleError  規則の追加・書き換えで出たエラーの文言
+ *  @param opts.startup    起動時の画面（"last"｜"schedule"）
  *  @param opts.closed     閉じている節の ID の配列（prefs.js の SETTINGS_FOLDS）。省略はすべて開く */
 function renderSettings(data, today, opts = {}) {
   const projects = data.projects ?? [];
@@ -4415,6 +4426,10 @@ function renderSettings(data, today, opts = {}) {
   const st = data.settings ?? {};
   const countOn = st.countWeekendsAndHolidays === true; // 土日祝を営業日に数える。true 以外（"true" など）はオフ
   const iv = settingsInputValues(data);
+  const startup = `<section class="panel"><h2>起動時の画面</h2>
+      <p class="note" style="margin:0 0 10px">このブラウザだけの設定です（ファイルには書きません）。</p>
+      <label><input type="radio" name="startup" data-startup value="last"${opts.startup === "schedule" ? "" : " checked"}> 前回の画面</label>
+      <label style="margin-left:16px"><input type="radio" name="startup" data-startup value="schedule"${opts.startup === "schedule" ? " checked" : ""}> スケジュール</label></section>`;
   const basic = fold("basic", "panel fold", "h2", "基本の設定", `
       <p class="note" style="margin:0 0 10px">変更はその場でファイルに保存されます。</p>
       <div class="tscroll"><table class="tbl edit"><tbody>
@@ -4487,7 +4502,7 @@ function renderSettings(data, today, opts = {}) {
       <p class="note" style="margin:0 0 10px">プロジェクトごとに、最後に取り込んだ WBS です（追加か更新があった取り込みを、Claude Code が自動で記録します。変更がなかった取り込みは記録しません）。</p>
       ${projects.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>ファイル</th><th>日付</th><th>追加</th><th>更新</th></tr></thead><tbody>${wbsRows}</tbody></table></div>` : `<p class="muted" style="margin:0">プロジェクトがありません。</p>`}`);
 
-  return `<div style="display:flex;flex-direction:column;gap:16px">${basic}${days}${rulesSec}${wbsSec}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:16px">${startup}${basic}${days}${rulesSec}${wbsSec}</div>`;
 }
 
 return { settingsInputValues, renderSettings };
@@ -5809,7 +5824,7 @@ const clock = () => (params.get("today") ? { date: params.get("today"), time: pa
 
 const S = {
   data: null, openError: "",
-  screen: loadScreen(),
+  startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
   askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actAdd: null, actDraft: null, taskEdit: null,
@@ -5863,7 +5878,7 @@ function renderBody() {
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
     return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, showPrio: S.prefs.showPrio, now: clock(), candidatesOpen: S.candOpen, sel: S.sel, bk: S.bk });
   }
-  if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed });
+  if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock() });
   return renderSchedule(S.data, today, scheduleOpts());
@@ -6992,6 +7007,7 @@ function onChange(el) {
     if (!apply((d) => updateMeeting(d, m.id, { [f]: v }), f === "skip" ? (v ? "参加しない会議にしました。稼働に数えず、作業枠と重なっても注意しません" : "参加する会議に戻しました") : "会議を更新しました", { partial: true })) { el.value = old; }
     return;
   }
+  if (el.dataset.startup !== undefined) { S.startup = el.value; saveStartup(S.startup); return; } // 起動時の画面は、このブラウザだけの好み（ファイルには書かない）。描き直さない
   if (el.dataset.set !== undefined) { changeSetting(el); return; }
   if (el.dataset.hrowkind !== undefined) {
     const date = el.dataset.hrowkind, kind = el.value;
