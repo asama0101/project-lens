@@ -963,9 +963,9 @@ const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
 const FAR_DAYS = 3650;
 const REQUEST_STATUS = ["pending", "working", "question", "proposed", "applied", "rejected", "failed"];
-const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem"];
+const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem", "setProject"];
 /** 新しい依頼（提案・承認）で受ける操作。OP_KINDS は、保存済みの proposal.ops の検証用に残す */
-const PROPOSE_OPS = ["addTask", "moveDue"];
+const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 
 /** 終わったタスク（Done・Cancelled）か */
 const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
@@ -2160,9 +2160,9 @@ return { groupLabels, groupSections, filterTasks };
 })();
 
 /* src/core/inbox.js */
-const { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching } = (() => {
+const { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, submitProjectSuggestion, suggestionWaitingIds, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching } = (() => {
 // 受信箱（HTML から Claude Code への依頼）のデータ操作。すべて不変更新の純関数。now は ISO 日時の文字列（呼び出し側が渡す）。
-// 依頼: { id, at, projectId, status, thread: [{ role: "user"|"claude", at, text }], proposal, result }。状態の遷移は下の表のとおりで、合わない遷移は例外にする。
+// 依頼: { id, at, projectId, status, thread: [{ role: "user"|"claude", at, text }], proposal, result, taskId? }。taskId はプロジェクト候補の依頼（submitProjectSuggestion）だけが持つ。状態の遷移は下の表のとおりで、合わない遷移は例外にする。
 const MAX_REQUESTS = 20;
 const MAX_TEXT = 4000;
 const WATCH_FRESH_MS = 90000;
@@ -2207,13 +2207,30 @@ function transition(data, id, from, to, fn) {
 }
 
 /** 依頼を足す（状態 pending）。履歴は 20 件まで */
-function submitRequest(data, { text, projectId = null, now, working = false }) {
+function submitRequest(data, { text, projectId = null, now, working = false, taskId }) {
   const t = checkText(text, "依頼");
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const reqs = requestsOf(data);
   const n = reqs.reduce((m, r) => Math.max(m, Number(/^R(\d+)$/.exec(r.id)?.[1] ?? 0)), 0) + 1;
-  const r = { id: `R${n}`, at: now, projectId, status: working ? "working" : "pending", thread: [{ role: "user", at: now, text: t }], proposal: null, result: null, ...(working ? { claimedAt: now } : {}) };
+  const r = { id: `R${n}`, at: now, projectId, status: working ? "working" : "pending", thread: [{ role: "user", at: now, text: t }], proposal: null, result: null, ...(working ? { claimedAt: now } : {}), ...(taskId ? { taskId } : {}) };
   return withInbox(data, { requests: pruneRequests([...reqs, r]) });
+}
+
+/** プロジェクトなしで追加したタスクの、プロジェクト候補の依頼を積む（件名とプロジェクトの一覧を文章に入れる）。プロジェクトのあるタスクは例外 */
+function submitProjectSuggestion(data, taskId, now) {
+  const t = data.tasks.find((x) => x.id === taskId);
+  if (!t) throw new Error(`タスク ${taskId} がありません`);
+  if (t.projectId != null) throw new Error(`タスク ${taskId} には、すでにプロジェクトがあります`);
+  const list = data.projects.map((p) => `${p.id}（${p.name}）`).join("、") || "（なし）";
+  const text = `プロジェクト候補の提案: ${taskId}「${t.title}」をプロジェクトなしで追加しました。合うプロジェクトを、理由つきで提案してください。\nプロジェクト: ${list}`;
+  return submitRequest(data, { text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text, now, taskId });
+}
+
+const SUGGEST_WAITING = ["pending", "working", "question", "proposed"];
+/** 候補の提案を待っているタスクの ID（候補の依頼が終わっていない、プロジェクトなしのタスク）。承認・却下・失敗・手動の付与・削除で外れる */
+function suggestionWaitingIds(data) {
+  const open = new Set((data.tasks ?? []).filter((t) => t.projectId == null).map((t) => t.id));
+  return new Set(requestsOf(data).filter((r) => r.taskId && open.has(r.taskId) && SUGGEST_WAITING.includes(r.status)).map((r) => r.taskId));
 }
 
 const claimRequest = (data, id, now) => transition(data, id, ["pending"], "working", (r) => ({ ...r, claimedAt: now }));
@@ -2251,7 +2268,7 @@ function isWatching(data, nowMs) {
   return Number.isFinite(at) && age <= WATCH_FRESH_MS && age >= -WATCH_CLOCK_SKEW_MS; // 未来の印（時計のずれ・書き間違い）は、少しのずれまでしか許さない。許すと、いつまでも「見ています」になる
 }
 
-return { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching };
+return { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, submitProjectSuggestion, suggestionWaitingIds, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching };
 })();
 
 /* src/core/split.js */
@@ -3564,8 +3581,9 @@ return { planDone };
 })();
 
 /* src/ui/inboxops.js */
-const { summarizeSections, planOps, applyProposal, approveEdit } = (() => {
-// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask と moveDue だけ（PROPOSE_OPS）。
+const { summarizeSections, planOps, pickCandidate, applyProposal, approveEdit } = (() => {
+// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask・moveDue・setProject（PROPOSE_OPS）。
+// setProject は、プロジェクトなしのタスク 1 つに付けるプロジェクトの候補（1〜3 件）で、ほかの操作と同じ依頼にしない。承認するときは、候補を 1 つ選ぶ（pickCandidate）。
 // 計画（planOps）は、操作を作業用のコピーに当てて、変更案の表・警告を作る。データは変えない。
 // 適用（applyProposal）は、いまのデータで同じ手順をもう一度計算して、提案の表と同じときだけ、変更履歴を足して返す。
 // 当てる順: addTask（前のタスクは足し終えてから結ぶ）→ moveDue（書かれた順）。次のタスクの動きは computeImpact の規則に合わせる。
@@ -3584,8 +3602,31 @@ function checkOps(ops) {
   for (const o of ops) if (!PROPOSE_OPS.includes(o?.op)) throw new Error(`この操作は依頼では受けられません: ${o?.op}（画面で行ってください）`);
 }
 
+/** setProject の候補の計画。候補が 1 つのときだけ、データに当てる（複数のときは、それぞれ当てられるかを確かめるだけ） */
+function simulateProject(data, ops) {
+  if (ops.some((o) => o.op !== "setProject")) throw new Error("setProject は、ほかの操作と同じ依頼にできません");
+  const id = ops[0].taskId;
+  if (ops.some((o) => o.taskId !== id)) throw new Error("setProject の候補は、1 つのタスクについて出してください");
+  if (ops.length > 3) throw new Error("setProject の候補は 3 件までにしてください");
+  if (new Set(ops.map((o) => o.projectId)).size !== ops.length) throw new Error("setProject の候補のプロジェクトが重複しています");
+  const t = data.tasks.find((x) => x.id === id);
+  if (!t) throw new Error(`タスク ${id} がありません`);
+  if (isClosed(t)) throw new Error(`タスク ${id} は完了しているので、プロジェクトを付けられません`);
+  if (t.projectId != null) throw new Error(`タスク ${id} には、すでにプロジェクトがあります`);
+  const results = ops.map((o) => {
+    if (o.projectId == null) throw new Error(`setProject（${id}）には projectId が必要です`);
+    return moveToProject(data, id, o.projectId); // 不明なプロジェクト・前のタスクや次のタスクがあるタスクは、画面の付け替えと同じく断る
+  });
+  const w = results.length === 1 ? results[0] : data;
+  const { errors } = validate(w);
+  if (errors.length) throw new Error(errors.join(" / "));
+  const rows = ops.map((o) => ({ taskId: id, title: t.title, projectId: o.projectId, reason: String(o.reason ?? "") }));
+  return { data: w, ops, sections: [{ kind: "project", rows }], warnings: [], moves: [], inboxIds: [], addCount: 0 };
+}
+
 function simulate(data, ops, today) {
   checkOps(ops);
+  if (ops.some((o) => o.op === "setProject")) return simulateProject(data, ops);
 
   const before = new Map(data.tasks.map((t) => [t.id, t]));
   let w = data;
@@ -3743,12 +3784,14 @@ function simulate(data, ops, today) {
 
 /** 変更案の表の同一性（提案と、いまのデータでの計算結果の比較用）。登録する開始日の既定（日付で変わる）と、理由の文は含めない */
 const sectionsKey = (sections) => JSON.stringify(sections.map((s) => [s.kind, s.rows.map((r) =>
-  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
+  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : s.kind === "project" ? [r.taskId, r.projectId] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
 
 const count = (sections, kind) => sections.find((s) => s.kind === kind)?.rows.length ?? 0;
 
-/** 変更案（sections）の要約。例: 「登録 2 件・期限の変更 3 件」 */
+/** 変更案（sections）の要約。例: 「登録 2 件・期限の変更 3 件」。プロジェクトの候補は「プロジェクトの候補 2 件」（選んだあとの 1 件は「プロジェクトの付与 1 件」） */
 function summarizeSections(sections) {
+  const n = count(sections, "project");
+  if (n) return n === 1 ? "プロジェクトの付与 1 件" : `プロジェクトの候補 ${n} 件`;
   return `登録 ${count(sections, "add")} 件・期限の変更 ${count(sections, "due")} 件`;
 }
 
@@ -3758,6 +3801,14 @@ function planOps(data, ops, { today }) {
   return { ops: s.ops, sections: s.sections, warnings: s.warnings };
 }
 
+/** プロジェクトの候補から 1 つ（choice は 0 始まり）を選んだ提案。候補が 1 つなら choice は要らない。setProject でない提案は、そのまま返す */
+function pickCandidate(proposal, choice) {
+  const rows = proposal.sections?.find((s) => s.kind === "project")?.rows;
+  if (!rows || (rows.length === 1 && choice == null)) return proposal;
+  if (!Number.isInteger(choice) || choice < 0 || choice >= rows.length) throw new Error(`候補を 1 つ選んでください（1〜${rows.length}）`);
+  return { ...proposal, ops: [proposal.ops[choice]], sections: [{ kind: "project", rows: [rows[choice]] }] };
+}
+
 /** 提案を適用する。いまのデータで操作をもう一度計算して、提案の表と違う（または計算できない）ときは、code: "stale" の例外（データは変えない） */
 function applyProposal(data, proposal, { reason, cause, today }) {
   const why = String(reason ?? "").trim();
@@ -3765,6 +3816,7 @@ function applyProposal(data, proposal, { reason, cause, today }) {
   if (!CAUSES.includes(cause)) throw new Error(`原因は ${CAUSES.join("・")} のいずれかにしてください`);
   // 保存済みの提案に、依頼で受けなくなった操作が残っていたら、提案後にデータが変わったときと同じく、失敗にする（code: "stale"）
   try { checkOps(proposal.ops); } catch (e) { throw Object.assign(e, { code: "stale" }); }
+  if (proposal.ops.filter((o) => o.op === "setProject").length > 1) throw new Error("プロジェクトの候補を 1 つ選んでください");
   const stale = (message = "提案のあとにデータが変わりました。もう一度提案してもらってください") => Object.assign(new Error(message), { code: "stale" });
 
   let s;
@@ -3781,17 +3833,18 @@ function applyProposal(data, proposal, { reason, cause, today }) {
   return out;
 }
 
-/** 画面の承認（HTML 自身が適用して保存する）の編集。依頼が proposed でなければ例外。提案のあとにデータが変わっていた（stale）ときは、failed にする */
-function approveEdit(data, id, { reason, cause, today, now }) {
+/** 画面の承認（HTML 自身が適用して保存する）の編集。依頼が proposed でなければ例外。提案のあとにデータが変わっていた（stale）ときは、failed にする。choice はプロジェクトの候補の番号（0 始まり） */
+function approveEdit(data, id, { reason, cause, today, now, choice }) {
   const cur = getRequest(data, id);
   if (cur?.status !== "proposed") throw new Error("この依頼は、すでに処理されています");
+  const proposal = pickCandidate(cur.proposal, choice);
   let next;
-  try { next = applyProposal(data, cur.proposal, { reason, cause, today }); }
+  try { next = applyProposal(data, proposal, { reason, cause, today }); }
   catch (e) { if (e.code === "stale") return markFailed(data, id, e.message, now); throw e; }
-  return markApplied(next, id, { by: "html", summary: `${summarizeSections(cur.proposal.sections)}を反映しました`, now });
+  return markApplied(next, id, { by: "html", summary: `${summarizeSections(proposal.sections)}を反映しました`, now });
 }
 
-return { summarizeSections, planOps, applyProposal, approveEdit };
+return { summarizeSections, planOps, pickCandidate, applyProposal, approveEdit };
 })();
 
 /* src/ui/views/checklist.js */

@@ -1,5 +1,5 @@
 // 受信箱（HTML から Claude Code への依頼）のデータ操作。すべて不変更新の純関数。now は ISO 日時の文字列（呼び出し側が渡す）。
-// 依頼: { id, at, projectId, status, thread: [{ role: "user"|"claude", at, text }], proposal, result }。状態の遷移は下の表のとおりで、合わない遷移は例外にする。
+// 依頼: { id, at, projectId, status, thread: [{ role: "user"|"claude", at, text }], proposal, result, taskId? }。taskId はプロジェクト候補の依頼（submitProjectSuggestion）だけが持つ。状態の遷移は下の表のとおりで、合わない遷移は例外にする。
 export const MAX_REQUESTS = 20;
 export const MAX_TEXT = 4000;
 export const WATCH_FRESH_MS = 90000;
@@ -44,13 +44,30 @@ function transition(data, id, from, to, fn) {
 }
 
 /** 依頼を足す（状態 pending）。履歴は 20 件まで */
-export function submitRequest(data, { text, projectId = null, now, working = false }) {
+export function submitRequest(data, { text, projectId = null, now, working = false, taskId }) {
   const t = checkText(text, "依頼");
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const reqs = requestsOf(data);
   const n = reqs.reduce((m, r) => Math.max(m, Number(/^R(\d+)$/.exec(r.id)?.[1] ?? 0)), 0) + 1;
-  const r = { id: `R${n}`, at: now, projectId, status: working ? "working" : "pending", thread: [{ role: "user", at: now, text: t }], proposal: null, result: null, ...(working ? { claimedAt: now } : {}) };
+  const r = { id: `R${n}`, at: now, projectId, status: working ? "working" : "pending", thread: [{ role: "user", at: now, text: t }], proposal: null, result: null, ...(working ? { claimedAt: now } : {}), ...(taskId ? { taskId } : {}) };
   return withInbox(data, { requests: pruneRequests([...reqs, r]) });
+}
+
+/** プロジェクトなしで追加したタスクの、プロジェクト候補の依頼を積む（件名とプロジェクトの一覧を文章に入れる）。プロジェクトのあるタスクは例外 */
+export function submitProjectSuggestion(data, taskId, now) {
+  const t = data.tasks.find((x) => x.id === taskId);
+  if (!t) throw new Error(`タスク ${taskId} がありません`);
+  if (t.projectId != null) throw new Error(`タスク ${taskId} には、すでにプロジェクトがあります`);
+  const list = data.projects.map((p) => `${p.id}（${p.name}）`).join("、") || "（なし）";
+  const text = `プロジェクト候補の提案: ${taskId}「${t.title}」をプロジェクトなしで追加しました。合うプロジェクトを、理由つきで提案してください。\nプロジェクト: ${list}`;
+  return submitRequest(data, { text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text, now, taskId });
+}
+
+const SUGGEST_WAITING = ["pending", "working", "question", "proposed"];
+/** 候補の提案を待っているタスクの ID（候補の依頼が終わっていない、プロジェクトなしのタスク）。承認・却下・失敗・手動の付与・削除で外れる */
+export function suggestionWaitingIds(data) {
+  const open = new Set((data.tasks ?? []).filter((t) => t.projectId == null).map((t) => t.id));
+  return new Set(requestsOf(data).filter((r) => r.taskId && open.has(r.taskId) && SUGGEST_WAITING.includes(r.status)).map((r) => r.taskId));
 }
 
 export const claimRequest = (data, id, now) => transition(data, id, ["pending"], "working", (r) => ({ ...r, claimedAt: now }));

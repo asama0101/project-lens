@@ -105,10 +105,10 @@ test("inbox: addTask は businessDays（due と排他）で営業日を書き、
   assert.doesNotMatch(t, /期限が書かれていない/);
 });
 
-test("inbox: 依頼で受ける操作は addTask と moveDue の 2 種類で、ref を他の操作から指せることが書かれている。画面で行う操作は ask で案内する", () => {
+test("inbox: 依頼で受ける操作は addTask・moveDue・setProject の 3 種類で、ref を他の操作から指せることが書かれている。画面で行う操作は ask で案内する", () => {
   const t = read("agents/inbox.md");
-  assert.ok(t.includes("2 種類だけ"));
-  for (const op of ["moveDue", "addTask"]) assert.ok(t.includes(`"op":"${op}"`), op);
+  assert.ok(t.includes("3 種類だけ"));
+  for (const op of ["moveDue", "addTask", "setProject"]) assert.ok(t.includes(`"op":"${op}"`), op);
   for (const op of ["addPred", "addProject", "setStatus", "setImportance", "removeTask", "removeProject", "addMilestone", "addChecklistItem"]) assert.ok(!t.includes(`"op":"${op}"`), `${op} は書かない`);
   assert.ok(t.includes("3〜5 件"));
   assert.match(t, /ref.*moveDue|predecessors.*ref/);
@@ -235,4 +235,10 @@ test("intake: wbs-apply の手順は --plan-key を渡す（CLI は省いても�
   const line = t.split("\n").find((l) => l.includes("`wbs-apply "));
   assert.ok(line, "wbs-apply の実行行がある");
   assert.ok(line.includes("--plan-key"), "wbs-apply の実行行に --plan-key がある");
+});
+
+test("inbox: プロジェクトなしのタスクの依頼は、候補（理由つき・1〜3 件）を setProject にする。出せないときは fail に「候補を出せませんでした」", () => {
+  const t = read("agents/inbox.md");
+  for (const w of ["taskId", "setProject", "1〜3 件", "reason", "候補を出せませんでした"]) assert.ok(t.includes(w), w);
+  assert.match(t, /fail[^\n]*候補を出せませんでした/);
 });
