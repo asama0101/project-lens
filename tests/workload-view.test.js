@@ -122,3 +122,17 @@ test("renderWorkload: 期間を渡さないときは日（今日）。app.js の
   const app = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
   assert.match(app, /wperiod: "day", wdate: clock\(\)\.date/);
 });
+
+test("スケジュールの「今日の合計」: プロジェクト別の実績時間が、稼働タブ（日）の同じ日の「タスク」の数字と一致する", async () => {
+  const { renderSchedule } = await import("../plugins/project-lens/src/ui/views/schedule.js");
+  const d = mk();
+  const html = renderSchedule(d, D, { view: "day", date: D, now: NOW });
+  const box = html.match(/<section class="todaysum"[^]*?<\/section>/)?.[0] ?? "";
+  const day = renderWorkload(d, D, { period: "day", date: D, now: NOW });
+  const taskCol = (name) => day.match(new RegExp(`<td>${name}</td><td class="num mono">([0-9.]+h)</td>`))?.[1];
+  assert.ok(box.includes("今日の合計（プロジェクト別の実績時間）"), box);
+  for (const name of ["拠点A", "拠点B"]) assert.match(box, new RegExp(`<td>${name}</td><td class="num mono">${taskCol(name)}</td>`), name);
+  assert.equal(taskCol("拠点A"), "1.5h");
+  const none = renderSchedule({ ...d, tasks: [] }, D, { view: "day", date: D, now: NOW });
+  assert.ok(none.includes("今日の実績はまだありません"));
+});
