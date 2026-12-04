@@ -11,7 +11,7 @@ const S = {
   askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, checkOpen: new Set(),
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actAdd: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
-  ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {} },
+  ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
   todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, rtOpen: null, candOpen: false, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id、candOpen はガント・リストの右の列の候補を開いているか（どちらもメモリのみ）
 };
@@ -889,9 +889,10 @@ function submitUrgent() {
   if (!r) return;
   const { input } = r, title = input.title;
   let warning;
-  if (apply((d) => { const r = addUrgentTask(d, input); warning = r.warning; return r.data; }, null, { quiet: true })) {
+  const suggest = !input.projectId && store.hasFile, now = nowIso(); // プロジェクトなしなら、候補の依頼を同じ保存で積む（依頼はファイルへの直接保存が要る）
+  if (apply((d) => { const r = addUrgentTask(d, input); warning = r.warning; return suggest ? submitProjectSuggestion(r.data, r.id, now) : r.data; }, null, { quiet: true })) {
     S.urgentDraft = null; S.sdate = input.date; render();
-    toast(`${title} を ${input.start} に ${input.minutes} 分で登録しました${warning ? `(${warning})` : ""}`);
+    toast(`${title} を ${input.start} に ${input.minutes} 分で登録しました${warning ? `(${warning})` : ""}${suggest ? "。候補の提案を待っています" : ""}`);
   }
 }
 
@@ -1437,6 +1438,7 @@ function captureBar() {
   for (const [attr, key] of [["data-ib-reply", "replies"], ["data-ib-reason", "reasons"], ["data-ib-cause", "causes"]]) {
     for (const x of el.querySelectorAll(`[${attr}]`)) S.ib[key][x.getAttribute(attr)] = x.value;
   }
+  for (const x of el.querySelectorAll("[data-ib-pick]:checked")) S.ib.picks[x.dataset.ibPick] = +x.value;
 }
 
 /** 描き直しのあとに、フォーカスを戻す入力欄の特定（data-ib-text など。依頼ごとの欄は ID つき） */
@@ -1497,7 +1499,8 @@ function approveRequest(id) {
   const cause = S.ib.causes[id] ?? req.proposal.cause ?? "その他";
   if (!reason) { toast("変更履歴に残す理由を入力してください"); return; }
   const today = clock().date, now = nowIso();
-  const ok = apply((d) => approveEdit(d, id, { reason, cause, today, now }), null);
+  const choice = S.ib.picks[id] ?? 0; // プロジェクトの候補の番号（候補の無い提案では使わない）
+  const ok = apply((d) => approveEdit(d, id, { reason, cause, today, now, choice }), null);
   if (!ok) return;
   const after = getRequest(S.data, id)?.status;
   toast(after === "applied" ? "反映しました" : "提案のあとにデータが変わったので、反映しませんでした。「もう一度提案してもらう」を押してください");
@@ -1534,7 +1537,7 @@ $("claudebar").addEventListener("input", (e) => {
 });
 $("claudebar").addEventListener("change", (e) => {
   if (e.target.matches("[data-ib-project]")) S.ib.projectTouched = true; // 利用者が選び直したら、画面の絞り込みで上書きしない
-  if (e.target.matches("[data-ib-project],[data-ib-cause],[data-ib-reason],[data-ib-reply]")) captureBar();
+  if (e.target.matches("[data-ib-project],[data-ib-cause],[data-ib-reason],[data-ib-reply],[data-ib-pick]")) captureBar();
 });
 $("claudebar").addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing) return;

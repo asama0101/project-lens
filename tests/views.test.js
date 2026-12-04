@@ -3532,3 +3532,43 @@ test("renderSchedule: 枠を選んでいる間は、右の列の行に編集欄�
   assert.equal(renderSchedule(d, TODAY, { ...o, selSess: "S2" }).split("data-tedit-close").length, 2);
   assert.ok(rowIn(renderSchedule(d, TODAY, o), "AA-0002").includes("data-tedit-close"), "枠を選んでいなければ、行の下に出る");
 });
+
+// ---- プロジェクト候補の依頼（待ち表示・提案カード） ----
+import { submitProjectSuggestion } from "../plugins/project-lens/src/core/inbox.js";
+
+const WAIT = "候補の提案を待っています";
+const rowHtml = (html, attr, id) => { const i = html.indexOf(`${attr}="${id}"`); return i < 0 ? "" : html.slice(i, html.indexOf("</li>", i) > 0 ? html.indexOf("</li>", i) : html.indexOf("</tr>", i)); };
+
+test("候補の待ち表示: プロジェクトなしで追加したタスクの依頼が終わっていない間、右の列（今日のタスク・候補）とリストの行に「候補の提案を待っています」を出す。依頼が無い・終わったら出さない", () => {
+  const d0 = load();
+  d0.tasks.find((t) => t.id === "ZZ-0001").sessions.push({ id: "S90", date: TODAY, start: "13:00", end: "14:00" });
+  const d = submitProjectSuggestion(d0, "ZZ-0001", T0);
+  const list = renderProjects(d, TODAY, { filter: "none", view: "list", now: NOW });
+  assert.ok(rowHtml(list, "data-row", "ZZ-0001").includes(WAIT), "リスト");
+  assert.ok(rowHtml(renderTodayTasks(d, TODAY, { now: NOW }), "data-today", "ZZ-0001").includes(WAIT), "今日のタスク（見るだけ）");
+  assert.ok(renderSideFull(d, TODAY, { week: TD_WEEK, now: TD_NOW }).includes(WAIT), "スケジュールの右の列");
+  for (const x of [d0, { ...d, inbox: { ...d.inbox, requests: d.inbox.requests.map((r) => ({ ...r, status: "failed" })) } }]) {
+    assert.ok(!renderProjects(x, TODAY, { filter: "none", view: "list", now: NOW }).includes(WAIT));
+    assert.ok(!renderSideFull(x, TODAY, { week: TD_WEEK, now: TD_NOW }).includes(WAIT));
+  }
+});
+
+const PROJ_PROPOSAL = {
+  summary: "候補 2 件", reason: "候補 2 件", cause: "その他",
+  ops: [{ op: "setProject", taskId: "ZZ-0001", projectId: "AC", reason: "VPN" }, { op: "setProject", taskId: "ZZ-0001", projectId: "AB", reason: "回線" }],
+  warnings: [],
+  sections: [{ kind: "project", rows: [{ taskId: "ZZ-0001", title: "問い合わせ対応", projectId: "AC", reason: "VPN" }, { taskId: "ZZ-0001", title: "問い合わせ対応", projectId: "AB", reason: "回線" }] }],
+};
+
+test("提案カード（プロジェクトの候補）: 候補を選ぶ欄（data-ib-pick）を、プロジェクト名と理由つきで出す。既定は先頭、選んだものを保つ。原因・理由の欄は出さない", () => {
+  const d = withInbox([reqOf("R1", "proposed", { projectId: null, proposal: PROJ_PROPOSAL })]);
+  const html = ib(d, { open: true });
+  const picks = [...html.matchAll(/<input[^>]*data-ib-pick="R1"[^>]*>/g)].map((m) => m[0]);
+  assert.equal(picks.length, 2);
+  assert.ok(picks[0].includes('value="0"') && picks[0].includes("checked") && !picks[1].includes("checked"));
+  for (const w of ["VPN 断続切断の対処", "拠点B 回線増設", "VPN", "回線", "ZZ-0001", "問い合わせ対応"]) assert.ok(html.includes(w), w);
+  assert.ok(html.includes('data-ib-approve="R1"'));
+  assert.ok(!html.includes('data-ib-cause="R1"') && !html.includes('data-ib-reason="R1"'));
+  const picked = [...ib(d, { open: true, picks: { R1: 1 } }).matchAll(/<input[^>]*data-ib-pick="R1"[^>]*>/g)].map((m) => m[0]);
+  assert.ok(!picked[0].includes("checked") && picked[1].includes("checked"));
+});

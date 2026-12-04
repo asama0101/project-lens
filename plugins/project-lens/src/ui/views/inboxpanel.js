@@ -1,6 +1,6 @@
 // 画面下端の「Claude Code に依頼する」の帯と引き出し（依頼の入力・履歴・提案のカード）。描画のみで、副作用はない。
 // 属性: 開閉 data-ib-toggle / 対象 data-ib-project / 入力 data-ib-text / 例 data-ib-example / 送信 data-ib-send /
-//       提案 data-ib-reason・data-ib-cause・data-ib-approve・data-ib-reply・data-ib-replysend・data-ib-reject（処理待ち・処理中にも出す）/ 再提案 data-ib-retry（値は依頼の ID）
+//       提案 data-ib-pick（プロジェクトの候補の選択。値は候補の番号）・data-ib-reason・data-ib-cause・data-ib-approve・data-ib-reply・data-ib-replysend・data-ib-reject（処理待ち・処理中にも出す）/ 再提案 data-ib-retry（値は依頼の ID）
 import { CAUSES } from "../../core/schema.js";
 import { isWatching } from "../../core/inbox.js";
 import { addDays } from "../../core/dates.js";
@@ -33,6 +33,14 @@ function fmtAt(iso) {
   return Number.isNaN(d.getTime()) ? "" : `${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** プロジェクトの候補（setProject）を選ぶ欄。既定は先頭の候補 */
+function projectSectionHtml(data, s, id, pick = 0) {
+  const name = (pid) => (data.projects ?? []).find((p) => p.id === pid)?.name ?? pid;
+  const t = s.rows[0];
+  const items = s.rows.map((r, i) => `<li><label><input type="radio" name="ib-pick-${esc(id)}" data-ib-pick="${esc(id)}" value="${i}"${i === pick ? " checked" : ""}> <b>${esc(name(r.projectId))}</b>${r.reason ? ` <span class="muted">${esc(r.reason)}</span>` : ""}</label></li>`).join("");
+  return `<div class="ib-sec"><b>プロジェクトの候補（${esc(t.taskId)}「${esc(t.title)}」）</b><ul class="ib-picks">${items}</ul></div>`;
+}
+
 function sectionHtml(s) {
   if (s.kind === "due") {
     const rows = s.rows.map((r) => `<tr><td class="id">${esc(r.taskId)}</td><td>${esc(r.title)}</td><td class="mono">${fmtMD(r.oldDue)}</td><td class="mono"><b>${fmtMD(r.newDue)}</b></td><td>${esc(r.reason)}</td></tr>`).join("");
@@ -53,9 +61,10 @@ function detailHtml(data, r, ui) {
     const reason = ui.reasons?.[r.id] ?? p.reason ?? "";
     const cause = ui.causes?.[r.id] ?? p.cause ?? "その他";
     const warns = (p.warnings ?? []).map((w) => `<div class="ib-warn">${esc(w)}</div>`).join("");
-    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => sectionHtml(s)).join("")}${warns}
-      <div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
-      <label style="flex:1 1 220px">変更履歴に残す理由<input class="in" data-ib-reason="${esc(r.id)}" value="${esc(reason)}" aria-label="変更履歴に残す理由"></label></div>
+    const onlyProject = p.sections.length > 0 && p.sections.every((s) => s.kind === "project"); // 候補を選ぶだけの提案。原因・理由は変更履歴に残らないので出さない
+    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => (s.kind === "project" ? projectSectionHtml(data, s, r.id, ui.picks?.[r.id]) : sectionHtml(s))).join("")}${warns}
+      ${onlyProject ? "" : `<div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+      <label style="flex:1 1 220px">変更履歴に残す理由<input class="in" data-ib-reason="${esc(r.id)}" value="${esc(reason)}" aria-label="変更履歴に残す理由"></label></div>`}
       <div class="ib-act"><button class="btn primary" data-ib-approve="${esc(r.id)}">承認して反映する</button><button class="btn" data-ib-reject="${esc(r.id)}">却下する</button></div>
       <div class="ib-ctl"><input class="in" data-ib-reply="${esc(r.id)}" value="${esc(ui.replies?.[r.id] ?? "")}" placeholder="修正の依頼（例: AA-0005 は 5 営業日にして）" aria-label="修正の依頼" style="flex:1 1 240px"><button class="btn warm" data-ib-replysend="${esc(r.id)}">修正を依頼する</button></div></div>`;
   }
@@ -76,7 +85,7 @@ function detailHtml(data, r, ui) {
 }
 
 /**
- * @param ui { open, canWrite, nowMs, text, projectId, replies, reasons, causes }  text は入力の下書き、projectId は対象（""＝すべて）
+ * @param ui { open, canWrite, nowMs, text, projectId, replies, reasons, causes, picks }  text は入力の下書き、projectId は対象（""＝すべて）
  */
 export function renderInboxBar(data, ui) {
   // 依頼や提案の形が壊れていても、帯だけを止めて、画面の本体は描く（render が帯を先に描くため、ここで例外を受ける）

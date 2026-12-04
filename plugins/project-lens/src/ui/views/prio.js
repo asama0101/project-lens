@@ -7,7 +7,7 @@ import { sessionKind, actualSlots, futurePlanned } from "../../core/sessions.js"
 import { allChecked, checklistOf } from "../../core/checklist.js";
 import { checklistEditorHtml } from "./checklist.js";
 import { isClosed, isImportantMark } from "../../core/schema.js";
-import { esc, checkMeterHtml, fmtMD } from "../common.js";
+import { esc, checkMeterHtml, fmtMD, suggestWaitHtml } from "../common.js";
 
 const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done", Cancelled: "off" };
 const IMP_BADGE = `<span class="impbadge">重要</span>`;
@@ -84,7 +84,7 @@ export function renderTodayTasks(data, today, opts = {}) {
     const times = slots.map((s) => slotHtml(s, now, actuals)).join("");
     const ask = opts.pendingDone?.id === t.id ? doneAskHtml(opts.pendingDone) : "";
     const late = lateInfo(t, today), isLate = late.overdue || late.lapsed;
-    return `<li data-today="${esc(t.id)}"${isClosed(t) ? ' class="closed"' : isLate ? ' class="late"' : ""}><span class="pj">${proj}</span><span class="t">${esc(t.title)} ${statusPill(t)}${isImportantMark(t) ? IMP_BADGE : ""}${lateBadgesHtml(late)}</span><span class="why mono tss">${times}</span>${isClosed(t) ? "" : checkMeterHtml(t, { remain: true })}${ask}</li>`;
+    return `<li data-today="${esc(t.id)}"${isClosed(t) ? ' class="closed"' : isLate ? ' class="late"' : ""}><span class="pj">${proj}${suggestWaitHtml(data, t)}</span><span class="t">${esc(t.title)} ${statusPill(t)}${isImportantMark(t) ? IMP_BADGE : ""}${lateBadgesHtml(late)}</span><span class="why mono tss">${times}</span>${isClosed(t) ? "" : checkMeterHtml(t, { remain: true })}${ask}</li>`;
   }).join("");
   return `<section class="panel todaytasks" aria-labelledby="h-td"><h2 id="h-td">今日のタスク</h2><ul class="rank tl">${items}</ul></section>`;
 }
