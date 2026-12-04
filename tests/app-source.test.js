@@ -524,8 +524,8 @@ test("app.js: タスクを押して選ぶ状態（S.picked・data-pick・body.pi
   assert.ok(!css.includes("picked") && !css.includes("picking") && !css.includes("data-pick"), "theme.css にも残さない");
 });
 
-test("app.js・theme.css: ヘッダーの「＋ 突発タスク」は、塗りの強調ボタン（btn primary）。hover でも文字が背景と同じ色にならない。暗い配色でも読める文字色", () => {
-  assert.ok(src.includes('<button class="btn primary" data-urgent-open'));
+test("app.js・theme.css: ヘッダーの「＋ 追加」は、塗りの強調ボタン（btn primary）。hover でも文字が背景と同じ色にならない。暗い配色でも読める文字色", () => {
+  assert.ok(src.includes('<button class="btn primary" data-addmenu'));
   const rule = (sel) => css.slice(css.indexOf(sel + "{"), css.indexOf("}", css.indexOf(sel + "{")));
   assert.ok(rule(".btn.primary").includes("background:var(--accent)") && rule(".btn.primary").includes("color:var(--on-accent)"), rule(".btn.primary"));
   assert.ok(rule(".btn.primary:hover,.btn.primary:focus-visible").includes("color:var(--on-accent)"), "hover の .btn:hover（文字が accent）で、塗りと文字が同じ色にならない");
@@ -548,8 +548,8 @@ test("theme.css: 重要のバッジは 12px の太字、角の丸い帯（pill�
   for (const s of ["font-size:12px", "font-weight:700", "border-radius:999px", "padding:2px 9px"]) assert.ok(r.includes(s), s);
 });
 
-test("app.js: ヘッダーの「＋ 突発タスク」は、clearSel() で選択を外し、スケジュール画面へ移り、開始日を決め、期限は空で、件名にフォーカスする", () => {
-  assert.ok(src.includes("data-urgent-open") && src.includes("＋ 突発タスク"));
+test("app.js: ヘッダーの「＋ 追加」の「タスク追加」は、clearSel() で選択を外し、スケジュール画面へ移り、開始日を決め、期限は空で、件名にフォーカスする", () => {
+  assert.ok(src.includes("data-urgent-open") && src.includes(">タスク追加</button>"));
   const body = src.slice(src.indexOf("function openUrgent()"), src.indexOf('$("filebar").addEventListener("click"'));
   assert.match(body, /clearSel\(\)/);
   assert.match(body, /S\.screen = "schedule"/);
@@ -760,7 +760,7 @@ test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見
 });
 
 test("app.js: スケジュールの描き直しでは、カレンダー（#calslot）の画面上の位置を保つ（入力欄が開いて上に高さが足されても、押した枠が動かない）", () => {
-  const r = src.slice(src.indexOf("function render() {"), src.indexOf("function render() {") + 5000);
+  const r = fnSource("render");
   assert.match(r, /const calTop = S\.screen === "schedule" \? view\.querySelector\("#calslot"\)\?\.getBoundingClientRect\(\)\.top : null;/);
   assert.match(r, /if \(calTop != null && !reset && S\.screen === "schedule"\)/);
 });
@@ -1089,9 +1089,9 @@ test("app.js: 「＋ 突発タスク」はヘッダーにだけある（画面�
   assert.match(src, /function openUrgent\(\) \{\s*if \(S\.screen === "schedule" && S\.urgentDraft\) \{ view\.querySelector\('\[data-ug="title"\]'\)\?\.focus\(\); return; \}/, "開いていれば、そのまま残す");
 });
 
-test("app.js: ヘッダーの「＋ 突発タスク」は、画面の外のクリックの下書き外し（キャプチャ段階）に消されない", () => {
+test("app.js: ヘッダーの「＋ 追加」は、画面の外のクリックの下書き外し（キャプチャ段階）に消されない", () => {
   const c = src.slice(src.indexOf('document.addEventListener("click"'));
-  assert.ok(c.slice(0, c.indexOf("}, true);")).includes('if (e.target.closest("[data-delsel],[data-urgent-open],.fileinfo,[data-fileinfo]")) return;'), "キャプチャ段階の除外に入っている（スケジュール画面で開いていれば、打った入力を残すため）");
+  assert.ok(c.slice(0, c.indexOf("}, true);")).includes('if (e.target.closest("[data-delsel],[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return;'), "キャプチャ段階の除外に入っている（スケジュール画面で開いていれば、打った入力を残すため）");
 });
 
 test("チェックの警告: 「未完了のまま」の選択肢（ckkeep）は無い。data-ckall だけが checkAll を立てる", () => {
@@ -1131,7 +1131,7 @@ test("app.js: 外を押したら閉じる。詳細の中・札は外として扱
   const cap = src.slice(src.indexOf('document.addEventListener("click", (e) => {') + 0, src.indexOf('view.addEventListener("click"'));
   assert.ok(cap.length > 0);
   assert.match(cap, /S\.fileInfo && !e\.target\.closest\("\.fileinfo,\[data-fileinfo\]"\)\) closeFileInfo\(\)/);
-  assert.match(cap, /\[data-delsel\],\[data-urgent-open\],\.fileinfo,\[data-fileinfo\]/, "札を押しても、枠の選択・下書きを外さない");
+  assert.match(cap, /\[data-delsel\],\[data-urgent-open\],#addmenu,\.fileinfo,\[data-fileinfo\]/, "札・「＋ 追加」のメニューを押しても、枠の選択・下書きを外さない");
   const fn = src.slice(src.indexOf("function closeFileInfo"), src.indexOf("function closeFileInfo") + 300);
   assert.ok(!fn.includes("render()"));
 });
@@ -1338,4 +1338,34 @@ test("スケジュール: 実績の入力欄は同時に 2 つ開かない（チ
   const f = src.slice(src.indexOf('if (e.target.closest("[data-actadd]"))'), src.indexOf("S.actAdd = { date };"));
   assert.ok(f.includes("clearSel();"), "「＋ 実績を追加」は clearSel で右の列の完了の欄も閉じる");
   assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.tdOpen = null;[^\n]*S\.rtOpen = null;/);
+});
+
+test("app.js: ヘッダーに「＋ 追加」のメニュー（タスク追加・会議を追加・プロジェクトを追加）と、単独の「＋ 実績を追加」がある。「突発」の文字は、画面の HTML（filebar）にない", () => {
+  const h = src.slice(src.indexOf('$("filebar").innerHTML ='), src.indexOf("\n", src.indexOf('$("filebar").innerHTML =')));
+  assert.match(h, /<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false"[^>]*>＋ 追加 ▾<\/button><div class="pop" role="menu">/);
+  assert.ok(h.indexOf("data-urgent-open") > 0 && h.indexOf(">タスク追加</button>") > h.indexOf("data-urgent-open"), "タスク追加");
+  assert.match(h, /data-mtgadd-open[^>]*>会議を追加<\/button>/);
+  assert.match(h, /data-addproject-open[^>]*>プロジェクトを追加<\/button>/);
+  assert.match(h, /<button class="btn" data-actadd[^>]*>＋ 実績を追加<\/button>/, "実績を追加は、単独のボタンのまま");
+  assert.ok(h.includes("data-refresh") && h.includes("data-download"), "更新・JSON を書き出すは、そのまま");
+  assert.ok(!h.includes("突発"), "ヘッダーに「突発」の文字がない");
+  assert.ok(!/title="[^"]*突発|aria-label="[^"]*突発/.test(src), "属性の文言にも「突発」がない");
+});
+
+test("app.js: 「＋ 追加」のメニューは、ボタンで開閉し、外のクリック・Escape・項目の選択で閉じる。会議・プロジェクトの追加は、画面の中のボタンと同じ処理（openMeetingDraft・addProjectNow）", () => {
+  assert.ok(src.includes('$("filebar").addEventListener("click"'));
+  const fb = src.slice(src.indexOf('$("filebar").addEventListener("click"'), src.indexOf('$("banner").addEventListener("click"'));
+  assert.match(fb, /\[data-addmenu\]/);
+  assert.match(fb, /closeAddMenu\(\)/);
+  assert.match(fb, /data-mtgadd-open[\s\S]*openMeetingDraft\(\)/);
+  assert.match(fb, /data-addproject-open[\s\S]*addProjectNow\(\)/);
+  assert.match(src, /if \(q\("\[data-mtgadd\]"\)\) \{ openMeetingDraft\(\); return; \}/, "画面の中のボタンも同じ処理");
+  assert.match(src, /if \(q\("\[data-addproject\]"\)\) \{ addProjectNow\(\); return; \}/);
+  const cap = src.slice(src.indexOf('document.addEventListener("click", (e) => {'), src.indexOf("}, true);", src.indexOf('document.addEventListener("click", (e) => {')));
+  assert.ok(cap.includes('#addmenu') && cap.includes("closeAddMenu()"), "外のクリックで閉じる。メニューの項目を押しても、枠の選択・下書きを外さない");
+  assert.match(src, /e\.key === "Escape" && \$\("addmenu"\)\?\.classList\.contains\("open"\)/);
+});
+
+test("app.js: 「タスク追加」を開いたまま、メニューからもう一度「タスク追加」を選んでも、打った入力は残す（openUrgent は、スケジュール画面で下書きがあれば、件名へフォーカスするだけ）", () => {
+  assert.match(src, /function openUrgent\(\) \{\s*if \(S\.screen === "schedule" && S\.urgentDraft\) \{ view\.querySelector\('\[data-ug="title"\]'\)\?\.focus\(\); return; \}/);
 });

@@ -377,6 +377,12 @@ tr.hl td{transition:background .3s}
 .g-lane{width:var(--lanew)}
 
 .filebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
+/* ヘッダーの「＋ 追加」のメニュー（タスク追加・会議を追加・プロジェクトを追加）。開いている間だけ .pop を出す */
+.menu{position:relative}
+.menu .pop{position:absolute;left:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0003;min-width:190px;z-index:30;display:none}
+.menu.open .pop{display:block}
+.menu .pop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:7px 14px;cursor:pointer}
+.menu .pop button:hover,.menu .pop button:focus-visible{background:var(--accent-soft)}
 .chip-btn.pref[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:400}
 .cols.one{grid-template-columns:minmax(0,1fr) 14px}
 /* 右の列の開け閉めの取っ手。本体と右の列の境界線に置き、閉じても残る。900px 以下で列が 1 つに回り込むときは、横長の細い帯になる */
