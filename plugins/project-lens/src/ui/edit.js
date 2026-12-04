@@ -242,7 +242,9 @@ export function moveTaskDates(data, taskId, mode, days) {
   const patch = {};
   if (mode === "start" || mode === "both") patch.start = addDays(taskStart(data, taskId), days);
   if (mode === "due" || mode === "both") patch.due = addDays(t.due, days);
-  if ((patch.start ?? t.start ?? "") > (patch.due ?? t.due)) return { data, error: "開始日が期限より後になります" };
+  // 開始だけを動かして期限を超えるときは、元の期間を保って期限も動かす（updateTask・編集の窓と同じ followEndDate。期限が空なら動かさない）
+  if (mode === "start" && t.due) patch.due = followEndDate(taskStart(data, taskId), t.due, patch.start);
+  if (patch.due && (patch.start ?? t.start ?? "") > patch.due) return { data, error: "開始日が期限より後になります" };
   return { data: mapTask(data, taskId, (x) => ({ ...x, ...patch })) };
 }
 

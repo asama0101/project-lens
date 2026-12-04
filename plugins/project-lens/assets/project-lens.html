@@ -3244,7 +3244,9 @@ function moveTaskDates(data, taskId, mode, days) {
   const patch = {};
   if (mode === "start" || mode === "both") patch.start = addDays(taskStart(data, taskId), days);
   if (mode === "due" || mode === "both") patch.due = addDays(t.due, days);
-  if ((patch.start ?? t.start ?? "") > (patch.due ?? t.due)) return { data, error: "開始日が期限より後になります" };
+  // 開始だけを動かして期限を超えるときは、元の期間を保って期限も動かす（updateTask・編集の窓と同じ followEndDate。期限が空なら動かさない）
+  if (mode === "start" && t.due) patch.due = followEndDate(taskStart(data, taskId), t.due, patch.start);
+  if (patch.due && (patch.start ?? t.start ?? "") > patch.due) return { data, error: "開始日が期限より後になります" };
   return { data: mapTask(data, taskId, (x) => ({ ...x, ...patch })) };
 }
 
@@ -7304,7 +7306,8 @@ view.addEventListener("mousedown", (e) => {
       const amt = m === "start" ? ns - s : m === "due" ? ne - en : dd;
       result = moveTaskDates(S.data, t.id, m, amt);
       dragEdit = (d) => { const r = moveTaskDates(d, t.id, m, amt); if (r.error) throw new Error(r.error); return r.data; };
-      msg = `${t.id}: ${fmtMD(addDays(s0, ns))}〜${fmtMD(addDays(s0, ne))}`;
+      const nt = result.data.tasks.find((x) => x.id === t.id); // 開始のドラッグで期限が動いたときは、動いたあとの期限で言う
+      msg = `${t.id}: ${fmtMD(addDays(s0, ns))}〜${fmtMD(nt && mode === "l" && t.due ? nt.due : addDays(s0, ne))}`;
     } else if (kind === "p") {
       const edge = mode === "l" ? "start" : "due", amt = mode === "l" ? ns - s : ne - en, pid = p.id;
       result = moveProjectDates(S.data, pid, edge, amt);

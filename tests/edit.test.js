@@ -107,7 +107,11 @@ test("moveTaskDates: 前のタスクなしの both / start / due", () => {
   const d = load();
   const b = moveTaskDates(d, "AA-0005", "both", 3);
   assert.deepEqual([task(b.data, "AA-0005").start, task(b.data, "AA-0005").due], ["2026-10-15", "2026-12-28"]);
-  assert.ok(moveTaskDates(d, "AA-0005", "start", 999).error);
+  const far = moveTaskDates(d, "AA-0005", "start", 999); // 開始が期限を超える: 元の期間を保って期限も動く（followEndDate）
+  assert.equal(far.error, undefined);
+  const t0 = task(d, "AA-0005"), tf = task(far.data, "AA-0005");
+  assert.equal(tf.start, addDays(taskStart(d, "AA-0005"), 999));
+  assert.equal(tf.due, addDays(tf.start, (Date.parse(t0.due) - Date.parse(taskStart(d, "AA-0005"))) / 864e5), "期間を保つ");
   assert.equal(task(moveTaskDates(d, "AA-0005", "start", 2).data, "AA-0005").start, "2026-10-14");
   assert.equal(task(moveTaskDates(d, "AA-0005", "due", 2).data, "AA-0005").due, "2026-12-27");
   assert.ok(moveTaskDates(d, "AA-0005", "due", -999).error);
@@ -125,7 +129,19 @@ test("moveTaskDates: 前のタスクがあっても start/both/due を動かせ�
   const w = moveTaskDates(d, "AA-0004", "due", 80); // 次のタスク AA-0006 の期限より後ろでも、警告しない
   assert.equal(task(w.data, "AA-0004").due, "2027-02-15");
   assert.equal(w.warning, undefined);
-  assert.ok(moveTaskDates(d, "AA-0004", "start", 999).error, "開始が期限より後になるのは error");
+  const far = moveTaskDates(d, "AA-0004", "start", 999);
+  assert.equal(far.error, undefined, "開始が期限より後になるときは、期限が一緒に動く（error にしない）");
+  assert.ok(task(far.data, "AA-0004").due > task(far.data, "AA-0004").start);
+});
+
+test("moveTaskDates: start で期限を超えても、期限が空なら動かさない。期限を開始より前へ動かすのは error のまま", () => {
+  const d = load();
+  const e = { ...d, tasks: d.tasks.map((x) => (x.id === "AA-0005" ? { ...x, due: "" } : x)) };
+  const r = moveTaskDates(e, "AA-0005", "start", 999);
+  assert.equal(r.error, undefined);
+  assert.equal(task(r.data, "AA-0005").due, "", "空のまま");
+  assert.equal(task(r.data, "AA-0005").start, addDays(taskStart(e, "AA-0005"), 999));
+  assert.ok(moveTaskDates(d, "AA-0005", "due", -999).error);
 });
 
 test("moveProjectDates / moveMilestone", () => {

@@ -1486,7 +1486,8 @@ view.addEventListener("mousedown", (e) => {
       const amt = m === "start" ? ns - s : m === "due" ? ne - en : dd;
       result = moveTaskDates(S.data, t.id, m, amt);
       dragEdit = (d) => { const r = moveTaskDates(d, t.id, m, amt); if (r.error) throw new Error(r.error); return r.data; };
-      msg = `${t.id}: ${fmtMD(addDays(s0, ns))}〜${fmtMD(addDays(s0, ne))}`;
+      const nt = result.data.tasks.find((x) => x.id === t.id); // 開始のドラッグで期限が動いたときは、動いたあとの期限で言う
+      msg = `${t.id}: ${fmtMD(addDays(s0, ns))}〜${fmtMD(nt && mode === "l" && t.due ? nt.due : addDays(s0, ne))}`;
     } else if (kind === "p") {
       const edge = mode === "l" ? "start" : "due", amt = mode === "l" ? ns - s : ne - en, pid = p.id;
       result = moveProjectDates(S.data, pid, edge, amt);
