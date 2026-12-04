@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { projectHours, workload, periodRange } from "../plugins/project-lens/src/core/workload.js";
+import { projectHours, workload, periodRange, todayTotals } from "../plugins/project-lens/src/core/workload.js";
 import { readFileSync } from "node:fs";
 
 const sess = (id, date, start, end, kind = "actual") => ({ id, date, start, end, kind });
@@ -100,4 +100,17 @@ test("workload: 今の形のデータの数字は変わらない（サンプル�
   const d = JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
   const w = workload(d, periodRange("day", "2026-10-15"));
   assert.equal(w.rows.find((r) => r.projectId === "AC").task, 1);
+});
+
+test("todayTotals: その日のプロジェクト別の実績時間（稼働タブと同じ workload の「タスク」）。0 時間は除き、プロジェクト未設定は projectId: null。予定・別の日・会議は含まない", () => {
+  const d = data(
+    [task("AA-0001", "AA", [sess("S1", D, "09:00", "10:30"), sess("S2", D, "11:00", "12:00", "planned"), sess("S3", "2026-10-21", "09:00", "10:00")]),
+     task("AB-0001", "AB", [{ ...sess("S4", D, "13:00", "14:00", "planned"), actual: { date: D, start: "13:00", end: "13:45" } }]),
+     task("ZZ-0001", null, [sess("S5", D, "15:00", "15:30")])],
+    [mtg("m1", D, "10:30", "11:30", { projectId: "AA", confirmed: true })],
+  );
+  assert.deepEqual(todayTotals(d, D), [{ projectId: "AA", hours: 1.5 }, { projectId: "AB", hours: 0.75 }, { projectId: null, hours: 0.5 }]);
+  const w = workload(d, periodRange("day", D));
+  for (const r of todayTotals(d, D)) assert.equal(r.hours, r.projectId ? w.rows.find((x) => x.projectId === r.projectId).task : w.unassigned.task, "稼働タブの同じ日の数字");
+  assert.deepEqual(todayTotals(d, "2026-10-22"), [], "実績が無い日は空");
 });
