@@ -1403,3 +1403,14 @@ test("app.js: 規則・休み・営業日の追加も、必須の欄が空なら
   assert.ok(fnSource("addHolidayFromInput").includes('"休みの開始日", !!from.trim()'));
   assert.ok(fnSource("addWorkdayFromInput").includes('"営業日", !!date.trim()'));
 });
+
+test("theme.css: 赤い欄（.in.bad）の規則は、#view の外にある依頼の帯（#claudebar）にも届く。色は --bad（暗い配色も同じ変数を持つ）", () => {
+  const sels = [...css.matchAll(/([^{}]*\.in\.bad[^{}]*)\{([^}]*)\}/g)].map((m) => ({ sel: m[1], body: m[2] }));
+  assert.ok(sels.some((x) => /(^|[,\s])#view \.in\.bad/.test(x.sel)), "#view の中");
+  const bar = sels.find((x) => /#claudebar \.in\.bad/.test(x.sel));
+  assert.ok(bar, "#claudebar の中");
+  assert.ok(bar.body.includes("outline:2px solid var(--bad)"), bar.body);
+  assert.equal((css.match(/--bad:/g) ?? []).length, 3, "明・暗・自動の暗の 3 か所が --bad を持つ");
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.ok(/<main[^>]*id="view"[^>]*>[\s\S]*?<\/main>/.test(html) && !/<main[^>]*id="view"[^>]*>[\s\S]*id="claudebar"[\s\S]*?<\/main>/.test(html), "#claudebar は #view の外");
+});
