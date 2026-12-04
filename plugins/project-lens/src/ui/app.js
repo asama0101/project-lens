@@ -196,7 +196,7 @@ function focusSelector(el) {
   if (d.waitparty) return q("data-waitparty", d.waitparty);
   if (d.tq !== undefined) return "[data-tq]"; // 検索欄・状態の絞り込み（上の帯）
   if (d.tstatus !== undefined) return "[data-tstatus]";
-  if (d.ug) return q("data-ug", d.ug); // 突発タスクの欄（読み直しで待たせた描き直しが、欄を移ったときに走る）
+  if (d.ug) return q("data-ug", d.ug); // タスク追加の欄（読み直しで待たせた描き直しが、欄を移ったときに走る）
   for (const k of ["tf", "tdckadd", "tp", "ch"]) if (d[k] !== undefined) return q(`data-${k}`, d[k]); // 右の列の欄（完了・今日へ・催促）
   return null;
 }
@@ -224,7 +224,7 @@ function stackBottom() {
   return px("--hh") + px("--stop-h") + px("--slot-h") + px("--dh-h") + px("--due-h");
 }
 
-/** スケジュールを開いたとき（画面の切り替え・ファイルを開いたとき・「＋ 突発タスク」）に、時間の軸の先頭に見せる時刻（分） */
+/** スケジュールを開いたとき（画面の切り替え・ファイルを開いたとき・「＋ 追加」のタスク追加）に、時間の軸の先頭に見せる時刻（分） */
 const MORNING = 8 * 60;
 /** スケジュールを開いたとき、今の時刻によらず、08:00 が固定の段（ヘッダー・操作の行・入力欄・週表示の日付の見出し・期限の行）のすぐ下（10px 下）に来るまで、ページを縦にスクロールする（時間の軸は 00:00〜24:00 で、先頭は夜中のため） */
 function scrollToMorning() {
@@ -502,7 +502,7 @@ document.querySelector("nav").addEventListener("click", (e) => {
   S.resetScroll = true;
   render();
 });
-/** 突発タスクの入力欄を開く(ヘッダーのボタン)。スケジュール画面へ移して開く。スケジュール画面で開いていれば、打った入力を残して、件名へフォーカスするだけ。右の列の入力欄（完了・今日へ・催促・編集）は clearSel で閉じる */
+/** タスク追加の入力欄を開く(ヘッダーのボタン)。スケジュール画面へ移して開く。スケジュール画面で開いていれば、打った入力を残して、件名へフォーカスするだけ。右の列の入力欄（完了・今日へ・催促・編集）は clearSel で閉じる */
 function openUrgent() {
   if (S.screen === "schedule" && S.urgentDraft) { view.querySelector('[data-ug="title"]')?.focus(); return; }
   clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
@@ -878,13 +878,13 @@ function moveTodoWeek(week) {
   render();
 }
 
-/** 「今日へ」の入力欄を、そのタスクの行の下に開く（「今日へ」のボタンと、「今日のタスク」へのドロップで共通）。ほかの入力欄（完了・催促・時刻を直す・編集・突発タスク）は閉じる。ドロップはクリックの clearSel を通らないので、突発タスクもここで閉じる */
+/** 「今日へ」の入力欄を、そのタスクの行の下に開く（「今日へ」のボタンと、「今日のタスク」へのドロップで共通）。ほかの入力欄（完了・催促・時刻を直す・編集・タスク追加）は閉じる。ドロップはクリックの clearSel を通らないので、タスク追加もここで閉じる */
 function openPlan(id) {
   S.tdPlan = { key: id, ...planDefault(clock()) }; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.urgentDraft = null; S.focusSel = '[data-tp="start"]';
   render();
 }
 
-/** 催促の入力欄を、そのタスクの行の下に開く。ほかの入力欄（完了・今日へ・突発タスク）は閉じる。初期値は、done が 3 日後、edit が今の待ち先と回答予定日 */
+/** 催促の入力欄を、そのタスクの行の下に開く。ほかの入力欄（完了・今日へ・タスク追加）は閉じる。初期値は、done が 3 日後、edit が今の待ち先と回答予定日 */
 function openChase(id, mode) {
   const w = S.data.tasks.find((t) => t.id === id)?.waitingOn;
   S.tdChase = { key: id, mode, days: 3, party: w?.party ?? "", expected: w?.expected ?? "" };
@@ -1119,7 +1119,7 @@ function onChange(el) {
   }
   if (el.dataset.tq !== undefined) { S.tq = el.value; render(); return; } // 検索欄は、Enter・フォーカスが外れたとき（change）に反映する（1 文字ごとに描き直すと、日本語入力の変換中の文字が消える）
   if (el.dataset.tstatus !== undefined) { S.tstatus = el.value; render(); return; }
-  // 突発タスクの欄は、確定した値を下書きに残す（読み直しの描き直しで、打った内容を消さない）
+  // タスク追加の欄は、確定した値を下書きに残す（読み直しの描き直しで、打った内容を消さない）
   if (el.dataset.ug !== undefined) {
     if (!S.urgentDraft) return;
     S.urgentDraft = { ...S.urgentDraft, [el.dataset.ug]: el.value };

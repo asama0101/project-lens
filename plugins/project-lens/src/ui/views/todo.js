@@ -19,10 +19,10 @@ const FORM_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
 const PLAN_MINUTES = [15, 30, 45, 60];
 
 const SLOT_STEP = 15;
-/** 今日以外の日に開いたときの、突発タスクの開始の初期値 */
+/** 今日以外の日に開いたときの、タスク追加の開始の初期値 */
 const URGENT_OTHER_DAY_START = "09:00";
 
-/** 突発タスクの開始の初期値: 今日なら現在時刻を 15 分刻みに切り上げた時刻（23:45 まで）、ほかの日は 09:00 */
+/** タスク追加の開始の初期値: 今日なら現在時刻を 15 分刻みに切り上げた時刻（23:45 まで）、ほかの日は 09:00 */
 export function urgentDefaultStart(date, now) {
   if (date !== now.date) return URGENT_OTHER_DAY_START;
   return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, 24 * 60 - SLOT_STEP));

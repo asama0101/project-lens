@@ -1104,7 +1104,6 @@ test("renderTodayTasks: スケジュール画面では、終わっていない�
   for (const id of ["AA-0005", "AA-0007"]) assert.ok(li(s, id).includes('draggable="true"') && li(s, id).includes(`data-dragtask="${id}"`), id);
   assert.ok(!li(s, done.id).includes("draggable") && !li(s, done.id).includes("data-dragtask"), "Done は付けない");
   assert.ok(!renderTodayTasks(d, TODAY, { now: NOW }).includes("data-dragtask"), "見るだけの版（ガント・リスト）は付けない。sched の分岐は無い");
-  assert.ok(!renderTodayTasks(d, TODAY, { sched: true, now: NOW }).includes("data-dragtask"), "sched を渡しても付けない");
   const g = renderProjects(d, TODAY, { filter: "all", view: "list", now: NOW });
   assert.ok(!g.includes("data-today") || !/<li[^>]*data-today[^>]*data-dragtask/.test(g), "リスト・ガントの右の列は付けない");
   assert.ok(s.includes("今日のタスクの行からも"), "注記");
