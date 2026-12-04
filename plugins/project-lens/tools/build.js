@@ -43,6 +43,7 @@ export const MODULES = [
   "src/ui/views/project.js",
   "src/ui/views/todo.js",
   "src/ui/views/schedule.js",
+  "src/ui/views/board.js",
   "src/ui/dnd.js",
   "src/ui/sticky.js",
   "src/ui/app.js",

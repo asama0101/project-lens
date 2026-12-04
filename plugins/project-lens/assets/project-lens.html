@@ -4791,7 +4791,7 @@ return { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop, renderTaskE
 })();
 
 /* src/ui/views/project.js */
-const { statusCellHtml, renderProjects } = (() => {
+const { statusCellHtml, askHtml, renderProjects } = (() => {
 // プロジェクト画面: 絞り込み × ガント／リスト、右に「今日のタスク」「この週のタスク候補」
 
 
@@ -4944,7 +4944,7 @@ function renderProjects(data, today, opts = {}) {
     <div class="cols${showPrio ? "" : " one"}">${body}${renderSideToggle(showPrio)}${showPrio ? renderSide(data, today, { pendingDone: opts.pendingDone, now: opts.now, candidatesOpen: opts.candidatesOpen }) : ""}</div>${pop}`;
 }
 
-return { statusCellHtml, renderProjects };
+return { statusCellHtml, askHtml, renderProjects };
 })();
 
 /* src/ui/views/todo.js */
@@ -5548,9 +5548,44 @@ function renderSchedule(data, today, opts) {
 return { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf, calendarGeometry, urgentInput, actAddSpan, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule };
 })();
 
+/* src/ui/views/board.js */
+const { BOARD_COLS, renderBoard } = (() => {
+// 「ボード」画面（カンバン）: 状態の 4 つの列（To Do・In Progress・Waiting・Done）にタスクのカードを並べる。Cancelled は出さない。
+// カードを別の列へドラッグすると状態が変わる（落とし先の判定は dnd.js の planStatusAt、変更は app.js の changeStatus＝状態の欄と同じ）。
+
+
+
+
+
+const BOARD_COLS = ["To Do", "In Progress", "Waiting", "Done"];
+
+/** カード 1 枚。待ち先の入力・Done の確認（pendingWait・pendingDone）が出ていれば、カードの下に出す */
+function cardHtml(data, t, opts) {
+  const p = data.projects.find((x) => x.id === t.projectId) ?? NO_PROJECT;
+  const { total, done } = checklistCount(t);
+  const meta = [t.due ? `期限 ${fmtMD(t.due)}` : "", total ? `チェック ${done}/${total}` : "", t.status === "Waiting" && t.waitingOn?.party ? `待ち: ${esc(t.waitingOn.party)}` : ""].filter(Boolean).join("　");
+  return `<div class="kc" draggable="true" data-bcard="${esc(t.id)}"><div class="m">${esc(p.name)}</div><div class="t">${esc(t.title)}${isImportantMark(t) ? ` <span class="pill kimp">重要</span>` : ""}</div>${meta ? `<div class="m">${meta}</div>` : ""}</div>${askHtml(t, opts)}`;
+}
+
+/**
+ * @param opts.pendingWait  待ち先の入力を出すタスクの ID（Waiting の列へ落としたとき）
+ * @param opts.pendingDone  Done・未来の予定の枠の確認 { id, status, stage, open, future, n }（状態の欄と同じ）
+ */
+function renderBoard(data, opts = {}) {
+  const cols = BOARD_COLS.map((st) => {
+    const ts = data.tasks.filter((t) => t.status === st);
+    return `<div class="colb" data-bcol="${esc(st)}"><h3>${esc(st)}<span class="cnt">${ts.length}</span></h3>${ts.map((t) => cardHtml(data, t, opts)).join("")}</div>`;
+  });
+  return `<section class="panel"><p class="note">カードをドラッグして、状態を変えます。Cancelled のタスクは出しません。</p><div class="board">${cols.join("")}</div></section>`;
+}
+
+return { BOARD_COLS, renderBoard };
+})();
+
 /* src/ui/dnd.js */
-const { asEdit, planDropAt, planOrderAt, planCkOrderAt } = (() => {
+const { asEdit, planDropAt, planOrderAt, planCkOrderAt, planStatusAt } = (() => {
 // ドラッグ&ドロップの「どこへ落とすと何が起きるか」の判断。DOM には触れない（落とし先の読み取りは app.js）。データは変えない。
+
 
 
 
@@ -5617,7 +5652,13 @@ function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
   return { beforeId, pos: upper ? "before" : "after" };
 }
 
-return { asEdit, planDropAt, planOrderAt, planCkOrderAt };
+/** ボードのカードの落とし先。col: 落とした列の状態。ボードの列で、いまと違う状態ならその状態、動かない・落とせないときは null */
+function planStatusAt(data, id, col) {
+  const t = data.tasks.find((x) => x.id === id);
+  return t && BOARD_COLS.includes(col) && t.status !== col ? col : null;
+}
+
+return { asEdit, planDropAt, planOrderAt, planCkOrderAt, planStatusAt };
 })();
 
 /* src/ui/sticky.js */
