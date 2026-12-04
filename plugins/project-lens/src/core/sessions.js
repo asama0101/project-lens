@@ -1,5 +1,5 @@
 // 作業枠（予定／実績）の規則。枠は「作業した時間の記録」で、タスクの状態は変えない。すべて不変更新。
-import { toMin, toHHMM, isTime, isWeekend } from "./dates.js";
+import { toMin, toHHMM, isTime, isWeekend, followEndTime } from "./dates.js";
 import { offDayChecker } from "./holidays.js";
 
 const MIN_LEN = 15;
@@ -122,6 +122,23 @@ export function resizeSession(data, sessionId, end, now) {
   const r = check(data, { date: cur.date, start: cur.start, end }, sessionId, cur.kind);
   if (r.error) return { data, error: r.error };
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, end })), ...(r.warning && { warning: r.warning }) };
+}
+
+/**
+ * 入力欄から、予定の枠の日付・開始・終了をまとめて直す。検査（重なり・休みの日・23:59・実績は今より後へ動かせない）は moveSession・resizeSession と同じ（check）。
+ * 開始だけが変わった（終了の入力が元の終了のまま）ときは、終了を followEndTime で動かす。実績（actual）を持つ枠は、先に「実績を消す」が要る。
+ * 失敗は例外（メッセージに欄の名前「日付」「開始」「終了」を入れる）。時刻の形（HH:MM）の検査は呼び出し側で行う。
+ */
+export function retimeSession(data, sessionId, { date, start, end }, now) {
+  const cur = findSession(data, sessionId);
+  if (!cur) throw new Error(`枠 ${sessionId} がありません`);
+  if (cur.actual) throw new Error("実績があるので、先に「実績を消す」を押してください");
+  const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
+  const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
+  if (cur.kind === "actual" && startsLater(next, now)) fail("実績は、今より後の時間には動かせません");
+  const r = check(data, next, sessionId, cur.kind);
+  if (r.error) fail(r.error);
+  return mapSessions(data, sessionId, (s) => ({ ...s, ...next }));
 }
 
 export function removeSession(data, sessionId) {
