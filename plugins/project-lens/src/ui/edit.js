@@ -475,6 +475,52 @@ export function completeTask(data, taskId, { actual, status }, now) {
   return { data: d, statusChanged: status !== orig.status, released, spawned };
 }
 
+/**
+ * 状態の変更の共通の処理（状態の欄の setStatus と、一括操作の bulkUpdate が使う）。状態を変え、checkAll ならチェックをすべて済みにし、
+ * future（未来の予定の枠の ID）を解除し、Done なら定例の次回を作る。確認（未完了のチェック・待ち先）は、呼び出し側で済ませてから呼ぶ
+ */
+export function applyStatus(data, id, status, { future = [], checkAll = false } = {}, today = nowLocal().date) {
+  let next = updateTask(data, id, { status }, today);
+  if (checkAll) next = checkAllChecklist(next, id);
+  for (const sid of future) next = removeSession(next, sid);
+  return status === "Done" ? spawnNextRepeat(next, id, today) : next;
+}
+
+/** 一括操作の 1 件分。対象外なら理由の文字列、変えられるなら変えた data を返す */
+function bulkOne(d, t, op, now) {
+  if (op.kind === "status") {
+    if (op.status === "Done" && (t.checklist ?? []).some((c) => !c.done)) return "未完了のチェックがあります";
+    if (op.status === "Waiting" && !t.waitingOn?.party) return "待ち先がありません（1 件ずつ、待ち先を入れてください）";
+    const future = op.status === "Done" || op.status === "Cancelled" ? futurePlanned(d, t.id, now) : [];
+    return applyStatus(d, t.id, op.status, { future }, now.date);
+  }
+  if (op.kind === "dueShift") return t.due ? updateTask(d, t.id, { due: addDays(t.due, op.days) }, now.date) : "期限が空です";
+  if (op.kind === "dueTo") return updateTask(d, t.id, { due: op.date }, now.date);
+  return moveToProject(d, t.id, op.projectId);
+}
+
+/**
+ * リストの一括操作。ids の各タスクに op を行い、変えられないタスクは skipped（{ id, reason }）に入れて、ほかを続ける。保存は呼び出し側が 1 回。
+ * op: { kind: "status", status } / { kind: "dueShift", days } / { kind: "dueTo", date } / { kind: "project", projectId }。
+ * 期限の変更は選んだタスクだけを動かす（前のタスクとの連鎖は動かさない）。全部が除外なら、同じ data を返す。op の値が不正なときは Error
+ */
+export function bulkUpdate(data, ids, op, now) {
+  if (op.kind === "dueShift" && !Number.isInteger(op.days)) throw new Error("日数は整数で入れてください");
+  if (op.kind === "dueTo" && !isDate(op.date)) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
+  if (!["status", "dueShift", "dueTo", "project"].includes(op.kind)) throw new Error(`操作 ${op.kind} はありません`);
+  let d = data;
+  const skipped = [];
+  for (const id of ids) {
+    const t = d.tasks.find((x) => x.id === id);
+    if (!t) { skipped.push({ id, reason: "タスクがありません" }); continue; }
+    try {
+      const r = bulkOne(d, t, op, now);
+      if (typeof r === "string") skipped.push({ id, reason: r }); else d = r;
+    } catch (e) { skipped.push({ id, reason: e.message }); }
+  }
+  return { data: d, skipped };
+}
+
 export function addTask(data, task) {
   if (!data.projects.some((p) => p.id === task.projectId)) throw new Error(`プロジェクト ${task.projectId} がありません`);
   const title = String(task.title ?? "").trim();

@@ -965,10 +965,7 @@ function setStatus(id, status, future, checkAll = false) {
   const n0 = S.data.tasks.length;
   const doneMsg = future.length ? `${taskTitle(id)} の状態を ${status} にしました。未来の予定の枠 ${future.length} 件を解除しました${keptMsg}` : `変更を保存しました${keptMsg}`;
   apply((d) => {
-    let next = updateTask(d, id, { status }, clock().date);
-    if (checkAll) next = checkAllChecklist(next, id);
-    for (const sid of future) next = removeSession(next, sid);
-    return status === "Done" ? spawnNextRepeat(next, id, clock().date) : next; // 定例なら、次回を作る
+    return applyStatus(d, id, status, { future, checkAll }, clock().date); // Done の副作用（チェック・予定の枠の解除・定例の次回）は、一括操作と共通
   }, doneMsg);
   if (S.data.tasks.length > n0) {
     const sp = S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned);

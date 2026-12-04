@@ -871,3 +871,84 @@ test("addTaskFull: 期限が空・未指定は Error（schema は task.due に�
   assert.throws(() => addTaskFull(load(), { title: "x", projectId: null }), /期限が空です/);
   assert.equal(task(addTaskFull(load(), { ...NEWTASK, start: "" }).data, "ZZ-0002").start, null);
 });
+
+// ---- リストの一括操作（bulkUpdate） ----
+const { bulkUpdate, applyStatus } = editMod;
+const reasonOf = (r, id) => r.skipped.find((s) => s.id === id)?.reason;
+
+test("bulkUpdate(status): 未完了のチェックがあるタスクは Done にならず、理由つきで skipped に入る。ほかは変わる", () => {
+  const d = load(); // AA-0005 は未完了のチェックあり、AA-0004 はチェックなし
+  const r = bulkUpdate(d, ["AA-0004", "AA-0005"], { kind: "status", status: "Done" }, at("10:15"));
+  assert.equal(task(r.data, "AA-0004").status, "Done");
+  assert.equal(task(r.data, "AA-0004").doneAt, TODAY);
+  assert.equal(task(r.data, "AA-0005").status, "In Progress");
+  assert.deepEqual(r.skipped.map((s) => s.id), ["AA-0005"]);
+  assert.match(reasonOf(r, "AA-0005"), /未完了/);
+  assert.equal(task(d, "AA-0004").status, "To Do", "元のデータは変えない");
+  ok(r.data);
+});
+
+test("bulkUpdate(status): Done で未来の予定の枠が解除され、定例の次回が作られる（状態の欄と同じ処理）", () => {
+  let d = plan(load(), "AA-0004", { id: "S90", date: "2026-10-22", start: "09:00", end: "10:00" });
+  task(d, "AA-0006").repeat = { unit: "week" };
+  const r = bulkUpdate(d, ["AA-0004", "AA-0006"], { kind: "status", status: "Done" }, at("10:15"));
+  assert.deepEqual(task(r.data, "AA-0004").sessions, []);
+  assert.equal(r.data.tasks.length, d.tasks.length + 1);
+  assert.ok(task(r.data, "AA-0006").repeat.spawned);
+  assert.deepEqual(r.skipped, []);
+  ok(r.data);
+});
+
+test("bulkUpdate(status): Waiting は待ち先がないタスクを skipped にする。待ち先のあるタスクはそのまま", () => {
+  const r = bulkUpdate(load(), ["AA-0004", "AA-0003"], { kind: "status", status: "Waiting" }, at("10:15"));
+  assert.equal(task(r.data, "AA-0004").status, "To Do");
+  assert.match(reasonOf(r, "AA-0004"), /待ち先/);
+  assert.equal(task(r.data, "AA-0003").waitingOn.party, "ベンダーX");
+});
+
+test("bulkUpdate(dueShift): 選んだタスクだけ期限を動かす（前のタスクとの連鎖は動かさない）。開始より前になるタスクは skipped", () => {
+  const d = load();
+  const r = bulkUpdate(d, ["AA-0004", "AB-0005"], { kind: "dueShift", days: 3 }, at("10:15"));
+  assert.equal(task(r.data, "AA-0004").due, addDays(task(d, "AA-0004").due, 3));
+  assert.equal(task(r.data, "AA-0006").due, task(d, "AA-0006").due, "次のタスクは動かさない");
+  const back = bulkUpdate(d, ["AB-0005"], { kind: "dueShift", days: -10 }, at("10:15")); // 開始 2026-10-12、期限 10-16 → 10-06
+  assert.match(reasonOf(back, "AB-0005"), /開始/);
+  assert.equal(back.data, d);
+  ok(r.data);
+});
+
+test("bulkUpdate(dueShift): 期限が空のタスクは対象外で skipped に入る", () => {
+  const d = load();
+  task(d, "AA-0004").due = "";
+  const r = bulkUpdate(d, ["AA-0004", "AA-0007"], { kind: "dueShift", days: 2 }, at("10:15"));
+  assert.match(reasonOf(r, "AA-0004"), /期限が空/);
+  assert.equal(task(r.data, "AA-0007").due, addDays(task(d, "AA-0007").due, 2));
+});
+
+test("bulkUpdate(dueTo): 選んだ日付にそろえる。日数・日付が不正なら例外", () => {
+  const r = bulkUpdate(load(), ["AA-0004", "AA-0007"], { kind: "dueTo", date: "2027-03-01" }, at("10:15"));
+  assert.deepEqual([task(r.data, "AA-0004").due, task(r.data, "AA-0007").due], ["2027-03-01", "2027-03-01"]);
+  assert.throws(() => bulkUpdate(load(), ["AA-0004"], { kind: "dueTo", date: "2027/03/01" }, at("10:15")));
+  assert.throws(() => bulkUpdate(load(), ["AA-0004"], { kind: "dueShift", days: 1.5 }, at("10:15")));
+  assert.throws(() => bulkUpdate(load(), ["AA-0004"], { kind: "nope" }, at("10:15")));
+});
+
+test("bulkUpdate(project): 前のタスク・次のタスクを持つタスクは付け替えず skipped。全部が除外なら data は変わらない", () => {
+  const d = load(); // AA-0005 は前のタスクなしだが、AA-0006 の前のタスク → 付け替えられない。AB-0005 は独立
+  const r = bulkUpdate(d, ["AB-0005", "AA-0007"], { kind: "project", projectId: "AC" }, at("10:15"));
+  assert.equal(task(r.data, "AB-0005").projectId, "AC");
+  assert.equal(task(r.data, "AA-0007").projectId, "AA");
+  assert.match(reasonOf(r, "AA-0007"), /前のタスク/);
+  const none = bulkUpdate(d, ["AA-0007", "AA-0006"], { kind: "project", projectId: "AC" }, at("10:15"));
+  assert.equal(none.data, d);
+  assert.equal(none.skipped.length, 2);
+  const free = bulkUpdate(d, ["AB-0005"], { kind: "project", projectId: null }, at("10:15"));
+  assert.equal(task(free.data, "AB-0005").projectId, null);
+  ok(r.data);
+});
+
+test("applyStatus: 状態・チェックをすべて済み・予定の枠の解除・定例の次回を 1 つにまとめた共通の処理", () => {
+  let d = plan(load(), "AA-0005", { id: "S90", date: "2026-10-22", start: "09:00", end: "10:00" });
+  const a = applyStatus(d, "AA-0005", "Done", { future: ["S90"], checkAll: true }, TODAY);
+  assert.deepEqual([task(a, "AA-0005").status, task(a, "AA-0005").sessions.some((x) => x.id === "S90"), task(a, "AA-0005").checklist.every((c) => c.done)], ["Done", false, true]);
+});
