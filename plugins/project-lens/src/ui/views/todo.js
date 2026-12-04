@@ -1,5 +1,5 @@
-// 「ToDo」画面: 左に今日の ToDo（その下に、Waiting の催促の組）（todayTasks。今日の枠の時刻と札）、右に表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の完了の入力欄、右の行の「今日へ」の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tf*・data-tp*）。
-// 同じ部品（行・入力欄・催促の組・週の候補）で、スケジュール画面の右の列の完全版（renderSideFull）も描く。突発タスクの入力欄と、枠の時刻を直す欄（スケジュールの編集欄と共用）も、ここに置く。
+// スケジュール画面の右の列の完全版（renderSideFull）: 「今日のタスク」（todayTasks。今日の枠の時刻と札）、Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の完了・「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tf*・data-tp*）。
+// 突発タスクの入力欄と、枠の時刻を直す欄（スケジュールの編集欄と共用）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 import { addDays, toMin, toHHMM } from "../../core/dates.js";
 import { rankTasks } from "../../core/schedule.js";
 import { weekTasks, todayTasks, chaseTasks } from "../../core/week.js";
@@ -123,8 +123,8 @@ function completeForm(data, t, day, now, draft, mode) {
 }
 
 /**
- * 一覧の 1 行（左右の列で共通）。r.slots があれば（今日の ToDo）、今日の枠の時刻と札を足す。完了の入力欄は、開いた列（ctx.col）の行にだけ出す。「今日へ」とその入力欄、ドラッグ（data-tdrag）は、右の列（week）の未完了の行にだけ出す。
- * ctx.sched（スケジュールの右の列）なら、未完了の行をカレンダーへもドラッグできる（data-dragtask）。今日の行は、各枠に「時刻を直す」（data-rtopen）を付け、ctx.retime の枠の下に、時刻を直す欄を出す。
+ * 一覧の 1 行（今日のタスクと候補で共通）。r.slots があれば（今日のタスク）、今日の枠の時刻と札を足す。完了の入力欄は、開いた組（ctx.col）の行にだけ出す。「今日へ」とその入力欄、「今日のタスク」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
+ * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。今日の行は、各枠に「時刻を直す」（data-rtopen）を付け、ctx.retime の枠の下に、時刻を直す欄を出す。
  * 未来の予定の枠を解除する確認（pendingDone）も、今日の行に出す（スケジュールの編集欄は、今日のタスクの確認を右の列に任せる。行の編集欄を開いていれば、その状態の欄に出る）
  */
 function row(data, r, ctx, why = []) {
@@ -134,20 +134,19 @@ function row(data, r, ctx, why = []) {
   const open = ctx.open === t.id && ctx.openCol === ctx.col;
   const canPlan = ctx.col === "week" && !isClosed(t), planOpen = canPlan && ctx.plan?.key === t.id;
   const editing = ctx.edit?.id === t.id && ctx.editCol === ctx.col;
-  const rtSlot = ctx.sched && r.slots ? r.slots.find((s) => s.id === ctx.retime) : null;
+  const rtSlot = r.slots ? r.slots.find((s) => s.id === ctx.retime) : null;
   const still = !open && !planOpen && !editing && !rtSlot; // 入力欄を開いた行は、欄の文字を選べるよう動かさない
-  const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}"${ctx.sched ? ` data-dragtask="${id}"` : ""}` : ctx.sched && !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 左の列（今日）へドラッグして「今日へ」。スケジュールでは、カレンダーへも
+  const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「今日のタスク」へドラッグして「今日へ」。カレンダーへも
   const mode = open ? ctx.mode : null;
   const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は完了」（保存する値は持たない）
   const openBtn = (m, label, cls = "") => `<button class="btn${cls}" data-tdopen="${id}" data-tdcol="${ctx.col}" data-tdmodeopen="${m}" aria-expanded="${open && mode === m}">${label}</button>`;
   const late = lateInfo(t, ctx.today);
   const todayBtn = r.slots && !done && !isClosed(t) ? openBtn("today", "今日の分を完了", todayDone ? "" : " primary") : "";
-  const rtBtn = (s) => (ctx.sched ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の時刻を直す">時刻を直す</button>` : "");
-  return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${r.regd ? " regd" : ""}"${drag} data-tdrow="${id}">
-    <div class="td-main">${r.regd ? `<span class="regchk" title="今日の ToDo に登録済み" aria-label="今日の ToDo に登録済み">✓</span>` : ""}<span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">今日の分は完了</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${r.regd ? "もう 1 枠入れる" : "今日へ"}</button>` : ""}<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button></div>
+  const rtBtn = (s) => `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の時刻を直す">時刻を直す</button>`;
+  return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}"${drag} data-tdrow="${id}">
+    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">今日の分は完了</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">今日へ</button>` : ""}<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button></div>
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す">実績を外す</button>` : "") + rtBtn(s)).join("")}</div>` : ""}
-    ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }) : ""}${ctx.sched && r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
-    ${r.regd ? `<div class="td-slots mono">${r.regd.map((s) => slotHtml(s, ctx.now, ctx.actuals)).join("")}</div>` : ""}
+    ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }) : ""}${r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
     ${open ? completeForm(data, t, ctx.day, ctx.now, ctx.draft, ctx.mode) : planOpen ? planForm(t, ctx.plan) : ""}
@@ -170,13 +169,13 @@ function regdRow(data, r, ctx) {
 export const completeInput = (dr) => ({ actual: dr.start || dr.end ? { date: dr.date, start: dr.start, end: dr.end } : undefined, status: dr.status });
 
 /**
- * ToDo 画面と、スケジュールの右の列（完全版）で共通の中身: 週の候補の一覧（list）・今日の行の一覧（tlist）・催促の組（chasePanel）。opts は renderTodo と同じ。
- * opts.sched が true（スケジュールの右の列）なら、行をカレンダーへもドラッグでき、今日の行に「時刻を直す」（opts.retime の枠の下に欄）を付け、登録済みの組は短い行（regdRow）にする
+ * 右の列の中身: 週の候補の一覧（list）・今日の行の一覧（tlist）・催促の組（chasePanel）・週の移動（nav）。opts は renderSideFull と同じ。
+ * 登録済みの組は短い行（regdRow）にする
  */
 function todoParts(data, today, opts) {
-  const { week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done", sched = false, retime = null } = opts;
+  const { week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done", retime = null } = opts;
   const weekEnd = addDays(week, 6);
-  const base = { today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, sched, retime, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  const base = { today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, retime, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
   const ctx = { ...base, col: "week", day: today >= week && today <= weekEnd ? today : week };
   const todayCtx = { ...base, col: "today", day: today };
   const rows = weekTasks(data, week, today);
@@ -185,16 +184,15 @@ function todoParts(data, today, opts) {
   const todo = rows.filter((r) => r.group !== "done").sort((a, b) => (rank.get(a.task.id) ?? Infinity) - (rank.get(b.task.id) ?? Infinity)); // 順位に無い行は、元の順のまま末尾
   const closed = rows.filter((r) => r.group === "done");
   const trows = todayTasks(data, today);
-  const inToday = new Map(trows.map((r) => [r.task.id, r.slots])); // 今日の ToDo に登録済み（今日の日付に枠がある）のタスク
-  const fresh = todo.filter((r) => !inToday.has(r.task.id)), regd = todo.filter((r) => inToday.has(r.task.id)).map((r) => ({ ...r, regd: inToday.get(r.task.id) }));
+  const inToday = new Set(trows.map((r) => r.task.id)); // 今日のタスクに登録済み（今日の日付に枠がある）のタスク
+  const fresh = todo.filter((r) => !inToday.has(r.task.id)), regd = todo.filter((r) => inToday.has(r.task.id));
   const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
-  const regdHead = sched ? "今日のタスクに登録済み" : "今日の ToDo に登録済み";
   const list = rows.length
-    ? (fresh.length ? `<ul class="tdlist">${fresh.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>` : "") + (regd.length ? `<h3>${regdHead}（${regd.length} 件）</h3><ul class="tdlist">${regd.map((r) => (sched ? regdRow(data, r, ctx) : row(data, r, ctx))).join("")}</ul>` : "") + (closed.length ? `<h3>完了</h3><ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>` : "")
+    ? (fresh.length ? `<ul class="tdlist">${fresh.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>` : "") + (regd.length ? `<h3>今日のタスクに登録済み（${regd.length} 件）</h3><ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>` : "") + (closed.length ? `<h3>完了</h3><ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>` : "")
     : `<p class="muted">この週のタスクはありません。</p>`;
   const tlist = trows.length
     ? `<ul class="tdlist">${trows.map((r) => row(data, r, todayCtx)).join("")}</ul>`
-    : `<p class="muted">今日の枠のあるタスクはありません。${sched ? "候補から「今日へ」を押すか、カレンダーへドラッグします。" : ""}</p>`;
+    : `<p class="muted">今日の枠のあるタスクはありません。候補から「今日へ」を押すか、カレンダーへドラッグします。</p>`;
   const crows = chaseTasks(data, today);
   const chasePanel = crows.length
     ? `<section class="panel tdchase" aria-label="催促"><h2>催促（${crows.length} 件）</h2><ul class="tdlist">${crows.map((r) => chaseRow(data, r, chase)).join("")}</ul></section>`
@@ -204,36 +202,19 @@ function todoParts(data, today, opts) {
 }
 
 /**
- * @param opts.week  表示中の週の月曜日
+ * スケジュール画面の右の列（完全版）: 「今日のタスク」（今日の枠のあるタスクの 1 つの組。ドロップ先）・「催促」・「この週のタスク候補」（週の移動・登録済みの組・完了の組）。
+ * 入力欄は data-td*・data-tf・data-tp・data-ch（結線は app.js）
+ * @param opts.week  候補の週の月曜日
  * @param opts.now   {date, time} 未来の予定の枠の判定
  * @param opts.open  完了の入力欄を開いているタスクの ID か null
- * @param opts.col   入力欄を開いた列（"today" か "week"。省略は "week"）。同じタスクが左右にあっても、この列の行にだけ出す
+ * @param opts.col   入力欄を開いた組（"today" か "week"。省略は "week"）。この組の行にだけ出す
  * @param opts.draft 完了の入力欄の下書き（{ key: タスクの ID, date, start, end, status }）か null
- * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。右の列の行にだけ出す
+ * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。候補の行にだけ出す
  * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
- */
-export function renderTodo(data, today, opts) {
-  const { urgentDraft = null } = opts;
-  const p = todoParts(data, today, { ...opts, sched: false });
-  return `<div class="tdpage">
-    <div class="tdcols">
-      <div class="tdleft">
-      <section class="panel tdtoday" data-tddrop aria-label="今日の ToDo"><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><h2>今日の ToDo（${fmtMD(today)}）</h2><button class="btn" data-urgent-open title="突発タスクの入力欄を開きます">＋ 突発タスク</button></div>${urgentForm(data, urgentDraft)}${p.tlist}</section>
-      ${p.chasePanel}
-      </div>
-      <section class="panel tdweek" aria-label="この週のタスク候補"><h2>この週のタスク候補</h2>
-        ${p.nav}
-        ${p.list}</section>
-    </div>
-  </div>`;
-}
-
-/**
- * スケジュール画面の右の列（完全版）: 「今日のタスク」（今日の枠のあるタスクの 1 つの組。ドロップ先）・「催促」・「この週のタスク候補」（週の移動・登録済みの組・完了の組）。
- * ToDo 画面と同じ部品・同じ入力欄（data-td*・data-tf・data-tp・data-ch）で、状態（opts）も ToDo 画面と同じ。opts.retime は「時刻を直す」を開いている枠の ID か null
+ * @param opts.retime 「時刻を直す」を開いている枠の ID か null
  */
 export function renderSideFull(data, today, opts) {
-  const p = todoParts(data, today, { ...opts, sched: true });
+  const p = todoParts(data, today, opts);
   return `<div class="side full">
     <section class="panel todaytasks tdtoday" data-tddrop aria-labelledby="h-td"><h2 id="h-td">今日のタスク（${fmtMD(today)}）</h2>${p.tlist}</section>
     ${p.chasePanel}
