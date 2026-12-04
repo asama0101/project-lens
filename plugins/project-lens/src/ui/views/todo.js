@@ -19,12 +19,9 @@ const FORM_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
 const PLAN_MINUTES = [15, 30, 45, 60];
 
 const SLOT_STEP = 15;
-/** 今日以外の日に開いたときの、タスク追加の開始の初期値 */
-const URGENT_OTHER_DAY_START = "09:00";
 
-/** タスク追加の開始の初期値: 今日なら現在時刻を 15 分刻みに切り上げた時刻（23:45 まで）、ほかの日は 09:00 */
-export function urgentDefaultStart(date, now) {
-  if (date !== now.date) return URGENT_OTHER_DAY_START;
+/** 「今日へ」の開始の初期値: 現在時刻を 15 分刻みに切り上げた時刻（23:45 まで） */
+export function urgentDefaultStart(now) {
   return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, 24 * 60 - SLOT_STEP));
 }
 
@@ -53,8 +50,8 @@ export const retimeForm = (s) => {
   return `<div class="retime" role="group" aria-label="時刻を直す"><b>${esc(s.title)}（${s.kind === "actual" ? "実績の枠" : "予定の枠"}）</b><div class="rtrow">${inp("date", "日付", s.date)}${inp("start", "開始", s.start)}${inp("end", "終了", s.end)}${s.actual ? '<span class="note">先に「実績を消す」を押してください</span>' : `<button class="btn sm primary" data-retimesave="${esc(s.id)}">時刻を保存</button>`}</div><div class="note">開始を元の終了より後にすると、終了が期間を保って動きます。重なり・休みの日・23:59 超えは、ドラッグと同じ検査で断ります。</div></div>`;
 };
 
-/** 「今日へ」の入力欄の初期値: 開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart の今日の規則）、長さ 60 分 */
-export const planDefault = (now) => ({ start: urgentDefaultStart(now.date, now), minutes: 60 });
+/** 「今日へ」の入力欄の初期値: 開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）、長さ 60 分 */
+export const planDefault = (now) => ({ start: urgentDefaultStart(now), minutes: 60 });
 
 /** 「今日へ」の入力欄（今日の予定の枠を足す）。値は plan（{ key, start, minutes }） */
 function planForm(t, plan) {

@@ -53,6 +53,7 @@ const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSes
 function renderBody() {
   const { date: today } = clock();
   if (!S.data) return startScreen();
+  if (S.screen !== "list") S.sel.clear(); // 一括操作の選択は、画面が変わると外れる（list → 別の画面 → list で残さない）
   if (S.screen === "gantt" || S.screen === "list") {
     // リストの一括操作の選択は、画面・絞り込み（プロジェクト・文字・状態）が変わったら外す。消えたタスクも外す（隠れた行を、気づかずに変えない）
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
@@ -192,6 +193,8 @@ function focusSelector(el) {
   if (d.rpj !== undefined) return `[data-rpj][data-ri="${CSS.escape(d.ri)}"]`;
   if (d.rnew !== undefined) return "[data-rnew]";
   for (const k of ["hnew", "hto", "hnote", "wnew", "wnote"]) if (d[k] !== undefined) return `[data-${k}]`;
+  if (d.rt) return q("data-rt", d.rt); // 枠の時刻を直す欄
+  if (d.bkv) return q("data-bkv", d.bkv); // 一括操作の日数・日付・移し先の欄
   if (d.rnewpj !== undefined) return "[data-rnewpj]";
   if (d.waitparty) return q("data-waitparty", d.waitparty);
   if (d.tq !== undefined) return "[data-tq]"; // 検索欄・状態の絞り込み（上の帯）
@@ -782,9 +785,10 @@ view.addEventListener("click", (e) => {
     const slot = { date: f("date"), start: hhmm(f("start")), end: hhmm(f("end")) };
     const bad = [["日付", "date", isDate(slot.date)], ["開始時刻", "start", isTime(slot.start)], ["終了時刻", "end", isTime(slot.end)]].find((x) => !x[2]);
     if (bad) { badField(box.querySelector(`[data-rt="${bad[1]}"]`), f(bad[1]) ? `${bad[0]}の形が正しくありません（${bad[1] === "date" ? "2026-10-20" : "9:30 や 09:30"} の形）` : `${bad[0]}が空です`); return; }
-    const sid = rts.dataset.retimesave, edit = (d) => retimeSession(d, sid, slot, now);
+    const sid = rts.dataset.retimesave; let warn;
+    const edit = (d) => { const r = retimeSession(d, sid, slot, now); warn = r.warning; return r.data; };
     try { edit(S.data); } catch (e) { toast(e.message); return; }
-    if (apply(edit, null, { quiet: true })) { const s = allSessions(S.data).find((x) => x.id === sid); S.rtOpen = null; render(); toast(`${taskTitle(s?.taskId)} の時刻を ${s?.start}–${s?.end} に直しました`); } // 終了は、開始に合わせて動いたあとの値（保存した枠）で言う
+    if (apply(edit, null, { quiet: true })) { const s = allSessions(S.data).find((x) => x.id === sid); S.rtOpen = null; render(); toast(`${taskTitle(s?.taskId)} の時刻を ${s?.start}–${s?.end} に直しました${warn ? `(${warn})` : ""}`); } // 終了は、開始に合わせて動いたあとの値（保存した枠）で言う
     return;
   }
   const acs = q("[data-actsave]"); // 実績の保存。入力欄の値は、押したときに読む。data-actsave に枠の ID があれば、その予定の枠の actual を書く（なければ「＋ 実績を追加」）

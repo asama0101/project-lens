@@ -1423,3 +1423,22 @@ test("app.js: 一括操作の除外の報告は、文字数に比例した表示
   assert.match(fn, /toast\(`変えられるタスクがありませんでした\$\{skip\}`, ms\)/);
   assert.match(fn, /\{ ms \}\)/);
 });
+
+test("app.js: リストの一括選択は、画面がリスト以外なら外す（list → 別の画面 → list で残さない）", () => {
+  const f = fnSource("renderBody");
+  assert.match(f, /S\.screen !== "list"\) S\.sel\.clear\(\)/);
+  assert.ok(f.indexOf('S.screen !== "list") S.sel.clear()') < f.indexOf('S.screen === "gantt"'), "画面の分岐より前");
+});
+
+test("app.js: focusSelector は、時刻を直す欄（data-rt）と一括の日数・日付・移し先の欄（data-bkv）も扱う（同期の描き直しで入力とフォーカスを失わない）", () => {
+  const f = fnSource("focusSelector");
+  assert.match(f, /d\.rt\b[^\n]*data-rt/);
+  assert.match(f, /d\.bkv\b[^\n]*data-bkv/);
+});
+
+test("app.js: 枠の時刻を保存は、retimeSession の warning（会議との重なり）を、保存後の通知に足す", () => {
+  const i = src.indexOf('q("[data-retimesave]")');
+  const a = src.slice(i, src.indexOf('q("[data-actsave]")'));
+  assert.match(a, /warn = r\.warning/);
+  assert.match(a, /toast\([^\n]*warn/);
+});

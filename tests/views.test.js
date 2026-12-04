@@ -2020,15 +2020,13 @@ test("renderSchedule: タスク追加の入力欄は、下書きの件名・プ�
   assert.match(html, /data-date="1" data-ug="due" value="2026-10-30"/);
 });
 
-test("urgentDefaultStart: 突発タスクの開始の初期値。今日は現在時刻を 15 分刻みに切り上げ（23:45 まで）、ほかの日は 09:00", () => {
+test("urgentDefaultStart: 「今日へ」の開始の初期値。現在時刻を 15 分刻みに切り上げ（23:45 まで）", () => {
   const now = (time) => ({ date: "2026-10-21", time });
-  assert.equal(urgentDefaultStart("2026-10-21", now("10:15")), "10:15", "刻みちょうどはそのまま");
-  assert.equal(urgentDefaultStart("2026-10-21", now("10:16")), "10:30");
-  assert.equal(urgentDefaultStart("2026-10-21", now("00:00")), "00:00");
-  assert.equal(urgentDefaultStart("2026-10-21", now("23:44")), "23:45");
-  assert.equal(urgentDefaultStart("2026-10-21", now("23:50")), "23:45", "23:45 を超えない");
-  assert.equal(urgentDefaultStart("2026-10-22", now("15:07")), "09:00", "今日以外は 09:00");
-  assert.equal(urgentDefaultStart("2026-10-20", now("15:07")), "09:00", "過去の日も 09:00");
+  assert.equal(urgentDefaultStart(now("10:15")), "10:15", "刻みちょうどはそのまま");
+  assert.equal(urgentDefaultStart(now("10:16")), "10:30");
+  assert.equal(urgentDefaultStart(now("00:00")), "00:00");
+  assert.equal(urgentDefaultStart(now("23:44")), "23:45");
+  assert.equal(urgentDefaultStart(now("23:50")), "23:45", "23:45 を超えない");
 });
 
 test("urgentInput: 件名・開始日・期限のどれかが空なら、欄の名前つきの Error。そろえば addTaskFull への入力", () => {
