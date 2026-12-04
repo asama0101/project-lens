@@ -1442,3 +1442,8 @@ test("app.js: 枠の時刻を保存は、retimeSession の warning（会議と�
   assert.match(a, /warn = r\.warning/);
   assert.match(a, /toast\([^\n]*warn/);
 });
+
+test("app.js: ガントのバーの開始つまみは、タスクなら期限を超えて動かせ、期限は元の期間を保って一緒に動く（プロジェクトは期限で止める）", () => {
+  assert.match(src, /if \(kind === "t" && raw <= en && s \+ dd > en\) return \[s \+ dd, s \+ dd \+ \(en - s\)\]/);
+  assert.match(src, /return \[Math\.min\(s \+ dd, en\), en\]/);
+});
