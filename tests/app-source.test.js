@@ -419,6 +419,8 @@ test("theme.css: タスクの編集欄（案 B）は、左に本文・右に属�
   assert.match(css, /#view \.tedit \.te-grid\{[^}]*display:grid;[^}]*grid-template-areas:"title attr" "memo attr" "ck attr" "pre attr"/);
   const m = css.match(/@media ?\(max-width:900px\)\{#view \.tedit \.te-grid\.te-grid\{[^}]*grid-template-areas:"title" "attr" "memo" "ck" "pre"/);
   assert.ok(m, "900px 以下の 1 列");
+  assert.match(css, /#view \.dayright \.tedit \.te-grid\.te-grid\{[^}]*grid-template-columns:minmax\(0,1fr\);[^}]*grid-template-areas:"title" "attr" "memo" "ck" "pre"/, "右の列の中は、幅によらず 1 列");
+  assert.match(css, /#view \.dayright \.tedit \.te-attr\.te-attr\{padding-left:0;border-left:0\}/);
   for (const [cls, area] of [["te-title", "title"], ["te-attr", "attr"], ["te-memo", "memo"], ["te-ck", "ck"], ["te-pre", "pre"]]) assert.ok(css.includes(`#view .tedit .${cls}{`) && css.includes(`grid-area:${area}`), cls);
   assert.ok(!/\.danger-zone\{[^}]*\}[^]*\.danger-zone\{/.test(css), ".danger-zone を二重に定義しない");
 });

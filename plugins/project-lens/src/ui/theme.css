@@ -723,6 +723,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tedit .te-grid{flex-basis:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);grid-template-areas:"title attr" "memo attr" "ck attr" "pre attr";grid-template-rows:auto auto auto 1fr;gap:10px 18px;align-items:start}
 #view .tedit .te-title{grid-area:title}
 #view .tedit .te-attr{grid-area:attr;display:flex;flex-direction:column;gap:8px;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
+/* 右の列（.dayright）の中の編集欄は、列の幅が狭いので、画面の幅によらず 1 列にする（#mtgslot の全幅の編集欄は 2 列のまま） */
+#view .dayright .tedit .te-grid.te-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "attr" "memo" "ck" "pre";grid-template-rows:none}#view .dayright .tedit .te-attr.te-attr{padding-left:0;border-left:0}
 #view .tedit .te-memo{grid-area:memo}
 #view .tedit .te-ck{grid-area:ck}
 #view .tedit .te-pre{grid-area:pre;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}

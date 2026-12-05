@@ -141,3 +141,7 @@ test("actualBarHtml: 軸（8:00〜20:00）の外は、端に「◀ 7:00」「21:
   const inside = actualBarHtml({ plan: { start: "08:00", end: "09:00" }, act: { start: "19:00", end: "20:00" } });
   assert.ok(!inside.includes("◀") && !inside.includes("▶"), inside);
 });
+
+test("normalizeClocks: 全角の「９：３０」も半角の 09:30 に書き直す", () => {
+  assert.deepEqual(normalizeClocks(v("９：３０", "60", "１０：００")), v("09:30", "60", "10:00"));
+});

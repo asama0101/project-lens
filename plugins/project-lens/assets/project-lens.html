@@ -730,6 +730,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tedit .te-grid{flex-basis:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);grid-template-areas:"title attr" "memo attr" "ck attr" "pre attr";grid-template-rows:auto auto auto 1fr;gap:10px 18px;align-items:start}
 #view .tedit .te-title{grid-area:title}
 #view .tedit .te-attr{grid-area:attr;display:flex;flex-direction:column;gap:8px;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
+/* 右の列（.dayright）の中の編集欄は、列の幅が狭いので、画面の幅によらず 1 列にする（#mtgslot の全幅の編集欄は 2 列のまま） */
+#view .dayright .tedit .te-grid.te-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "attr" "memo" "ck" "pre";grid-template-rows:none}#view .dayright .tedit .te-attr.te-attr{padding-left:0;border-left:0}
 #view .tedit .te-memo{grid-area:memo}
 #view .tedit .te-ck{grid-area:ck}
 #view .tedit .te-pre{grid-area:pre;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
@@ -1714,9 +1716,9 @@ const MSG = {
   short: `長さは ${MIN_LEN} 分以上にしてください`,
 };
 
-/** "9:30"・"09:30" → "09:30"。それ以外は null */
+/** "9:30"・"09:30"（全角の「９：３０」も）→ "09:30"。それ以外は null */
 function parseClock(text) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(text).trim());
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(text).normalize("NFKC").trim());
   if (!m) return null;
   const t = `${m[1].padStart(2, "0")}:${m[2]}`;
   return isTime(t) ? t : null;
@@ -1724,7 +1726,7 @@ function parseClock(text) {
 
 /** "90"・"1:30"・"1.5h" → 分。0 以下・数でないものは null（15 分未満の検査はしない） */
 function parseLength(text) {
-  const s = String(text).trim();
+  const s = String(text).normalize("NFKC").trim();
   let min = null;
   let m;
   if ((m = /^(\d+)$/.exec(s))) min = +m[1];
@@ -5253,7 +5255,7 @@ function taskFieldHtml(data, t, name, { ids = true } = {}) {
 }
 
 /**
- * 窓の編集の項目の HTML（縦に並べる）。スケジュールの編集欄は別の並べ方（taskRowFieldsHtml）。
+ * 窓の編集の項目の HTML（縦に並べる）。スケジュールの編集欄は別の並べ方（renderTaskEditPanel・attrHtml）。
  * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・重要・繰り返し・メモ
  */
 function taskFieldsHtml(data, t, { statusHtml }) {
@@ -5314,8 +5316,8 @@ function attrHtml(data, t, statusHtml) {
   const due = `<div class="te-qrow">${field("", "期限", f("due"))}<span class="te-qb">${QUICK_DUE.map(([k, l]) => `<button type="button" class="btn te-q" data-qdue="${k}" data-id="${id}"${lockAttr(lock)}>${l}</button>`).join("")}</span></div>`;
   return `<div class="te-st"><span>状態${late ? " " + late : ""}</span><div class="te-stg">${stBtns}</div>${ask}</div>
     ${waiting}
-    ${field("", "開始", f("start"))}
     ${due}
+    ${field("", "開始", f("start"))}
     ${spanHtml(data, t)}
     <div class="te-row">${field("", "プロジェクト", f("projectId"))}${field("", "繰り返し", f("repeat"))}<label class="chk">${f("important")}重要</label></div>`;
 }
@@ -5638,7 +5640,7 @@ function completeOutcome(t, span, dayLabel) {
   const time = span ? `${span.start}–${span.end}（${toMin(span.end) - toMin(span.start)} 分）` : "";
   if (allChecked(t)) return `→ このタスクは Done になります。${time ? `実績 ${time}を保存し、` : ""}未来の予定の枠があれば解除します`;
   const c = checklistCount(t);
-  return `→ ${dayLabel}の分の実績 ${time || "（開始・終了が未入力）"}だけ記録します。状態は、実績の規則どおり（To Do・Waiting は In Progress になります）。チェック ${c.done}/${c.total}`;
+  return `→ ${dayLabel}の分の実績 ${time || "（開始・終了を正しく入れると出ます）"}だけ記録します。状態は、実績の規則どおり（To Do・Waiting は In Progress になります）。チェック ${c.done}/${c.total}`;
 }
 
 /**

@@ -65,3 +65,10 @@ test("quickDates: 期限のボタンの日付", () => {
   assert.equal(quickDates("2026-10-19").nextTuesday, "2026-10-27");
   assert.equal(quickDates("2026-10-24").friday, "2026-10-30");
 });
+
+test("全角の数字・記号（IME）も受ける: ９：３０・９０・１：３０・１．５ｈ", () => {
+  assert.equal(parseClock("９：３０"), "09:30");
+  assert.equal(parseLength("９０"), 90);
+  assert.equal(parseLength("１：３０"), 90);
+  assert.equal(parseLength("１．５ｈ"), 90);
+});

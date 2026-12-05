@@ -54,7 +54,7 @@ export function taskFieldHtml(data, t, name, { ids = true } = {}) {
 }
 
 /**
- * 窓の編集の項目の HTML（縦に並べる）。スケジュールの編集欄は別の並べ方（taskRowFieldsHtml）。
+ * 窓の編集の項目の HTML（縦に並べる）。スケジュールの編集欄は別の並べ方（renderTaskEditPanel・attrHtml）。
  * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・重要・繰り返し・メモ
  */
 function taskFieldsHtml(data, t, { statusHtml }) {
@@ -115,8 +115,8 @@ function attrHtml(data, t, statusHtml) {
   const due = `<div class="te-qrow">${field("", "期限", f("due"))}<span class="te-qb">${QUICK_DUE.map(([k, l]) => `<button type="button" class="btn te-q" data-qdue="${k}" data-id="${id}"${lockAttr(lock)}>${l}</button>`).join("")}</span></div>`;
   return `<div class="te-st"><span>状態${late ? " " + late : ""}</span><div class="te-stg">${stBtns}</div>${ask}</div>
     ${waiting}
-    ${field("", "開始", f("start"))}
     ${due}
+    ${field("", "開始", f("start"))}
     ${spanHtml(data, t)}
     <div class="te-row">${field("", "プロジェクト", f("projectId"))}${field("", "繰り返し", f("repeat"))}<label class="chk">${f("important")}重要</label></div>`;
 }

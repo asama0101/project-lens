@@ -535,7 +535,7 @@ const ACTBOX = '<div class="actform" role="group" aria-label="実績の入力">'
 const actOrder = (box) => [...box.matchAll(/class="(aclb|acdt|acbtns)"|data-(?:ac|ma)="(date|start|end)"|data-(actsave|askclear|mtgact|mtgactclear)=/g)].map((m) => m[1] ?? m[2] ?? m[3]);
 /** #mtgslot の先頭の実績の欄（次の欄の始まりまで） */
 const actBoxOf = (slot) => { const rest = slot.slice(ACTBOX.length); const end = rest.search(/<div class="(mtgform|ask|retime)/); return end < 0 ? rest : rest.slice(0, end); };
-const slotWithAct = () => sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00", actual: { date: TODAY, start: "08:15", end: "09:30" } }), { selSess: "S9", taskEdit: { id: "AA-0005", full: false, askDel: false } });
+const slotWithAct = () => sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00", actual: { date: TODAY, start: "08:15", end: "09:30" } }), { selSess: "S9", taskEdit: { id: "AA-0005", askDel: false } });
 const mtgSel = (id, d = noSessions()) => renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: id });
 
 test("実績の欄: 枠を選んだときも会議を選んだときも、#mtgslot の先頭に、同じ class（.actform）の欄で出す。編集の欄（タスクの編集欄・会議の編集欄）はその下", () => {
@@ -2147,11 +2147,11 @@ test("スケジュール画面: タスクの ID を表示しない（週・日�
   d.tasks.find((t) => t.id === "AA-0007").sessions.push({ id: "S10", date: TODAY, start: "14:00", end: "15:00", kind: "planned" });
   d.tasks.find((t) => t.id === "AA-0006").due = TODAY; // 期限の行に出す
   const pages = {
-    week: renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S10", taskEdit: { id: "AA-0007", full: true } }),
-    day: sched(d, { selSess: "S10", taskEdit: { id: "AA-0007", full: true } }),
-    dayLight: sched(d, { selSess: "S10", taskEdit: { id: "AA-0007", full: false } }),
+    week: renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S10", taskEdit: { id: "AA-0007" } }),
+    day: sched(d, { selSess: "S10", taskEdit: { id: "AA-0007" } }),
+    dayLight: sched(d, { selSess: "S10", taskEdit: { id: "AA-0007" } }),
     askDone: sched(d, { pendingDone: { id: "AA-0007", status: "Done", n: 1, future: ["S10"], open: [], stage: "future" } }),
-    askDel: sched(d, { selSess: "S10", taskEdit: { id: "AA-0007", full: true, askDel: true } }),
+    askDel: sched(d, { selSess: "S10", taskEdit: { id: "AA-0007", askDel: true } }),
   };
   for (const [k, html] of Object.entries(pages)) assert.ok(!TASK_ID.test(visibleText(html)), `${k}: ${visibleText(html).match(TASK_ID)?.[0]}`);
   assert.ok(pages.day.includes('data-id="AA-0007"') && pages.day.includes('data-dragtask="'), "属性の ID は残す");
@@ -2237,7 +2237,7 @@ test("renderTaskPop: 窓は縦の枠（tp-f・tp-r）のまま。編集欄の横
 
 test("スケジュールの編集欄: 削除は確認を挟む（askDel）", () => {
   const d = load();
-  const html = renderTaskEditPanel(d, { id: "AA-0007", full: true, askDel: true }, "");
+  const html = renderTaskEditPanel(d, { id: "AA-0007", askDel: true }, "");
   assert.ok(html.includes('data-delyes="AA-0007"') && html.includes("data-tedit-delno") && !html.includes("data-tedit-del="));
 });
 
@@ -2280,11 +2280,11 @@ test("orphanSessions の枠は、カレンダー・優先度・稼働に描か�
   assert.equal(renderWorkload(d, TODAY, { now: NOW }), renderWorkload(base, TODAY, { now: NOW }));
 });
 
-test("renderTaskEditPanel: スケジュールの編集欄は、開始の欄が期限の欄より前。ガントの窓（renderTaskPop）も開始が先", () => {
+test("renderTaskEditPanel: スケジュールの編集欄は、期限の欄が開始の欄より前。ガントの窓（renderTaskPop）も開始が先", () => {
   const d = load();
-  const p = renderTaskEditPanel(d, { id: "AA-0005", full: false }, "");
-  assert.ok(p.indexOf('data-f="start"') > 0 && p.indexOf('data-f="start"') < p.indexOf('data-f="due"'), "編集欄");
-  assert.ok(p.indexOf("<span>開始</span>") < p.indexOf("<span>期限</span>"));
+  const p = renderTaskEditPanel(d, { id: "AA-0005" }, "");
+  assert.ok(p.indexOf('data-f="due"') > 0 && p.indexOf('data-f="due"') < p.indexOf('data-f="start"'), "編集欄");
+  assert.ok(p.indexOf("<span>期限</span>") < p.indexOf("<span>開始</span>"));
   const w = renderTaskPop(d, { id: "AA-0005", x: 0, y: 0 }, "");
   assert.ok(w.indexOf('data-f="start"') < w.indexOf('data-f="due"'), "窓");
 });
@@ -2326,7 +2326,7 @@ test("日付の欄は、すべて文字の欄（data-date）と「📅」。見�
   const pages = {
     list: renderProjects(d, TODAY, { filter: "AA", view: "list" }),
     pop: renderProjects(d, TODAY, { filter: "AA", view: "gantt", tpop: { id: "AA-0005", x: 0, y: 0 } }),
-    panel: renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S3", taskEdit: { id: "AA-0005", full: true } }),
+    panel: renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S3", taskEdit: { id: "AA-0005" } }),
     mtg: sched(d, { selMtg: "m2" }),
     urgent: sched(d, { urgentDraft: { start: TODAY, due: "", title: "", projectId: "" } }),
     settings: setv(d),
@@ -2347,7 +2347,6 @@ test("revealSelection: 選んだ枠を見える位置へ出すのは、枠の選
   assert.equal(revealSelection(k("S1", { id: "A" }), k("S1", { id: "A" })), false, "同じ選択のまま");
   assert.equal(revealSelection(k("S1", { id: "A" }), k("S1", { id: "B" })), true, "別のタスクの編集欄");
   assert.equal(revealSelection(k("S1", { id: "A" }), k("S1", { id: "A", askDel: true })), true, "削除の確認");
-  assert.ok(!k("S1", { id: "A", full: true }).includes("|1|0"), "full は鍵に入れない");
   assert.equal(revealSelection(k("S1", { id: "A" }), k("S2", { id: "A" })), true, "別の枠");
   assert.equal(revealSelection(k("S1", { id: "A" }), null), false, "外した");
 });
@@ -2442,7 +2441,7 @@ test("renderCalendar: 表示範囲に実績の日だけが入る週・予定の�
     assert.ok(pl.includes('data-ghost="S8"') && !pl.includes('data-actbar="S8"') && !pl.includes('data-dragsess="S8"'), `${view}: 予定の日だけ`);
   }
   // 選んだ枠の入力欄は、予定の枠が表示範囲外でも出る（初期値は実績の値）
-  const sel = renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S8", taskEdit: { id: "AC-0001", full: false, askDel: false } });
+  const sel = renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S8", taskEdit: { id: "AC-0001", askDel: false } });
   assert.ok(sel.includes('data-actsave="S8"') && sel.includes('data-askclear="S8"'), "実績の入力欄");
   assert.ok(sel.includes('data-ac="start" value="08:00"') && sel.includes('data-ac="end" value="09:00"'));
   assert.ok(/class="blk task act[^"]*sel[^"]*"[^>]*data-actbar="S8"/.test(sel), "実績のブロックが選択中");
@@ -2497,14 +2496,14 @@ test("スケジュールの右の列の今日の行: actual を持つ枠は「�
 });
 
 test("sessionSelection: 実績のブロックの枠 ID（予定の枠の ID）でも、その枠が選ばれる", () => {
-  assert.deepEqual(sessionSelection(load(), "S8", null), { selSess: "S8", taskEdit: { id: "AC-0001", askDel: false } });
+  assert.deepEqual(sessionSelection(load(), "S8"), { selSess: "S8", taskEdit: { id: "AC-0001", askDel: false } });
 });
 
 test("sessionSelection: タスクの枠は選択と編集欄（{ id, askDel: false }。full は持たない）。無い枠・null は両方外す", () => {
   const d = load();
   assert.deepEqual(sessionSelection(d, "S2", { id: "X", askDel: true }), { selSess: "S2", taskEdit: { id: "AA-0005", askDel: false } });
-  assert.deepEqual(sessionSelection(d, "S999", null), { selSess: null, taskEdit: null });
-  assert.deepEqual(sessionSelection(d, null, null), { selSess: null, taskEdit: null });
+  assert.deepEqual(sessionSelection(d, "S999"), { selSess: null, taskEdit: null });
+  assert.deepEqual(sessionSelection(d, null), { selSess: null, taskEdit: null });
 });
 
 /* ---------- スケジュールの右の列（完全版。ToDo タブから移した部品） ---------- */
@@ -2716,17 +2715,17 @@ test("右の列: すべての行に「編集」（data-tdedit）。Done の行�
   const html = tdHtml(tdData());
   for (const id of ["AA-0001", "AA-0003", "AA-0004"]) assert.ok(tdRow(html, id).includes(`data-tdedit="${id}"`), id);
   assert.ok(tdTodayRow(html, "AA-0002").includes('data-tdedit="AA-0002"'), "登録済みのタスクは「今日のタスク」の行");
-  const e = tdHtml(tdData(), { edit: { id: "AA-0004", full: false, askDel: false }, editCol: "week" });
+  const e = tdHtml(tdData(), { edit: { id: "AA-0004", askDel: false }, editCol: "week" });
   assert.ok(tdRow(e, "AA-0004").includes('data-tedit') && tdRow(e, "AA-0004").includes('data-f="title"'), "Done の行を直せる");
   assert.ok(tdRow(e, "AA-0004").includes('data-qst="To Do"'), "状態を戻せる");
   assert.ok(!tdRow(e, "AA-0001").includes("data-tedit"), "ほかの行には出ない");
-  const l = tdHtml(tdData(), { edit: { id: "AA-0002", full: true, askDel: false }, editCol: "today" });
+  const l = tdHtml(tdData(), { edit: { id: "AA-0002", askDel: false }, editCol: "today" });
   assert.ok(tdTodayRow(l, "AA-0002").includes("data-tedit") && !tdRegdRow(l, "AA-0002").includes("data-tedit"), "押した組だけ");
   assert.ok(tdTodayRow(l, "AA-0002").includes("data-ckadd"), "全項目がいつも出て、チェックリストも直せる");
 });
 
 test("右の列: 来週を表示して右の列の編集欄を開いても、期限が今日以降のタスクに「期限超過」は出ない。期限が昨日までのタスクには出る", () => {
-  const open = (id) => tdRow(tdHtml(tdData(), { week: "2026-10-26", edit: { id, full: false, askDel: false }, editCol: "week" }), id);
+  const open = (id) => tdRow(tdHtml(tdData(), { week: "2026-10-26", edit: { id, askDel: false }, editCol: "week" }), id);
   const ok = open("AA-0003"); // 期限 10/23（今日 10/20 より後）。来週の月曜日（10/26）より前
   assert.ok(ok.includes('data-qst="Done"'), "編集欄が開いている");
   assert.ok(!ok.includes('class="pill late"'), ok);
@@ -3123,7 +3122,7 @@ test("今日の未確認をまとめて予定どおりにする: bulkAct に枠�
 test("実績の入力欄の説明: actual を持つ枠は「更新します」、持たない枠は「入れます」", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0004").sessions = [{ id: "S30", date: TODAY, start: "08:00", end: "09:00", kind: "planned" }];
-  const o = { selSess: "S30", taskEdit: { id: "AA-0004", full: false, askDel: false } };
+  const o = { selSess: "S30", taskEdit: { id: "AA-0004", askDel: false } };
   assert.ok(sched(d, o).includes("「検証環境の構築」の実績を入れます（予定の枠は残ります）"));
   d.tasks.find((t) => t.id === "AA-0004").sessions[0].actual = { date: TODAY, start: "08:10", end: "09:10" };
   const h = sched(d, o);
@@ -3285,7 +3284,7 @@ test("planDefault: 開始は今を 15 分刻みに切り上げ（最大 23:45）
 
 test("taskFieldHtml / 窓とスケジュールの編集欄: Waiting のときだけ待ち先・回答予定日が出る。待ち先が空なら回答予定日は disabled", () => {
   const mk = (status, waitingOn) => { const d = load(); const t = d.tasks.find((x) => x.id === "AA-0007"); t.status = status; if (waitingOn) t.waitingOn = waitingOn; else delete t.waitingOn; return d; };
-  const show = (d) => [renderTaskPop(d, { id: "AA-0007", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AA-0007", full: false }, "")];
+  const show = (d) => [renderTaskPop(d, { id: "AA-0007", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AA-0007" }, "")];
   for (const s of ["To Do", "In Progress"]) for (const h of show(mk(s))) assert.ok(!h.includes('data-f="party"') && !h.includes('data-f="expected"'), s);
   for (const h of show(mk("Waiting", { party: "ベンダー<A>", expected: "2026-12-01" }))) {
     assert.ok(/data-f="party" data-id="AA-0007"[^>]*value="ベンダー&lt;A&gt;"/.test(h), "待ち先の値");
@@ -3294,7 +3293,7 @@ test("taskFieldHtml / 窓とスケジュールの編集欄: Waiting のときだ
     assert.ok(h.indexOf('data-f="party"') > h.indexOf("状態") && h.indexOf('data-f="party"') < h.indexOf('data-f="memo"'), "状態の次");
   }
   for (const h of show(mk("Waiting"))) assert.ok(/data-f="expected"[^>]*disabled/.test(h), "待ち先が空なら disabled");
-  const panel = renderTaskEditPanel(mk("Waiting", { party: "X" }), { id: "AA-0007", full: false }, "");
+  const panel = renderTaskEditPanel(mk("Waiting", { party: "X" }), { id: "AA-0007" }, "");
   const wait = panel.slice(panel.indexOf('data-f="party"') - 40, panel.indexOf('data-qexp="1"')).replace(/data-id="AA-0007"/g, "");
   assert.ok(wait.includes("回答予定日") && !wait.includes("AA-0007"), "新しい欄に ID が出ない");
 });
@@ -3605,7 +3604,7 @@ test("renderSideFull: 入力欄（完了・今日へ・催促・編集）は同�
   assert.ok(rowIn(sideFull(d, { open: "AA-0002", col: "today" }), "AA-0002").includes('data-tdsave="AA-0002"'));
   assert.ok(rowIn(sideFull(d, { plan: { key: "AA-0001", start: "10:30", minutes: 60 } }), "AA-0001").includes('data-tdplansave="AA-0001"'));
   assert.ok(chRow(sideFull(d, { chase: { key: "AA-0010", mode: "done", days: 3, party: "", expected: "" } }), "AA-0010").includes('data-chasesave="AA-0010"'));
-  assert.ok(rowIn(sideFull(d, { edit: { id: "AA-0002", full: false, askDel: false }, editCol: "today" }), "AA-0002").includes("data-tedit"));
+  assert.ok(rowIn(sideFull(d, { edit: { id: "AA-0002", askDel: false }, editCol: "today" }), "AA-0002").includes("data-tedit"));
 });
 
 test("renderSideFull: 今日の枠のあるタスクが無いとき、今日のタスクに案内が出る（ドロップ先は残る）", () => {
@@ -3625,7 +3624,7 @@ test("renderSchedule: 右の列は完全版（side に S.tdOpen などを渡す�
 
 test("renderSchedule: 枠を選んでいる間は、右の列の行に編集欄を出さない（上の編集欄と二重にしない）", () => {
   const d = fullData();
-  const o = { view: "day", date: TODAY, now: TD_NOW, taskEdit: { id: "AA-0002", full: false, askDel: false }, side: { week: TD_WEEK, editCol: "today" } };
+  const o = { view: "day", date: TODAY, now: TD_NOW, taskEdit: { id: "AA-0002", askDel: false }, side: { week: TD_WEEK, editCol: "today" } };
   assert.equal(renderSchedule(d, TODAY, { ...o, selSess: "S2" }).split("data-tedit-close").length, 2);
   assert.ok(rowIn(renderSchedule(d, TODAY, o), "AA-0002").includes("data-tedit-close"), "枠を選んでいなければ、行の下に出る");
 });
@@ -3936,7 +3935,7 @@ test("閉じたプロジェクトのタスクのスケジュールの編集欄�
   assert.ok(isOff(tagsWith(sc, 'data-f="status"')[0]) && sc.includes(`title="${LOCK_T}"`));
   assert.ok(!isOff(tagsWith(statusCellHtml(t, {}, false), 'data-f="status"')[0]));
   // 進行中は disabled なし
-  const open = renderTaskEditPanel(load(), { id: "AA-0005", full: true }, "");
+  const open = renderTaskEditPanel(load(), { id: "AA-0005" }, "");
   assert.ok(!tagsWith(open, "data-f=").some(isOff) && !open.includes("編集できません"));
 });
 
@@ -3999,8 +3998,8 @@ test("renderCalendar: 完了したプロジェクトのタスクの枠は、薄�
 test("sessionSelection: 完了したプロジェクトのタスクの枠は、選べない（編集欄も開かない）", () => {
   const d = load();
   d.projects.find((p) => p.id === "AA").status = "完了";
-  assert.deepEqual(sessionSelection(d, "S3", null), { selSess: null, taskEdit: null });
-  assert.equal(sessionSelection(d, "S5", null).selSess, "S5", "開いているプロジェクトは選べる");
+  assert.deepEqual(sessionSelection(d, "S3"), { selSess: null, taskEdit: null });
+  assert.equal(sessionSelection(d, "S5").selSess, "S5", "開いているプロジェクトは選べる");
 });
 
 test("urgentForm: タスク追加のプロジェクトの選択肢に、完了したプロジェクトを出さない。下書きのプロジェクトが閉じていれば、既定は「プロジェクトなし」", () => {
@@ -4019,11 +4018,11 @@ test("付け替えの選択肢（リストの行・窓・編集欄・一括操�
   const list = renderProjects(d, TODAY, { filter: "AA", view: "list", sel: new Set(["AA-0004"]), bk: { status: "Done", days: "3", date: "", project: "" } });
   assert.deepEqual(optValues(list, 'data-f="projectId" data-id="AA-0004"'), ["", "AA", "AB"], "リストの行");
   assert.deepEqual(optValues(list, 'data-bkv="project"'), ["", "none", "AA", "AB"], "一括操作");
-  for (const h of [renderTaskPop(d, { id: "AA-0004", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AA-0004", full: false }, "")]) assert.deepEqual(optValues(h, 'data-f="projectId" data-id="AA-0004"'), ["", "AA", "AB"], "窓・編集欄");
+  for (const h of [renderTaskPop(d, { id: "AA-0004", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AA-0004" }, "")]) assert.deepEqual(optValues(h, 'data-f="projectId" data-id="AA-0004"'), ["", "AA", "AB"], "窓・編集欄");
   const ac = renderProjects(d, TODAY, { filter: "AC", view: "list" });
   assert.deepEqual(optValues(ac, 'data-f="projectId" data-id="AC-0001"'), ["AC"], "閉じたプロジェクトのタスクは、現在の値だけ");
   assert.match(ac, /<select[^>]*data-f="projectId" data-id="AC-0001"[^>]*disabled[^>]*><option value="AC"\s*selected/);
-  for (const h of [renderTaskPop(d, { id: "AC-0001", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AC-0001", full: false }, "")]) assert.deepEqual(optValues(h, 'data-f="projectId" data-id="AC-0001"'), ["AC"], "窓・編集欄");
+  for (const h of [renderTaskPop(d, { id: "AC-0001", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AC-0001" }, "")]) assert.deepEqual(optValues(h, 'data-f="projectId" data-id="AC-0001"'), ["AC"], "窓・編集欄");
   const none = load(); none.tasks.find((t) => t.id === "ZZ-0001").projectId = null;
   assert.deepEqual(optValues(renderTaskPop(none, { id: "ZZ-0001", x: 0, y: 0 }, ""), 'data-f="projectId"'), ["", "AA", "AB", "AC"], "プロジェクトなしのタスクは閉じていない扱い");
 });
@@ -4196,7 +4195,7 @@ test("renderSchedule(week): 保存済みの showPrio が false でも右の列�
 
 test("renderSchedule(week): 今日の枠のあるタスクの枠を選んだとき、未来の枠の解除の確認は編集欄に出る", () => {
   const { d } = withToday();
-  const html = renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S9", taskEdit: { id: "AA-0005", full: false, askDel: false }, pendingDone: { id: "AA-0005", status: "Done", n: 1, future: ["S3"] } });
+  const html = renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, selSess: "S9", taskEdit: { id: "AA-0005", askDel: false }, pendingDone: { id: "AA-0005", status: "Done", n: 1, future: ["S3"] } });
   assert.equal(count(html, /data-doneok="AA-0005"/g), 1);
 });
 

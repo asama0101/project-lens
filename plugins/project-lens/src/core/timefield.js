@@ -13,9 +13,9 @@ const MSG = {
   short: `長さは ${MIN_LEN} 分以上にしてください`,
 };
 
-/** "9:30"・"09:30" → "09:30"。それ以外は null */
+/** "9:30"・"09:30"（全角の「９：３０」も）→ "09:30"。それ以外は null */
 export function parseClock(text) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(text).trim());
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(text).normalize("NFKC").trim());
   if (!m) return null;
   const t = `${m[1].padStart(2, "0")}:${m[2]}`;
   return isTime(t) ? t : null;
@@ -23,7 +23,7 @@ export function parseClock(text) {
 
 /** "90"・"1:30"・"1.5h" → 分。0 以下・数でないものは null（15 分未満の検査はしない） */
 export function parseLength(text) {
-  const s = String(text).trim();
+  const s = String(text).normalize("NFKC").trim();
   let min = null;
   let m;
   if ((m = /^(\d+)$/.exec(s))) min = +m[1];
