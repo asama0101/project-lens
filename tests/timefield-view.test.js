@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { timeFieldHtml, applyEdit, applyStep, applyChip, normalizeClocks, readValues } from "../plugins/project-lens/src/ui/timefield.js";
+import { timeFieldHtml, writeTargets, applyEdit, applyStep, applyChip, normalizeClocks, readValues } from "../plugins/project-lens/src/ui/timefield.js";
 
 const v = (start, len, end) => ({ start, len, end });
 
@@ -86,7 +86,16 @@ test("applyChip: 長さのボタンは長さを入れて終了を動かす。超
   assert.deepEqual(applyChip(v("09:00", "60", "10:00"), 120).values, v("09:00", "120", "11:00"));
   const r = applyChip(v("23:00", "45", "23:45"), 120);
   assert.match(r.error, /23:59/);
-  assert.equal(r.values.end, "23:45");
+  assert.deepEqual(r.values, v("23:00", "45", "23:45")); // 長さも終了も変えない
+});
+
+test("writeTargets: ボタンは長さを含む全欄に書く。入力中の欄は上書きしない", () => {
+  assert.deepEqual(writeTargets(null), ["start", "len", "end"]);
+  assert.deepEqual(writeTargets("len"), ["start", "end"]);
+  const r = applyStep(v("09:00", "50", "09:50"), 1);
+  assert.equal(r.values.len, "60");
+  assert.ok(writeTargets(null).includes("len"));
+  assert.equal(applyChip(v("09:00", "50", "09:50"), 120).values.len, "120");
 });
 
 test("normalizeClocks: 開始・終了だけ HH:MM にそろえる（不正はそのまま）", () => {

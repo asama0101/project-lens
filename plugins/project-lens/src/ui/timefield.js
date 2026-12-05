@@ -21,10 +21,10 @@ export function applyStep(vals, dir) {
   return r.error ? { values: vals, error: r.error } : { values: clean(r), error: null };
 }
 
-/** 長さのボタン。その分を長さに入れる（超えるときは、終了を変えずにエラーを出す） */
+/** 長さのボタン。その分を長さに入れる（超えるときは、「＋」と同じく長さも終了も変えず、エラーを出す） */
 export function applyChip(vals, min) {
   const r = relink({ ...vals, len: String(min) }, "len");
-  return { values: clean(r), error: r.error };
+  return r.error ? { values: vals, error: r.error } : { values: clean(r), error: null };
 }
 
 /** フォーカスが外れたとき、開始・終了を "HH:MM" にそろえる（不正はそのまま） */
@@ -79,12 +79,16 @@ const field = (box, key) => box.querySelector(`[data-${box.dataset.tfattr}="${ke
 const readBox = (box) => Object.fromEntries(KEYS.map((k) => [k, field(box, k).value]));
 const optStart = (box) => box.hasAttribute("data-tf-optstart");
 
-/** 兄弟の欄の value と tf-err の文字だけを書き換える（描き直さない。フォーカスを保つ） */
-function show(box, { values, error }, edited) {
+/** 値を書き込む欄。入力中の欄（skip）は、打っている文字を上書きしないため除く。ボタン（skip なし）は全部書く */
+export const writeTargets = (skip) => KEYS.filter((k) => k !== skip);
+
+/** 欄の value と tf-err の文字だけを書き換える（描き直さない。フォーカスを保つ）。invalid は aria-invalid を付ける欄 */
+function show(box, { values, error }, skip, invalid) {
+  const targets = writeTargets(skip);
   for (const k of KEYS) {
     const el = field(box, k);
-    if (k !== edited && el.value !== values[k]) el.value = values[k];
-    if (k === edited && error) el.setAttribute("aria-invalid", "true");
+    if (targets.includes(k) && el.value !== values[k]) el.value = values[k];
+    if (k === invalid && error) el.setAttribute("aria-invalid", "true");
     else el.removeAttribute("aria-invalid");
   }
   box.querySelector("[data-tf-err]").textContent = error ?? "";
@@ -103,7 +107,7 @@ export function installTimeFields(root) {
   root.addEventListener("input", (e) => {
     const box = e.target.closest?.(".tfield");
     const key = box && keyOf(e.target, box);
-    if (key) show(box, applyEdit(readBox(box), key, { allowEmptyStart: optStart(box) }), key);
+    if (key) show(box, applyEdit(readBox(box), key, { allowEmptyStart: optStart(box) }), key, key);
   });
   root.addEventListener("change", (e) => {
     const box = e.target.closest?.(".tfield");
@@ -118,6 +122,6 @@ export function installTimeFields(root) {
     if (!box || b.disabled) return;
     const vals = readBox(box);
     const r = b.hasAttribute("data-tf-step") ? applyStep(normalizeClocks(vals), +b.dataset.tfStep) : applyChip(normalizeClocks(vals), +b.dataset.tfChip);
-    show(box, r, "len");
+    show(box, r, null, "len");
   });
 }

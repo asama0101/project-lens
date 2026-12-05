@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { MIN_LEN } from "../plugins/project-lens/src/core/sessions.js";
 import { LEN_CHIPS, parseClock, parseLength, stepLength, relink, quickDates } from "../plugins/project-lens/src/core/timefield.js";
 
+test("relink: 編集した欄が正しく兄弟の欄が不正なら、黙って何も変えない", () => {
+  const r = relink({ start: "09:00", len: "abc", end: "10:00" }, "start");
+  assert.equal(r.error, null);
+  assert.equal(r.end, "10:00");
+});
+
 test("MIN_LEN・LEN_CHIPS", () => {
   assert.equal(MIN_LEN, 15);
   assert.deepEqual(LEN_CHIPS, [15, 30, 45, 60, 90, 120]);
