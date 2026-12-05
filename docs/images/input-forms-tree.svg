@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 1188" width="992" height="1188" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<path d="M276 856 C466 856 466 40 656 40" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M596 244 C626 244 626 40 656 40" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 312 C306 312 306 40 336 40" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 856 C306 856 306 108 336 108" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 924 C306 924 306 176 336 176" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 992 C306 992 306 176 336 176" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 856 C306 856 306 244 336 244" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q15 行の既存の操作（時刻を直す・実績…</text>
+<text x="24" y="52" fill="#212121">行の「時刻を直す」「実績を外す」…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q16 「今日の分は完了」の印の扱い</text>
+<text x="24" y="120" fill="#212121">印は残し、言葉を「今日の分は記録…</text>
+<rect x="656" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="664" y="36" fill="#212121">Q17 完了の入力欄の実績の時刻の初期値</text>
+<text x="664" y="52" fill="#212121">いまのまま（始まった予定の枠から…</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q18 結果のバーの軸の範囲外の時刻</text>
+<text x="24" y="188" fill="#212121">軸は固定し、はみ出した端に「◀ …</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q19 期限ボタン（金曜・来週火曜）の日…</text>
+<text x="24" y="256" fill="#212121">今日=今日。明日=翌日。金曜=今…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q20 長さの−/＋の刻みと、直接入力の…</text>
+<text x="24" y="324" fill="#212121">「−／＋」は、次の 15 の倍数…</text>
+<rect x="336" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="36" fill="#212121">Q21 長さの下限（5 分か 15 分か…</text>
+<text x="344" y="52" fill="#212121">下限を 15 分にそろえる（保存…</text>
+<rect x="336" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="104" fill="#212121">Q22 「今日の分を記録」で、To Do…</text>
+<text x="344" y="120" fill="#212121">いまの規則のまま（To Do・W…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q1 時刻の入力欄（実績・予定の枠・「…</text>
+<text x="24" y="392" fill="#212121">保存ボタンのまま</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q2 日またぎと、終了の上限</text>
+<text x="24" y="460" fill="#212121">日またぎは不可。23:59 を超…</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="512" fill="#212121">Q3 入力中の検証と、保存時の検証の分…</text>
+<text x="24" y="528" fill="#212121">入力中は形式と範囲だけ。重なりな…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q4 実績のある予定の枠の「時刻を直す…</text>
+<text x="24" y="596" fill="#212121">いまのまま。入力欄を無効にし、「…</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q5 タスク編集欄の「詳細を開く／閉じ…</text>
+<text x="24" y="664" fill="#212121">「詳細」のボタンを廃止し、全項目…</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="716" fill="#212121">Q6 狭い画面（900px 以下）の、…</text>
+<text x="24" y="732" fill="#212121">件名の直下に、属性（状態・期限な…</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q7 Done にするときの確認の形</text>
+<text x="24" y="800" fill="#212121">保存を押したあと、その場で「Do…</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q8 Done にするとき、実績の入力</text>
+<text x="24" y="868" fill="#212121">Done のときは省略可。「今日…</text>
+<rect x="16" y="900" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="920" fill="#212121">Q9 「この日から外す」: その日に、…</text>
+<text x="24" y="936" fill="#212121">枠ごとに「外す」を出す</text>
+<rect x="16" y="968" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="988" fill="#212121">Q10 「この日から外す」: 実績のある…</text>
+<text x="24" y="1004" fill="#212121">実績のある枠は、外せない。先に「…</text>
+<rect x="336" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="172" fill="#212121">Q11 行の「⋯」メニューと、枠ごとの「…</text>
+<text x="344" y="188" fill="#212121">「⋯」を廃止し、枠ごとの「外す」…</text>
+<rect x="16" y="1036" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1056" fill="#212121">Q12 「完了」の入力欄に残す、いまの部…</text>
+<text x="24" y="1072" fill="#212121">両方残す</text>
+<rect x="16" y="1104" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1124" fill="#212121">Q13 「完了」の入力欄で、最後のチェッ…</text>
+<text x="24" y="1140" fill="#212121">「完了」の入力欄では、最後の項目…</text>
+<rect x="336" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="240" fill="#212121">Q14 Done にするときの、「実績を…</text>
+<text x="344" y="256" fill="#212121">開始の欄を空にすると、実績なしで…</text>
+</svg>
