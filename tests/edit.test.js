@@ -1042,3 +1042,150 @@ test("moveSection: タスクがすべて別のプロジェクトの間に挟ま�
   const n = moveSection(d, "AA", unitG("G2"), { beforeGroup: "G1", beforeSubgroup: null });
   assert.deepEqual(n.tasks.map((t) => t.id), ["b1", "a2", "b2", "a1", "b3"]);
 });
+
+// ---- 完了・中止したプロジェクトの読み取り専用（編集の関数の拒否） ----
+const LOCK = (s = "完了") => `${s}したプロジェクトのタスクは編集できません。状態を戻すと編集できます`;
+const PLOCK = (s = "完了") => `${s}したプロジェクトは編集できません。状態を戻すと編集できます`;
+/** AB を閉じたデータ。AB-0002・ZZ-0001 にチェック、AB-0002・AB-0004 に大項目、AC-0003 は前のタスクなし、プロジェクトが不明な XX-0001 を足す */
+const closedData = (status = "完了") => {
+  const d = load();
+  const items = () => [{ id: "c1", text: "a", done: false }, { id: "c2", text: "b", done: false }];
+  task(d, "AB-0002").checklist = items();
+  task(d, "ZZ-0001").checklist = items();
+  task(d, "AB-0002").group = "G1";
+  task(d, "AB-0004").group = "G2";
+  task(d, "AC-0003").predecessors = [];
+  d.tasks.push({ ...task(d, "ZZ-0001"), id: "XX-0001", projectId: "XX", sessions: [] });
+  proj(d, "AB").status = status;
+  return d;
+};
+/** fn が msg で投げ、d が変わらない */
+const refused = (d, fn, msg = LOCK()) => {
+  const before = JSON.stringify(d);
+  assert.throws(fn, (e) => e.message === msg, msg);
+  assert.equal(JSON.stringify(d), before);
+};
+const SLOT = { date: TODAY, start: "09:00", end: "10:00" };
+const NOW20 = { date: TODAY, time: "20:00" };
+
+test("閉じたプロジェクト: タスクを直す関数は、lockReason の文言で投げ、データを変えない。進行中・プロジェクトなし・不明なプロジェクトのタスクは通る", () => {
+  const d = closedData();
+  const ops = {
+    updateTask: (x, id) => updateTask(x, id, { memo: "x" }, TODAY),
+    addChecklistItem: (x, id) => addChecklistItem(x, id, "x"),
+    updateChecklistItem: (x, id) => updateChecklistItem(x, id, "c1", { done: true }),
+    removeChecklistItem: (x, id) => removeChecklistItem(x, id, "c1"),
+    moveChecklistItem: (x, id) => moveChecklistItem(x, id, "c2", "c1"),
+    checkAllChecklist: (x, id) => checkAllChecklist(x, id),
+    deleteTask: (x, id) => deleteTask(x, id),
+    recordActual: (x, id) => recordActual(x, id, SLOT, NOW20),
+    completeToday: (x, id) => editMod.completeToday(x, id, SLOT, NOW20),
+    completeTask: (x, id) => completeTask(x, id, { status: "Cancelled" }, NOW20),
+    completeTaskWithActual: (x, id) => completeTask(x, id, { actual: SLOT, status: "In Progress" }, NOW20),
+    applyStatus: (x, id) => applyStatus(x, id, "Cancelled", {}, TODAY),
+  };
+  for (const [name, op] of Object.entries(ops)) {
+    refused(d, () => op(d, "AB-0002"), LOCK());
+    for (const id of ["ZZ-0001", "XX-0001"]) assert.doesNotThrow(() => op(d, id), `${name} ${id}`);
+  }
+  assert.doesNotThrow(() => updateTask(d, "AC-0001", { memo: "x" }, TODAY));
+});
+
+test("閉じたプロジェクト: 催促・前のタスク・並べ替え（行と見出し）・実績（予定の枠）を拒否する。進行中は通る", () => {
+  const d = closedData();
+  refused(d, () => markChased(d, "AB-0003", 3, TODAY));
+  assert.doesNotThrow(() => markChased(d, "AC-0002", 3, TODAY));
+  refused(d, () => addPredecessor(d, "AB-0004", "AB-0005", TODAY));
+  assert.doesNotThrow(() => addPredecessor(d, "AA-0007", "AA-0001", TODAY));
+  refused(d, () => moveTask(d, "AB-0004", { beforeId: "AB-0002" }));
+  assert.notEqual(moveTask(d, "AC-0003", { beforeId: "AC-0001" }), d);
+  refused(d, () => moveSection(d, "AB", { kind: "group", group: "G2" }, { beforeGroup: "G1", beforeSubgroup: null }));
+  refused(d, () => recordSlotActual(d, "S20", { date: TODAY, start: "18:00", end: "19:00" }, NOW20));
+});
+
+test("閉じたプロジェクト: 期限・開始のドラッグ（moveTaskDates）は、{ data, error } で拒否する", () => {
+  const d = closedData();
+  const r = moveTaskDates(d, "AB-0002", "due", 1);
+  assert.equal(r.data, d);
+  assert.equal(r.error, LOCK());
+  assert.equal(moveTaskDates(d, "ZZ-0001", "due", 1).error, undefined);
+});
+
+test("閉じたプロジェクト: 追加（addTask・addTaskQuick・addTaskFull）は、追加先が閉じていれば拒否する", () => {
+  const d = closedData();
+  refused(d, () => addTask(d, { projectId: "AB", title: "x", due: "2026-11-01" }));
+  refused(d, () => addTaskQuick(d, "AB", "x", TODAY));
+  refused(d, () => addTaskFull(d, { title: "x", projectId: "AB", due: "2026-11-01" }));
+  assert.doesNotThrow(() => addTask(d, { projectId: "AC", title: "x", due: "2026-11-01" }));
+  assert.doesNotThrow(() => addTaskQuick(d, "AC", "x", TODAY));
+  assert.doesNotThrow(() => addTaskFull(d, { title: "x", projectId: null, due: "2026-11-01" }));
+});
+
+test("閉じたプロジェクト: moveToProject は、元・先のどちらが閉じていても拒否する（4 方向）。開いた同士は通る", () => {
+  const d = closedData();
+  refused(d, () => moveToProject(d, "AB-0005", null)); // 完了 → なし
+  refused(d, () => moveToProject(d, "ZZ-0001", "AB")); // なし → 完了
+  refused(d, () => moveToProject(d, "AB-0005", "AC")); // 完了 → 進行中
+  refused(d, () => moveToProject(d, "AC-0003", "AB")); // 進行中 → 完了
+  assert.equal(task(moveToProject(d, "AC-0003", null), "AC-0003").projectId, null);
+  assert.equal(task(moveToProject(d, "ZZ-0001", "AC"), "ZZ-0001").projectId, "AC");
+});
+
+test("閉じたプロジェクト: bulkUpdate は、閉じたプロジェクトのタスクを理由つきで skipped に入れ、残りを続ける", () => {
+  const d = closedData();
+  const r = bulkUpdate(d, ["AB-0002", "AA-0004"], { kind: "status", status: "Cancelled" }, NOW20);
+  assert.deepEqual(r.skipped, [{ id: "AB-0002", reason: LOCK() }]);
+  assert.equal(task(r.data, "AA-0004").status, "Cancelled");
+  assert.equal(task(r.data, "AB-0002").status, "In Progress");
+  const m = bulkUpdate(d, ["ZZ-0001", "AC-0003"], { kind: "project", projectId: "AB" }, NOW20);
+  assert.deepEqual(m.skipped.map((s) => s.id), ["ZZ-0001", "AC-0003"]);
+  assert.equal(m.data, d);
+});
+
+test("閉じたプロジェクト: confirmSlotsAsPlanned は、閉じたプロジェクトのタスクの枠を飛ばす（例外にしない）", () => {
+  const d = closedData();
+  const r = editMod.confirmSlotsAsPlanned(d, ["S20"], NOW20);
+  assert.equal(r.count, 0);
+  assert.equal(r.data, d);
+});
+
+test("閉じたプロジェクト: spawnNextRepeat は、何も作らず同じ data を返す（例外にしない）。開いていれば作る", () => {
+  const d = closedData();
+  task(d, "AB-0001").repeat = { unit: "week" };
+  assert.equal(editMod.spawnNextRepeat(d, "AB-0001", TODAY), d);
+  Object.assign(task(d, "ZZ-0001"), { status: "Done", repeat: { unit: "week" } });
+  assert.equal(editMod.spawnNextRepeat(d, "ZZ-0001", TODAY).tasks.length, d.tasks.length + 1);
+});
+
+test("閉じたプロジェクト: updateProject は、状態だけのパッチなら通し、ほかのキーを含めば lockReasonOfProject で拒否する", () => {
+  const d = closedData();
+  assert.equal(proj(updateProject(d, "AB", { status: "進行中" }), "AB").status, "進行中");
+  refused(d, () => updateProject(d, "AB", { name: "x" }), PLOCK());
+  refused(d, () => updateProject(d, "AB", { status: "進行中", name: "x" }), PLOCK());
+  assert.equal(proj(updateProject(d, "AC", { name: "x" }), "AC").name, "x");
+});
+
+test("閉じたプロジェクト: マイルストーン・プロジェクトの日付・削除を拒否する。進行中は通る", () => {
+  const d = closedData();
+  const ops = {
+    addMilestone: (x, p) => addMilestone(x, p, { name: "m", date: "2026-11-01" }),
+    updateMilestone: (x, p) => updateMilestone(x, p, 0, { name: "x" }),
+    deleteMilestone: (x, p) => deleteMilestone(x, p, 0),
+    moveMilestone: (x, p) => moveMilestone(x, p, 0, 1),
+    deleteProject: (x, p) => deleteProject(x, p),
+  };
+  for (const [name, op] of Object.entries(ops)) {
+    refused(d, () => op(d, "AB"), PLOCK());
+    assert.doesNotThrow(() => op(d, "AC"), name);
+  }
+  const r = moveProjectDates(d, "AB", "due", 1);
+  assert.equal(r.data, d);
+  assert.equal(r.error, PLOCK());
+  assert.equal(moveProjectDates(d, "AC", "due", 1).error, undefined);
+});
+
+test("閉じたプロジェクト: 中止のときは、文言が「中止したプロジェクト」になる", () => {
+  const d = closedData("中止");
+  refused(d, () => updateTask(d, "AB-0002", { memo: "x" }, TODAY), LOCK("中止"));
+  refused(d, () => updateProject(d, "AB", { name: "x" }), PLOCK("中止"));
+});

@@ -6,14 +6,23 @@ import { groupSections } from "../core/groups.js";
 import { addActual, setActual, allSessions, futurePlanned, removeSession, sessionKind, actualSlots } from "../core/sessions.js";
 import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
-import { HOLIDAY_KINDS, isClosed } from "../core/schema.js";
+import { HOLIDAY_KINDS, isClosed, isTaskLocked, lockReason, lockReasonOfProject } from "../core/schema.js";
 
+/** 完了・中止したプロジェクトの拒否の理由（lockReason・lockReasonOfProject の戻り値）があれば、それで投げる */
+const refuse = (reason) => {
+  if (reason) throw new Error(reason);
+};
 const mapTask = (data, id, fn) => {
-  if (!data.tasks.some((t) => t.id === id)) throw new Error(`タスク ${id} がありません`);
+  const cur = data.tasks.find((t) => t.id === id);
+  if (!cur) throw new Error(`タスク ${id} がありません`);
+  refuse(lockReason(data, cur));
   return { ...data, tasks: data.tasks.map((t) => (t.id === id ? fn(t) : t)) };
 };
-const mapProject = (data, id, fn) => {
-  if (!data.projects.some((p) => p.id === id)) throw new Error(`プロジェクト ${id} がありません`);
+/** guard が false のときだけ、閉じたプロジェクトも直せる（状態だけを変える updateProject の再開） */
+const mapProject = (data, id, fn, guard = true) => {
+  const cur = data.projects.find((p) => p.id === id);
+  if (!cur) throw new Error(`プロジェクト ${id} がありません`);
+  if (guard) refuse(lockReasonOfProject(cur));
   return { ...data, projects: data.projects.map((p) => (p.id === id ? fn(p) : p)) };
 };
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -174,8 +183,9 @@ export const checkAllChecklist = (data, taskId) => mapChecklist(data, taskId, (i
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 export const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
 
-/** patch: name / status / start / due */
+/** patch: name / status / start / due。完了・中止したプロジェクトは、状態だけのパッチ（再開）なら直せる */
 export function updateProject(data, projectId, patch) {
+  const statusOnly = Object.keys(patch).length === 1 && "status" in patch;
   return mapProject(data, projectId, (p) => {
     const n = { ...p };
     if ("name" in patch) {
@@ -192,7 +202,7 @@ export function updateProject(data, projectId, patch) {
     }
     if (n.start > n.due) throw new Error("開始日は期限以前にしてください");
     return n;
-  });
+  }, !statusOnly);
 }
 
 // ---- マイルストーン（日付昇順を保つ） ----
@@ -238,6 +248,7 @@ export function moveMilestone(data, projectId, index, days) {
 export function moveTaskDates(data, taskId, mode, days) {
   const t = data.tasks.find((x) => x.id === taskId);
   if (!t) throw new Error(`タスク ${taskId} がありません`);
+  if (lockReason(data, t)) return { data, error: lockReason(data, t) };
   if (!days) return { data };
   const patch = {};
   if (mode === "start" || mode === "both") patch.start = addDays(taskStart(data, taskId), days);
@@ -282,6 +293,7 @@ export function moveTask(data, id, { beforeId = null, group = "", subgroup = "" 
   const before = shown.flatMap((s) => s.tasks);
   const same = order.every((x, i) => x.id === before[i].id) && (t.group ?? "") === g && (t.subgroup ?? "") === sg;
   if (same) return data;
+  refuse(lockReason(data, t));
   return putBack(data, t.projectId, order);
 }
 
@@ -319,6 +331,7 @@ export function moveSection(data, projectId, unit, { beforeGroup = null, beforeS
   const order = rest.flatMap((s) => s.tasks);
   const before = secs.flatMap((s) => s.tasks);
   if (order.every((x, i) => x.id === before[i].id)) return data;
+  refuse(lockReason(data, { projectId }));
   return putBack(data, projectId, order);
 }
 
@@ -330,6 +343,7 @@ export function moveToProject(data, taskId, projectId) {
   const t = data.tasks.find((x) => x.id === taskId);
   if (!t) throw new Error(`タスク ${taskId} がありません`);
   if (projectId !== null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
+  refuse(lockReason(data, t) ?? lockReason(data, { projectId }));
   if ((t.predecessors ?? []).length || data.tasks.some((x) => (x.predecessors ?? []).includes(taskId))) throw new Error("前のタスク・次のタスクがあるため付け替えられません。先に外してください");
   return { ...data, tasks: [...data.tasks.filter((x) => x.id !== taskId), { ...t, projectId, group: null, subgroup: null }] };
 }
@@ -337,6 +351,7 @@ export function moveToProject(data, taskId, projectId) {
 export function moveProjectDates(data, projectId, edge, days) {
   const p = data.projects.find((x) => x.id === projectId);
   if (!p) throw new Error(`プロジェクト ${projectId} がありません`);
+  if (lockReasonOfProject(p)) return { data, error: lockReasonOfProject(p) };
   const v = addDays(p[edge], days);
   if ((edge === "start" ? v > p.due : v < p.start)) return { data, error: "開始日が期限より後になります" };
   return { data: mapProject(data, projectId, (x) => ({ ...x, [edge]: v })) };
@@ -398,7 +413,7 @@ const carriedFields = (t) => {
  */
 export function spawnNextRepeat(data, taskId, today = nowLocal().date) {
   const t = data.tasks.find((x) => x.id === taskId);
-  if (!t || t.status !== "Done" || !t.repeat) return data;
+  if (!t || t.status !== "Done" || !t.repeat || isTaskLocked(data, t)) return data;
   if (t.repeat.spawned && data.tasks.some((x) => x.id === t.repeat.spawned)) return data;
   const { spawned, ...repeat } = t.repeat;
   const next = newTask(data, t.projectId, t.title, nextRepeatDue(repeat, t.due, today), { ...carriedFields(t), repeat });
@@ -409,6 +424,7 @@ export function spawnNextRepeat(data, taskId, today = nowLocal().date) {
 /** place: { group, subgroup }。見出し行の「＋」から、そのグループへ入れる。含まれるキーだけ入れ、空白は null にする */
 export function addTaskQuick(data, projectId, title, today = nowLocal().date, place = {}) {
   if (!data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
+  refuse(lockReason(data, { projectId }));
   const extra = {};
   for (const k of ["group", "subgroup"]) if (k in place) extra[k] = String(place[k] ?? "").trim() || null;
   // 開始は今日、期限は 7 日後（開始がないと、ガントでバーにならず点で出るため）
@@ -418,6 +434,7 @@ export function addTaskQuick(data, projectId, title, today = nowLocal().date, pl
 /** 「タスク追加」。To Do のタスクを 1 件作る（作業枠は作らない。今日の作業にするときは「今日へ」）。projectId は null でもよい。失敗は Error（データは変わらない） */
 export function addTaskFull(data, { title, projectId, start, due }) {
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
+  refuse(lockReason(data, { projectId }));
   const name = String(title ?? "").trim();
   if (!name) throw new Error("件名を入力してください");
   if (!due) throw new Error("期限が空です");
@@ -458,7 +475,7 @@ export function confirmSlotsAsPlanned(data, ids, now) {
   let d = data, count = 0;
   for (const id of ids) {
     const s = sessions.find((x) => x.id === id);
-    if (!s || s.date !== now.date || isClosed(data.tasks.find((t) => t.id === s.taskId)) || sessionKind(s, now, actuals) !== "unconfirmed") continue;
+    if (!s || s.date !== now.date || isClosed(data.tasks.find((t) => t.id === s.taskId)) || isTaskLocked(data, s) || sessionKind(s, now, actuals) !== "unconfirmed") continue;
     try { d = recordSlotActual(d, id, { date: s.date, start: s.start, end: s.end }, now).data; } catch (e) { throw new Error(`「${s.title}」の実績を入れられません: ${e.message}`); }
     count++;
   }
@@ -480,6 +497,7 @@ function recordDayActual(d, task, slot, now) {
 export function completeToday(data, taskId, actual, now) {
   const orig = data.tasks.find((t) => t.id === taskId);
   if (!orig) throw new Error(`タスク ${taskId} がありません`);
+  refuse(lockReason(data, orig));
   if (isClosed(orig)) throw new Error("完了したタスクには、今日の分を記録できません");
   if (!actual?.date || !actual?.start || !actual?.end) throw new Error("実績の日付と開始・終了の時刻を、すべて入れてください");
   return { data: recordDayActual(data, orig, { date: actual.date, start: actual.start, end: actual.end }, now) };
@@ -493,6 +511,7 @@ export function completeToday(data, taskId, actual, now) {
 export function completeTask(data, taskId, { actual, status }, now) {
   const orig = data.tasks.find((t) => t.id === taskId);
   if (!orig) throw new Error(`タスク ${taskId} がありません`);
+  refuse(lockReason(data, orig));
   if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done・Cancelled から選んでください");
   const slot = { date: actual?.date ?? "", start: actual?.start ?? "", end: actual?.end ?? "" };
   const filled = Object.values(slot).filter(Boolean).length;
@@ -562,6 +581,7 @@ export function bulkUpdate(data, ids, op, now) {
 
 export function addTask(data, task) {
   if (!data.projects.some((p) => p.id === task.projectId)) throw new Error(`プロジェクト ${task.projectId} がありません`);
+  refuse(lockReason(data, task));
   const title = String(task.title ?? "").trim();
   if (!title) throw new Error("件名を入力してください");
   if (!isDate(task.due)) throw new Error("期限は YYYY-MM-DD の形式で入力してください");
@@ -573,6 +593,8 @@ export function addTask(data, task) {
 
 /** タスクを削除し、他のタスクの前のタスクからも外す */
 export function deleteTask(data, taskId) {
+  const t = data.tasks.find((x) => x.id === taskId);
+  if (t) refuse(lockReason(data, t));
   return { ...data, tasks: data.tasks.filter((t) => t.id !== taskId).map((t) => ((t.predecessors ?? []).includes(taskId) ? { ...t, predecessors: t.predecessors.filter((p) => p !== taskId) } : t)) };
 }
 
@@ -666,6 +688,7 @@ export function addProject(data, { name }, today = nowLocal().date) {
 }
 
 export function deleteProject(data, projectId) {
+  refuse(lockReasonOfProject(data.projects.find((p) => p.id === projectId)));
   // そのプロジェクトを指す会議のひも付け・規則・WBS の対応・依頼の絞り込みも消す(ID が再利用されても、別のプロジェクトへ付け替わらないように)
   const events = data.events.map((e) => {
     if (e.projectId !== projectId) return e;

@@ -1,6 +1,7 @@
 // 作業枠（予定／実績）の規則。枠は「作業した時間の記録」で、タスクの状態は変えない。すべて不変更新。
 import { toMin, toHHMM, isTime, isWeekend, followEndTime } from "./dates.js";
 import { offDayChecker } from "./holidays.js";
+import { lockReason } from "./schema.js";
 
 const MIN_LEN = 15;
 /** 枠の終了の上限（分）。時刻は HH:MM（00:00〜23:59）で持つので、24:00 は書けない */
@@ -65,6 +66,7 @@ const startsLater = (slot, now) => slot.date > now.date || (slot.date === now.da
 /** taskId はタスクの ID。新しい枠は、過去の時間に置いても予定（planned）。過ぎた予定は、重なる実績が無ければ未確認として出る */
 export function addSession(data, taskId, slot) {
   if (!ownerOf(data, taskId)) return { data, error: `タスク ${taskId} がありません` };
+  if (lockReason(data, ownerOf(data, taskId).item)) return { data, error: lockReason(data, ownerOf(data, taskId).item) };
   const r = check(data, slot);
   if (r.error) return { data, error: r.error };
   const s = { id: nextId(data), date: slot.date, start: slot.start, end: slot.end, kind: "planned" };
@@ -74,6 +76,7 @@ export function addSession(data, taskId, slot) {
 /** 実績の枠を足す。予定と重なってよい（実績どうしは不可）。休みの日にも置ける。開始が今より後は error */
 export function addActual(data, taskId, slot, now) {
   if (!ownerOf(data, taskId)) return { data, error: `タスク ${taskId} がありません` };
+  if (lockReason(data, ownerOf(data, taskId).item)) return { data, error: lockReason(data, ownerOf(data, taskId).item) };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, undefined, "actual");
   if (r.error) return { data, error: r.error };
@@ -85,6 +88,7 @@ export function addActual(data, taskId, slot, now) {
 export function setActual(data, sessionId, slot, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockReason(data, cur)) return { data, error: lockReason(data, cur) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, sessionId, "actual", "実績");
@@ -97,6 +101,7 @@ export function setActual(data, sessionId, slot, now) {
 export function clearActual(data, sessionId) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockReason(data, cur)) return { data, error: lockReason(data, cur) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (!cur.actual) return { data, error: "この枠には実績がありません" };
   return { data: mapSessions(data, sessionId, ({ actual, ...s }) => s) };
@@ -106,6 +111,7 @@ export function clearActual(data, sessionId) {
 export function moveSession(data, sessionId, slot, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockReason(data, cur)) return { data, error: lockReason(data, cur) };
   const len = toMin(cur.end) - toMin(cur.start);
   const next = { date: slot.date, start: slot.start, end: toHHMM(toMin(slot.start) + len) };
   if (toMin(slot.start) + len > LAST_END) return { data, error: `終了は ${toHHMM(LAST_END)} までにしてください` };
@@ -119,6 +125,7 @@ export function moveSession(data, sessionId, slot, now) {
 export function resizeSession(data, sessionId, end, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockReason(data, cur)) return { data, error: lockReason(data, cur) };
   const r = check(data, { date: cur.date, start: cur.start, end }, sessionId, cur.kind);
   if (r.error) return { data, error: r.error };
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, end })), ...(r.warning && { warning: r.warning }) };
@@ -133,6 +140,7 @@ export function resizeSession(data, sessionId, end, now) {
 export function retimeSession(data, sessionId, { date, start, end }, now) {
   const cur = findSession(data, sessionId);
   if (!cur) throw new Error(`枠 ${sessionId} がありません`);
+  if (lockReason(data, cur)) throw new Error(lockReason(data, cur));
   if (cur.actual) throw new Error("実績があるので、先に「実績を消す」を押してください");
   const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
   const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
@@ -143,6 +151,8 @@ export function retimeSession(data, sessionId, { date, start, end }, now) {
 }
 
 export function removeSession(data, sessionId) {
+  const cur = findSession(data, sessionId);
+  if (cur && lockReason(data, cur)) throw new Error(lockReason(data, cur));
   return mapOwners(data, (t) => ((t.sessions ?? []).some((s) => s.id === sessionId) ? { ...t, sessions: t.sessions.filter((s) => s.id !== sessionId) } : t));
 }
 
