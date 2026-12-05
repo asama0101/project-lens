@@ -4008,7 +4008,7 @@ test("renderProjSort: 全プロジェクト（完了・中止も）を data.proj
   assert.doesNotMatch(rows[0], /data-projmv="AC:1"[^>]*disabled/);
   assert.match(rows[2], /<button[^>]*data-projmv="AA:1"[^>]*disabled/, "末尾の ↓ は押せない");
   assert.doesNotMatch(rows[1], /disabled/, "中ほどは両方押せる");
-  assert.ok(html.includes("data-projsortclose"), "閉じるボタン");
+  assert.ok(!html.includes("data-projsortclose") && !html.includes("閉じる"), "閉じるボタンはない（外のクリック・Esc・「並べ替え」で閉じる）");
   const one = renderProjSort({ ...d, projects: [d.projects[0]] });
   assert.equal(count(one, /disabled/g), 2, "1 件なら両方押せない");
 });

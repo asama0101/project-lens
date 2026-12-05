@@ -164,6 +164,6 @@ export function renderProjSort(data) {
   const n = data.projects.length;
   const rows = data.projects.map((p, i) => `<li class="psort-r" data-projrow="${esc(p.id)}"><span>${esc(p.name)}（${esc(p.status)}）</span><span class="mv" draggable="true" data-projmvh="${esc(p.id)}" title="ドラッグで並べ替え" aria-label="${esc(p.name)} を並べ替え">⠿</span><button class="btn" data-projmv="${esc(p.id)}:-1" aria-label="${esc(p.name)} を上へ"${i === 0 ? " disabled" : ""}>↑</button><button class="btn" data-projmv="${esc(p.id)}:1" aria-label="${esc(p.name)} を下へ"${i === n - 1 ? " disabled" : ""}>↓</button></li>`).join("");
   return `<div class="tpop psort" role="dialog" aria-label="プロジェクトの並べ替え" data-projsortpop>
-    <div class="tp-h"><b>プロジェクトの並べ替え</b><span class="muted">押すたびに保存します</span><button class="btn" data-projsortclose>閉じる</button></div>
+    <div class="tp-h"><b>プロジェクトの並べ替え</b><span class="muted">押すたびに保存します</span></div>
     <ol class="psort-l">${rows}</ol></div>`;
 }
