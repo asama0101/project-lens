@@ -1718,7 +1718,8 @@ test("右の列: 「外す」（data-tdunplan）は S.askUnplan を立て、確�
   assert.match(src, /askUnplan: null/);
   assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.askUnplan = null;/);
   assert.match(src, /S\.askUnplan && \(S\.screen !== "schedule"/);
-  assert.ok(src.includes("askUnplan: S.askUnplan"), "右の列へ渡す");
+  assert.match(src, /askUnplan: S\.askUnplan/, "右の列へ渡す");
+  assert.match(src, /function moveSdate\(date\) \{[^}]*S\.askUnplan = null;/, "日付の移動（前・次・今日・日付・週→日）で閉じる");
   const a = src.indexOf('const tup = q("[data-tdunplan]")'), i = src.indexOf('const tuo = q("[data-tdunplanok]")');
   assert.ok(a >= 0 && i > a, "ハンドラ");
   const ask = src.slice(a, i), ok = src.slice(i, i + 900);

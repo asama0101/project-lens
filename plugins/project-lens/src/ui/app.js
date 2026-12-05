@@ -906,7 +906,7 @@ view.addEventListener("click", (e) => {
 /** 見ている日（S.sdate）を動かす。右の領域の入力欄（完了・予定・時刻・催促・編集）は閉じる（下書きは残さない） */
 function moveSdate(date) {
   S.sdate = date;
-  S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null;
+  S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askUnplan = null;
   if (S.tdEditCol) { S.taskEdit = null; S.tdEditCol = null; }
   render();
 }

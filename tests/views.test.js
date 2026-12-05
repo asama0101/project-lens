@@ -4308,6 +4308,7 @@ test("今日の行: 過ぎた予定で実績のない枠（未確認）にも「
   f.tasks.find((t) => t.id === "AA-0002").sessions.find((s) => s.id === "S1").date = "2026-10-21";
   const fr = tdTodayRow(tdHtml(f, { day: "2026-10-21" }), "AA-0002");
   assert.ok(/<button[^>]*data-tdunplan="S1"[^>]*>/.test(fr) && !/<button[^>]*data-tdunplan="S1"[^>]*disabled/.test(fr), fr);
+  assert.ok(/<button[^>]*data-rtopen="S1"[^>]*>/.test(fr) && !/<button[^>]*data-rtopen="S1"[^>]*disabled/.test(fr), "時刻を直すも押せる");
 });
 
 test("今日の行: opts.askUnplan がその枠なら、確認の文と「外す」（data-tdunplanok）「やめる」（data-tdunplanno）を出す。別の枠の id では出さない", () => {
