@@ -249,6 +249,10 @@ test("app.js: 描き直しのあとに drawDeps を呼び、バーへの mouseov
   assert.match(src, /window\.addEventListener\("resize"[\s\S]{0,120}drawAllDeps/);
 });
 
+test("app.js: drawAllDeps は、マイルストーンの段 → 待ちラベルの折り返し → 線の順に呼ぶ（行の高さを確定してから線を引く）", () => {
+  assert.match(src, /layoutMilestones\(bodies\);\s*layoutWaitLabels\(bodies\);\s*drawDeps\(bodies\);/);
+});
+
 test("app.js: resize は requestAnimationFrame で間引いて線を引き直す。取っ手は focusSelector で描き直しのあとも戻る", () => {
   assert.match(src, /window\.addEventListener\("resize"[\s\S]{0,260}requestAnimationFrame/);
   assert.match(src, /function focusSelector[\s\S]*d\.pref[\s\S]*return `\[data-pref=/);
@@ -280,6 +284,12 @@ test("app.js: 設定タブの節の開閉は、toggle イベント（バブリ�
 
 // ---- 固定表示（ガント）: 画面のスクロールに対して、CSS の sticky で付ける ----
 const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+
+test("theme.css: ガントの待ちラベルは、幅の上限（14em）と「…」の省略を持たない（全文を出す）。折り返す class（.wrap2）は、通常の折り返しと、区切りのない長い語の折り返しを持つ", () => {
+  const rule = css.match(/\.g-lane \.gwait-lab\{[^}]*\}/)[0];
+  assert.ok(!rule.includes("14em") && !rule.includes("text-overflow:ellipsis") && !rule.includes("overflow:hidden"), rule);
+  assert.ok(css.includes(".g-lane .gwait-lab.wrap2{white-space:normal;overflow-wrap:anywhere}"));
+});
 
 test("theme.css: ガントの固定表示の規則は #view の中だけ。見出し（.pgstick）は画面の縦スクロールに sticky、枠は横だけにスクロールする", () => {
   assert.match(css, /#view \.pgstick\{[^}]*position:sticky[^}]*top:calc\(var\(--hh,0px\) \+ var\(--th,0px\) \+ var\(--gh,0px\)\)/);

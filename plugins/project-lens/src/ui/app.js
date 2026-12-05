@@ -82,10 +82,11 @@ function openTaskPop(id, x, y) {
   render();
 }
 
-/** マイルストーンの段を決め直してから（行の高さが変わるため）、前のタスクの線を、画面にあるすべてのガント本体に引き直す */
+/** マイルストーンの段と、待ちラベルの折り返しを決め直してから（行の高さが変わるため）、前のタスクの線を、画面にあるすべてのガント本体に引き直す */
 function drawAllDeps() {
   const bodies = view.querySelectorAll(".gbody");
   layoutMilestones(bodies);
+  layoutWaitLabels(bodies);
   drawDeps(bodies);
 }
 

@@ -56,6 +56,38 @@ export function layoutMilestones(gbodies) {
   }
 }
 
+/** 待ちラベルの矩形 { x, y, w, h } が、同じレーンの要素（バー・期限の日付の文字・ほかのラベル）の矩形のどれかと重なるか。辺が接するだけなら重ならない */
+export function needsWrap(label, obstacles) {
+  return obstacles.some((o) => label.x < o.x + o.w && o.x < label.x + label.w && label.y < o.y + o.h && o.y < label.y + label.h);
+}
+
+/**
+ * 描いたあとに、待ちラベル（全文・1 行）を測り、同じレーンの要素と重なるか、レーンの端を越えるときだけ、折り返す（wrap2）。
+ * 幅は全文の半分 + 12px（2 行）。端までの空きがそれより狭ければ空きに合わせ、行数分だけレーンを高くする。
+ * ウィンドウの幅を変えるたびに呼ばれるので、先に前回の折り返しを外してから測る（幅が広がれば 1 行に戻る）。
+ */
+export function layoutWaitLabels(gbodies) {
+  const labs = [];
+  for (const gb of gbodies) for (const lab of gb.querySelectorAll("[data-gwait-lab]")) if (lab.parentElement.offsetWidth) labs.push(lab); // 隠れている（幅 0）レーンは触らない
+  for (const lab of labs) { lab.classList.remove("wrap2"); lab.style.width = ""; lab.parentElement.style.height = ""; }
+  // 外したあとは、測ると書くを混ぜない（layoutMilestones と同じ）
+  const rect = (e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight });
+  const plans = [];
+  for (const lab of labs) {
+    const lane = lab.parentElement, r = rect(lab), laneW = lane.offsetWidth;
+    const others = [...lane.querySelectorAll(".gbar, .dot.mk, .g-due, .gwait-lab")].filter((e) => e !== lab).map(rect);
+    if (r.x >= 0 && r.x + r.w <= laneW && !needsWrap(r, others)) continue;
+    const room = lab.classList.contains("left") ? r.x + r.w : laneW - r.x; // 左に置いたラベルは右端が、右に置いたラベルは左端が動かない
+    const width = Math.max(48, Math.min(Math.ceil(r.w / 2) + 12, room));
+    plans.push({ lab, lane, width, height: lane.offsetHeight + (Math.max(2, Math.ceil(r.w / width)) - 1) * 18 }); // 18px は 1 行の高さ（line-height）
+  }
+  for (const { lab, lane, width, height } of plans) {
+    lab.classList.add("wrap2");
+    lab.style.width = `${width}px`;
+    lane.style.height = `${height}px`;
+  }
+}
+
 /** 完了・中止したプロジェクトか（状態が「完了」「中止」、またはタスクが 1 件以上あって全部 Done） */
 export function isClosedProject(data, p) {
   const ts = data.tasks.filter((t) => t.projectId === p.id);
@@ -152,20 +184,21 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       const label = `${esc(t.id)} ${esc(t.title)} ${fmtMD(r.start)}〜${fmtMD(r.end)}`;
       const ck = checklistCount(t);
       const ckFill = ck.total && t.status !== "Done" && t.status !== "Cancelled" ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
-      const bar = r.point
-        ? `<i class="dot mk${drag} ${ui.dot}${late ? " is-late" : ""}"${gt} style="left:calc(${x(r.end)} + ${(50 / total).toFixed(3)}%)" title="${label}(ドラッグで期限を変更)"></i>`
-        : `<i class="gbar${drag} ${ui.bar}${ckFill ? " ck" : ""}${late ? " is-late" : ""}"${gt} style="left:${x(r.start)};width:${(((diffDays(r.end, r.start) + 1) / total) * 100).toFixed(3)}%;min-width:5px" title="${label}(クリックで編集、ドラッグで移動、両端で開始・期限を変更)">${ckFill}<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b></i>`;
       // Waiting で待ち先があれば、回答予定日に ◆、バーの横に「待ち: 待ち先 ・ 回答予定日」。回答予定日が今日より前なら赤（超過）。ポイントの行には出さない
       const wo = t.status === "Waiting" && !r.point && t.waitingOn?.party ? t.waitingOn : null;
+      const exp = wo?.expected;
+      const over = exp && exp < today;
+      const waitText = wo ? `待ち: ${esc(wo.party)}${exp ? ` ・ ${fmtMD(exp)}` : ""}${over ? ` ${overText(lateInfo(t, today).lapsed)}` : ""}` : ""; // ラベルとバーの title（ホバーの全文）で同じ文
+      const bar = r.point
+        ? `<i class="dot mk${drag} ${ui.dot}${late ? " is-late" : ""}"${gt} style="left:calc(${x(r.end)} + ${(50 / total).toFixed(3)}%)" title="${label}(ドラッグで期限を変更)"></i>`
+        : `<i class="gbar${drag} ${ui.bar}${ckFill ? " ck" : ""}${late ? " is-late" : ""}"${gt} style="left:${x(r.start)};width:${(((diffDays(r.end, r.start) + 1) / total) * 100).toFixed(3)}%;min-width:5px" title="${label}${waitText ? ` ${waitText}` : ""}(クリックで編集、ドラッグで移動、両端で開始・期限を変更)">${ckFill}<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b></i>`;
       let wait = "";
       if (wo) {
-        const exp = wo.expected;
-        const over = exp && exp < today;
         const ed = exp ? diffDays(exp, s0) : -1;
         const mk = exp && ed >= 0 && ed < total ? `<i class="gwait-mk${over ? " late" : ""}" data-gwait="${esc(t.id)}" style="left:calc(${x(exp)} + ${(50 / total).toFixed(3)}%)"></i>` : "";
         const onLeft = ((diffDays(r.end, s0) + 1) / total) > 0.7; // バーの右端が 70% を超えたら、文字はバーの左に置く（右に収まらない）
         const pos = onLeft ? `right:calc(100% - ${x(r.start)})` : `left:${x(addDays(r.end, 1))}`;
-        wait = `${mk}<span class="gwait-lab${onLeft ? " left" : ""}${!onLeft && lateInfo(t, today).overdue ? " afterdue" : ""}${over ? " late" : ""}" data-gwait-lab style="${pos}">待ち: ${esc(wo.party)}${exp ? ` ・ ${fmtMD(exp)}` : ""}${over ? ` ${overText(lateInfo(t, today).lapsed)}` : ""}</span>`;
+        wait = `${mk}<span class="gwait-lab${onLeft ? " left" : ""}${!onLeft && lateInfo(t, today).overdue ? " afterdue" : ""}${over ? " late" : ""}" data-gwait-lab style="${pos}">${waitText}</span>`;
       }
       const dependents = data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id);
       let lab;

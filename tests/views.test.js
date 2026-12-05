@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects, chipProjects } from "../plugins/project-lens/src/ui/views/project.js";
-import { renderGantt, assignLevels, layoutMilestones, isClosedProject } from "../plugins/project-lens/src/ui/views/gantt.js";
+import { renderGantt, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, isClosedProject } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
@@ -3263,8 +3263,62 @@ test("renderGantt: Waiting の印を足しても、バー（data-gt・つまみ�
   const bar = (h) => /<i class="gbar[^"]*"[^>]*data-gt="AA-0003".*?<\/i>/.exec(waitRow(h, "AA-0003"))[0];
   const plain = bar(gantt(withWait("AA-0003", undefined), ["AA"]));
   const waited = bar(gantt(withWait("AA-0003", { party: "ベンダーX", since: "2026-10-09", expected: "2026-10-28" }), ["AA"]));
-  assert.equal(waited, plain);
+  const noTitle = (h) => h.replace(/ title="[^"]*"/, ""); // title だけは、待ちの全文が足される（次のテスト）
+  assert.equal(noTitle(waited), noTitle(plain));
   assert.ok(plain.includes('<b class="gh l"') && plain.includes('<b class="gh r"'));
+});
+
+test("renderGantt: 待ちのバーの title に、ラベルと同じ待ちの全文（待ち先・回答予定日・超過）が出る。ラベルは省略しない", () => {
+  const party = "とても長い名前の取引先株式会社 システム開発部 第二グループ";
+  const row = waitRow(gantt(withWait("AA-0003", { party, since: "2026-10-09", expected: "2026-10-19" }), ["AA"]), "AA-0003");
+  const title = /<i class="gbar[^"]*"[^>]*title="([^"]*)"/.exec(row)[1];
+  const lab = /data-gwait-lab[^>]*>([^<]*)</.exec(row)[1];
+  assert.equal(lab, `待ち: ${party} ・ 10/19 ▲ 1 日超過`);
+  assert.ok(title.includes(lab), title);
+  assert.ok(!/gbar[^>]*title="[^"]*待ち:/.test(waitRow(gantt(withWait("AA-0003", undefined), ["AA"]), "AA-0003")), "待ちでないバーの title には出ない");
+});
+
+test("needsWrap: 待ちラベルの矩形が、バー・期限の日付の文字・隣のラベルのどれかと重なれば真。接するだけ・縦にずれていれば偽", () => {
+  const lab = { x: 350, y: 9, w: 150, h: 18 };
+  const bar = { x: 100, y: 9, w: 200, h: 18 }, due = { x: 308, y: 10, w: 30, h: 15 };
+  assert.equal(needsWrap(lab, [bar, due]), false);
+  assert.equal(needsWrap(lab, []), false);
+  assert.equal(needsWrap(lab, [{ ...bar, w: 260 }]), true, "バーと重なる");
+  assert.equal(needsWrap(lab, [{ ...due, w: 120 }]), true, "期限の日付の文字（▲ N 日超過）と重なる");
+  assert.equal(needsWrap(lab, [{ x: 480, y: 9, w: 100, h: 18 }]), true, "隣のラベルと重なる");
+  assert.equal(needsWrap(lab, [{ x: 500, y: 9, w: 100, h: 18 }]), false, "端が接するだけ");
+  assert.equal(needsWrap(lab, [{ x: 360, y: 40, w: 50, h: 18 }]), false, "縦にずれている");
+});
+
+test("layoutWaitLabels: 重なる・レーンの端を越える待ちラベルに wrap2 と幅を付け、レーンを行数分高くする。重ならないラベルとレーンは触らない。2 回呼んでも同じで、重ならなくなれば戻す", () => {
+  const cls = (...init) => { const s = new Set(init); return { add: (c) => s.add(c), remove: (c) => s.delete(c), contains: (c) => s.has(c) }; };
+  const el = (x, w, ...c) => ({ offsetLeft: x, offsetTop: 9, offsetWidth: w, offsetHeight: 18, style: {}, classList: cls(...c) });
+  const mkLane = (items, offsetWidth = 1000) => { const lane = { offsetWidth, offsetHeight: 36, style: {}, querySelectorAll: () => items }; for (const i of items) i.parentElement = lane; return lane; };
+  // 右に置いたラベル: 重ならない／期限の日付（▲ N 日超過）と重なる／レーンの右端を越える
+  const okLab = el(350, 150), ok = mkLane([el(100, 200), el(308, 30), okLab]);
+  const due = el(308, 120), dueLab = el(350, 150), dueLane = mkLane([el(100, 200), due, dueLab]);
+  const rLab = el(900, 150), rLane = mkLane([el(600, 200), el(808, 30), rLab]);
+  // 左に置いたラベル: レーンの左端を越える（少し・大きく）
+  const lLab = el(-60, 150, "left"), lLane = mkLane([el(100, 800), el(908, 30), lLab]);
+  const llLab = el(-100, 150, "left"), llLane = mkLane([el(60, 800), el(868, 30), llLab]);
+  const hidLab = el(0, 0), hid = mkLane([el(0, 0), hidLab], 0); // 隠れている（幅 0）
+  const labs = [okLab, dueLab, rLab, lLab, llLab, hidLab];
+  const bodies = [{ querySelectorAll: () => labs.slice(0, 3) }, { querySelectorAll: () => labs.slice(3) }];
+  const check = () => {
+    assert.ok(!okLab.classList.contains("wrap2") && !okLab.style.width && !ok.style.height, "重ならないラベルは今のまま");
+    assert.ok(dueLab.classList.contains("wrap2") && dueLab.style.width === "87px" && dueLane.style.height === "54px", "半分の幅 + 12px で 2 行");
+    assert.ok(rLab.classList.contains("wrap2") && rLab.style.width === "87px" && rLane.style.height === "54px", "右端を越える");
+    assert.ok(lLab.classList.contains("wrap2") && lLab.style.width === "87px" && lLane.style.height === "54px", "左端を越える（右端までの 90px に半分の幅が収まる）");
+    assert.ok(llLab.classList.contains("wrap2") && llLab.style.width === "50px" && llLane.style.height === "72px", "左端までの 50px に収めると 3 行");
+    assert.ok(!hidLab.classList.contains("wrap2") && hid.style.height === undefined, "隠れているレーンは触らない");
+  };
+  layoutWaitLabels(bodies);
+  check();
+  layoutWaitLabels(bodies); // ウィンドウの幅を変えるたびに呼ばれる
+  check();
+  due.offsetWidth = 30; // 重ならなくなった（例: 幅が変わった）
+  layoutWaitLabels(bodies);
+  assert.ok(!dueLab.classList.contains("wrap2") && !dueLab.style.width && !dueLane.style.height, "折り返しを戻し、レーンの高さも戻す");
 });
 
 // 催促の組（Waiting で、回答予定日を過ぎた・長く待っている）
