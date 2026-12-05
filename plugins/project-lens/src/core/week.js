@@ -9,7 +9,7 @@
 // - planned: 自身の予定の枠（actual を持つ枠も数える）の、週の日付の分。actual: 自身の実績の区間の、週の日付の分。
 // - 並び: 組の順、同じ組の中は期限の昇順（期限なしは最後）、同じなら ID の昇順。
 // 今日のタスク（todayTasks）は、週と別に、today の日付の枠と実績の区間から求める（規則は関数の説明）。
-import { isClosed } from "./schema.js";
+import { isClosed, isTaskLocked } from "./schema.js";
 import { checklistCount } from "./checklist.js";
 import { actualSpans } from "./sessions.js";
 import { addDays, diffDays, isDate, toMin, weekday } from "./dates.js";
@@ -22,7 +22,7 @@ export const mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
 const minutes = (x) => toMin(x.end) - toMin(x.start);
 
 /** 今週の行（task・group・waiting・planned・actual・checked）。組の順・期限・ID の順 */
-export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today);
+export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => !isTaskLocked(data, r.task)); // 完了・中止したプロジェクトのタスクは出さない
 
 /** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準） */
 export function rangeTasks(data, range, today) {
@@ -47,7 +47,7 @@ export function rangeTasks(data, range, today) {
       task,
       group,
       waiting: (task.predecessors ?? []).some((id) => byId.has(id) && !isClosed(byId.get(id))),
-      planned: planned.reduce((n, s) => n + minutes(s), 0),
+      planned: isTaskLocked(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 完了・中止したプロジェクトの予定は、稼働に数えない
       actual: actuals.reduce((n, a) => n + minutes(a), 0),
       checked: total ? { done, total } : null,
     });
@@ -84,7 +84,7 @@ export function todayTasks(data, today) {
   const spans = actualSpans(data).filter((a) => a.date === today);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled") continue;
+    if (task.status === "Cancelled" || isTaskLocked(data, task)) continue;
     const slots = [];
     for (const s of task.sessions ?? []) {
       if (s.kind === "planned" && s.date === today) slots.push({ id: s.id, date: today, start: s.start, end: s.end, kind: "planned", actual: s.actual });
@@ -117,7 +117,7 @@ export function chaseTasks(data, today) {
   const rows = [];
   for (const task of data.tasks) {
     const w = task.waitingOn;
-    if (task.status !== "Waiting" || !w) continue;
+    if (task.status !== "Waiting" || !w || isTaskLocked(data, task)) continue;
     const expected = isDate(w.expected) ? w.expected : null; // 不正な日付は、無いものとして扱う
     const since = isDate(w.since) ? w.since : null;
     const lapsedDays = expected && expected < today ? diffDays(today, expected) : null;

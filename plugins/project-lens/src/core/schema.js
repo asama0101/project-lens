@@ -22,7 +22,7 @@ export const isProjectClosed = (p) => p?.status === "完了" || p?.status === "�
 /** タスクが、閉じたプロジェクトに属していて編集できないか */
 export const isTaskLocked = (data, t) => {
   if (t.projectId == null) return false;
-  return isProjectClosed(data.projects.find((p) => p.id === t.projectId));
+  return isProjectClosed(data.projects?.find((p) => p.id === t.projectId));
 };
 
 /** 閉じたプロジェクトのタスクを編集しようとしたときの拒否の理由。開いていれば null */

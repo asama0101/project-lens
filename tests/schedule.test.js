@@ -333,3 +333,9 @@ test("clearMeetingActual: actual が無い確認済みの会議も、confirmed �
   assert.equal(clearMeetingActual(d, "a").events[0].confirmed, false);
   assert.throws(() => clearMeetingActual(d, "none"), /会議 none がありません/);
 });
+
+test("rankTasks: 完了・中止したプロジェクトのタスクは出さない。進行中・プロジェクトなしは出す", () => {
+  const t = (id, projectId) => ({ id, projectId, status: "To Do", due: "2026-10-19", predecessors: [] });
+  const d = { ...base(), projects: [{ id: "A", status: "完了" }, { id: "B", status: "中止" }, { id: "C", status: "進行中" }], tasks: [t("1", "A"), t("2", "B"), t("3", "C"), t("4", null)] };
+  assert.deepEqual(rankTasks(d, "2026-10-20").map((r) => r.taskId).sort(), ["3", "4"]);
+});

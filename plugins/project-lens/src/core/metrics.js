@@ -1,6 +1,6 @@
 // 進捗率・遅延判定・ガント用の算出（純関数）
 import { addDays, diffDays, weekday, isDate } from "./dates.js";
-import { isClosed } from "./schema.js";
+import { isClosed, isTaskLocked } from "./schema.js";
 
 const WINDOW_DAYS = { m1: 31, m3: 92, m6: 183, y1: 365 };
 const MARGIN_DAYS = 7;
@@ -29,6 +29,9 @@ export function lateInfo(task, today) {
     lapsed: task.status === "Waiting" && isDate(exp) && exp < today ? diffDays(today, exp) : 0,
   };
 }
+
+/** lateInfo の画面用。完了・中止したプロジェクトのタスクは、期限超過を 0 にする（印・札を出さない） */
+export const lateInfoOf = (data, task, today) => (isTaskLocked(data, task) ? { ...lateInfo(task, today), overdue: 0 } : lateInfo(task, today));
 
 export function ganttRows(data, projectId) {
   const p = data.projects.find((x) => x.id === projectId);
@@ -111,7 +114,7 @@ export function taskFlags(task, today, settings) {
 
 export function projectFlags(data, projectId, today) {
   const p = data.projects.find((x) => x.id === projectId);
-  const all = data.tasks.filter((t) => t.projectId === projectId).flatMap((t) => taskFlags(t, today, data.settings));
+  const all = data.tasks.filter((t) => t.projectId === projectId && !isTaskLocked(data, t)).flatMap((t) => taskFlags(t, today, data.settings));
   const flags = [];
   if (all.includes("overdue")) flags.push("overdue-tasks");
   if (all.includes("waiting-long")) flags.push("waiting-long");

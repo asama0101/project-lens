@@ -10,7 +10,7 @@ import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAsk
 import { checklistEditorHtml } from "./checklist.js";
 import { renderTaskEditPanel } from "./taskpop.js";
 import { statusCellHtml } from "./project.js";
-import { taskFlags, lateInfo } from "../../core/metrics.js";
+import { lateInfoOf } from "../../core/metrics.js";
 
 /** 完了の入力欄で選べる状態（completeTask と同じ。Waiting は選べない） */
 const FORM_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
@@ -137,7 +137,7 @@ function row(data, r, ctx, why = []) {
   const mode = open ? ctx.mode : null;
   const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は完了」（保存する値は持たない）
   const openBtn = (m, label, cls = "") => `<button class="btn${cls}" data-tdopen="${id}" data-tdcol="${ctx.col}" data-tdmodeopen="${m}" aria-expanded="${open && mode === m}">${label}</button>`;
-  const late = lateInfo(t, ctx.today);
+  const late = lateInfoOf(data, t, ctx.today);
   const todayBtn = r.slots && !done && !isClosed(t) ? openBtn("today", "今日の分を完了", todayDone ? "" : " primary") : "";
   const rtBtn = (s) => `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の時刻を直す">時刻を直す</button>`;
   return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}"${drag} data-tdrow="${id}">
@@ -147,7 +147,7 @@ function row(data, r, ctx, why = []) {
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
     ${open ? completeForm(data, t, ctx.day, ctx.now, ctx.draft, ctx.mode) : planOpen ? planForm(t, ctx.plan) : ""}
-    ${editing ? renderTaskEditPanel(data, ctx.edit, statusCellHtml(t, ctx.statusOpts, taskFlags(t, ctx.today, data.settings).includes("overdue"))) : ""}
+    ${editing ? renderTaskEditPanel(data, ctx.edit, statusCellHtml(t, ctx.statusOpts, lateInfoOf(data, t, ctx.today).overdue > 0)) : ""}
   </li>`;
 }
 

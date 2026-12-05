@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, weekday } from "../plugins/project-lens/src/core/dates.js";
-import { lateInfo, taskStart, ganttRows, ganttLayout, timeTicks, projectProgress, taskFlags, projectFlags } from "../plugins/project-lens/src/core/metrics.js";
+import { lateInfo, lateInfoOf, taskStart, ganttRows, ganttLayout, timeTicks, projectProgress, taskFlags, projectFlags } from "../plugins/project-lens/src/core/metrics.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const TODAY = "2026-10-20";
@@ -130,4 +130,15 @@ test("lateInfo: 期限超過・回答予定日の超過の日数。完了した�
   assert.deepEqual(lateInfo(t({ status: "Waiting", due: "2026-12-01", waitingOn: { party: "X", expected: "2026-10-20" } }), "2026-10-20"), { overdue: 0, lapsed: 0 }, "回答予定日が今日は超過でない");
   assert.deepEqual(lateInfo(t({ waitingOn: { party: "X", expected: "2026-10-01" } }), "2026-10-20"), { overdue: 5, lapsed: 0 }, "Waiting 以外は回答予定日を見ない");
   for (const status of ["Done", "Cancelled"]) assert.deepEqual(lateInfo(t({ status }), "2026-10-20"), { overdue: 0, lapsed: 0 }, status);
+});
+
+test("projectFlags / lateInfoOf: 完了・中止したプロジェクトの期限超過は出さない", () => {
+  const closed = (status) => mk([{ id: "1", due: "2026-10-01" }], { status });
+  assert.ok(projectFlags(mk([{ id: "1", due: "2026-10-01" }]), "AA", TODAY).includes("overdue-tasks"));
+  for (const s of ["完了", "中止"]) {
+    assert.ok(!projectFlags(closed(s), "AA", TODAY).includes("overdue-tasks"));
+    assert.equal(lateInfoOf(closed(s), closed(s).tasks[0], TODAY).overdue, 0);
+  }
+  const open = mk([{ id: "1", due: "2026-10-01" }]);
+  assert.equal(lateInfoOf(open, open.tasks[0], TODAY).overdue, lateInfo(open.tasks[0], TODAY).overdue);
 });

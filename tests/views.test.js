@@ -3714,3 +3714,21 @@ test("状態の色: ガントの section.pg・リストの section.panel に dat
     assert.equal(count(l, /data-pst=/g), 3, `${st}: 3 プロジェクトだけ`);
   }
 });
+
+test("完了したプロジェクトでは、ガント・リストの期限超過の印・札と、週の期限の行を出さない（進行中は出す）", () => {
+  const open = load();
+  const cl = load();
+  cl.projects.find((p) => p.id === "AA").status = "完了";
+  assert.ok(gantt(open, ["AA"]).includes("is-late") && gantt(open, ["AA"]).includes("日超過"));
+  const g = gantt(cl, ["AA"]);
+  assert.ok(!g.includes("is-late") && !g.includes("日超過") && !g.includes("期限超過"));
+  assert.ok(renderProjects(open, TODAY, { filter: "AA", view: "list" }).includes("期限超過"));
+  const l = renderProjects(cl, TODAY, { filter: "AA", view: "list" });
+  assert.ok(!l.includes("日超過") && !l.includes("期限超過 ") && !l.includes('class="pill late">期限超過'));
+  const ab = load();
+  ab.projects.find((p) => p.id === "AB").status = "中止";
+  ab.tasks.find((t) => t.id === "AB-0002").sessions = []; // 枠の表示は別の作業。期限の行だけを見る
+  open.tasks.find((t) => t.id === "AB-0002").sessions = [];
+  assert.ok(renderCalendar(open, TODAY, { view: "week", date: TODAY, now: NOW }).includes("ルータ設定の作成"));
+  assert.ok(!renderCalendar(ab, TODAY, { view: "week", date: TODAY, now: NOW }).includes("ルータ設定の作成"));
+});
