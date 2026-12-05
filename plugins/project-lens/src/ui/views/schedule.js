@@ -1,5 +1,5 @@
 // スケジュール画面（週／日）。位置と高さは 1 日（00:00〜24:00）に対する % で表し、カレンダーの高さは CSS で決める。
-import { addDays, toMin, toHHMM, weekday } from "../../core/dates.js";
+import { addDays, toMin, weekday } from "../../core/dates.js";
 import { meetingKind, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { offDayChecker } from "../../core/holidays.js";
@@ -213,13 +213,6 @@ function meetingForm(data, ctx) {
   </div>`;
 }
 
-/** 「実績を追加」の開始・終了の初期値: 今日は現在時刻を 15 分刻みに切り捨てた時刻から 60 分（23:59 まで。開始が今より後だと保存できない）、ほかの日は 09:00-10:00 */
-export function actAddSpan(date, now) {
-  if (date !== now.date) return ["09:00", "10:00"];
-  const s = Math.floor(toMin(now.time) / SLOT_STEP) * SLOT_STEP;
-  return [toHHMM(s), toHHMM(Math.min(s + 60, 24 * 60 - 1))];
-}
-
 /** 実績つきの予定の枠・実績だけの枠の削除の確認（opts.askDelSess が選択中の枠の id のとき）。N は、実績だけの枠なら枠の分数、予定の枠ならその枠の actual の分数 */
 const delAsk = (s, askId) => s && (s.actual || s.kind === "actual") && askId === s.id
   ? `<div class="ask" role="alert"><span class="note">実績 ${s.kind === "actual" ? toMin(s.end) - toMin(s.start) : toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
@@ -247,45 +240,28 @@ const bulkActAsk = (data, now, open) => {
 
 /**
  * 実績の入力欄が書く先のタスク（欄が出ないときは null）。ctx は actualForm と同じ。
- * 予定の枠から入れる欄は、その枠のタスク。「＋ 実績を追加」は、下書き（key が "add"）で選んだタスク、なければ Done・Cancelled 以外の先頭のタスク（select の初期の選択と同じ）
+ * 欄は、始まった予定の枠か、実績（actual）を持つ予定の枠を選んでいるときだけ出る。書く先は、その枠のタスク
  */
 export function actualFormTask(data, ctx) {
   const s = allSessions(data).find((x) => x.id === ctx.selSess);
   if (s && s.kind === "planned" && (started(s, ctx.now) || !!s.actual)) return data.tasks.find((t) => t.id === s.taskId) ?? null;
-  if (!ctx.add) return null;
-  const open = data.tasks.filter((t) => !isClosed(t));
-  return open.find((t) => t.id === (ctx.draft?.key === "add" ? ctx.draft.task : "")) ?? open[0] ?? null;
+  return null;
 }
 
 /**
- * 実績の入力欄。始まった予定の枠か、実績（actual）を持つ予定の枠を選んでいるときは、その枠の actual を書く欄（日付・開始・終了。持ち主は枠のタスク）。actual があれば「実績を更新」と「実績を消す」。
- * 「＋ 実績を追加」（ctx.add = { date }）のときは、タスク（Done・Cancelled 以外）・日付も選ぶ。どちらでもなければ出さない。
- * 入力の値は、保存を押したときに画面から読む（app.js）。入力中の値は下書き（ctx.draft = { key, task, date, start, end }。key は枠の ID・"add"）に残り、key が同じ欄は下書きの値で描く
- * @param ctx { selSess: 選択中の枠 ID, add: S.actAdd, draft: S.actDraft, today, now }
+ * 実績の入力欄。始まった予定の枠か、実績（actual）を持つ予定の枠を選んでいるときは、その枠の actual を書く欄（日付・開始・終了。持ち主は枠のタスク）。actual があれば「実績を更新」と「実績を消す」。どちらでもなければ出さない。
+ * 入力の値は、保存を押したときに画面から読む（app.js）。入力中の値は下書き（ctx.draft = { key, task, date, start, end }。key は枠の ID）に残り、key が同じ欄は下書きの値で描く
+ * @param ctx { selSess: 選択中の枠 ID, draft: S.actDraft, today, now }
  */
 export function actualForm(data, ctx) {
   const s = allSessions(data).find((x) => x.id === ctx.selSess);
-  const fromPlan = s && s.kind === "planned" && (started(s, ctx.now) || !!s.actual);
-  if (!fromPlan && !ctx.add) return "";
-  const dr = ctx.draft?.key === (fromPlan ? s.id : "add") ? ctx.draft : null;
+  if (!(s && s.kind === "planned" && (started(s, ctx.now) || !!s.actual))) return "";
+  const dr = ctx.draft?.key === s.id ? ctx.draft : null;
   const task = actualFormTask(data, ctx);
-  const checks = task && !isClosed(task) && (task.checklist ?? []).length && !(fromPlan && s.actual) ? checklistEditorHtml(task) : ""; // 実績を更新するだけの欄・完了したタスクには出さない
-  const time = (k, v) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-ac="${k}" value="${esc(dr?.[k] ?? v)}"></label>`;
-  if (fromPlan) { // 初期値は、実績（actual）があればその値、なければ枠の日付と予定の時刻
-    const a = s.actual ?? s;
-    const buttons = [[`data-actsave="${esc(s.id)}"`, s.actual ? "実績を更新" : "実績を保存"], ...(s.actual ? [[`data-actclear="${esc(s.id)}"`, "実績を消す"]] : [])];
-    return actualBox({ note: `「${esc(s.title)}」の実績を${s.actual ? "更新します" : "入れます"}（予定の枠は残ります）`, date: { value: dr?.date || a.date, editable: true }, start: dr?.start ?? a.start, end: dr?.end ?? a.end, attr: "ac", buttons, extra: checks });
-  }
-  const pn = (t) => (data.projects ?? []).find((p) => p.id === t.projectId)?.name;
-  const taskOpts = data.tasks.filter((t) => !isClosed(t)).map((t) => `<option value="${esc(t.id)}"${dr?.task === t.id ? " selected" : ""}>${esc(pn(t) ? `${t.title}（${pn(t)}）` : t.title)}</option>`).join("");
-  const date = dr?.date || (ctx.add.date ?? ctx.today);
-  const [start, end] = actAddSpan(date, ctx.now);
-  return `<div class="actform" role="group" aria-label="実績の入力">
-    <label>タスク<select class="in" data-ac="task" aria-label="実績のタスク">${taskOpts}</select></label>
-    <label>日付${dateInputHtml({ value: date, attrs: 'data-ac="date"', label: "実績の日付" })}</label>
-    ${time("start", start)}${time("end", end)}
-    ${checks}<div style="display:flex;gap:6px;align-items:center"><button class="btn" data-actsave="">実績を保存</button><button class="btn" data-actcancel>キャンセル</button></div>
-  </div>`;
+  const checks = task && !isClosed(task) && (task.checklist ?? []).length && !s.actual ? checklistEditorHtml(task) : ""; // 実績を更新するだけの欄・完了したタスクには出さない
+  const a = s.actual ?? s; // 初期値は、実績（actual）があればその値、なければ枠の日付と予定の時刻
+  const buttons = [[`data-actsave="${esc(s.id)}"`, s.actual ? "実績を更新" : "実績を保存"], ...(s.actual ? [[`data-actclear="${esc(s.id)}"`, "実績を消す"]] : [])];
+  return actualBox({ note: `「${esc(s.title)}」の実績を${s.actual ? "更新します" : "入れます"}（予定の枠は残ります）`, date: { value: dr?.date || a.date, editable: true }, start: dr?.start ?? a.start, end: dr?.end ?? a.end, attr: "ac", buttons, extra: checks });
 }
 
 /** 色の凡例（上の操作の行に置く）。枠・会議それぞれの 3 つの状態（予定・未確認・実績）と、実績とずれた予定の影。現在時刻の線、参加しない会議を出すときはその印も */
@@ -328,7 +304,7 @@ export function renderCalendar(data, today, opts) {
  * @param opts.view      "week" | "day"
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
- * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中のタスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actAdd 「実績を追加」の入力欄 { date } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
+ * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中のタスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
  * @param opts.showPrio  false なら右の列（今日のタスク・催促・この週のタスク候補）を出さない
  * @param opts.side      右の列（renderSideFull）の状態 { week, open, col, draft, mode, plan, chase, editCol, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）。編集欄（opts.taskEdit）は、枠を選んでいない間だけ行の下に出す
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない。選択中の会議だけは、隠さない）
@@ -361,6 +337,6 @@ export function renderSchedule(data, today, opts) {
   const et = selSess && opts.taskEdit ? data.tasks.find((t) => t.id === opts.taskEdit.id) : null; // 編集欄は、表示中の枠を選んでいる間だけ出す（枠を選ぶと、そのタスクの編集欄になる）
   const mtgCtx = { mtgDraft: opts.mtgDraft, selMtg: selMtg?.id, actDraft: opts.actDraft, now };
   const editPanel = et ? renderTaskEditPanel(data, opts.taskEdit, statusCellHtml(et, { ...opts, todayIds: opts.showPrio === false ? new Set() : new Set(todayTaskIds(data, today)) }, taskFlags(et, today, data.settings).includes("overdue"))) : "";
-  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, add: opts.actAdd, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div>${todayTotalsHtml(data, today)}</section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSideFull(data, today, { week: weekStartOf(date), ...opts.side, now, edit: selSess ? null : opts.taskEdit, pendingWait: opts.pendingWait, pendingDone: opts.pendingDone })}</div>`;
+  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div>${todayTotalsHtml(data, today)}</section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSideFull(data, today, { week: weekStartOf(date), ...opts.side, now, edit: selSess ? null : opts.taskEdit, pendingWait: opts.pendingWait, pendingDone: opts.pendingDone })}</div>`;
 }
 

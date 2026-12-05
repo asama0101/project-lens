@@ -377,48 +377,11 @@ test("actualForm: 開始が今以前の予定の枠を選ぶと、実績の入�
   assert.ok(!sched(d).includes('class="actform"'), "選択なし");
 });
 
-test("actualForm: 「実績を追加」（actAdd）では、タスク（Done・Cancelled 以外、文言は件名）・日付・開始・終了と、保存・キャンセルを出す", () => {
-  const d = load();
-  d.tasks.find((t) => t.id === "AA-0004").status = "Cancelled";
-  const html = sched(d, { actAdd: { date: TODAY } });
-  assert.ok(html.includes('<div class="actform" role="group" aria-label="実績の入力">'));
-  const sel = /<select[^>]*data-ac="task"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1];
-  assert.ok(sel, "タスクの選択");
-  assert.ok(sel.includes(">切替手順書の作成（本社コアSW更改）</option>") && sel.includes(">問い合わせ対応</option>"), "プロジェクトありは（名前）を添え、なしは件名だけ");
-  assert.ok(!sel.includes("要件整理") && !sel.includes("検証環境の構築"), "Done・Cancelled は候補にしない");
-  assert.ok(!/>[A-Z]{2}-\d{4}</.test(sel), "ID は文言に出さない");
-  assert.match(html, /data-ac="date"[^>]*value="2026-10-20"/);
-  assert.ok(html.includes('data-ac="start"') && html.includes('data-ac="end"'));
-  assert.ok(html.includes('data-actsave=""') && html.includes("data-actcancel"));
-  assert.ok(!sched(d).includes('class="actform"'), "actAdd が無ければ出さない");
-});
-
-test("actualForm: 「実績を追加」の開始・終了の既定。今日は現在時刻を 15 分刻みに切り捨て＋60 分（23:59 まで）、過去は 09:00-10:00", () => {
-  const d = load();
-  const f = (date, time) => {
-    const h = sched(d, { actAdd: { date }, now: { date: TODAY, time } });
-    return [/data-ac="start"[^>]*value="([^"]*)"/.exec(h)[1], /data-ac="end"[^>]*value="([^"]*)"/.exec(h)[1]];
-  };
-  assert.deepEqual(f(TODAY, "08:20"), ["08:15", "09:15"]);
-  assert.deepEqual(f(TODAY, "23:50"), ["23:45", "23:59"]);
-  assert.deepEqual(f("2026-10-19", "08:20"), ["09:00", "10:00"]);
-});
-
-test("actualForm: 下書き（actDraft）の key が同じ欄は、下書きのタスク（selected）・日付・時刻で描く。違う key の下書きは使わない", () => {
+test("actualForm: 下書き（actDraft）の key が枠の ID と同じ欄は、下書きの時刻で描く。違う key の下書きは使わない", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0005").sessions.push({ id: "S9", date: TODAY, start: "08:00", end: "09:00", kind: "planned" });
-  const dr = { key: "add", task: "AA-0005", date: "2026-10-19", start: "11:15", end: "12:00" };
-  const html = sched(d, { actAdd: { date: TODAY }, actDraft: dr });
-  const sel = /<select[^>]*data-ac="task"[^>]*>([\s\S]*?)<\/select>/.exec(html)[1];
-  assert.match(sel, /<option value="AA-0005" selected>/);
-  assert.equal((sel.match(/ selected/g) ?? []).length, 1);
-  assert.match(html, /data-ac="date"[^>]*value="2026-10-19"/);
-  assert.match(html, /<input[^>]*data-ac="start"[^>]*value="11:15"/);
-  assert.match(html, /<input[^>]*data-ac="end"[^>]*value="12:00"/);
   assert.match(sched(d, { selSess: "S9", actDraft: { key: "S9", start: "08:15", end: "08:45" } }), /<input[^>]*data-ac="start"[^>]*value="08:15"/);
-  assert.match(sched(d, { selSess: "S9", actDraft: { key: "add", start: "11:15", end: "12:00" } }), /<input[^>]*data-ac="start"[^>]*value="08:00"/);
-  const other = sched(d, { actAdd: { date: TODAY }, actDraft: { key: "S9", task: "AA-0005", start: "11:30", end: "12:00" } });
-  assert.ok(!other.includes(" selected") && !other.includes('value="11:30"'), "別の欄の下書きは使わない");
+  assert.match(sched(d, { selSess: "S9", actDraft: { key: "other", start: "11:15", end: "12:00" } }), /<input[^>]*data-ac="start"[^>]*value="08:00"/);
 });
 
 // ---- 予定の枠の実績（actual）の入力欄 ----
@@ -448,23 +411,11 @@ test("actualForm: チェックリストのあるタスクの枠から入れる�
   assert.ok(none.includes('class="actform"') && !none.includes("data-ckbox"), "チェックリストなし");
 });
 
-test("actualForm: 「実績を追加」は、選んだタスク（下書きの task）のチェックの編集欄を出す。下書きが無ければ、先頭のタスクの", () => {
-  const d = load();
-  const first = d.tasks.find((t) => !isClosed(t));
-  const withDraft = sched(d, { actAdd: { date: TODAY }, actDraft: { key: "add", task: "AA-0005", date: TODAY, start: "10:00", end: "10:15" } });
-  assert.ok(withDraft.includes('data-ckbox="AA-0005"'), "下書きのタスク");
-  const dflt = sched(d, { actAdd: { date: TODAY } });
-  assert.equal(dflt.includes("data-ckbox"), !!(first.checklist ?? []).length, "先頭のタスクに合わせる");
-  if ((first.checklist ?? []).length) assert.ok(dflt.includes(`data-ckbox="${first.id}"`));
-});
-
-test("actualFormTask: 欄が出ないとき（選択なし）は null。出るときは、欄が書く先のタスク", () => {
+test("actualFormTask: 欄が出ないとき（選択なし）は null。出るときは、枠のタスク", () => {
   const d = withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" });
-  const ctx = { selSess: null, add: null, draft: null, today: TODAY, now: NOW };
+  const ctx = { selSess: null, draft: null, today: TODAY, now: NOW };
   assert.equal(actualFormTask(d, ctx), null);
   assert.equal(actualFormTask(d, { ...ctx, selSess: "S9" }).id, "AA-0005");
-  assert.equal(actualFormTask(d, { ...ctx, add: { date: TODAY }, draft: { key: "add", task: "AA-0006" } }).id, "AA-0006");
-  assert.equal(actualFormTask(d, { ...ctx, add: { date: TODAY } }).id, d.tasks.find((t) => !isClosed(t)).id, "下書きが無ければ、先頭の未完了のタスク");
 });
 
 test("actualForm: 完了した（Cancelled）タスクの枠から入れる欄には、チェックの編集欄を出さない（実績の欄は出る）", () => {
@@ -3484,4 +3435,13 @@ test("renderProjects(list): 行頭に選ぶチェックがあり、選んだ間�
   assert.ok(!on.includes("data-bk=\"delete\"") && !/一括.{0,4}削除/.test(on), "一括の削除はない");
   const g = renderProjects(d, TODAY, { filter: "AA", view: "gantt", sel: new Set(["AA-0004"]), bk });
   assert.ok(!g.includes('class="bulk"'));
+});
+
+test("actualForm: 「実績を追加」の入力欄（actAdd・タスクの選択・key が add の下書き）は廃止した。actAdd を渡しても欄は出ない", () => {
+  const d = load();
+  const html = sched(d, { actAdd: { date: TODAY }, actDraft: { key: "add", task: "AA-0005" } });
+  assert.ok(!html.includes('class="actform"') && !html.includes('data-ac="task"') && !html.includes("data-actcancel") && !html.includes('data-actsave=""'), "欄が出ない");
+  assert.equal(actualFormTask(d, { selSess: null, add: { date: TODAY }, draft: null, today: TODAY, now: { date: TODAY, time: "10:15" } }), null);
+  const sch = readFileSync(new URL("../plugins/project-lens/src/ui/views/schedule.js", import.meta.url), "utf8");
+  assert.ok(!sch.includes("actAddSpan") && !sch.includes("実績を追加") && !sch.includes("ctx.add"), "専用の関数・文言が無い");
 });
