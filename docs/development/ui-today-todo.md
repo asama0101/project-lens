@@ -66,7 +66,7 @@
 
 - 完了・中止したプロジェクトのタスクの枠（`views/schedule.js` の `sessionBlocks`。判定は `isTaskLocked`。規則の全体は `ui-gantt-list.md` の「完了・中止したプロジェクト」）: 消さずに、表示だけにする。ブロックに class `locked` を付け（`theme.css` の `.blk.task.locked{opacity:.55}`）、`title` の末尾に理由を足す。`draggable`・`data-dragsess`・`data-actbar`・下端のつまみ（`data-rz`）を付けない。実績とずれた予定の影は、`data-ghost` の代わりに `data-lockghost` を付ける（押しても選ばない）。`sessionSelection` が `{ selSess: null, taskEdit: null }` を返すので、押しても選択・編集欄・実績の欄・時刻を直す・削除は始まらない。`app.js` の dragstart と下端のつまみの mousedown にも、`sessLocked` の安全網を置く。
   - 薄さ 0.55 は、右の列の完了の行（`.tdlist>li.closed`）と同じ値。SPEC は「Done・Cancelled のタスクの枠と同じ薄さ」としていたが、Done・Cancelled のタスクの枠には、もともと薄い表示が無い（`.blk.task` に状態のクラスが無い）ため、既存の薄い表示の値に合わせた。
-  - 「まとめて予定どおりにする」（`confirmSlotsAsPlanned`）は、閉じたプロジェクトのタスクの枠を実績にしない（飛ばす）。確認の一覧（`bulkActTargets`）は、完了したタスクを除くだけで、閉じたプロジェクトのタスクの枠を除かないので、一覧に出て、実績にならない枠がありうる（件数の通知は、実際に入れた数）。
+  - 「まとめて予定どおりにする」（`confirmSlotsAsPlanned`）は、閉じたプロジェクトのタスクの枠を実績にしない（飛ばす）。確認の一覧（`bulkActTargets`）も、完了したタスクと、閉じたプロジェクトのタスク（`isTaskLocked`）の枠を除く（「対象外 N 件」に数える）。「未確認 N件」の札も、閉じたプロジェクトのタスクの枠を数えない。
   - 確認したこと（Chromium・Playwright、`?today=2026-10-20&time=10:15`、サンプルの写しの AA を「完了」にした）: AA の枠の class が `locked`・opacity 0.55 で、`draggable`・`data-dragsess`・つまみが無く、`title` に理由が出ること。押しても選択にならず、編集欄も出ないこと。「＋ 追加」の選択肢に AA が出ないこと。ボードに AA のカードが無いこと。
   - 未確認: 個人ファイル（`personal.json`）にある枠への拒否が、合成したデータで効くことの、実ファイルでの確認。暗い配色での薄さ。
 
