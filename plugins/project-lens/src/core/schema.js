@@ -4,7 +4,6 @@ import { isRepeat } from "./repeat.js";
 
 export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
 export const PROJECT_STATUS = ["計画中", "進行中", "保留", "完了", "中止"];
-export const PROJECT_TYPE = ["増設", "更改", "改善", "不具合対処", "その他"];
 export const CAUSES = ["ベンダー", "社内", "自分", "その他"];
 export const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */

@@ -490,3 +490,14 @@ test("警告: Done のタスクの、実績を持つ未来の予定の枠は警�
   assert.equal(w.length, 1, w.join(" / "));
   assert.ok(w[0].includes("S91") && !w[0].includes("S90"));
 });
+
+test("validate: 廃止した project.type が残っていても、エラーも注意も増えない", () => {
+  const base = JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
+  const d = structuredClone(base);
+  for (const p of d.projects) delete p.type;
+  const before = v(d);
+  d.projects[0].type = "legacy-x";
+  const after = v(d);
+  assert.deepEqual(after.errors, before.errors);
+  assert.deepEqual(after.warnings, before.warnings);
+});

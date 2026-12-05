@@ -226,7 +226,7 @@ test("deleteTask: 削除し、次のタスクの前のタスクからも外す",
 
 test("addProject / deleteProject", () => {
   const d = load();
-  const a = addProject(d, { name: "新規", type: "改善" }, TODAY);
+  const a = addProject(d, { name: "新規" }, TODAY);
   const p = a.projects[a.projects.length - 1];
   assert.deepEqual([p.id, p.status, p.start], ["AD", "計画中", TODAY]);
   ok(a);
@@ -546,13 +546,13 @@ test("nextProjectId: AA から、使われていない最初の 2 文字。ZZ �
   assert.equal(nextProjectId(withIds(["AA", "AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI", "AJ", "AK", "AL", "AM", "AN", "AO", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AW", "AX", "AY", "AZ"])), "BA");
   assert.equal(nextProjectId(withIds(["AA", "AC"])), "AB");
   assert.equal(nextProjectId(withIds(["A", "B"])), "AA");
-  assert.equal(addProject(withIds(["XA", "XB"]), { name: "x", type: "y" }, TODAY).projects.at(-1).id, "AA");
+  assert.equal(addProject(withIds(["XA", "XB"]), { name: "x" }, TODAY).projects.at(-1).id, "AA");
   const all = [];
   for (const a of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") if (a + b !== "ZZ") all.push(a + b);
   assert.equal(all.length, 675);
   assert.equal(nextProjectId(withIds(all.slice(0, -1))), "ZY");
   assert.throws(() => nextProjectId(withIds(all)), /プロジェクトは 675 個までです/);
-  assert.throws(() => addProject(withIds(all), { name: "x", type: "y" }, TODAY), /プロジェクトは 675 個までです/);
+  assert.throws(() => addProject(withIds(all), { name: "x" }, TODAY), /プロジェクトは 675 個までです/);
   assert.equal(nextProjectId(withIds(all.filter((x) => x !== "XX"))), "XX");
 });
 
@@ -972,4 +972,13 @@ test("applyStatus: 状態・チェックをすべて済み・予定の枠の解�
 test("bulkUpdate(project): 除外の理由は通知に収まる短さ（moveToProject の長文を使わない）", () => {
   const r = bulkUpdate(load(), ["AA-0007"], { kind: "project", projectId: "AC" }, at("10:15"));
   assert.equal(reasonOf(r, "AA-0007"), "前のタスク・次のタスクがあります");
+});
+
+test("プロジェクト種別の廃止: addProject は type を書かず、updateProject は既存の type を残す", () => {
+  const a = addProject(load(), { name: "新規" }, TODAY);
+  assert.equal(Object.hasOwn(a.projects.at(-1), "type"), false);
+  const d = load();
+  d.projects[0].type = "legacy-x";
+  const u = updateProject(d, d.projects[0].id, { status: "保留" });
+  assert.equal(u.projects[0].type, "legacy-x");
 });

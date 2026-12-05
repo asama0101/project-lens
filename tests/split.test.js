@@ -190,3 +190,10 @@ test("checkPersonalShape: todos の形は検査しない（配列でなくても
   assert.doesNotThrow(() => checkPersonalShape({ sessions: [], events: [], todos: [] }));
   assert.doesNotThrow(() => checkPersonalShape({ sessions: [], events: [], todos: {} }));
 });
+
+test("廃止した project.type は、splitData → mergeData で消えない", () => {
+  const d = sample();
+  d.projects[0].type = "legacy-x";
+  const { shared, personal } = splitData(d);
+  assert.equal(mergeData(shared, personal).projects[0].type, "legacy-x");
+});

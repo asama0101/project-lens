@@ -1586,7 +1586,7 @@ test("タスクの並べ替え: 編集画面のリストとガントに「⠿」
   assert.match(list, /data-mvgrp="AA" data-mvg="調達" data-mvsg="機器選定"/);
 });
 
-test("renderProjects（リスト）: 名前と状態は .pstick にあり、種別・開始・期限・進捗は .phead に残る。入力欄の data-pf は変わらない", () => {
+test("renderProjects（リスト）: 名前と状態は .pstick にあり、開始・期限・進捗は .phead に残る。入力欄の data-pf は変わらない", () => {
   const cases = { タスクあり: load(), タスク0件: (() => { const d = load(); d.tasks = []; return d; })() };
   for (const [name, d] of Object.entries(cases)) {
     const html = renderProjects(d, TODAY, { filter: "AA", view: "list" });
@@ -1596,11 +1596,11 @@ test("renderProjects（リスト）: 名前と状態は .pstick にあり、種�
     assert.equal((stick.match(/data-pf="name"/g) ?? []).length, 1, `${name}: 名前の入力欄は .pstick に 1 つ`);
     assert.equal((stick.match(/data-pf="status"/g) ?? []).length, 1, `${name}: 状態の選択欄は .pstick に 1 つ`);
     assert.ok(!head.includes('data-pf="name"') && !head.includes('data-pf="status"'), `${name}: .phead には名前・状態がない`);
-    for (const f of ["type", "start", "due"]) assert.ok(head.includes(`data-pf="${f}"`), `${name}: .phead に ${f}`);
+    for (const f of ["start", "due"]) assert.ok(head.includes(`data-pf="${f}"`), `${name}: .phead に ${f}`);
   }
 });
 
-test("renderProjects（リスト）: .phead（種別・開始・期限・進捗・稼働・注意の印）も .pstick の中にあり、名前・状態の行（.prow）の次に並ぶ。固定する範囲に、プロジェクトの見出し全体が入る", () => {
+test("renderProjects（リスト）: .phead（開始・期限・進捗・稼働・注意の印）も .pstick の中にあり、名前・状態の行（.prow）の次に並ぶ。固定する範囲に、プロジェクトの見出し全体が入る", () => {
   const html = renderProjects(load(), TODAY, { filter: "AA", view: "list" });
   const start = html.indexOf('<div class="pstick">');
   // .pstick の閉じ（最初の <div の深さが 0 に戻る位置）を探す
@@ -1610,7 +1610,7 @@ test("renderProjects（リスト）: .phead（種別・開始・期限・進捗�
   assert.ok(end > start, ".pstick の閉じが見つかる");
   assert.ok(stick.startsWith('<div class="pstick"><div class="prow">'), "最初が名前・状態の行（.prow）");
   assert.ok(stick.indexOf('data-pf="name"') < stick.indexOf('<div class="phead">') && stick.indexOf('data-pf="status"') < stick.indexOf('<div class="phead">'), "名前・状態は .phead の前");
-  for (const f of ["type", "start", "due"]) assert.ok(stick.includes(`data-pf="${f}"`), `.pstick の中に ${f}`);
+  for (const f of ["start", "due"]) assert.ok(stick.includes(`data-pf="${f}"`), `.pstick の中に ${f}`);
   assert.ok(stick.includes("class=\"hrs\"") || stick.includes("mono hrs"), "稼働も .pstick の中");
   assert.ok(html.slice(end).trimStart().startsWith('<div class="twrap"><div class="thstrip" aria-hidden="true"></div><div class="tscroll tlist">'), ".pstick の直後が、列見出しの複製(.thstrip)と表の枠を包む .twrap");
 });

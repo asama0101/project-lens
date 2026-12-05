@@ -523,7 +523,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .gstrip:empty{display:none}
 #view .gstrip .gsl{flex:none;width:var(--lw);background:var(--surface)}
 #view .gstrip .gsv{flex:1 1 auto;min-width:0;overflow:hidden}
-#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 種別〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
+#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 開始〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
 #view .pstick .prow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #view .pstick .phead{margin:6px 0 0}
 #view .pstick h2{margin:0;font-size:17px}
@@ -955,14 +955,13 @@ return { isRepeat, nextRepeatDue };
 })();
 
 /* src/core/schema.js */
-const { TASK_STATUS, PROJECT_STATUS, PROJECT_TYPE, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isImportantMark, validate } = (() => {
+const { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isImportantMark, validate } = (() => {
 // data.json の検証。errors は保存してはいけない不整合、warnings は保存を止めない注意。
 
 
 
 const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
 const PROJECT_STATUS = ["計画中", "進行中", "保留", "完了", "中止"];
-const PROJECT_TYPE = ["増設", "更改", "改善", "不具合対処", "その他"];
 const CAUSES = ["ベンダー", "社内", "自分", "その他"];
 const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
@@ -1229,7 +1228,7 @@ function validate(data, now = nowLocal()) {
   return { errors, warnings };
 }
 
-return { TASK_STATUS, PROJECT_STATUS, PROJECT_TYPE, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isImportantMark, validate };
+return { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isImportantMark, validate };
 })();
 
 /* src/core/checklist.js */
@@ -3153,7 +3152,7 @@ const checkAllChecklist = (data, taskId) => mapChecklist(data, taskId, (items) =
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
 
-/** patch: name / type / status / start / due */
+/** patch: name / status / start / due */
 function updateProject(data, projectId, patch) {
   return mapProject(data, projectId, (p) => {
     const n = { ...p };
@@ -3162,7 +3161,7 @@ function updateProject(data, projectId, patch) {
       if (!name) throw new Error("プロジェクト名を入力してください");
       n.name = name;
     }
-    for (const k of ["type", "status"]) if (k in patch) n[k] = patch[k];
+    if ("status" in patch) n.status = patch.status;
     for (const k of ["start", "due"]) {
       if (k in patch) {
         if (!isDate(patch[k])) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
@@ -3603,8 +3602,8 @@ const addWorkday = (data, { date, note }) => withSetting(data, "workdays", upser
 
 const removeWorkday = (data, date) => withSetting(data, "workdays", removeByDate(data.settings?.workdays, date));
 
-function addProject(data, { name, type }, today = nowLocal().date) {
-  const p = { id: nextProjectId(data), name, type, status: "計画中", start: today, due: addDays(today, 30), milestones: [] };
+function addProject(data, { name }, today = nowLocal().date) {
+  const p = { id: nextProjectId(data), name, status: "計画中", start: today, due: addDays(today, 30), milestones: [] };
   return { ...data, projects: [...data.projects, p] };
 }
 
@@ -4136,7 +4135,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       : "";
 
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta"><span>${esc(p.type)}</span><span>${esc(p.status)}</span><span class="mono">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta"><span>${esc(p.status)}</span><span class="mono">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);
@@ -4837,7 +4836,6 @@ function renderList(data, p, today, opts) {
   if (none) return `<section class="panel" aria-label="${esc(p.name)}"><div class="pstick"><div class="prow"><h2>${esc(p.name)}</h2></div></div>${table}</section>`;
 
   return `<section class="panel" aria-label="${esc(p.name)}"><div class="pstick"><div class="prow"><h2><input class="in" data-pf="name" data-pid="${esc(p.id)}" value="${esc(p.name)}" style="font-size:17px;font-weight:700" aria-label="プロジェクト名"></h2><label>状態 <select class="in sm" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態">${PROJECT_STATUS.map((o) => `<option ${o === p.status ? "selected" : ""}>${o}</option>`).join("")}</select></label></div><div class="phead"><div><div class="kv" style="align-items:center">
-      <label>種別 <select class="in sm" data-pf="type" data-pid="${esc(p.id)}" aria-label="種別">${PROJECT_TYPE.map((o) => `<option ${o === p.type ? "selected" : ""}>${o}</option>`).join("")}</select></label>
       <label>開始 ${dateInputHtml({ value: p.start, cls: "in sm", attrs: `data-pf="start" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の開始日"`, label: "開始日" })}</label>
       <label>期限 ${dateInputHtml({ value: p.due, cls: "in sm", attrs: `data-pf="due" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の期限"`, label: "期限" })}</label>
       <span>進捗 <b class="mono">${prog.done}/${prog.total}</b> (${Math.round(prog.rate * 100)}%)</span><span class="mono hrs">${(() => { const hh = projectHours(data, p.id); return `稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）`; })()}</span></div></div><div>${flagPills(data, p.id, today, projectFlags(data, p.id, today))}</div></div>
@@ -6236,7 +6234,7 @@ function openMeetingDraft() {
 /** プロジェクトを 1 件足して、リストでその名前の欄を開く（ガント・リストの「＋ プロジェクトを追加」と、ヘッダーの「＋ 追加」で共通） */
 function addProjectNow() {
   const before = S.data.projects.map((p) => p.id);
-  if (apply((d) => addProject(d, { name: "新しいプロジェクト", type: "その他" }, clock().date), "プロジェクトを追加しました。名前・期間を入力してください")) {
+  if (apply((d) => addProject(d, { name: "新しいプロジェクト" }, clock().date), "プロジェクトを追加しました。名前・期間を入力してください")) {
     const id = S.data.projects.map((p) => p.id).find((x) => !before.includes(x));
     clearSel(); S.tpop = null; S.filter = id; S.screen = "list"; S.resetScroll = true; S.focusSel = `[data-pf="name"][data-pid="${id}"]`; render();
   }

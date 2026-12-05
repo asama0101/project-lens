@@ -516,7 +516,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .gstrip:empty{display:none}
 #view .gstrip .gsl{flex:none;width:var(--lw);background:var(--surface)}
 #view .gstrip .gsv{flex:1 1 auto;min-width:0;overflow:hidden}
-#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 種別〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
+#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 開始〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
 #view .pstick .prow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #view .pstick .phead{margin:6px 0 0}
 #view .pstick h2{margin:0;font-size:17px}

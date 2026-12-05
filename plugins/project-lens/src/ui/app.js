@@ -536,7 +536,7 @@ function openMeetingDraft() {
 /** プロジェクトを 1 件足して、リストでその名前の欄を開く（ガント・リストの「＋ プロジェクトを追加」と、ヘッダーの「＋ 追加」で共通） */
 function addProjectNow() {
   const before = S.data.projects.map((p) => p.id);
-  if (apply((d) => addProject(d, { name: "新しいプロジェクト", type: "その他" }, clock().date), "プロジェクトを追加しました。名前・期間を入力してください")) {
+  if (apply((d) => addProject(d, { name: "新しいプロジェクト" }, clock().date), "プロジェクトを追加しました。名前・期間を入力してください")) {
     const id = S.data.projects.map((p) => p.id).find((x) => !before.includes(x));
     clearSel(); S.tpop = null; S.filter = id; S.screen = "list"; S.resetScroll = true; S.focusSel = `[data-pf="name"][data-pid="${id}"]`; render();
   }

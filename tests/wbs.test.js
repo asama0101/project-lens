@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { wbsKey, planWbsImport, applyWbsImport, getWbsMapping, setWbsMapping } from "../plugins/project-lens/src/import/wbs.js";
 import { validate } from "../plugins/project-lens/src/core/schema.js";
 
-const empty = () => ({ version: 1, settings: {}, projects: [{ id: "AA", name: "更改", type: "更改", status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] }], tasks: [], events: [], changeLog: [] });
+const empty = () => ({ version: 1, settings: {}, projects: [{ id: "AA", name: "更改", status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] }], tasks: [], events: [], changeLog: [] });
 const rows = () => [
   { group: "設計", subgroup: "要件", title: "要件定義", due: "2026-11-10" },
   { group: "設計", subgroup: "要件", title: "基本設計", due: "2026-11-20", predecessorKeys: ["設計/要件/要件定義"] },
@@ -271,7 +271,7 @@ test("planWbsImport: 開始日が期限より後の行は、新規でも更新�
 });
 
 // ---- 前のタスクの循環の検出: 別プロジェクトの同じキー・行の順序 ----
-const proj = (id) => ({ id, name: id, type: "更改", status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] });
+const proj = (id) => ({ id, name: id, status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] });
 const keyed = (id, projectId, key, predecessors = []) => ({ id, projectId, title: key, due: "2026-11-10", start: null, status: "To Do", memo: "", predecessors, waitingOn: null, doneAt: null, checklist: [], sessions: [], wbsKey: key });
 const two = (tasks) => ({ ...empty(), projects: [proj("AA"), proj("AB")], tasks });
 

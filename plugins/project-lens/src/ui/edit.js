@@ -174,7 +174,7 @@ export const checkAllChecklist = (data, taskId) => mapChecklist(data, taskId, (i
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 export const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
 
-/** patch: name / type / status / start / due */
+/** patch: name / status / start / due */
 export function updateProject(data, projectId, patch) {
   return mapProject(data, projectId, (p) => {
     const n = { ...p };
@@ -183,7 +183,7 @@ export function updateProject(data, projectId, patch) {
       if (!name) throw new Error("プロジェクト名を入力してください");
       n.name = name;
     }
-    for (const k of ["type", "status"]) if (k in patch) n[k] = patch[k];
+    if ("status" in patch) n.status = patch.status;
     for (const k of ["start", "due"]) {
       if (k in patch) {
         if (!isDate(patch[k])) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
@@ -624,8 +624,8 @@ export const addWorkday = (data, { date, note }) => withSetting(data, "workdays"
 
 export const removeWorkday = (data, date) => withSetting(data, "workdays", removeByDate(data.settings?.workdays, date));
 
-export function addProject(data, { name, type }, today = nowLocal().date) {
-  const p = { id: nextProjectId(data), name, type, status: "計画中", start: today, due: addDays(today, 30), milestones: [] };
+export function addProject(data, { name }, today = nowLocal().date) {
+  const p = { id: nextProjectId(data), name, status: "計画中", start: today, due: addDays(today, 30), milestones: [] };
   return { ...data, projects: [...data.projects, p] };
 }
 

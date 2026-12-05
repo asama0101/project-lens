@@ -310,7 +310,7 @@ test("planOps・applyProposal: addTask・moveDue 以外の操作は、画面で�
 
 test("planOps・applyProposal: 前のタスクの期限に合わせて引き上げられた次のタスクも、変更履歴の taskIds に載る（表に出た期限変更が、履歴に残る）", () => {
   const T = (id, due, preds = []) => ({ id, projectId: "AA", title: id, due, start: null, status: "To Do", memo: "", predecessors: preds, waitingOn: null, doneAt: null, checklist: [], sessions: [] });
-  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", type: "更改", status: "進行中", start: "2026-01-01", due: "2026-12-31", milestones: [] }], tasks: [T("AA-0016", "2026-10-30"), T("AA-0020", "2026-11-05", ["AA-0016"]), T("AA-0021", "2026-11-01", ["AA-0020"])], events: [], changeLog: [] };
+  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", status: "進行中", start: "2026-01-01", due: "2026-12-31", milestones: [] }], tasks: [T("AA-0016", "2026-10-30"), T("AA-0020", "2026-11-05", ["AA-0016"]), T("AA-0021", "2026-11-01", ["AA-0020"])], events: [], changeLog: [] };
   const ops = [{ op: "moveDue", taskId: "AA-0016", deltaDays: 3 }, { op: "moveDue", taskId: "AA-0020", deltaDays: -4 }];
   const plan = planOps(d, ops, { today: "2026-10-20" });
   const shown = plan.sections.find((s) => s.kind === "due").rows.map((r) => r.taskId).sort();
@@ -322,7 +322,7 @@ test("planOps・applyProposal: 前のタスクの期限に合わせて引き上�
 
 test("planOps: プロジェクト期限の超過の警告は、後ろへ動かすときだけ。前倒しは、まだ超えていても出さない", () => {
   const T = (id, due) => ({ id, projectId: "AA", title: id, due, start: null, status: "To Do", memo: "", predecessors: [], waitingOn: null, doneAt: null, checklist: [], sessions: [] });
-  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", type: "更改", status: "進行中", start: "2026-01-01", due: "2026-11-10", milestones: [] }], tasks: [T("AA-0024", "2026-11-20")], events: [], changeLog: [] };
+  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", status: "進行中", start: "2026-01-01", due: "2026-11-10", milestones: [] }], tasks: [T("AA-0024", "2026-11-20")], events: [], changeLog: [] };
   const warn = (delta) => planOps(d, [{ op: "moveDue", taskId: "AA-0024", deltaDays: delta }], { today: "2026-10-20" }).warnings.filter((w) => /を超えます/.test(w));
   assert.deepEqual(warn(-1), [], "前倒し（まだ超えている）");
   assert.equal(warn(1).length, 1, "後ろへ動かす");
