@@ -28,7 +28,7 @@ export const savePrefs = (prefs, storage = browserStorage()) => write(storage, K
 
 // 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo"・ボードタブの "board" を含む）は、既定の gantt にする。
 const SCREEN_KEY = "project-lens.screen";
-export const SCREENS = ["gantt", "list", "schedule", "workload", "settings"];
+export const SCREENS = ["schedule", "gantt", "list", "workload", "settings"];
 
 export function loadScreen(storage = browserStorage()) {
   try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }

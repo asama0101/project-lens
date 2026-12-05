@@ -208,10 +208,10 @@ test("app.js: ガントのドラッグ中のバーの幅は、期限日のマス
   assert.match(src, /tg\.style\.left = pct\(ns\); tg\.style\.width = pct\(ne - ns \+ 1\);/);
 });
 
-test("index.html: タブは ガントチャート・リスト・スケジュール・稼働・設定 の順で、「プロジェクト」「ToDo」「ボード」はない", () => {
+test("index.html: タブは スケジュール・ガントチャート・リスト・稼働・設定 の順で、「プロジェクト」「ToDo」「ボード」はない", () => {
   const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
   const tabs = [...html.matchAll(/<button role="tab" id="tab-([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(tabs, ["gantt:ガントチャート", "list:リスト", "schedule:スケジュール", "workload:稼働", "settings:設定"]);
+  assert.deepEqual(tabs, ["schedule:スケジュール", "gantt:ガントチャート", "list:リスト", "workload:稼働", "settings:設定"]);
   assert.ok(!html.includes("tab-todo") && !html.includes("ToDo"));
   assert.ok(!html.includes("tab-board") && !html.includes("ボード"));
 });
