@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays, toMin, toHHMM, weekday } from "../plugins/project-lens/src/core/dates.js";
-import { validate, isImportantMark, isProjectClosed, isTaskLocked, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS } from "../plugins/project-lens/src/core/schema.js";
+import { validate, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS } from "../plugins/project-lens/src/core/schema.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-10-20", time: "12:00" };
@@ -526,4 +526,13 @@ test("閉じたプロジェクト: プロジェクト自体の拒否の理由", 
   assert.equal(lockReasonOfProject({ status: "中止" }), "中止したプロジェクトは編集できません。状態を戻すと編集できます");
   assert.equal(lockReasonOfProject({ status: "進行中" }), null);
   assert.equal(lockReasonOfProject(null), null);
+});
+
+test("isTaskInactive: プロジェクトがあって、状態が進行中でないタスクだけ true。プロジェクトなし・不明は false", () => {
+  const data = { projects: [{ id: "A", status: "計画中" }, { id: "B", status: "保留" }, { id: "C", status: "進行中" }, { id: "D", status: "完了" }, { id: "E", status: "中止" }] };
+  for (const id of ["A", "B", "D", "E"]) assert.equal(isTaskInactive(data, { projectId: id }), true, id);
+  assert.equal(isTaskInactive(data, { projectId: "C" }), false);
+  assert.equal(isTaskInactive(data, { projectId: null }), false);
+  assert.equal(isTaskInactive(data, { projectId: "Z" }), false);
+  assert.equal(isTaskLocked(data, { projectId: "A" }), false, "計画中は編集できる（isTaskLocked は完了・中止だけ）");
 });

@@ -4,7 +4,7 @@ import { meetingKind, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { offDayChecker } from "../../core/holidays.js";
 import { sessionKind, allSessions, actualSlots, LAST_END } from "../../core/sessions.js";
-import { isImportantMark, isClosed, isTaskLocked, lockReason } from "../../core/schema.js";
+import { isImportantMark, isClosed, isTaskLocked, isTaskInactive, lockReason } from "../../core/schema.js";
 import { esc, fmtMD, wdJa, STATUS_UI, dateInputHtml } from "../common.js";
 import { renderSideToggle, todayTaskIds } from "./prio.js";
 import { statusCellHtml } from "./project.js";
@@ -284,7 +284,7 @@ export function renderCalendar(data, today, opts) {
     const heads = days.map((d) => `<button class="dh ${d === today ? "t" : ""}" data-day="${d}" aria-label="${fmtMD(d)}の1日表示">${fmtMD(d)}(${wdJa(d)})${isOff(d) ? '<small class="mono">—</small>' : ""}</button>`).join("");
     const nowInWeek = days.includes(ctx.now.date); // 今日が週にあれば、全部の列に同じ高さの線を引き、週の中で今の時刻を見比べられるようにする
     const cols = days.map((d) => `<div class="col dz ${d === today ? "today" : ""} ${isOff(d) ? "weekend" : ""}" data-date="${d}">${dayBlocks(data, d, false, g, ctx)}${nowInWeek ? nowLineHtml(ctx.now.date, g, ctx) : ""}</div>`).join("");
-    const dueByDay = days.map((d) => data.tasks.filter((t) => t.due === d && t.status !== "Done" && t.status !== "Cancelled" && !isTaskLocked(data, t)));
+    const dueByDay = days.map((d) => data.tasks.filter((t) => t.due === d && t.status !== "Done" && t.status !== "Cancelled" && !isTaskInactive(data, t)));
     // 期限の行: 日付の見出しのすぐ下に固定する（theme.css）。閉じると、各日のセルの代わりに、週の件数の帯だけを出す
     const dueOpen = opts.showDue !== false;
     const dueToggle = `<div class="duehd"><button class="duetg" data-sdue aria-expanded="${dueOpen}" title="期限の行を${dueOpen ? "閉じます" : "開きます"}">期限 ${dueOpen ? "▾" : "▸"}</button></div>`;

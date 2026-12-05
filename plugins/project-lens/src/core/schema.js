@@ -25,6 +25,13 @@ export const isTaskLocked = (data, t) => {
   return isProjectClosed(data.projects?.find((p) => p.id === t.projectId));
 };
 
+/** タスクが、進行中でないプロジェクト（計画中・保留・完了・中止）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
+export const isTaskInactive = (data, t) => {
+  if (t.projectId == null) return false;
+  const p = data.projects?.find((x) => x.id === t.projectId);
+  return !!p && p.status !== "進行中";
+};
+
 /** 閉じたプロジェクトのタスクを編集しようとしたときの拒否の理由。開いていれば null */
 export const lockReason = (data, t) => {
   if (!isTaskLocked(data, t)) return null;

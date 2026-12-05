@@ -1004,7 +1004,7 @@ return { isRepeat, nextRepeatDue };
 })();
 
 /* src/core/schema.js */
-const { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, lockReason, lockReasonOfProject, isImportantMark, validate } = (() => {
+const { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, isImportantMark, validate } = (() => {
 // data.json の検証。errors は保存してはいけない不整合、warnings は保存を止めない注意。
 
 
@@ -1030,6 +1030,13 @@ const isProjectClosed = (p) => p?.status === "完了" || p?.status === "中止";
 const isTaskLocked = (data, t) => {
   if (t.projectId == null) return false;
   return isProjectClosed(data.projects?.find((p) => p.id === t.projectId));
+};
+
+/** タスクが、進行中でないプロジェクト（計画中・保留・完了・中止）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
+const isTaskInactive = (data, t) => {
+  if (t.projectId == null) return false;
+  const p = data.projects?.find((x) => x.id === t.projectId);
+  return !!p && p.status !== "進行中";
 };
 
 /** 閉じたプロジェクトのタスクを編集しようとしたときの拒否の理由。開いていれば null */
@@ -1297,7 +1304,7 @@ function validate(data, now = nowLocal()) {
   return { errors, warnings };
 }
 
-return { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, lockReason, lockReasonOfProject, isImportantMark, validate };
+return { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, isImportantMark, validate };
 })();
 
 /* src/core/checklist.js */
@@ -1668,7 +1675,7 @@ const mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
 const minutes = (x) => toMin(x.end) - toMin(x.start);
 
 /** 今週の行（task・group・waiting・planned・actual・checked）。組の順・期限・ID の順 */
-const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => !isTaskLocked(data, r.task)); // 完了・中止したプロジェクトのタスクは出さない
+const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスクは出さない
 
 /** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準） */
 function rangeTasks(data, range, today) {
@@ -1693,7 +1700,7 @@ function rangeTasks(data, range, today) {
       task,
       group,
       waiting: (task.predecessors ?? []).some((id) => byId.has(id) && !isClosed(byId.get(id))),
-      planned: isTaskLocked(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 完了・中止したプロジェクトの予定は、稼働に数えない
+      planned: isTaskInactive(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 進行中でないプロジェクトの予定は、稼働に数えない
       actual: actuals.reduce((n, a) => n + minutes(a), 0),
       checked: total ? { done, total } : null,
     });
@@ -1730,7 +1737,7 @@ function todayTasks(data, today) {
   const spans = actualSpans(data).filter((a) => a.date === today);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled" || isTaskLocked(data, task)) continue;
+    if (task.status === "Cancelled" || isTaskInactive(data, task)) continue;
     const slots = [];
     for (const s of task.sessions ?? []) {
       if (s.kind === "planned" && s.date === today) slots.push({ id: s.id, date: today, start: s.start, end: s.end, kind: "planned", actual: s.actual });
@@ -1763,7 +1770,7 @@ function chaseTasks(data, today) {
   const rows = [];
   for (const task of data.tasks) {
     const w = task.waitingOn;
-    if (task.status !== "Waiting" || !w || isTaskLocked(data, task)) continue;
+    if (task.status !== "Waiting" || !w || isTaskInactive(data, task)) continue;
     const expected = isDate(w.expected) ? w.expected : null; // 不正な日付は、無いものとして扱う
     const since = isDate(w.since) ? w.since : null;
     const lapsedDays = expected && expected < today ? diffDays(today, expected) : null;
@@ -1990,7 +1997,7 @@ function rankTasks(data, today) {
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const out = [];
   for (const t of data.tasks) {
-    if (isClosed(t) || isTaskLocked(data, t)) continue;
+    if (isClosed(t) || isTaskInactive(data, t)) continue;
     const left = diffDays(t.due, today);
     const reasons = [];
     let score = 0;
@@ -5685,7 +5692,7 @@ function renderCalendar(data, today, opts) {
     const heads = days.map((d) => `<button class="dh ${d === today ? "t" : ""}" data-day="${d}" aria-label="${fmtMD(d)}の1日表示">${fmtMD(d)}(${wdJa(d)})${isOff(d) ? '<small class="mono">—</small>' : ""}</button>`).join("");
     const nowInWeek = days.includes(ctx.now.date); // 今日が週にあれば、全部の列に同じ高さの線を引き、週の中で今の時刻を見比べられるようにする
     const cols = days.map((d) => `<div class="col dz ${d === today ? "today" : ""} ${isOff(d) ? "weekend" : ""}" data-date="${d}">${dayBlocks(data, d, false, g, ctx)}${nowInWeek ? nowLineHtml(ctx.now.date, g, ctx) : ""}</div>`).join("");
-    const dueByDay = days.map((d) => data.tasks.filter((t) => t.due === d && t.status !== "Done" && t.status !== "Cancelled" && !isTaskLocked(data, t)));
+    const dueByDay = days.map((d) => data.tasks.filter((t) => t.due === d && t.status !== "Done" && t.status !== "Cancelled" && !isTaskInactive(data, t)));
     // 期限の行: 日付の見出しのすぐ下に固定する（theme.css）。閉じると、各日のセルの代わりに、週の件数の帯だけを出す
     const dueOpen = opts.showDue !== false;
     const dueToggle = `<div class="duehd"><button class="duetg" data-sdue aria-expanded="${dueOpen}" title="期限の行を${dueOpen ? "閉じます" : "開きます"}">期限 ${dueOpen ? "▾" : "▸"}</button></div>`;

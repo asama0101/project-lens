@@ -1,7 +1,7 @@
 // 優先順位・会議の操作（純関数、不変更新）
 import { toMin, diffDays, isDate, isTime } from "./dates.js";
 import { assignMeetingProjects } from "./rules.js";
-import { isClosed, isTaskLocked } from "./schema.js";
+import { isClosed, isTaskInactive } from "./schema.js";
 import { checklistCount } from "./checklist.js";
 
 /** このタスクを（推移的に）前のタスクとする未完了タスクの数。循環でも終了する */
@@ -33,7 +33,7 @@ export function rankTasks(data, today) {
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const out = [];
   for (const t of data.tasks) {
-    if (isClosed(t) || isTaskLocked(data, t)) continue;
+    if (isClosed(t) || isTaskInactive(data, t)) continue;
     const left = diffDays(t.due, today);
     const reasons = [];
     let score = 0;

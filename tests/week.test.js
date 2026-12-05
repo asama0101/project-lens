@@ -338,3 +338,29 @@ for (const status of ["完了", "中止"]) {
     assert.equal(rows.find((r) => r.task.id === "B").planned, 60);
   });
 }
+
+// ---- 進行中でないプロジェクト（計画中・保留）のタスクも、今日・週・催促に出さない ----
+for (const status of ["計画中", "保留"]) {
+  test(`${status}のプロジェクトのタスクは、todayTasks・weekTasks・chaseTasks に出ない。rangeTasks は行を残し planned が 0（actual はそのまま）。進行中・プロジェクトなし・不明なプロジェクトは出る`, () => {
+    const slots = [plan("S1", "2026-11-25", "10:00", "11:00"), act("S2", "2026-11-25", "13:00", "13:30")];
+    const wo = { party: "x", since: "2026-11-01", expected: "2026-11-10" };
+    const d = closedData(status, [
+      task("A", { due: "2026-11-24", sessions: slots }),
+      task("W", { status: "Waiting", waitingOn: wo }),
+      task("B", { projectId: "P2", due: "2026-11-24", sessions: slots }),
+      task("C", { projectId: null, due: "2026-11-24", sessions: slots }),
+      task("U", { projectId: "ZZ", due: "2026-11-24", sessions: slots }),
+      task("WB", { projectId: "P2", status: "Waiting", waitingOn: wo }),
+    ]);
+    const ids = (rows) => rows.map((r) => r.task.id).sort();
+    assert.deepEqual(ids(todayTasks(d, TODAY)), ["B", "C", "U"]);
+    assert.deepEqual(ids(weekTasks(d, WS, TODAY)), ["B", "C", "U"]);
+    assert.deepEqual(ids(chaseTasks(d, TODAY)), ["WB"]);
+    const rows = rangeTasks(d, { start: WS, end: "2026-11-29" }, TODAY);
+    const a = rows.find((r) => r.task.id === "A");
+    assert.equal(a.planned, 0);
+    assert.equal(a.actual, 30);
+    assert.equal(rows.find((r) => r.task.id === "B").planned, 60);
+    assert.equal(rows.find((r) => r.task.id === "U").planned, 60);
+  });
+}

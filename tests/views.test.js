@@ -2504,7 +2504,7 @@ const TD_NOW = { date: TODAY, time: "10:20" };
 const tdTask = (id, o = {}) => ({ id, title: id, projectId: "PX", status: "To Do", due: "2026-12-31", predecessors: [], sessions: [], ...o });
 // AA-0001 期限超過（チェック 1/2）・AA-0002 今週に予定あり（未来の予定の枠 2 件・実績 30 分）・AA-0003 今週の期限（前のタスク待ち）・AA-0004 完了・AA-0005 Cancelled
 const tdData = (reviews) => ({
-  projects: [{ id: "PX", name: "案件X" }], events: [], settings: {}, ...(reviews && { reviews }),
+  projects: [{ id: "PX", name: "案件X", status: "進行中" }], events: [], settings: {}, ...(reviews && { reviews }),
   tasks: [
     tdTask("AA-0001", { title: "超過のタスク", due: "2026-10-15", checklist: [{ id: "c1", text: "一", done: true }, { id: "c2", text: "二", done: false }] }),
     tdTask("AA-0002", { title: "予定のタスク", status: "In Progress", due: "2026-11-10", sessions: [
@@ -2740,7 +2740,7 @@ test("renderWorkload: プロジェクト別の表に「完了」「進捗」の�
   assert.ok(px.includes('class="wl-prog"') && px.includes("25.0%"), px);
   const foot = html.slice(html.indexOf("<tfoot>"));
   assert.ok(foot.includes("1 / 4 件"), foot);
-  const d = tdData(); d.projects.push({ id: "PY", name: "案件Y" });
+  const d = tdData(); d.projects.push({ id: "PY", name: "案件Y", status: "進行中" });
   const py = trOf(wlHtml(d), "案件Y");
   assert.ok(py.includes("—") && !py.includes(" 件"), py);
 });
@@ -3435,7 +3435,7 @@ test("右の列: chase（edit）を渡すと、待ち先の入力欄と回答予
 });
 
 test("predEditHtml: 前のタスクは、選ぶ欄が上、選んだ札が下（札が無いときは、札の入れ物を出さない）", () => {
-  const data = { projects: [{ id: "AA", name: "案件" }], tasks: [
+  const data = { projects: [{ id: "AA", name: "案件", status: "進行中" }], tasks: [
     { id: "AA-0001", title: "一", projectId: "AA", status: "To Do", due: "2026-12-01", predecessors: [] },
     { id: "AA-0002", title: "二", projectId: "AA", status: "To Do", due: "2026-12-02", predecessors: ["AA-0001"] },
     { id: "AA-0003", title: "三", projectId: "AA", status: "To Do", due: "2026-12-03", predecessors: [] },
@@ -3972,4 +3972,15 @@ test("付け替えの選択肢（リストの行・窓・編集欄・一括操�
   for (const h of [renderTaskPop(d, { id: "AC-0001", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AC-0001", full: false }, "")]) assert.deepEqual(optValues(h, 'data-f="projectId" data-id="AC-0001"'), ["AC"], "窓・編集欄");
   const none = load(); none.tasks.find((t) => t.id === "ZZ-0001").projectId = null;
   assert.deepEqual(optValues(renderTaskPop(none, { id: "ZZ-0001", x: 0, y: 0 }, ""), 'data-f="projectId"'), ["", "AA", "AB", "AC"], "プロジェクトなしのタスクは閉じていない扱い");
+});
+
+const dueCells = (html) => (html.match(/<div class="duecell">.*?(?=<div class="duecell">|<div class="hrs">)/gs) ?? []).join(""); // 期限の行の各日のセルだけ（枠の件名と区別する）
+test("renderCalendar(week): 期限の行に、計画中・保留のプロジェクトのタスクは出さない（進行中は出す）", () => {
+  for (const status of ["計画中", "保留"]) {
+    const d = load();
+    d.projects.find((p) => p.id === "AB").status = status; // AB-0002（期限 2026-10-23）は表示中の週
+    const html = renderCalendar(d, TODAY, { view: "week", date: TODAY, now: NOW });
+    assert.ok(!dueCells(html).includes("ルータ設定の作成"), status);
+  }
+  assert.ok(dueCells(renderCalendar(load(), TODAY, { view: "week", date: TODAY, now: NOW })).includes("ルータ設定の作成"));
 });
