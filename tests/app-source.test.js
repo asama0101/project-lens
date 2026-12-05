@@ -1574,3 +1574,17 @@ test("theme.css: プロジェクトの状態の色。15 の変数が、ライト
   assert.ok(css.includes('section.pg[data-pst="保留"] .gsum{') && css.includes("repeating-linear-gradient") && css.includes("1px dashed var(--pj-hold-c)"), "保留のバー");
   assert.ok(/section\.pg\[data-pst="中止"\] \.proj-name\{[^}]*line-through/.test(css), "中止の取り消し線");
 });
+
+test("app.js: ガントのドラッグは、閉じたプロジェクトのタスクのバー・◆・全体バーでは始めない（安全網）。moveMilestone の例外も通知にする", () => {
+  const md = src.slice(src.indexOf("/* ---------- ガント上のドラッグで日付を変更"), src.indexOf("/* ---------- キーボード"));
+  assert.match(md, /const locked = kind === "t" && isTaskLocked\(S\.data, t\)/, "閉じたプロジェクトのタスクは、動かさない（クリックで窓は開く）");
+  assert.match(md, /if \(locked\) return;/, "mousemove で動かさない");
+  assert.match(md, /if \(kind !== "t" && lockReasonOfProject\(p\)\) return;/, "◆・全体バーは始めない");
+  assert.match(md, /try \{ result = \{ data: moveMilestone\(S\.data, pid, mIdx, dd\) \}; \} catch \(err\) \{ result = \{ error: err\.message \}; \}/);
+});
+
+test("app.js: プロジェクトを閉じた直後の通知（closedMsg）は、長く出す（CLOSED_MS）", () => {
+  assert.match(src, /const CLOSED_MS = 8000;/);
+  assert.match(src, /apply\(\(d\) => updateProject\(d, pid, \{ status: to \}\), closedMsg\(name, to\), \{ ms: CLOSED_MS \}\)/);
+  assert.match(src, /closing \? closedMsg\(p\.name, el\.value\) : "プロジェクトを更新しました", closing \? \{ ms: CLOSED_MS \} : \{\}\)/);
+});

@@ -23,6 +23,7 @@ const view = $("view");
 const taskTitle = (id) => S.data.tasks.find((t) => t.id === id)?.title ?? id;
 
 /** プロジェクトを完了・中止にしたときの通知。「すべて」から消えるので、戻し方を書く（選択中なら消えないが、同じ文言） */
+const CLOSED_MS = 8000; // closedMsg は長いので、既定（3.2 秒）より長く出す
 const closedMsg = (name, to) => `「${name}」を${to}にしました。見るには「完了・中止を表示」を押すか、プロジェクトの選択で ${name} を選んでください`;
 
 /** ms: 表示時間（省略は 3.2 秒）。長い通知（一括操作の除外の報告）は、読み切れる長さを渡す */
@@ -696,7 +697,7 @@ view.addEventListener("click", (e) => {
   if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
   const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
   const pco = q("[data-pcok]"); // プロジェクトの完了・中止の確認の「完了にする」「中止にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
-  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), closedMsg(name, to)); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
+  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), closedMsg(name, to), { ms: CLOSED_MS }); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
   if (q("[data-pcno]")) { S.pendingClose.shift(); render(); return; } // 「続ける」: そのプロジェクトのタスクの状態が変わって、また未完了が 0 件になるまで出ない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
   const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
@@ -1235,7 +1236,7 @@ function onChange(el) {
   if (el.dataset.pf) {
     const k = el.dataset.pf, pid = el.dataset.pid, p = S.data.projects.find((x) => x.id === pid);
     const closing = k === "status" && p && !isProjectClosed(p) && isProjectClosed({ status: el.value }); // 閉じた状態へ変えたときだけ、戻し方を知らせる（閉じたものどうし・戻すときは出さない）
-    apply((d) => updateProject(d, pid, { [k]: el.value }), closing ? closedMsg(p.name, el.value) : "プロジェクトを更新しました");
+    apply((d) => updateProject(d, pid, { [k]: el.value }), closing ? closedMsg(p.name, el.value) : "プロジェクトを更新しました", closing ? { ms: CLOSED_MS } : {});
     return;
   }
   if (el.dataset.mf) {
@@ -1516,6 +1517,9 @@ view.addEventListener("mousedown", (e) => {
     kind = "m"; const [pid, i] = tg.dataset.gms.split("|");
     p = S.data.projects.find((x) => x.id === pid); mIdx = +i; s = en = idx(p.milestones[mIdx].date); mode = "r";
   }
+  // 完了・中止したプロジェクト（描画はドラッグの入口を出さない。ここは安全網）: タスクのバーは動かさず、クリックで窓だけ開く。◆・全体バーは始めない
+  const locked = kind === "t" && isTaskLocked(S.data, t);
+  if (kind !== "t" && lockReasonOfProject(p)) return;
   e.preventDefault();
   const gbody = tg.closest(".gbody");
   gbody?.classList.add("dep-hide"); // ドラッグ中は線がずれるので隠す(離したら戻す)
@@ -1536,6 +1540,7 @@ view.addEventListener("mousedown", (e) => {
     return [s + dd, en + dd];
   };
   const move = (ev) => {
+    if (locked) return;
     dd = Math.round((ev.clientX - x0) / ppd);
     const [ns, ne] = edges(dd);
     const dot = tg.classList.contains("dot");
@@ -1563,7 +1568,7 @@ view.addEventListener("mousedown", (e) => {
       msg = `${p.name}: ${fmtMD(mode === "l" ? addDays(s0, ns) : p.start)}〜${fmtMD(mode === "r" ? addDays(s0, ne) : p.due)}`;
     } else {
       const pid = p.id;
-      result = { data: moveMilestone(S.data, pid, mIdx, dd) };
+      try { result = { data: moveMilestone(S.data, pid, mIdx, dd) }; } catch (err) { result = { error: err.message }; } // moveMilestone は拒否を投げる（apply の外で試すため）
       dragEdit = (d) => moveMilestone(d, pid, mIdx, dd);
       msg = `マイルストーン「${p.milestones[mIdx].name}」を ${fmtMD(addDays(s0, ne))} に変更しました`;
     }

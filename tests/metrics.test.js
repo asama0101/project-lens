@@ -142,3 +142,14 @@ test("projectFlags / lateInfoOf: 完了・中止したプロジェクトの期�
   const open = mk([{ id: "1", due: "2026-10-01" }]);
   assert.equal(lateInfoOf(open, open.tasks[0], TODAY).overdue, lateInfo(open.tasks[0], TODAY).overdue);
 });
+
+test("lateInfoOf: 完了・中止したプロジェクトのタスクは、回答予定日の超過（lapsed）も 0。lateInfo 自体は変えない", () => {
+  const w = { id: "1", status: "Waiting", due: "2026-12-01", waitingOn: { party: "X", since: "2026-10-01", expected: "2026-10-08" } };
+  for (const s of ["完了", "中止"]) {
+    const d = mk([w], { status: s });
+    assert.deepEqual(lateInfoOf(d, d.tasks[0], TODAY), { overdue: 0, lapsed: 0 }, s);
+    assert.ok(lateInfo(d.tasks[0], TODAY).lapsed > 0, "lateInfo はプロジェクトを見ない");
+  }
+  const open = mk([w]);
+  assert.ok(lateInfoOf(open, open.tasks[0], TODAY).lapsed > 0);
+});

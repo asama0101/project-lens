@@ -5,8 +5,8 @@ import { projectHours } from "../../core/workload.js";
 import { restDayChecker } from "../../core/holidays.js";
 import { groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
-import { isImportantMark, isClosed, PROJECT_STATUS } from "../../core/schema.js";
-import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml } from "../common.js";
+import { isImportantMark, isClosed, isTaskLocked, lockReasonOfProject, PROJECT_STATUS } from "../../core/schema.js";
+import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml, lockNoteHtml } from "../common.js";
 
 /** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
 const statusPick = (p) =>
@@ -131,6 +131,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
   const scrollAttrs = ` data-todayfrac="${(diffDays(today, s0) / total).toFixed(5)}" data-s0="${s0}" data-span="${total}"`; // 全プロジェクト共通(ドラッグ・今日へ移動が .gscroll から読む)
   const sections = ps.map((p) => {
     const none = p.id === null;
+    const plock = none ? null : lockReasonOfProject(p); // 完了・中止したプロジェクト: ドラッグ・取っ手・×・＋・＋ マイルストーンを出さない（状態の選択だけ使える）
     const g = geo.get(p.id);
     const prog = none ? null : projectProgress(data, p.id);
     const hh = none ? null : projectHours(data, p.id);
@@ -145,12 +146,12 @@ export function renderGantt(data, projectIds, today, opts = {}) {
     const msItems = ms.map((m, i) => {
       const level = levels[i];
       const idx = (p.milestones ?? []).findIndex((o) => o.name === m.name && o.date === m.date);
-      const attr = ` data-gms="${esc(p.id)}|${idx}"`;
-      return `<i class="ms"${attr} style="left:${x(m.date)};top:${6 + level * 18}px" title="${esc(m.name)} ${fmtMD(m.date)}(ドラッグで日付を変更)"></i><span class="ms-l" style="left:${x(m.date)};top:${2 + level * 18}px">${esc(m.name)} <b class="mono">${fmtMD(m.date)}</b></span>`;
+      const attr = plock ? "" : ` data-gms="${esc(p.id)}|${idx}"`;
+      return `<i class="ms"${attr} style="left:${x(m.date)};top:${6 + level * 18}px" title="${esc(m.name)} ${fmtMD(m.date)}${plock ? "" : "(ドラッグで日付を変更)"}"></i><span class="ms-l" style="left:${x(m.date)};top:${2 + level * 18}px">${esc(m.name)} <b class="mono">${fmtMD(m.date)}</b></span>`;
     }).join("");
     // マイルストーンの行は、実在するプロジェクトなら 0 件でも出す（追加の入口）。入力欄は .g-lane でなく .g-label に置く（.g-lane の高さは layoutMilestones が決め直す）
     const pid = esc(p.id);
-    const msCtl = none ? "" : msAdd && msAdd.pid === p.id
+    const msCtl = none || plock ? "" : msAdd && msAdd.pid === p.id
       ? `<input class="in" data-msadd-name="${pid}" data-enter="msadd" placeholder="名前を入力して Enter" aria-label="追加するマイルストーンの名前">${dateInputHtml({ value: p.due, cls: "in sm", attrs: `data-msadd-date="${pid}" data-enter="msadd" aria-label="追加するマイルストーンの日付"`, label: "マイルストーンの日付" })}<button class="plus" data-msgok="${pid}">追加</button><button class="plus" data-msgno>やめる</button>`
       : `<button class="plus" data-msgopen="${pid}">＋ マイルストーン</button>`;
     const msRow = ms.length || !none
@@ -158,13 +159,13 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       : "";
 
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);
-    const sumAttr = ` data-gp="${esc(p.id)}"`;
-    const sumHandles = `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
-    const sumRow = none ? "" : `<div class="g-row g-sumrow"><div class="g-label"><span class="id"></span><span class="muted">プロジェクト全体</span></div><div class="g-lane" ${laneStyle}><i class="gbar gsum"${sumAttr} style="left:${x(p.start)};width:${sumW}%;min-width:4px" title="${fmtMD(p.start)}〜${fmtMD(p.due)}(両端のドラッグで開始・期限を変更)"><u style="width:${pct}%"></u>${sumHandles}</i><span class="g-due mono" style="left:${x(addDays(p.due, 1))}">${fmtMD(p.due)}</span></div></div>`;
+    const sumAttr = plock ? "" : ` data-gp="${esc(p.id)}"`;
+    const sumHandles = plock ? "" : `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
+    const sumRow = none ? "" : `<div class="g-row g-sumrow"><div class="g-label"><span class="id"></span><span class="muted">プロジェクト全体</span></div><div class="g-lane" ${laneStyle}><i class="gbar gsum"${sumAttr} style="left:${x(p.start)};width:${sumW}%;min-width:4px" title="${fmtMD(p.start)}〜${fmtMD(p.due)}${plock ? "" : "(両端のドラッグで開始・期限を変更)"}"><u style="width:${pct}%"></u>${sumHandles}</i><span class="g-due mono" style="left:${x(addDays(p.due, 1))}">${fmtMD(p.due)}</span></div></div>`;
 
     const taskOf = (r) => data.tasks.find((o) => o.id === r.taskId);
     const shown = (r) => !(hideDone && isClosed(taskOf(r))) && (!opts.filtering || filterTasks([taskOf(r)], { q: opts.q, status: opts.status }).length > 0);
@@ -174,18 +175,20 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       const ui = STATUS_UI[t.status] ?? STATUS_UI["To Do"];
       const hasPre = (t.predecessors ?? []).length > 0;
       const gt = ` data-gt="${esc(t.id)}"${hasPre ? ` data-pre="${esc(t.predecessors.join(" "))}"` : ""}`;
-      const drag = " gdrag";
+      const locked = isTaskLocked(data, t); // 完了・中止したプロジェクトのタスク: ドラッグ・つまみ・⠿・× を出さない（data-gt は残し、クリックで読み取り専用の窓を開く）
+      const drag = locked ? "" : " gdrag";
+      const handles = locked ? "" : `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
       const label = `${esc(t.id)} ${esc(t.title)} ${fmtMD(r.start)}〜${fmtMD(r.end)}`;
       const ck = checklistCount(t);
       const ckFill = ck.total && t.status !== "Done" && t.status !== "Cancelled" ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
       // Waiting で待ち先があれば、回答予定日に ◆、バーの横に「待ち: 待ち先 ・ 回答予定日」。回答予定日が今日より前なら赤（超過）。ポイントの行には出さない
       const wo = t.status === "Waiting" && !r.point && t.waitingOn?.party ? t.waitingOn : null;
       const exp = wo?.expected;
-      const over = exp && exp < today;
+      const over = lateInfoOf(data, t, today).lapsed > 0; // 回答予定日が今日より前（完了・中止したプロジェクトのタスクは出さない）
       const waitText = wo ? `待ち: ${esc(wo.party)}${exp ? ` ・ ${fmtMD(exp)}` : ""}${over ? ` ${overText(lateInfoOf(data, t, today).lapsed)}` : ""}` : ""; // ラベルとバーの title（ホバーの全文）で同じ文
       const bar = r.point
-        ? `<i class="dot mk${drag} ${ui.dot}${late ? " is-late" : ""}"${gt} style="left:calc(${x(r.end)} + ${(50 / total).toFixed(3)}%)" title="${label}(ドラッグで期限を変更)"></i>`
-        : `<i class="gbar${drag} ${ui.bar}${ckFill ? " ck" : ""}${late ? " is-late" : ""}"${gt} style="left:${x(r.start)};width:${(((diffDays(r.end, r.start) + 1) / total) * 100).toFixed(3)}%;min-width:5px" title="${label}${waitText ? ` ${waitText}` : ""}(クリックで編集、ドラッグで移動、両端で開始・期限を変更)">${ckFill}<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b></i>`;
+        ? `<i class="dot mk${drag} ${ui.dot}${late ? " is-late" : ""}"${gt} style="left:calc(${x(r.end)} + ${(50 / total).toFixed(3)}%)" title="${label}${locked ? "" : "(ドラッグで期限を変更)"}"></i>`
+        : `<i class="gbar${drag} ${ui.bar}${ckFill ? " ck" : ""}${late ? " is-late" : ""}"${gt} style="left:${x(r.start)};width:${(((diffDays(r.end, r.start) + 1) / total) * 100).toFixed(3)}%;min-width:5px" title="${label}${waitText ? ` ${waitText}` : ""}${locked ? "(クリックで表示)" : "(クリックで編集、ドラッグで移動、両端で開始・期限を変更)"}">${ckFill}${handles}</i>`;
       let wait = "";
       if (wo) {
         const ed = exp ? diffDays(exp, s0) : -1;
@@ -201,22 +204,22 @@ export function renderGantt(data, projectIds, today, opts = {}) {
         lab = `<div class="g-label"><span class="id">${esc(t.id)}</span><div class="ask" style="grid-column:2/-1">${dependents.length ? `次のタスク ${esc(dependents.join(", "))} の前のタスクから外れます。` : "このタスクを削除します。"}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn danger" data-delyes="${esc(t.id)}">削除する</button><button class="btn" data-delno>やめる</button></div></div></div>`;
       } else {
         const name = `<button class="g-name" data-gedit="${esc(t.id)}" title="クリックで編集">${esc(t.title)}</button>`;
-        const del = `<button class="gx" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">×</button>`;
+        const del = locked ? "" : `<button class="gx" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">×</button>`;
         const li = lateInfoOf(data, t, today), imp = (isImportantMark(t) ? " imp-high" : "") + (li.overdue || li.lapsed ? " late-lab" : ""); // 重要は紫の帯、遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない // 重要の印。完了したタスクには付けない（isImportantMark）
-        lab = `<div class="g-label${imp}" data-mvrow="${esc(t.id)}">${opts.filtering ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
+        lab = `<div class="g-label${imp}" data-mvrow="${esc(t.id)}">${opts.filtering || locked ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
       }
       return `<div class="g-row">${lab}<div class="g-lane" ${laneStyle}>${bar}<span class="g-due mono${lateInfoOf(data, t, today).overdue ? " lt" : ""}" style="left:${x(addDays(r.end, 1))}">${fmtMD(t.due)}${lateInfoOf(data, t, today).overdue ? ` ▲ ${lateInfoOf(data, t, today).overdue} 日超過` : ""}</span>${wait}</div></div>`;
     };
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
     // 見出しは完了・中止したタスクを隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了・中止したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
-    const secLocked = none || opts.filtering || base.some((r) => !shown(r));
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了・中止したプロジェクト・完了・中止したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
+    const secLocked = none || opts.filtering || !!plock || base.some((r) => !shown(r));
     const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
       const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
-      const ctl = none || opts.filtering ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
+      const ctl = none || opts.filtering || plock ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
       return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
     };

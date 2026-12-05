@@ -8,6 +8,9 @@ import { snapStart } from "./views/schedule.js";
 import { BOARD_COLS } from "./views/board.js";
 import { fmtMD, hm } from "./common.js";
 
+/** 試しに当てた結果が元と同じか。投げたとき（完了・中止したプロジェクトなど）も「動かない」として true（落とし先にしない） */
+const unchanged = (data, fn) => { try { return fn() === data; } catch { return true; } };
+
 /** { data, error } を返す編集関数を、apply に渡せる形（data → data）にする */
 export const asEdit = (fn) => (d) => { const r = fn(d); if (r.error) throw new Error(r.error); return r.data; };
 
@@ -53,7 +56,7 @@ export function planOrderAt(data, dragId, rows, i, upper) {
   } else {
     plan = { beforeId: nextTaskId(), group: here.g, subgroup: here.sg, pos: "after" }; // 見出しへ落とすと、そのセクションの先頭
   }
-  if (moveTask(data, dragId, plan) === data) return null;
+  if (unchanged(data, () => moveTask(data, dragId, plan))) return null;
   return plan;
 }
 
@@ -79,7 +82,7 @@ export function planSectionOrderAt(data, unit, rows, i, upper) {
     const next = upper ? secs[at] : secs.slice(at + 1).find((s) => s.group !== g);
     plan = { beforeGroup: next?.group || null, beforeSubgroup: null };
   }
-  return moveSection(data, pid, unit, plan) === data ? null : plan;
+  return unchanged(data, () => moveSection(data, pid, unit, plan)) ? null : plan;
 }
 
 /**
@@ -103,7 +106,7 @@ export function sectionDropMark(rows, unit, plan) {
  */
 export function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
   const beforeId = upper ? ckIds[i] : (ckIds[i + 1] ?? null);
-  if (beforeId === iid || moveChecklistItem(data, tid, iid, beforeId) === data) return null;
+  if (beforeId === iid || unchanged(data, () => moveChecklistItem(data, tid, iid, beforeId))) return null;
   return { beforeId, pos: upper ? "before" : "after" };
 }
 

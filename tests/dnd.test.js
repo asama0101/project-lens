@@ -159,3 +159,12 @@ test("sectionDropMark: 線は、落とした行でなく、実際に入る境目
   // 大項目を末尾へ、「大項目なし」の見出しがない → 最後の行の下
   assert.deepEqual(sectionDropMark(noNone, G1, { beforeGroup: null, beforeSubgroup: null }), { i: 8, pos: "after" });
 });
+
+test("閉じたプロジェクト: 並べ替え・見出し・チェックの落とし先の判定は、例外を投げず null", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AA").status = "完了";
+  assert.equal(planOrderAt(d, "AA-0005", rows, 1, true), null);
+  const sd = { ...secData(), projects: [{ id: "AA", status: "中止" }] };
+  assert.equal(planSectionOrderAt(sd, { kind: "group", group: "G2", subgroup: "", pid: "AA" }, secRows, 0, true), null);
+  assert.equal(planCkOrderAt(d, "AA-0005", "c4", ck, 0, true), null);
+});

@@ -11,6 +11,12 @@ export const secHandleHtml = (pid, kind, sec) => {
   return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
 };
 
+/** 完了・中止したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
+export const lockAttr = (why) => (why ? ` disabled title="${esc(why)}"` : "");
+
+/** 完了・中止したプロジェクトの見出しの、常時の説明（why が null なら空） */
+export const lockNoteHtml = (why) => (why ? `<span class="note lock-note">${esc(why)}</span>` : "");
+
 /** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
 export const PROJECT_STATUS_CLASS = { 計画中: "plan", 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
 

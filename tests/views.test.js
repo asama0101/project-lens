@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
-import { renderProjects, chipProjects } from "../plugins/project-lens/src/ui/views/project.js";
+import { renderProjects, chipProjects, statusCellHtml } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
@@ -3744,4 +3744,153 @@ test("完了したプロジェクトでは、ガント・リストの期限超�
   open.tasks.find((t) => t.id === "AB-0002").sessions = [];
   assert.ok(renderCalendar(open, TODAY, { view: "week", date: TODAY, now: NOW }).includes("ルータ設定の作成"));
   assert.ok(!renderCalendar(ab, TODAY, { view: "week", date: TODAY, now: NOW }).includes("ルータ設定の作成"));
+});
+
+// ---- 完了・中止したプロジェクトの読み取り専用（リスト・ガント・窓・編集欄） ----
+const LOCK_T = "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
+const LOCK_P = "完了したプロジェクトは編集できません。状態を戻すと編集できます";
+/** 属性 attr を持つ input・select・button のタグをすべて返す */
+const tagsWith = (html, attr) => [...html.matchAll(new RegExp(`<(?:input|select|button)\\b[^>]*\\b${attr}[^>]*>`, "g"))].map((m) => m[0]);
+const isOff = (tag) => /\sdisabled(\s|>|$)/.test(tag);
+const closedAA = (status = "完了") => {
+  const d = load();
+  d.projects.find((p) => p.id === "AA").status = status;
+  d.tasks.find((t) => t.id === "AA-0003").waitingOn = { party: "ベンダーX", since: "2026-10-09", expected: "2026-10-15" }; // 待ち先・回答予定日の欄も出す
+  return d;
+};
+
+test("閉じたプロジェクトのリスト: タスクの入力欄・選択・チェック・ボタンはすべて disabled（title に理由）。⠿・＋・チェックの × は出さない。見出しに説明。状態の選択だけ有効", () => {
+  const html = renderProjects(closedAA(), TODAY, { view: "list", filter: "AA", checkOpen: new Set(["AA-0005"]) });
+  const fs = tagsWith(html, "data-f=");
+  assert.equal(fs.length, 7 * 12, "7 行 × 12 項目（大項目・中項目・件名・プロジェクト・状態・開始・期限・繰り返し・待ち先・回答予定日・重要・メモ）");
+  for (const tag of fs) assert.ok(isOff(tag) && tag.includes(`title="${LOCK_T}"`), tag);
+  for (const a of ["data-bksel=", "data-del=", "data-ckdone=", "data-cktext=", "data-ckadd=", "data-addpre="]) {
+    const tags = tagsWith(html, a);
+    assert.ok(tags.length > 0, a);
+    for (const tag of tags) assert.ok(isOff(tag), tag);
+  }
+  for (const a of ["data-mvh=", "data-mvsec=", "data-addat=", "data-ckmv=", "data-ckdel=", "data-rmpre=", "data-msadd="]) assert.ok(!html.includes(a), a);
+  // プロジェクト自体の項目
+  for (const a of ['data-pf="name"', 'data-pf="start"', 'data-pf="due"', "data-mf=", "data-msdel=", "data-pdel="]) {
+    const tags = tagsWith(html, a);
+    assert.ok(tags.length > 0, a);
+    for (const tag of tags) assert.ok(isOff(tag) && tag.includes(`title="${LOCK_P}"`), tag);
+  }
+  const st = tagsWith(html, 'data-pf="status"');
+  assert.equal(st.length, 1);
+  assert.ok(!isOff(st[0]), "状態の選択は有効（再開の入口）");
+  assert.ok(html.includes(LOCK_P), "見出しに常時の説明");
+  const note = html.indexOf(`lock-note">${LOCK_P}`);
+  assert.ok(note > html.indexOf('data-pf="status"') && note < html.indexOf('class="phead"'), "説明は状態の選択の近く（見出しの行）");
+  // チェックの開閉は読むためなので有効のまま（項目があるとき）
+  assert.ok(!isOff(tagsWith(html, 'data-cktoggle="AA-0005"')[0]));
+  // 中止も同じ（文言だけ違う）
+  const stop = renderProjects(closedAA("中止"), TODAY, { view: "list", filter: "AA" });
+  assert.ok(stop.includes("中止したプロジェクトは編集できません。状態を戻すと編集できます"));
+  assert.ok(tagsWith(stop, "data-f=").every(isOff));
+});
+
+test("進行中のプロジェクトのリストは今まで通り（理由の title・説明なし、⠿・＋ あり、待ち先以外の data-f は disabled なし）", () => {
+  const d = load();
+  d.tasks.find((t) => t.id === "AA-0003").waitingOn = { party: "ベンダーX", since: "2026-10-09", expected: "2026-10-15" };
+  const html = renderProjects(d, TODAY, { view: "list", filter: "AA", checkOpen: new Set(["AA-0005"]) });
+  assert.ok(!html.includes("編集できません"));
+  for (const a of ["data-mvh=", "data-mvsec=", "data-addat=", "data-ckmv=", "data-ckdel=", "data-rmpre=", "data-msadd="]) assert.ok(html.includes(a), a);
+  const offs = tagsWith(html, "data-f=").filter(isOff);
+  assert.ok(offs.every((tag) => /data-f="(party|expected)"/.test(tag)), offs.join("\n"));
+  for (const a of ['data-pf="name"', "data-mf=", "data-pdel=", "data-del=", "data-bksel="]) assert.ok(!tagsWith(html, a).some(isOff), a);
+});
+
+test("閉じたプロジェクトのガント: バーに gdrag・つまみを付けない（data-gt は残り、窓は開ける）。◆・全体バーのドラッグ、⠿・×・＋・＋ マイルストーンを出さない。見出しに説明、状態の選択は有効", () => {
+  const html = gantt(closedAA(), ["AA"]);
+  const n = load().tasks.filter((t) => t.projectId === "AA").length;
+  assert.equal(count(html, /data-gt="/g), n, "バーの data-gt（クリックで窓・前のタスクの強調）は残す");
+  assert.equal(count(html, /data-gedit="/g), n, "タスク名のクリックで窓を開ける");
+  for (const s of ["gdrag", "data-gh=", "data-gms=", "data-gp=", "data-mvh=", "data-mvsec=", 'data-del="', "data-gopen=", "data-msgopen=", "ドラッグで"]) assert.ok(!html.includes(s), s);
+  assert.ok(html.includes('class="ms"'), "◆ は表示する");
+  const st = tagsWith(html, 'data-pf="status"');
+  assert.equal(st.length, 1);
+  assert.ok(!isOff(st[0]));
+  const note = html.indexOf(`lock-note">${LOCK_P}`);
+  assert.ok(note > html.indexOf('data-pf="status"') && note < html.indexOf('class="gwrap"'), "見出しの状態の選択の近くに説明");
+  // 進行中は今まで通り
+  const open = gantt(load(), ["AA"]);
+  for (const s of ["gdrag", "data-gh=", "data-gms=", "data-gp=", "data-mvh=", "data-mvsec=", 'data-del="', "data-gopen=", "data-msgopen="]) assert.ok(open.includes(s), s);
+  assert.ok(!open.includes("編集できません"));
+});
+
+test("閉じたプロジェクトの「すべて」（完了・中止を表示）: 閉じたプロジェクトだけ読み取り専用で、ほかは編集できる", () => {
+  const html = gantt(closedAA(), ["AA", "AB"]);
+  assert.ok(html.includes('data-gp="AB"') && !html.includes('data-gp="AA"'));
+  assert.ok(html.includes('data-gopen="AB"') && !html.includes('data-gopen="AA"'));
+  assert.ok(html.includes('data-del="AB-0001"') && !html.includes('data-del="AA-0001"'));
+  const list = renderProjects(closedAA(), TODAY, { view: "list", filter: "all", showClosed: true });
+  assert.ok(!isOff(tagsWith(list, 'data-f="title" data-id="AB-0001"')[0]));
+  assert.ok(isOff(tagsWith(list, 'data-f="title" data-id="AA-0001"')[0]));
+});
+
+test("閉じたプロジェクトのタスクの窓（renderTaskPop）: 開けるが、入力欄・状態・チェック・削除は disabled、説明を出す", () => {
+  const html = renderProjects(closedAA(), TODAY, { view: "gantt", filter: "AA", tpop: { id: "AA-0005", x: 10, y: 10 } });
+  const pop = html.slice(html.indexOf("data-tpop "));
+  assert.ok(pop.includes("AA-0005"), "窓は開く");
+  const fs = tagsWith(pop, "data-f=");
+  assert.ok(fs.length >= 8, `${fs.length}`);
+  for (const tag of fs) assert.ok(isOff(tag) && tag.includes(`title="${LOCK_T}"`), tag);
+  for (const a of ["data-ckdone=", "data-cktext=", "data-ckadd=", "data-del="]) for (const tag of tagsWith(pop, a)) assert.ok(isOff(tag), tag);
+  assert.ok(!pop.includes("data-ckmv=") && !pop.includes("data-ckdel=") && !pop.includes("data-rmpre="));
+  assert.ok(pop.includes(LOCK_T), "窓にも説明");
+  assert.ok(!isOff(tagsWith(pop, "data-tpopclose")[0]) && !isOff(tagsWith(pop, "data-goto=")[0]), "閉じる・リストで開くは使える");
+  // 進行中は disabled なし
+  const open = renderProjects(load(), TODAY, { view: "gantt", filter: "AA", tpop: { id: "AA-0005", x: 10, y: 10 } });
+  const op = open.slice(open.indexOf("data-tpop "));
+  assert.ok(!tagsWith(op, "data-f=").some(isOff) && !op.includes("編集できません"));
+});
+
+test("閉じたプロジェクトのタスクのスケジュールの編集欄（renderTaskEditPanel）と状態の欄（statusCellHtml）: disabled と説明", () => {
+  const d = closedAA();
+  const html = renderTaskEditPanel(d, { id: "AA-0003", full: true }, "");
+  const fs = tagsWith(html, "data-f=");
+  assert.ok(fs.length >= 9, `${fs.length}`);
+  for (const tag of fs) assert.ok(isOff(tag) && tag.includes(`title="${LOCK_T}"`), tag);
+  assert.ok(isOff(tagsWith(html, "data-tedit-del=")[0]));
+  assert.ok(html.includes(LOCK_T));
+  assert.ok(!isOff(tagsWith(html, "data-tedit-close")[0]) && !isOff(tagsWith(html, "data-tedit-full")[0]));
+  const t = d.tasks.find((x) => x.id === "AA-0003");
+  const sc = statusCellHtml(t, {}, false, { lock: LOCK_T });
+  assert.ok(isOff(tagsWith(sc, 'data-f="status"')[0]) && sc.includes(`title="${LOCK_T}"`));
+  assert.ok(!isOff(tagsWith(statusCellHtml(t, {}, false), 'data-f="status"')[0]));
+  // 進行中は disabled なし
+  const open = renderTaskEditPanel(load(), { id: "AA-0005", full: true }, "");
+  assert.ok(!tagsWith(open, "data-f=").some(isOff) && !open.includes("編集できません"));
+});
+
+test("checklistEditorHtml・predEditHtml: lock があれば、チェック・文言・追加・前のタスクの選択を disabled にし、⠿・× を出さない", () => {
+  const d = closedAA();
+  const t = d.tasks.find((x) => x.id === "AA-0005");
+  const ck = checklistEditorHtml(t, { lock: LOCK_T });
+  for (const a of ["data-ckdone=", "data-cktext=", "data-ckadd="]) for (const tag of tagsWith(ck, a)) assert.ok(isOff(tag) && tag.includes(`title="${LOCK_T}"`), tag);
+  assert.ok(!ck.includes("data-ckmv=") && !ck.includes("data-ckdel="));
+  assert.ok(checklistEditorHtml(t).includes("data-ckmv=") && !checklistEditorHtml(t).includes("disabled"));
+  const pe = predEditHtml(d, d.tasks.find((x) => x.id === "AA-0006"));
+  assert.ok(isOff(tagsWith(pe, "data-addpre=")[0]) && !pe.includes("data-rmpre=") && pe.includes("AA-0004"), "札は読めるが外せない");
+});
+
+test("閉じたプロジェクト: 待ち超過（▲ N 日超過）の印・赤も出さない（ガントの待ちラベル・リストの行）", () => {
+  const d = closedAA();
+  const g = gantt(d, ["AA"]);
+  assert.ok(g.includes("待ち: ベンダーX") && !g.includes("日超過") && !g.includes("late"), "待ちラベルは出すが、超過の印・赤の帯はない");
+  const l = renderProjects(d, TODAY, { view: "list", filter: "AA" });
+  assert.ok(!l.includes("日超過") && !/<tr class="[^"]*late/.test(l));
+  const open = closedAA("進行中");
+  assert.ok(gantt(open, ["AA"]).includes("日超過"), "進行中は出す");
+});
+
+test("スケジュールの編集欄（renderSchedule 経由）: 閉じたプロジェクトのタスクは、状態の選択も disabled", () => {
+  const d = closedAA();
+  d.tasks.find((t) => t.id === "AA-0007").sessions.push({ id: "S10", date: TODAY, start: "14:00", end: "15:00", kind: "planned" });
+  const html = sched(d, { selSess: "S10", taskEdit: { id: "AA-0007", full: true } });
+  const slot = html.match(/<div id="mtgslot">([\s\S]*?)<\/div><div id="calslot">/)[1];
+  const fs = tagsWith(slot, 'data-f=');
+  assert.ok(fs.some((tag) => tag.includes('data-f="status"')));
+  for (const tag of fs) assert.ok(isOff(tag), tag);
 });
