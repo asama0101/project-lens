@@ -37,7 +37,7 @@ export function sessionSelection(data, id, prev) {
 /** 選んだ枠を見える位置へ出すか: 選択か編集欄が、この描き直しで開いた・変わったときだけ（同じ選択のままの描き直しでは、ページを動かさない） */
 export const revealSelection = (prevKey, key) => key != null && key !== prevKey;
 
-export const weekStartOf = (d) => addDays(d, -((weekday(d) + 6) % 7));
+const weekStartOf = (d) => addDays(d, -((weekday(d) + 6) % 7));
 
 /** 時間の軸（00:00〜24:00 の固定）→ 位置計算（すべて % ） */
 export function calendarGeometry() {

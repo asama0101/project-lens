@@ -2362,7 +2362,7 @@ return { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, subm
 })();
 
 /* src/core/split.js */
-const { PERSONAL_SETTINGS, splitData, mergeData, removeOrphanSessions, emptyPersonal, isOldShared, checkSharedShape, checkPersonalShape, exportFiles, dataFromTexts } = (() => {
+const { splitData, mergeData, removeOrphanSessions, emptyPersonal, isOldShared, checkSharedShape, checkPersonalShape, exportFiles, dataFromTexts } = (() => {
 // 1 つのデータ（メモリ上の形）と、共有ファイル（data.json）・個人ファイル（personal.json）の間の変換。純関数。
 // 入力は変えず、新しいオブジェクトを返す。
 
@@ -2453,7 +2453,7 @@ function dataFromTexts(texts, names = []) {
   return mergeData(shared[0], personal[0]);
 }
 
-return { PERSONAL_SETTINGS, splitData, mergeData, removeOrphanSessions, emptyPersonal, isOldShared, checkSharedShape, checkPersonalShape, exportFiles, dataFromTexts };
+return { splitData, mergeData, removeOrphanSessions, emptyPersonal, isOldShared, checkSharedShape, checkPersonalShape, exportFiles, dataFromTexts };
 })();
 
 /* src/ui/store.js */
@@ -2844,7 +2844,7 @@ return { createSync };
 })();
 
 /* src/ui/prefs.js */
-const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
+const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
 // 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了したタスクを出す／隠す・完了したプロジェクトを出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
@@ -2914,7 +2914,7 @@ function loadSettingsClosed(storage = browserStorage()) {
 
 const saveSettingsClosed = (ids, storage = browserStorage()) => write(storage, FOLD_KEY, JSON.stringify(ids));
 
-return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed };
+return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed };
 })();
 
 /* src/ui/common.js */
@@ -5023,7 +5023,7 @@ return { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop, renderTaskE
 })();
 
 /* src/ui/views/project.js */
-const { statusCellHtml, askHtml, chipProjects, renderProjects, renderProjSort } = (() => {
+const { statusCellHtml, chipProjects, renderProjects, renderProjSort } = (() => {
 // プロジェクト画面: 絞り込み × ガント／リスト、右に「今日のタスク」「この週のタスク候補」
 
 
@@ -5194,7 +5194,7 @@ function renderProjSort(data) {
     <ol class="psort-l">${rows}</ol></div>`;
 }
 
-return { statusCellHtml, askHtml, chipProjects, renderProjects, renderProjSort };
+return { statusCellHtml, chipProjects, renderProjects, renderProjSort };
 })();
 
 /* src/ui/views/todo.js */
@@ -5425,7 +5425,7 @@ return { urgentDefaultStart, urgentForm, retimeForm, planDefault, completeInput,
 })();
 
 /* src/ui/views/schedule.js */
-const { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf, calendarGeometry, urgentInput, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule } = (() => {
+const { snapStart, selectionKey, sessionSelection, revealSelection, calendarGeometry, urgentInput, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule } = (() => {
 // スケジュール画面（週／日）。位置と高さは 1 日（00:00〜24:00）に対する % で表し、カレンダーの高さは CSS で決める。
 
 
@@ -5771,7 +5771,7 @@ function renderSchedule(data, today, opts) {
 }
 
 
-return { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf, calendarGeometry, urgentInput, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule };
+return { snapStart, selectionKey, sessionSelection, revealSelection, calendarGeometry, urgentInput, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule };
 })();
 
 /* src/ui/dnd.js */

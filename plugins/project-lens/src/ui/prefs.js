@@ -38,7 +38,7 @@ export const saveScreen = (screen, storage = browserStorage()) => write(storage,
 
 // 起動時の画面。"last" は前回の画面（loadScreen）、"schedule" は毎回スケジュール。一覧に無い値は "last"。
 const STARTUP_KEY = "project-lens.startup";
-export const STARTUPS = ["last", "schedule"];
+const STARTUPS = ["last", "schedule"];
 
 export function loadStartup(storage = browserStorage()) {
   try { const v = storage?.getItem(STARTUP_KEY); return STARTUPS.includes(v) ? v : "last"; } catch { return "last"; }

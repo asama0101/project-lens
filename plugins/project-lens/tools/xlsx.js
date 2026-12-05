@@ -62,7 +62,7 @@ export const venvPython = (dir) => join(venvDir(dir), "Scripts", "python.exe");
 const venvLauncher = (dir) => [venvPython(dir), "-I"];
 
 /** requirements.txt（ハッシュ付きで固定）の場所 */
-export const REQUIREMENTS = join(HERE, "..", "requirements.txt");
+const REQUIREMENTS = join(HERE, "..", "requirements.txt");
 
 /** requirements.txt が固定している openpyxl の版 */
 export const readPin = () => /^openpyxl==(\S+)/m.exec(readFileSync(REQUIREMENTS, "utf8"))[1];
