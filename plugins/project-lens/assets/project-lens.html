@@ -669,6 +669,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.late.part{background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
 #view .g-due.lt{color:var(--bad);font-weight:700;font-size:12px}
 #view .latenote{display:block;color:var(--bad);font-weight:700;font-size:11px;white-space:nowrap}
+#view .td-meta .latenote{display:inline;margin-left:4px}
 #view .g-lane .gwait-lab.afterdue{margin-left:130px} /* 期限の日付が「▲ N 日超過」で長くなる分、待ち先の文字を右へずらす */
 /* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景。重要（紫）と重なるときは、紫の帯の内側に赤の帯を並べる。赤の背景を優先する */
 #view .g-label.late-lab{background:var(--bad-soft)}
@@ -2831,13 +2832,16 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, S
 })();
 
 /* src/ui/common.js */
-const { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 
 
 
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** 遅れの日数の表示。「▲ 3 日超過」 */
+const overText = (n) => `▲ ${n} 日超過`;
 
 /** 2026-10-20 → 10/20 */
 const fmtMD = (d) => { const [, m, day] = d.split("-"); return `${+m}/${+day}`; };
@@ -2901,7 +2905,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
+return { esc, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/deps.js */
@@ -3951,7 +3955,7 @@ const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">${esc(t
 
 /** 遅れの札（件名の横・下に置く）。期限超過・回答予定日の超過。色だけでなく文字と日数でも伝える。遅れが無ければ空文字 */
 const lateBadgesHtml = (info) =>
-  (info.lapsed ? `<span class="latebadge">回答予定を ${info.lapsed} 日超過</span>` : "") + (info.overdue ? `<span class="latebadge">期限超過 ${info.overdue}日</span>` : "");
+  (info.lapsed ? `<span class="latebadge">回答予定 ${overText(info.lapsed)}</span>` : "") + (info.overdue ? `<span class="latebadge">期限超過 ${info.overdue}日</span>` : "");
 
 /** 期限の表示。期限を過ぎていれば、赤の太字で日数を添える（`<b>` の中身は呼び出し側の日付） */
 const dueLateHtml = (dueText, info) => (info.overdue ? `<span class="duelate">期限 <b class="mono">${dueText}</b>（${info.overdue} 日超過）</span>` : `<span>期限 <b class="mono">${dueText}</b></span>`);
@@ -4168,7 +4172,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
         const mk = exp && ed >= 0 && ed < total ? `<i class="gwait-mk${over ? " late" : ""}" data-gwait="${esc(t.id)}" style="left:calc(${x(exp)} + ${(50 / total).toFixed(3)}%)"></i>` : "";
         const onLeft = ((diffDays(r.end, s0) + 1) / total) > 0.7; // バーの右端が 70% を超えたら、文字はバーの左に置く（右に収まらない）
         const pos = onLeft ? `right:calc(100% - ${x(r.start)})` : `left:${x(addDays(r.end, 1))}`;
-        wait = `${mk}<span class="gwait-lab${onLeft ? " left" : ""}${!onLeft && lateInfo(t, today).overdue ? " afterdue" : ""}${over ? " late" : ""}" data-gwait-lab style="${pos}">待ち: ${esc(wo.party)}${exp ? ` ・ ${fmtMD(exp)}` : ""}${over ? " 超過" : ""}</span>`;
+        wait = `${mk}<span class="gwait-lab${onLeft ? " left" : ""}${!onLeft && lateInfo(t, today).overdue ? " afterdue" : ""}${over ? " late" : ""}" data-gwait-lab style="${pos}">待ち: ${esc(wo.party)}${exp ? ` ・ ${fmtMD(exp)}` : ""}${over ? ` ${overText(lateInfo(t, today).lapsed)}` : ""}</span>`;
       }
       const dependents = data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id);
       let lab;
@@ -4807,7 +4811,7 @@ function renderList(data, p, today, opts) {
       <td data-l="期限">${dateInputHtml({ value: t.due, attrs: `data-f="due" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の期限"`, label: "期限" })}${li.overdue ? `<span class="latenote">▲ ${li.overdue} 日超過</span>` : ""}</td>
       <td data-l="繰り返し">${taskFieldHtml(data, t, "repeat")}</td>
       <td data-l="前のタスク">${predEditHtml(data, t)}</td>
-      <td data-l="待ち先"><input class="in" data-f="party" data-id="${esc(t.id)}" value="${esc(t.waitingOn?.party ?? "")}" placeholder="${t.status === "Waiting" ? "ベンダー・部署名" : "—"}" ${t.status === "Waiting" ? "" : "disabled"} aria-label="${esc(t.id)} の待ち先">${needParty}${dateInputHtml({ value: t.waitingOn?.expected ?? "", cls: "in sm", attrs: `data-f="expected" data-id="${esc(t.id)}" title="回答予定日" ${t.status === "Waiting" && t.waitingOn?.party ? "" : "disabled"} aria-label="${esc(t.id)} の回答予定日"`, label: "回答予定日" })}${li.lapsed ? `<span class="latenote">回答予定を ${li.lapsed} 日超過</span>` : ""}</td>
+      <td data-l="待ち先"><input class="in" data-f="party" data-id="${esc(t.id)}" value="${esc(t.waitingOn?.party ?? "")}" placeholder="${t.status === "Waiting" ? "ベンダー・部署名" : "—"}" ${t.status === "Waiting" ? "" : "disabled"} aria-label="${esc(t.id)} の待ち先">${needParty}${dateInputHtml({ value: t.waitingOn?.expected ?? "", cls: "in sm", attrs: `data-f="expected" data-id="${esc(t.id)}" title="回答予定日" ${t.status === "Waiting" && t.waitingOn?.party ? "" : "disabled"} aria-label="${esc(t.id)} の回答予定日"`, label: "回答予定日" })}${li.lapsed ? `<span class="latenote">${overText(li.lapsed)}</span>` : ""}</td>
       <td data-l="重要"><input type="checkbox" data-f="important" data-id="${esc(t.id)}" ${t.important === true ? "checked" : ""} aria-label="${esc(t.id)} を重要にする"></td>
       <td data-l="メモ"><input class="in" data-f="memo" data-id="${esc(t.id)}" value="${esc(t.memo ?? "")}" placeholder="メモ" aria-label="${esc(t.id)} のメモ"></td>
       <td data-l="チェック">${checkCell(t, opts)}</td>
@@ -4968,7 +4972,7 @@ function chaseRow(data, r, chase) {
   const t = r.task, id = esc(t.id);
   const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
   const who = r.party.trim() ? `待ち先: ${esc(r.party)}` : "待ち先: 未設定";
-  const when = r.lapsedDays != null ? `回答予定 ${fmtMD(r.expected)}（${r.lapsedDays} 日超過）` : `回答待ち ${r.waitedDays} 日`;
+  const when = r.lapsedDays != null ? `回答予定 ${esc(fmtMD(r.expected))} <span class="latenote">${overText(r.lapsedDays)}</span>` : `回答待ち ${r.waitedDays} 日`;
   return `<li class="td-row" data-chaserow="${id}">
     <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}</div>
     <div class="td-meta"><span>${who} ・ ${when}</span></div>

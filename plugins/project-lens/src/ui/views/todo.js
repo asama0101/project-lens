@@ -5,7 +5,7 @@ import { rankTasks } from "../../core/schedule.js";
 import { weekTasks, todayTasks, chaseTasks } from "../../core/week.js";
 import { futurePlanned, actualSlots } from "../../core/sessions.js";
 import { isClosed } from "../../core/schema.js";
-import { esc, fmtMD, dateInputHtml, suggestWaitHtml } from "../common.js";
+import { esc, fmtMD, overText, dateInputHtml, suggestWaitHtml } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
 import { checklistEditorHtml } from "./checklist.js";
 import { renderTaskEditPanel } from "./taskpop.js";
@@ -82,7 +82,7 @@ function chaseRow(data, r, chase) {
   const t = r.task, id = esc(t.id);
   const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
   const who = r.party.trim() ? `待ち先: ${esc(r.party)}` : "待ち先: 未設定";
-  const when = r.lapsedDays != null ? `回答予定 ${fmtMD(r.expected)}（${r.lapsedDays} 日超過）` : `回答待ち ${r.waitedDays} 日`;
+  const when = r.lapsedDays != null ? `回答予定 ${esc(fmtMD(r.expected))} <span class="latenote">${overText(r.lapsedDays)}</span>` : `回答待ち ${r.waitedDays} 日`;
   return `<li class="td-row" data-chaserow="${id}">
     <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}</div>
     <div class="td-meta"><span>${who} ・ ${when}</span></div>

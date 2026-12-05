@@ -5,6 +5,9 @@ import { suggestionWaitingIds } from "../core/inbox.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+/** 遅れの日数の表示。「▲ 3 日超過」 */
+export const overText = (n) => `▲ ${n} 日超過`;
+
 /** 2026-10-20 → 10/20 */
 export const fmtMD = (d) => { const [, m, day] = d.split("-"); return `${+m}/${+day}`; };
 

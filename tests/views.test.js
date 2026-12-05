@@ -2511,14 +2511,14 @@ test("遅れの札: 期限超過・回答予定日の超過は、スケジュー
   const t = d.tasks.find((x) => x.id === "AA-0002");
   t.status = "Waiting"; t.waitingOn = { party: "ベンダーX", since: "2026-10-01", expected: "2026-10-15" };
   const html = tdHtml(d);
-  assert.ok(tdTodayRow(html, "AA-0002").includes('class="latebadge">回答予定を 5 日超過'));
+  assert.ok(tdTodayRow(html, "AA-0002").includes('class="latebadge">回答予定 ▲ 5 日超過'));
   assert.ok(!tdRow(html, "AA-0003").includes("latebadge") && !tdRow(html, "AA-0003").includes('td-row late'), "遅れの無い行");
   const w = withWait("AA-0003", { party: "ベンダーX", since: "2026-10-09", expected: "2026-10-15" });
   const a3 = w.tasks.find((x) => x.id === "AA-0003"); a3.start = "2026-10-01"; a3.due = "2026-10-18"; // 期限を 2 日過ぎた Waiting
   const g = gantt(w, ["AA"]);
   assert.match(g, /class="g-due mono lt"[^>]*>[^<]*▲ 2 日超過/, "ガントの期限");
   const l = renderProjects(w, TODAY, { filter: "AA", view: "list" });
-  assert.ok(l.includes("class=\"latenote\">▲") && l.includes("class=\"latenote\">回答予定を 5 日超過"), "リストの期限・待ち先の欄");
+  assert.ok(l.includes("class=\"latenote\">▲") && l.includes("class=\"latenote\">▲ 5 日超過"), "リストの期限・待ち先の欄");
 });
 
 test("右の列: 今日のタスクに登録済みの候補（今日の日付に枠がある未完了のタスク）は、末尾の組「今日のタスクに登録済み（N 件）」に、✓・「もう 1 枠入れる」の短い行で出る。今日の枠の時刻・「編集」は「今日のタスク」の行に出る。理由は出さない。未登録の行には出ない", () => {
@@ -3152,9 +3152,10 @@ test("renderGantt: 待ち先が空、または Waiting 以外（To Do・Done）�
 test("renderGantt: 回答予定日が今日より前なら late と『超過』。今日の日は late でない", () => {
   const row = (exp) => waitRow(gantt(withWait("AA-0003", { party: "ベンダーX", since: "2026-10-09", expected: exp }), ["AA"]), "AA-0003");
   const over = row("2026-10-19");
-  assert.ok(/class="gwait-mk late"/.test(over) && /class="gwait-lab[^"]* late"[^>]*>待ち: ベンダーX ・ 10\/19 超過</.test(over), over);
+  assert.ok(/class="gwait-mk late"/.test(over) && /class="gwait-lab[^"]* late"[^>]*>待ち: ベンダーX ・ 10\/19 ▲ 1 日超過</.test(over), over);
   const same = row(TODAY);
-  assert.ok(!/late"/.test(same.slice(same.indexOf("gwait"))) && !same.slice(same.indexOf("gwait-lab")).includes("超過"));
+  assert.ok(!/late"/.test(same.slice(same.indexOf("gwait"))) && !same.slice(same.indexOf("gwait-lab")).includes("▲"));
+  for (const exp of ["2026-10-21", ""]) assert.ok(!row(exp).slice(row(exp).indexOf("gwait-lab")).includes("▲"), `回答予定日が「${exp}」なら ▲ は出ない`);
 });
 
 test("renderGantt: 回答予定日が表示の範囲の外なら、◆ は出ず、文字は出る", () => {
@@ -3205,7 +3206,7 @@ test("右の列: 催促の対象があるとき、『今日のタスク』の下
 test("右の列: 催促の行に、プロジェクト名・件名・待ち先と『N 日超過』／『回答待ち N 日』・2 つのボタン。待ち先が空は『待ち先: 未設定』。ID は出ない", () => {
   const html = tdHtml(chData()), a = chRow(html, "AA-0010"), b = chRow(html, "AA-0011");
   assert.ok(a && b, "行がある");
-  for (const s of ["案件X", "見積の返事", "待ち先: 取引先A", "回答予定 10/17", "3 日超過", 'data-chasedone="AA-0010"', "催促した", 'data-chaseedit="AA-0010"', "待ち先・予定日を直す"]) assert.ok(a.includes(s), s);
+  for (const s of ["案件X", "見積の返事", "待ち先: 取引先A", "回答予定 10/17", "▲ 3 日超過", 'data-chasedone="AA-0010"', "催促した", 'data-chaseedit="AA-0010"', "待ち先・予定日を直す"]) assert.ok(a.includes(s), s);
   for (const s of ["待ち先: 未設定", "回答待ち 10 日", 'data-chasedone="AA-0011"']) assert.ok(b.includes(s), s);
   assert.ok(!TASK_ID.test(visibleText(html)), visibleText(html).match(TASK_ID)?.[0]);
   assert.ok(!a.includes("data-ch="), "chase が null");
