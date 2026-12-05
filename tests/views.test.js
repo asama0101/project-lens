@@ -3636,19 +3636,37 @@ test("ガント: 完了を隠すと、状態が「中止」のプロジェクト
   assert.deepEqual(sections(gantt(d, ["AB"], { hideDone: true })), [NAMES.AB]);
 });
 
-test("タブ: 各プロジェクトに状態バッジ。すべて・プロジェクトなしには付かない。完了・中止は外れ、選択中は残る", () => {
+test("タブ: 状態のバッジは付けず名前だけ。完了・中止は外れ、選択中は残る。属性の順は変わらない", () => {
   const d = load();
   d.projects.find((p) => p.id === "AB").status = "中止";
   d.projects.find((p) => p.id === "AC").status = "完了";
   const row = (html) => html.slice(html.indexOf('<div class="chips-row"'), html.indexOf('<div class="ptool-end">'));
   for (const view of ["gantt", "list"]) {
-    const r = row(renderProjects(d, TODAY, { view }));
-    assert.ok(/data-filter="AA"[^>]*>本社コアSW更改<span class="pbadge pb-prog">進行中<\/span><\/button>/.test(r), view);
+    const r = row(renderProjects(d, TODAY, { view, filter: "AA" }));
+    assert.ok(r.includes(`<button class="chip-btn" data-filter="AA" aria-pressed="true">${NAMES.AA}</button>`), view);
     assert.ok(!r.includes('data-filter="AB"') && !r.includes('data-filter="AC"'), view);
     assert.ok(/data-filter="all"[^>]*>すべて<\/button>/.test(r) && noneChip(r), view);
-    assert.equal((r.match(/pbadge/g) ?? []).length, 1, view);
+    assert.ok(!r.includes("pbadge"), view);
     assert.ok(row(renderProjects(d, TODAY, { view, filter: "AB" })).includes('data-filter="AB"'), view);
   }
+});
+
+test("プルダウン: 各プロジェクトの選択肢に「名前（状態）」。すべて・プロジェクトなしには付かない。selected は現在の絞り込み", () => {
+  const d = load();
+  const sts = ["計画中", "進行中", "保留", "完了", "中止"];
+  while (d.projects.length < 5) d.projects.push({ ...d.projects[0], id: `Z${d.projects.length}`, name: `追加${d.projects.length}` });
+  d.projects.forEach((p, i) => { p.status = sts[i]; });
+  d.projects[0].name = "A<&>";
+  const html = renderProjects(d, TODAY, { view: "gantt", filter: d.projects[1].id });
+  const sel = html.slice(html.indexOf("data-projectpick"), html.indexOf("</select>", html.indexOf("data-projectpick")));
+  const opts = [...sel.matchAll(/<option value="([^"]+)"( selected)?>([^<]*)<\/option>/g)].map((m) => [m[1], !!m[2], m[3]]);
+  assert.deepEqual(opts[0], ["all", false, "すべて"]);
+  d.projects.forEach((p, i) => {
+    const o = opts.find((x) => x[0] === p.id);
+    assert.equal(o[2], `${p.name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")}（${sts[i]}）`);
+    assert.equal(o[1], i === 1);
+  });
+  assert.equal(opts.find((x) => x[0] === "none")[2], "プロジェクトなし");
 });
 
 test("リスト: すべてには、完了・中止のプロジェクトも含まれる", () => {
