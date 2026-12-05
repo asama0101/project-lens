@@ -1051,7 +1051,7 @@ test("右の列: 今日へ（data-tdplan）は S.tdPlan を開き（planDefault 
   assert.match(h, /if \(S\.tdPlan\?\.key === id\) \{ S\.tdPlan = null; S\.focusSel = null; render\(\); \} else openPlan\(id\);/, "同じ行をもう一度押すと閉じる");
   const j = src.indexOf("function openPlan(id)"), a = src.slice(j, src.indexOf("\n}", j));
   assert.ok(j > 0, "開く処理（ボタンとドロップで共通）");
-  assert.ok(a.includes("planDefault(clock())") && a.includes("key: id"), a);
+  assert.ok(a.includes("planDefault(clock(), S.sdate)") && a.includes("key: id"), a);
   assert.ok(a.includes("S.tdOpen = null; S.tdCol = null; S.tdDraft = null;"), "完了の入力欄を閉じる");
   assert.ok(a.includes("S.urgentDraft = null;"), "突発タスクの欄も閉じる（ドロップはクリックの clearSel を通らない）");
   assert.ok(a.includes(`S.focusSel = '[data-tp="start"]';`) && a.includes("render();"), a);
@@ -1088,10 +1088,10 @@ test("右の列: 既存のドラッグ（data-dragtask・data-dragsess・data-dr
 test("右の列: 今日に入れる（data-tdplansave）は、先に S.tdPlan へ写してから addSession を apply する。成功のときだけ S.tdPlan を外して通知する", () => {
   const i = src.indexOf('const tps = q("[data-tdplansave]")'), a = src.slice(i, src.indexOf('q("[data-tdplancancel]")', i));
   assert.ok(i > 0, "ハンドラ");
-  const w = a.indexOf("S.tdPlan = tdPlanDraft("), ap = a.indexOf("addSession(d, id, { date: today, start, end })");
+  const w = a.indexOf("S.tdPlan = tdPlanDraft("), ap = a.indexOf("addSession(d, id, { date: S.sdate, start, end })");
   assert.ok(w > 0 && ap > w, "写すのが先");
   assert.match(a, /end = toHHMM\(toMin\(start\) \+ minutes\)/);
-  assert.match(a, /if \(apply\(\(d\) => \{ r = addSession\(d, id, \{ date: today, start, end \}\); if \(r\.error\) throw new Error\(r\.error\); return r\.data; \}, null, \{ quiet: true \}\)\) \{\s*S\.tdPlan = null; render\(\);/);
+  assert.match(a, /if \(apply\(\(d\) => \{ r = addSession\(d, id, \{ date: S\.sdate, start, end \}\); if \(r\.error\) throw new Error\(r\.error\); return r\.data; \}, null, \{ quiet: true \}\)\) \{\s*S\.tdPlan = null; render\(\);/);
   assert.equal(a.split("S.tdPlan = null").length, 2, "外すのは成功のときだけ");
   assert.ok(a.includes("を今日の ${start}–${end} に入れました") && a.includes("r.warning ? `（${r.warning}）`"), a);
   assert.match(src, /function tdPlanDraft\(form, key\) \{[^]*?return \{ key, start: f\("start"\), minutes: \+f\("minutes"\) \};/);
@@ -1674,4 +1674,21 @@ test("theme.css: 日表示の 1 日の列は週表示と同じ式。900px 以下
   const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
   for (const s of [".sday .dgrid{grid-template-columns:minmax(0,1fr)}", ".sday .dayright{position:static;max-height:none;overflow:visible}", ".sday .dcols{grid-template-columns:minmax(0,1fr)}"]) assert.ok(m.includes(s), s);
   assert.doesNotMatch(css, /@media\(max-width:860px\)\{[^}]*\.(cols|sday|dgrid|dayright)/);
+});
+
+test("app.js: 日付の移動（← → 今日・日付ボタン）は moveSdate を通り、右の領域の入力欄を閉じる", () => {
+  const i = src.indexOf("function moveSdate(date)"), a = src.slice(i, src.indexOf("\n}", i));
+  assert.ok(i > 0, "moveSdate");
+  for (const s of ["S.sdate = date", "S.tdOpen = null", "S.tdCol = null", "S.tdDraft = null", "S.tdPlan = null", "S.tdChase = null", "S.rtOpen = null", "render();"]) assert.ok(a.includes(s), s);
+  assert.match(a, /if \(S\.tdEditCol\) \{[^}]*S\.taskEdit = null;[^}]*S\.tdEditCol = null;/);
+  const line = (k) => src.split("\n").find((l) => l.includes(k)) ?? "";
+  for (const k of ['q("[data-nav]")', 'q("[data-sgoto]")', 'q("[data-day]")']) assert.ok(line(k).includes("moveSdate("), k);
+  assert.ok(line('q("[data-day]")').includes('S.sview = "day"'));
+});
+
+test("app.js: 「この日へ」と「この日のタスク」へのドロップは、見ている日の枠の入力欄を開き、見ている日に保存する", () => {
+  const j = src.indexOf("function openPlan(id)"), a = src.slice(j, src.indexOf("\n}", j));
+  assert.ok(a.includes("planDefault(clock(), S.sdate)"), a);
+  assert.ok(src.includes("addSession(d, id, { date: S.sdate, start, end })"));
+  assert.match(src, /if \(drag\?\.today && e\.target\.closest\("\[data-tddrop\]"\)\) \{ e\.preventDefault\(\); const id = drag\.id; clearTdDrop\(\); drag = null; openPlan\(id\); return; \}/);
 });
