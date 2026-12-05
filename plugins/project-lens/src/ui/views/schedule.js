@@ -102,7 +102,7 @@ function meetingBlock(data, m, full, g, ctx) {
   const gap = m.actual && (m.actual.start !== m.start || m.actual.end !== m.end) ? ` 実績 ${m.actual.start}-${m.actual.end}` : ""; // 予定とずれた実績（参加しない会議に actual が残っているとき）
   const proj = full ? meetingProj(data, m) : "";
   const nw = m.skip ? { cls: "", tag: "" } : nowMark(ctx, m.date, m);
-  return `<div class="blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls} ${ctx.selMtg === m.id ? "sel" : ""}${b - a < SHORT_MIN ? " short" : ""}" data-mtg="${esc(m.id)}" tabindex="0" ${manual ? `draggable="true" data-dragmtg="${esc(m.id)}"` : ""} style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}"><span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>${esc(m.title)}${proj}${manual ? `<i class="rz" data-rzm="${esc(m.id)}" aria-label="終了時刻を変更"></i>` : ""}</div>`;
+  return `<div class="blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls} ${ctx.selMtg === m.id ? "sel" : ""}${b - a < SHORT_MIN ? " short" : ""}" data-mtg="${esc(m.id)}" tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}"><span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>${esc(m.title)}${proj}</div>`;
 }
 
 const KIND_CLS = { actual: "act", unconfirmed: "unconf", planned: "plan" };
@@ -181,7 +181,7 @@ function actualBox({ note = "", date, start, end, attr, buttons, extra = "" }) {
   </div>`;
 }
 
-/** 選んだ会議の実績の欄。参加しない会議・始まっていない会議。入力中の下書き（key が m:<会議 ID>）があれば、その値で描く */
+/** 選んだ会議の実績の欄。参加しない会議・始まっていない会議には出さない。入力中の値（actDraft。key が m:<会議 ID>）があれば、その値で描く */
 function meetingActualBox(data, ctx) {
   const m = (data.events ?? []).find((o) => o.id === ctx.selMtg);
   if (!m || m.skip || !started(m, ctx.now)) return "";
@@ -195,21 +195,20 @@ function meetingActualBox(data, ctx) {
 function meetingForm(data, ctx) {
   const m = (data.events ?? []).find((o) => o.id === ctx.selMtg);
   if (!m) return "";
-  const lock = m.source === "mcp" ? "disabled" : "";
   const projects = data.projects ?? [];
   const autoId = matchProject(m.title, (data.settings?.projectRules ?? []).filter((r) => projects.some((p) => p.id === r.projectId)));
   const autoName = projects.find((p) => p.id === autoId)?.name ?? "未設定";
   const cur = m.projectBy === "manual" ? m.projectId : "";
   const projOpts = [`<option value=""${cur === "" ? " selected" : ""}>自動（規則）→ ${esc(autoName)}</option>`, ...projects.map((p) => `<option value="${esc(p.id)}"${cur === p.id ? " selected" : ""}>${esc(p.name)}</option>`)].join("");
   return `<div class="mtgform" role="group" aria-label="会議の編集">
-    <label>件名<input class="in" data-mt="title" value="${esc(m.title)}" placeholder="会議名" style="min-width:200px" ${lock}></label>
-    <label>日付${dateInputHtml({ value: m.date, attrs: `data-mt="date" ${lock}`, label: "会議の日付" })}</label>
-    <label>開始<input class="in" type="time" step="900" data-mt="start" value="${esc(m.start)}" ${lock}></label>
-    <label>終了<input class="in" type="time" step="900" data-mt="end" value="${esc(m.end)}" ${lock}></label>
+    <label>件名<input class="in" data-mt="title" value="${esc(m.title)}" placeholder="会議名" style="min-width:200px" disabled></label>
+    <label>日付${dateInputHtml({ value: m.date, attrs: `data-mt="date" disabled`, label: "会議の日付" })}</label>
+    <label>開始<input class="in" type="time" step="900" data-mt="start" value="${esc(m.start)}" disabled></label>
+    <label>終了<input class="in" type="time" step="900" data-mt="end" value="${esc(m.end)}" disabled></label>
     <label>プロジェクト<select class="in" data-mt="projectId" aria-label="会議のプロジェクト">${projOpts}</select></label>
     <label class="chk"><input type="checkbox" data-mt="skip" ${m.skip ? "checked" : ""}>参加しない(稼働に数えず、作業枠と重なっても注意しない)</label>
-    <div style="display:flex;gap:6px;align-items:center">${m.source === "manual" ? `<button class="btn danger" data-delsel>会議を削除</button>` : ""}<button class="btn" data-mtgclose>閉じる</button></div>
-    ${m.source === "manual" ? `<p class="note" style="flex-basis:100%;margin:0">カレンダー上でドラッグして移動（別の日へも）、下端をドラッグして長さを変えられます。</p>` : ""}${m.source === "mcp" ? `<p class="note" style="flex-basis:100%;margin:0">予定表から取得した会議です。件名と時間は取得内容が正のため変更できません。プロジェクトは、規則で自動に付き、ここで手動に変えられます。出席しない会議は「参加しない」にします（削除しても、次の取得で戻ります）。</p>` : ""}
+    <div style="display:flex;gap:6px;align-items:center"><button class="btn" data-mtgclose>閉じる</button></div>
+    ${m.source === "mcp" ? `<p class="note" style="flex-basis:100%;margin:0">予定表から取得した会議です。件名と時間は取得内容が正のため変更できません。プロジェクトは、規則で自動に付き、ここで手動に変えられます。出席しない会議は「参加しない」にします（削除しても、次の取得で戻ります）。</p>` : `<p class="note" style="flex-basis:100%;margin:0">手で追加した会議です。件名と時間は変更できません。</p>`}
   </div>`;
 }
 
@@ -327,8 +326,8 @@ export function renderSchedule(data, today, opts) {
   const bulkBtn = days.includes(now.date) && bulkActTargets(data, now).targets.length ? `<button class="btn" data-bulkact title="今日の未確認の作業枠を、予定どおりの時刻で、まとめて実績にします（先に一覧を確認します）">まとめて予定どおりにする</button>` : "";
   const selSess = inView.find((s) => s.id === opts.selSess);
   const selMtg = (data.events ?? []).find((m) => m.id === opts.selMtg && days.includes(m.date));
-  const delLabel = selSess ? `「${esc(selSess.title)}」の枠を削除` : selMtg && selMtg.source === "manual" ? `会議「${esc(selMtg.title)}」を削除` : "枠や会議を選んで削除";
-  const delOk = !!selSess || (selMtg && selMtg.source === "manual");
+  const delLabel = selSess ? `「${esc(selSess.title)}」の枠を削除` : "枠を選んで削除";
+  const delOk = !!selSess;
   const calOpts = { ...opts, view, date, now, selSess: selSess?.id ?? null, selMtg: selMtg?.id ?? null };
 
   const nav = `<div class="toolbar"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn" data-nav="${-step}" aria-label="前へ">←</button><button class="btn" data-nav="${step}" aria-label="次へ">→</button><button class="btn" data-sgoto>今日</button><strong class="${view === "day" && date === today ? "dtt" : ""}" style="margin-left:6px">${title}</strong>${legendHtml(opts.showSkipped === true)}</div>

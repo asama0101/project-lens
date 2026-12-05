@@ -412,7 +412,7 @@ test("renderSchedule: 『実績にする』のボタン（data-confirm・data-co
     for (const a of ["data-confirm=", "data-confirmmtg=", "data-confirmall"]) assert.ok(!h.includes(a), `${v}: ${a}`);
   }
   const html = sched(d);
-  assert.ok(/data-delsel disabled>枠や会議を選んで削除/.test(html));
+  assert.ok(/data-delsel disabled>枠を選んで削除/.test(html));
   assert.ok(!sched(d, { selSess: "S2" }).includes("の枠を削除"), "表示外の選択は無効");
   const sel = sched(d, { selSess: "S2", date: "2026-10-19" });
   assert.ok(sel.includes("「切替手順書の作成」の枠を削除"));
@@ -546,8 +546,7 @@ test("実績の欄: 枠を選んだときも会議を選んだときも、#mtgsl
   const form = mtg.indexOf('<div class="mtgform"');
   assert.ok(form > mtg.indexOf('data-mtgactclear="m1"'), "会議の編集欄は実績の欄の下");
   for (const k of ['data-mt="title"', 'data-mt="date"', 'data-mt="start"', 'data-mt="end"', 'data-mt="projectId"', 'data-mt="skip"', "data-mtgclose"]) assert.ok(mtg.indexOf(k) > form, k);
-  const m2 = mtgslotOf(mtgSel("m2"));
-  assert.ok(m2.indexOf("data-delsel") > m2.indexOf('<div class="mtgform"'), "会議を削除も編集欄の中");
+  assert.ok(!mtgslotOf(mtgSel("m2")).includes("data-delsel"), "手で足した会議にも、会議を削除は無い");
   const box = actBoxOf(mtg);
   assert.ok(!box.includes("data-mt="), "実績の欄に会議の編集の項目は無い");
   assert.ok(!mtg.slice(form).includes("data-ma=") && !mtg.slice(form).includes("data-mtgact"), "会議の編集欄に実績の項目は無い");
@@ -592,7 +591,7 @@ test("実績の欄: 会議の日付は文字（入力欄でない）。枠の日
   assert.ok(!sBox.includes('class="acdt"'));
 });
 
-test("実績の欄: 始まっていない・参加しない・追加中の会議には出ない。下書きの値は、会議の実績の欄に出る", () => {
+test("実績の欄: 始まっていない・参加しない会議には出ない。下書きの値は、会議の実績の欄に出る", () => {
   const d = noSessions();
   d.events.find((e) => e.id === "m2").skip = true;
   assert.ok(!mtgslotOf(mtgSel("m2", d)).includes(ACTBOX), "参加しない会議");
@@ -632,19 +631,19 @@ test("meetingBlocks: actual を持つ会議は、実績の時刻に data-mact �
   assert.ok(/class="blk mtg act[^"]*\bsel\b[^"]*"[^>]*data-mact="m1"/.test(sel), "選択中");
 });
 
-test("meetingBlocks: confirmed: true で actual の無い会議は、予定の時刻に act の class で出る（data-mact ではない）。手動の会議は今までどおりドラッグ・伸縮できる", () => {
+test("meetingBlocks: confirmed: true で actual の無い会議は、予定の時刻に act の class で出る（data-mact ではない）。手動の会議もドラッグ・伸縮できない", () => {
   const d = noSessions();
   d.events.find((e) => e.id === "m2").confirmed = true;
   for (const view of ["week", "day"]) {
     const h = renderSchedule(d, TODAY, { view, date: TODAY, now: NOW15 });
     const b = /<div class="blk mtg[^>]*data-mtg="m2"[^>]*>/.exec(h)?.[0] ?? "";
-    assert.ok(/class="blk mtg\s+act[ "]/.test(b) && b.includes('draggable="true" data-dragmtg="m2"'), `${view}: ${b}`);
-    assert.ok(h.includes('data-rzm="m2"') && !h.includes('data-mact="m2"') && !h.includes('data-mghost="m2"'), view);
+    assert.ok(/class="blk mtg\s+act[ "]/.test(b) && !b.includes("draggable") && !b.includes("data-dragmtg"), `${view}: ${b}`);
+    assert.ok(!h.includes('data-rzm="m2"') && !h.includes('data-mact="m2"') && !h.includes('data-mghost="m2"'), view);
     assert.ok(h.includes("13:00-14:00 ✓"), view);
   }
 });
 
-test("meetingBlocks: actual があっても confirmed: true でない会議（手で書き換えたデータ）は、data-mact・影を描かず、予定の時刻のふつうの会議のブロックで出る（手動はドラッグ・伸縮できる）", () => {
+test("meetingBlocks: actual があっても confirmed: true でない会議（手で書き換えたデータ）は、data-mact・影を描かず、予定の時刻のふつうの会議のブロックで出る（手動もドラッグ・伸縮できない）", () => {
   const d = noSessions();
   Object.assign(d.events.find((e) => e.id === "m1"), { confirmed: false, actual: { start: "09:35", end: "10:20" } });
   Object.assign(d.events.find((e) => e.id === "m2"), { confirmed: false, actual: { start: "13:15", end: "14:00" } });
@@ -659,7 +658,7 @@ test("meetingBlocks: actual があっても confirmed: true でない会議（�
     assert.ok(b1.includes(`style="top:${g.tp(9 * 60 + 30)};height:${g.ht(9 * 60 + 30, 10 * 60 + 30)}"`), `${view}: 予定の時刻 ${b1}`);
     assert.ok(!/class="blk mtg\s+act[ "]/.test(b1), `${view}: 実績後の見た目ではない ${b1}`);
     const b2 = /<div class="blk mtg[^>]*data-mtg="m2"[^>]*>/.exec(h)?.[0] ?? "";
-    assert.ok(b2.includes('draggable="true" data-dragmtg="m2"') && h.includes('data-rzm="m2"'), `${view}: 手動はドラッグ・伸縮できる ${b2}`);
+    assert.ok(!b2.includes("draggable") && !b2.includes("data-dragmtg") && !h.includes('data-rzm="m2"'), `${view}: 手動もドラッグ・伸縮できない ${b2}`);
   }
 });
 
@@ -689,12 +688,13 @@ test("renderSchedule: 凡例は上の操作の行（週・日の見出しの横�
   }
 });
 
-test("renderSchedule: 手入力の会議だけドラッグ可、参加しない会議は skip 表示、MCP 会議は編集不可の注意", () => {
+test("renderSchedule: どの会議もドラッグ・伸縮できない、参加しない会議は skip 表示、MCP 会議は編集不可の注意", () => {
   const d = load();
   d.events.find((e) => e.id === "m1").skip = true;
   const html = sched(d, { selMtg: "m1", showSkipped: true });
-  assert.ok(/data-mtg="m2"[^>]*draggable="true"/.test(html));
+  assert.ok(!/data-mtg="m2"[^>]*draggable/.test(html));
   assert.ok(!/data-mtg="m1"[^>]*draggable/.test(html));
+  assert.ok(!html.includes("data-rzm"));
   assert.ok(html.includes("blk mtg skip"));
   assert.ok(html.includes("予定表から取得した会議です") && html.includes("data-mt=\"title\" value=\"NW運用定例\" placeholder=\"会議名\" style=\"min-width:200px\" disabled"));
 });
@@ -2458,8 +2458,8 @@ test("renderCalendar: 実績を持たない予定の枠・実績だけの枠・�
   const same = {
     S3: ["2026-10-21", '<div class="blk task plan " draggable="true" tabindex="0" data-dragsess="S3" style="top:58.333%;height:calc(8.333% - 2px)" title="切替手順書の作成(予定)"><span class="tm">14:00-16:00</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S3" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S3"'],
     S2: ["2026-10-19", '<div class="blk task act " draggable="true" tabindex="0" data-dragsess="S2" style="top:41.667%;height:calc(6.250% - 2px)" title="切替手順書の作成(実績)"><span class="tm">10:00-11:30 ✓</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S2" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S2"'],
-    m2: [TODAY, '<div class="blk mtg   " data-mtg="m2" tabindex="0" draggable="true" data-dragmtg="m2" style="top:54.167%;height:calc(4.167% - 2px)" title="ベンダーX 打合せ"><span class="tm">13:00-14:00</span>ベンダーX 打合せ<i class="rz" data-rzm="m2" aria-label="終了時刻を変更"></i></div>', 'data-mtg="m2"'],
-    m3: ["2026-10-21", '<div class="blk mtg   " data-mtg="m3" tabindex="0"  style="top:41.667%;height:calc(4.167% - 2px)" title="部内会議(予定表から取得)"><span class="tm">10:00-11:00</span>部内会議</div>', 'data-mtg="m3"'],
+    m2: [TODAY, '<div class="blk mtg   " data-mtg="m2" tabindex="0" style="top:54.167%;height:calc(4.167% - 2px)" title="ベンダーX 打合せ"><span class="tm">13:00-14:00</span>ベンダーX 打合せ</div>', 'data-mtg="m2"'],
+    m3: ["2026-10-21", '<div class="blk mtg   " data-mtg="m3" tabindex="0" style="top:41.667%;height:calc(4.167% - 2px)" title="部内会議(予定表から取得)"><span class="tm">10:00-11:00</span>部内会議</div>', 'data-mtg="m3"'],
   };
   for (const [id, [date, want, attr]] of Object.entries(same)) assert.equal(blkOf(renderCalendar(d, TODAY, { view: "week", date, now: NOW }), attr), want, id);
 });
@@ -3070,7 +3070,7 @@ test("実績の入力欄の説明: actual を持つ枠は「更新します」�
   assert.ok(h.includes("「検証環境の構築」の実績を更新します（予定の枠は残ります）") && !h.includes("の実績を入れます"));
 });
 
-test("会議フォーム: 「実績を消す」（data-mtgactclear）は、確認済みの会議にだけ出る。未確認・参加しない・追加中には出ない", () => {
+test("会議フォーム: 「実績を消す」（data-mtgactclear）は、確認済みの会議にだけ出る。未確認・参加しない会議には出ない", () => {
   const d = noSessions();
   const html = (o) => renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, ...o });
   const m2 = d.events.find((e) => e.id === "m2");
@@ -4080,4 +4080,26 @@ test("meetingForm: 会議を選んだときの欄に「追加」「キャンセ�
   const m = mtgslotOf(renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" }));
   assert.ok(!m.includes("data-mtgsave") && !m.includes("data-mtgcancel"));
   assert.ok(m.includes("data-mtgclose"));
+});
+
+test("meetingForm: 手で足した会議を選ぶと、件名・日付・開始・終了が disabled、「会議を削除」が無く、注記は手で追加した会議の文。プロジェクト・参加しないは使える", () => {
+  const f = mtgslotOf(renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" }));
+  const tag = (k) => new RegExp(`<[^>]*data-mt="${k}"[^>]*>`).exec(f)?.[0] ?? "";
+  for (const k of ["title", "date", "start", "end"]) assert.ok(/\bdisabled\b/.test(tag(k)), `${k}: ${tag(k)}`);
+  for (const k of ["projectId", "skip"]) assert.ok(tag(k) && !/\bdisabled\b/.test(tag(k)), `${k}: ${tag(k)}`);
+  assert.ok(!f.includes("data-delsel"));
+  assert.ok(f.includes("手で追加した会議です。件名と時間は変更できません。"));
+  assert.ok(!f.includes("予定表から取得した会議です") && !f.includes("ドラッグして移動"));
+  assert.ok(f.includes('data-mtgact="m2"'), "始まった会議なので実績の欄が出る");
+  const g = mtgslotOf(renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1" }));
+  assert.ok(g.includes("予定表から取得した会議です。") && !g.includes("手で追加した会議です"));
+});
+
+test("renderSchedule: 会議を選んでも、操作の行の削除ボタンは押せない（data-delsel が disabled）", () => {
+  for (const selMtg of ["m2", "m1"]) {
+    const h = renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg });
+    const m = /<button class="btn danger" data-delsel disabled>([^<]*)<\/button>/.exec(h);
+    assert.ok(m, selMtg);
+    assert.ok(!m[1].includes("会議「"), m[1]);
+  }
 });

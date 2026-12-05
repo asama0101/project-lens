@@ -345,3 +345,11 @@ test("rankTasks: 進行中でないプロジェクト（保留）のタスクも
   const d = { ...base(), projects: [{ id: "B", status: "保留" }, { id: "C", status: "進行中" }], tasks: [t("2", "B"), t("3", "C"), t("4", null), t("5", "ZZ")] };
   assert.deepEqual(rankTasks(d, "2026-10-20").map((r) => r.taskId).sort(), ["3", "4", "5"]);
 });
+
+test("syncMcpEvents: 手で足した会議（プロジェクト・参加しない・実績つき）は、範囲内でも、同じ件名・時刻の取得があっても、取り込みの前後で変わらない", () => {
+  const m = ev("10:00", "11:00", { id: "m9", title: "定例", projectId: "AA", projectBy: "manual", skip: true, confirmed: true, actual: { start: "10:05", end: "10:50" } });
+  const r = syncMcpEvents(base([m]), [{ externalId: "x", title: "定例", date: "2026-10-20", start: "10:00", end: "11:00" }], { start: "2026-10-19", end: "2026-10-25" });
+  const out = (r.data ?? r).events;
+  assert.deepEqual(out.find((e) => e.id === "m9"), m);
+  assert.equal(out.filter((e) => e.source === "mcp").length, 1);
+});

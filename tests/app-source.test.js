@@ -95,10 +95,10 @@ test("app.js: 枠のドラッグ・下端ドラッグの間、ポインタの近
   assert.match(src, /function hideTip\(/);
   const over = src.slice(src.indexOf('view.addEventListener("dragover"'), src.indexOf('view.addEventListener("drop"'));
   assert.match(over, /showTip\(/, "dragover で更新");
-  const end = src.slice(src.indexOf('view.addEventListener("drop"'), src.indexOf("/* ---------- 枠・手入力の会議の下端ドラッグ"));
+  const end = src.slice(src.indexOf('view.addEventListener("drop"'), src.indexOf("/* ---------- 枠の下端ドラッグ"));
   assert.match(end, /hideTip\(\)[\s\S]*dragend|dragend[\s\S]*hideTip\(\)/);
   assert.equal((end.match(/hideTip\(\)/g) ?? []).length >= 2, true, "drop と dragend の両方");
-  const rz = src.slice(src.indexOf("/* ---------- 枠・手入力の会議の下端ドラッグ"), src.indexOf("/* ---------- ガント上のドラッグ"));
+  const rz = src.slice(src.indexOf("/* ---------- 枠の下端ドラッグ"), src.indexOf("/* ---------- ガント上のドラッグ"));
   assert.match(rz, /const move = [\s\S]*showTip\(/, "長さ変更中の更新");
   assert.match(rz, /const up = [\s\S]*hideTip\(\)/, "離したら消す");
   assert.match(src, /function render\(\) \{[^\n]*\n\s*hideTip\(\)/, "描き直しで消す");
@@ -710,7 +710,7 @@ test("app.js: 実績のブロック（data-actbar）・枠の影（data-ghost）
   assert.match(src, /!q\("\[data-dragsess\],\[data-actbar\],\[data-ghost\],\[data-mtg\],\[data-mact\],\[data-mghost\],/);
   const dragLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-dragtask]")'));
   assert.ok(dragLine && !/actbar|ghost|mact/.test(dragLine), dragLine);
-  const rzLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-rz],[data-rzm]")'));
+  const rzLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-rz]")'));
   assert.ok(rzLine && !/actbar|ghost|mact/.test(rzLine), rzLine);
 });
 
@@ -732,7 +732,7 @@ test("theme.css・schedule.js: 予定の影の class は、ドラッグの見本
 
 test("app.js: 会議の実績のブロック（data-mact）・会議の影（data-mghost）の押下は、data-mtg と同じ会議の選択（selMtg）に入る", () => {
   assert.ok(src.includes('const mb = q("[data-mtg],[data-mact],[data-mghost]");'));
-  assert.match(src, /if \(mb && !q\("\[data-rzm\]"\)\) \{ const id = mb\.dataset\.mtg \?\? mb\.dataset\.mact \?\? mb\.dataset\.mghost; S\.selMtg = S\.selMtg === id \? null : id;/);
+  assert.match(src, /if \(mb\) \{ const id = mb\.dataset\.mtg \?\? mb\.dataset\.mact \?\? mb\.dataset\.mghost; S\.selMtg = S\.selMtg === id \? null : id;/);
 });
 
 test("theme.css: スケジュールの凡例の色の見本は 18×14px（線・点線・塗りは .sw の規則のまま）。文字は 12px。現在時刻の線は高さ 0 のまま、行の中央に置く（#view の中だけ）", () => {
@@ -1615,7 +1615,7 @@ test("app.js: render() は、完了したプロジェクトのタスク（とプ
 test("app.js: カレンダーの枠のドラッグ・下端のつまみは、完了したプロジェクトのタスクの枠では始めない（描画の属性に加えた安全網）", () => {
   const ds = src.slice(src.indexOf('view.addEventListener("dragstart"'), src.indexOf("function planOrder("));
   assert.match(ds, /bl && sessLocked\(bl\.dataset\.dragsess\)/);
-  const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz],[data-rzm]")'), src.indexOf("blk.draggable = false"));
+  const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz]")'), src.indexOf("blk.draggable = false"));
   assert.match(rz, /sessLocked\(h\.dataset\.rz\)/);
 });
 
@@ -1649,4 +1649,8 @@ test("app.js: 会議を手で足す入口と下書きが無い。メニューは
 test("app.js: 下書きが無くても、会議の選択は Escape・外側のクリックで外れる", () => {
   assert.match(src, /e\.key === "Escape" && S\.screen === "schedule" && \(S\.selSess \|\| S\.selMtg \|\| S\.urgentDraft \|\| S\.taskEdit\)\) \{ clearSel\(\); render\(\); \}/);
   assert.ok(src.includes("!(S.selSess || S.selMtg || S.urgentDraft || S.taskEdit)"));
+});
+
+test("app.js: 会議のドラッグ・下端のドラッグ・削除の結線が無い", () => {
+  assert.doesNotMatch(src, /data-dragmtg|data-rzm|deleteMeeting\(|kind: "mtg"/);
 });

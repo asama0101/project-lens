@@ -38,14 +38,9 @@ test("planDropAt(sess): 枠の長さを保って動かす。next を当てると
   assert.deepEqual([moved.date, moved.start, moved.end], ["2026-11-25", "14:00", "15:00"]);
 });
 
-test("planDropAt(mtg): 会議を動かす。配置済みの枠と重なれば warning", () => {
-  const d = withSession();
-  const ok = planDropAt(d, { kind: "mtg", id: "m1" }, { date: "2026-11-24", at: 15 * 60 }, NOW);
-  assert.equal(ok.warning, "");
-  assert.match(ok.msg, /会議「定例」を 11\/24 15:00 に移動しました/);
-  assert.equal(ok.next(d).events[0].start, "15:00");
-  const clash = planDropAt(d, { kind: "mtg", id: "m1" }, { date: "2026-11-24", at: 9 * 60 + 15 }, NOW);
-  assert.equal(clash.warning, "配置済みの枠と重なっています");
+test("dnd.js: 会議の移動（kind mtg・updateMeeting）を持たない", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/ui/dnd.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /updateMeeting|kind === "mtg"|配置済みの枠と重なっています/);
 });
 
 // 行: タスク行は { id, pid }、見出し行は { pid, g, sg }
