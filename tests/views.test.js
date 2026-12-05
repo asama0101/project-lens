@@ -4099,10 +4099,11 @@ test("renderWeekSide: 未完了の行は data-dragtask でカレンダーへド�
 });
 
 test("renderSchedule(week): 保存済みの showPrio が false でも右の列が出る。取っ手が無い", () => {
-  const w = renderSchedule(load(), TODAY, { view: "week", date: TODAY, now: NOW });
+  const w = renderSchedule(load(), TODAY, { view: "week", date: TODAY, now: NOW, showPrio: false });
   assert.ok(w.includes('class="side full wkside"') && w.includes('id="h-rk"'));
   for (const s of ["data-pref", "side-toggle", 'class="cols one"']) assert.ok(!w.includes(s), s);
-  const day = renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW });
+  const day = renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW, showPrio: false });
+  assert.ok(day.includes('id="h-td"') && day.includes('id="h-rk"'), "日表示も右の列が出る");
   assert.ok(!day.includes("data-pref") && !day.includes("side-toggle"));
 });
 
