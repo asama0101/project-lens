@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays, toMin, toHHMM, weekday } from "../plugins/project-lens/src/core/dates.js";
+import { splitData, mergeData } from "../plugins/project-lens/src/core/split.js";
 import { validate, TASK_STATUS, isClosed, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "../plugins/project-lens/src/core/schema.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
@@ -506,8 +507,9 @@ test("validate: 廃止した project.type が残っていても、エラーも�
   assert.deepEqual(after.warnings, before.warnings);
 });
 
-test("PROJECT_STATUS: 進行中・保留・完了・中止の 4 つ（計画中は廃止し、進行中に統合）", () => {
-  assert.deepEqual(PROJECT_STATUS, ["進行中", "保留", "完了", "中止"]);
+test("PROJECT_STATUS: 進行中・保留・完了の 3 つ（計画中は進行中に、中止は完了に統合）", () => {
+  assert.deepEqual(PROJECT_STATUS, ["進行中", "保留", "完了"]);
+  assert.equal(PROJECT_STATUS.length, 3);
   assert.deepEqual(LEGACY_PROJECT_STATUS, { 計画中: "進行中", 中止: "完了" });
   assert.deepEqual(LEGACY_TASK_STATUS, { Cancelled: "Done" });
 });
@@ -537,37 +539,50 @@ test("validate: 旧い状態「中止」のプロジェクト・「Cancelled」�
   assert.ok(v(d).errors.some((m) => m.includes('不明な状態 "toString"')), "旧値の表のキー以外は、これまでどおりエラー");
 });
 
-test("閉じたプロジェクト: 完了・中止だけが閉じている", () => {
-  for (const status of ["進行中", "保留"]) assert.equal(isProjectClosed({ status }), false, status);
-  for (const status of ["完了", "中止"]) assert.equal(isProjectClosed({ status }), true, status);
+test("閉じたプロジェクト: 完了だけが閉じている（旧い「中止」の文字列は読み込みで完了になるので、ここでは閉じていない）", () => {
+  for (const status of ["進行中", "保留", "中止"]) assert.equal(isProjectClosed({ status }), false, status);
+  assert.equal(isProjectClosed({ status: "完了" }), true);
   assert.equal(isProjectClosed(null), false);
   assert.equal(isProjectClosed(undefined), false);
 });
 
 test("閉じたプロジェクト: タスクのロックと拒否の理由", () => {
-  const data = { projects: [{ id: "A", status: "完了" }, { id: "B", status: "中止" }, { id: "C", status: "進行中" }] };
+  const data = { projects: [{ id: "A", status: "完了" }, { id: "C", status: "進行中" }] };
   assert.equal(isTaskLocked(data, { projectId: "A" }), true);
   assert.equal(isTaskLocked(data, { projectId: "C" }), false);
   assert.equal(isTaskLocked(data, { projectId: null }), false);
   assert.equal(isTaskLocked(data, { projectId: "Z" }), false);
   assert.equal(lockReason(data, { projectId: "A" }), "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます");
-  assert.equal(lockReason(data, { projectId: "B" }), "中止したプロジェクトのタスクは編集できません。状態を戻すと編集できます");
   assert.equal(lockReason(data, { projectId: "C" }), null);
   assert.equal(lockReason(data, { projectId: null }), null);
 });
 
 test("閉じたプロジェクト: プロジェクト自体の拒否の理由", () => {
   assert.equal(lockReasonOfProject({ status: "完了" }), "完了したプロジェクトは編集できません。状態を戻すと編集できます");
-  assert.equal(lockReasonOfProject({ status: "中止" }), "中止したプロジェクトは編集できません。状態を戻すと編集できます");
   assert.equal(lockReasonOfProject({ status: "進行中" }), null);
   assert.equal(lockReasonOfProject(null), null);
 });
 
+test("旧い「中止」のプロジェクト（未完了のタスクつき）を mergeData で読むと「完了」になり、タスクは「完了したプロジェクト」の理由で読み取り専用になる（例外にならない）", () => {
+  const base = load();
+  const { shared, personal } = splitData(base);
+  shared.projects[0].status = "中止";
+  const pid = shared.projects[0].id;
+  const t = shared.tasks.find((x) => x.projectId === pid && x.status !== "Done");
+  assert.ok(t, "未完了のタスクがある");
+  const d = mergeData(shared, personal);
+  assert.equal(d.projects[0].status, "完了");
+  assert.equal(isProjectClosed(d.projects[0]), true);
+  assert.equal(lockReason(d, d.tasks.find((x) => x.id === t.id)), "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます");
+  assert.equal(lockReasonOfProject(d.projects[0]), "完了したプロジェクトは編集できません。状態を戻すと編集できます");
+  assert.equal(isProjectClosed({ status: null }), false);
+});
+
 test("isTaskInactive: プロジェクトがあって、状態が進行中でないタスクだけ true。プロジェクトなし・不明は false", () => {
-  const data = { projects: [{ id: "B", status: "保留" }, { id: "C", status: "進行中" }, { id: "D", status: "完了" }, { id: "E", status: "中止" }] };
-  for (const id of ["B", "D", "E"]) assert.equal(isTaskInactive(data, { projectId: id }), true, id);
+  const data = { projects: [{ id: "B", status: "保留" }, { id: "C", status: "進行中" }, { id: "D", status: "完了" }] };
+  for (const id of ["B", "D"]) assert.equal(isTaskInactive(data, { projectId: id }), true, id);
   assert.equal(isTaskInactive(data, { projectId: "C" }), false);
   assert.equal(isTaskInactive(data, { projectId: null }), false);
   assert.equal(isTaskInactive(data, { projectId: "Z" }), false);
-  assert.equal(isTaskLocked(data, { projectId: "B" }), false, "保留は編集できる（isTaskLocked は完了・中止だけ）");
+  assert.equal(isTaskLocked(data, { projectId: "B" }), false, "保留は編集できる（isTaskLocked は完了だけ）");
 });

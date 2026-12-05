@@ -1015,7 +1015,7 @@ const { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS, 
 
 
 const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done"];
-const PROJECT_STATUS = ["進行中", "保留", "完了", "中止"];
+const PROJECT_STATUS = ["進行中", "保留", "完了"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
 const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
 /** 廃止したタスクの状態と、読み込みで置き換える状態（LEGACY_PROJECT_STATUS と同じ扱い） */
@@ -1032,8 +1032,8 @@ const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 /** 終わったタスク（Done）か */
 const isClosed = (t) => t.status === "Done";
 
-/** 閉じたプロジェクト（完了・中止）か。タスクの終わり（isClosed: Done）とは別物 */
-const isProjectClosed = (p) => p?.status === "完了" || p?.status === "中止";
+/** 閉じたプロジェクト（完了）か。タスクの終わり（isClosed: Done）とは別物 */
+const isProjectClosed = (p) => p?.status === "完了";
 
 /** タスクが、閉じたプロジェクトに属していて編集できないか */
 const isTaskLocked = (data, t) => {
@@ -1041,7 +1041,7 @@ const isTaskLocked = (data, t) => {
   return isProjectClosed(data.projects?.find((p) => p.id === t.projectId));
 };
 
-/** タスクが、進行中でないプロジェクト（保留・完了・中止）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
+/** タスクが、進行中でないプロジェクト（保留・完了）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
 const isTaskInactive = (data, t) => {
   if (t.projectId == null) return false;
   const p = data.projects?.find((x) => x.id === t.projectId);
@@ -1052,12 +1052,12 @@ const isTaskInactive = (data, t) => {
 const lockReason = (data, t) => {
   if (!isTaskLocked(data, t)) return null;
   const p = data.projects.find((x) => x.id === t.projectId);
-  return `${p.status === "完了" ? "完了" : "中止"}したプロジェクトのタスクは編集できません。状態を戻すと編集できます`;
+  return "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
 };
 
 /** 閉じたプロジェクト自体の項目を編集しようとしたときの拒否の理由。開いていれば null */
 const lockReasonOfProject = (p) =>
-  isProjectClosed(p) ? `${p.status === "完了" ? "完了" : "中止"}したプロジェクトは編集できません。状態を戻すと編集できます` : null;
+  isProjectClosed(p) ? "完了したプロジェクトは編集できません。状態を戻すと編集できます" : null;
 
 /** 重要の印を出すタスクか（重要で、終わっていない） */
 const isImportantMark = (t) => t.important === true && !isClosed(t);
@@ -1386,7 +1386,7 @@ function lateInfo(task, today) {
   };
 }
 
-/** lateInfo の画面用。完了・中止したプロジェクトのタスクは、期限超過・回答予定日の超過を 0 にする（印・札・赤を出さない） */
+/** lateInfo の画面用。完了したプロジェクトのタスクは、期限超過・回答予定日の超過を 0 にする（印・札・赤を出さない） */
 const lateInfoOf = (data, task, today) => (isTaskLocked(data, task) ? { overdue: 0, lapsed: 0 } : lateInfo(task, today));
 
 function ganttRows(data, projectId) {
@@ -1474,7 +1474,7 @@ function projectFlags(data, projectId, today) {
   const flags = [];
   if (all.includes("overdue")) flags.push("overdue-tasks");
   if (all.includes("waiting-long")) flags.push("waiting-long");
-  if (p.due < today && !["完了", "中止"].includes(p.status)) flags.push("past-due");
+  if (p.due < today && p.status !== "完了") flags.push("past-due");
   return flags;
 }
 
@@ -2863,7 +2863,7 @@ return { createSync };
 
 /* src/ui/prefs.js */
 const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
-// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了・中止したタスクを出す／隠す・完了・中止したプロジェクトを出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
+// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了したタスクを出す／隠す・完了したプロジェクトを出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
 const KEY = "project-lens.prefs";
@@ -2951,13 +2951,13 @@ const secHandleHtml = (pid, kind, sec) => {
   return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
 };
 
-/** 完了・中止したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
+/** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
 const lockAttr = (why) => (why ? ` disabled title="${esc(why)}"` : "");
 
-/** 完了・中止したプロジェクトの見出しの、常時の説明（why が null なら空） */
+/** 完了したプロジェクトの見出しの、常時の説明（why が null なら空） */
 const lockNoteHtml = (why) => (why ? `<span class="note lock-note">${esc(why)}</span>` : "");
 
-/** タスクの追加・付け替えで選べるプロジェクト（完了・中止したものを除く） */
+/** タスクの追加・付け替えで選べるプロジェクト（完了したものを除く） */
 const openProjects = (data) => (data.projects ?? []).filter((p) => !isProjectClosed(p));
 
 /** タスクの「プロジェクト」の選択肢 [[値, 名前]]。現在のプロジェクト（cur）が閉じていれば、そのタスクは読み取り専用なので、現在の値だけ */
@@ -2967,7 +2967,7 @@ const projectChoices = (data, cur) => {
 };
 
 /** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
-const PROJECT_STATUS_CLASS = { 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
+const PROJECT_STATUS_CLASS = { 進行中: "prog", 保留: "hold", 完了: "done" };
 
 /** プロジェクトの状態のバッジ。未知の状態は空文字 */
 const projectBadgeHtml = (status) => PROJECT_STATUS_CLASS[status] ? `<span class="pbadge pb-${PROJECT_STATUS_CLASS[status]}">${esc(status)}</span>` : "";
@@ -3121,7 +3121,7 @@ const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateC
 
 
 
-/** 完了・中止したプロジェクトの拒否の理由（lockReason・lockReasonOfProject の戻り値）があれば、それで投げる */
+/** 完了したプロジェクトの拒否の理由（lockReason・lockReasonOfProject の戻り値）があれば、それで投げる */
 const refuse = (reason) => {
   if (reason) throw new Error(reason);
 };
@@ -3296,7 +3296,7 @@ const checkAllChecklist = (data, taskId) => mapChecklist(data, taskId, (items) =
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
 
-/** patch: name / status / start / due。完了・中止したプロジェクトは、状態だけのパッチ（再開）なら直せる */
+/** patch: name / status / start / due。完了したプロジェクトは、状態だけのパッチ（再開）なら直せる */
 function updateProject(data, projectId, patch) {
   const statusOnly = Object.keys(patch).length === 1 && "status" in patch;
   return mapProject(data, projectId, (p) => {
@@ -3448,7 +3448,7 @@ function moveSection(data, projectId, unit, { beforeGroup = null, beforeSubgroup
   return putBack(data, projectId, order);
 }
 
-/** プロジェクトの並び（data.projects の順）で、1 つ上（delta -1）・1 つ下（+1）へ動かす。両端では変えない。完了・中止のプロジェクトも動かす（項目もタスクも変えないため） */
+/** プロジェクトの並び（data.projects の順）で、1 つ上（delta -1）・1 つ下（+1）へ動かす。両端では変えない。完了のプロジェクトも動かす（項目もタスクも変えないため） */
 function moveProjectOrder(data, projectId, delta) {
   const ps = data.projects, i = ps.findIndex((p) => p.id === projectId);
   if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
@@ -3457,7 +3457,7 @@ function moveProjectOrder(data, projectId, delta) {
   return moveProjectTo(data, projectId, { beforeId: delta < 0 ? ps[j].id : (ps[j + 1]?.id ?? null) });
 }
 
-/** プロジェクトを beforeId のプロジェクトの前へ動かす（null は末尾）。位置が変わらないときは同じデータ。完了・中止のプロジェクトも動かす（moveProjectOrder と同じ理由） */
+/** プロジェクトを beforeId のプロジェクトの前へ動かす（null は末尾）。位置が変わらないときは同じデータ。完了のプロジェクトも動かす（moveProjectOrder と同じ理由） */
 function moveProjectTo(data, projectId, { beforeId = null } = {}) {
   const i = data.projects.findIndex((p) => p.id === projectId);
   if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
@@ -3848,7 +3848,7 @@ return { predecessorCandidates, updateTask, markChased, addChecklistItem, update
 
 /* src/ui/donecheck.js */
 const { planDone, lastCheckAsk, projectCloseTo, projectCloseAsks } = (() => {
-// タスクを Done にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）と、プロジェクトの完了・中止の確認（queueClose）が使う。
+// タスクを Done にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）と、プロジェクトの完了の確認（queueClose）が使う。
 
 
 
@@ -3870,7 +3870,7 @@ const lastCheckAsk = (before, after, kept) =>
 
 const CLOSE_ASK_STATUS = ["進行中", "保留"];
 
-/** プロジェクトの完了・中止の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done なら「完了」。対象でなければ null（確認を捨てる判定にも使う） */
+/** プロジェクトの完了の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done なら「完了」。対象でなければ null（確認を捨てる判定にも使う） */
 function projectCloseTo(data, pid) {
   const p = data.projects.find((x) => x.id === pid), ts = data.tasks.filter((t) => t.projectId === pid);
   if (!p || !CLOSE_ASK_STATUS.includes(p.status) || !ts.length || ts.some((t) => !isClosed(t))) return null;
@@ -3910,7 +3910,7 @@ function checkOps(ops) {
   for (const o of ops) if (!PROPOSE_OPS.includes(o?.op)) throw new Error(`この操作は依頼では受けられません: ${o?.op}（画面で行ってください）`);
 }
 
-/** 完了・中止したプロジェクトへの変更は断る（編集の関数でも断るが、依頼には何ができないかを具体的に返す） */
+/** 完了したプロジェクトへの変更は断る（編集の関数でも断るが、依頼には何ができないかを具体的に返す） */
 function refuseClosed(data, projectId, doing) {
   const p = (data.projects ?? []).find((x) => x.id === projectId);
   if (isProjectClosed(p)) throw new Error(`プロジェクト ${p.id} は${p.status}しているので、${doing}`);
@@ -4173,7 +4173,7 @@ const { checklistEditorHtml } = (() => {
 
 
 
-/** lock: 完了・中止したプロジェクトのタスクの理由（lockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない */
+/** lock: 完了したプロジェクトのタスクの理由（lockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない */
 function checklistEditorHtml(t, { lock = null } = {}) {
   const id = esc(t.id);
   const off = lockAttr(lock);
@@ -4917,7 +4917,7 @@ const { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop, renderTaskEd
 
 
 /** 前のタスクの足し方（選択。上）と外し方（選んだ札の ×。下）。リストの編集欄と共用。ids が false なら ID を出さず件名で出す（スケジュールの編集欄）。
- *  完了・中止したプロジェクトのタスクは、選択を disabled にし、札の × を出さない（札は読める） */
+ *  完了したプロジェクトのタスクは、選択を disabled にし、札の × を出さない（札は読める） */
 function predEditHtml(data, t, { ids = true } = {}) {
   const lock = lockReason(data, t);
   const label = (id) => (ids ? id : data.tasks.find((u) => u.id === id)?.title ?? id);
@@ -4928,7 +4928,7 @@ function predEditHtml(data, t, { ids = true } = {}) {
 }
 
 /** 開始日の入力。指定がなく前のタスクがあるときは、前のタスクの期限から決まる日を入れて「前のタスクから」と添える（空にすると指定を外す）。
- *  完了・中止したプロジェクトのタスクは disabled */
+ *  完了したプロジェクトのタスクは disabled */
 function startInputHtml(data, t) {
   const derived = !t.start && (t.predecessors ?? []).length > 0;
   const hint = derived ? ` <small class="muted" title="開始日を指定していないので、前のタスクの期限から決まります">前のタスクから</small>` : "";
@@ -4938,7 +4938,7 @@ function startInputHtml(data, t) {
 /**
  * 編集の項目 1 つの入力部分（ラベルは含まない）。窓とスケジュールの編集欄が共用する。リストの「繰り返し」の列も使う。
  * name = title|projectId|start|due|important|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
- * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了・中止したプロジェクトのタスクは、どの項目も disabled（title に理由）
+ * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）
  */
 function taskFieldHtml(data, t, name, { ids = true } = {}) {
   const id = esc(t.id);
@@ -4989,7 +4989,7 @@ function renderTaskPop(data, pop, statusHtml) {
   const t = data.tasks.find((x) => x.id === pop.id);
   if (!t) return "";
   const id = esc(t.id);
-  const lock = lockReason(data, t); // 完了・中止したプロジェクトのタスクは、開けるが読み取り専用（説明を出し、削除は disabled）
+  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、開けるが読み取り専用（説明を出し、削除は disabled）
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
     <div class="tp-h"><b class="mono">${id}</b><span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
     ${taskFieldsHtml(data, t, { statusHtml })}
@@ -5027,7 +5027,7 @@ function renderTaskEditPanel(data, edit, statusHtml) {
   const t = data.tasks.find((x) => x.id === edit.id);
   if (!t) return "";
   const id = esc(t.id);
-  const lock = lockReason(data, t); // 完了・中止したプロジェクトのタスクは、読み取り専用（説明を出し、削除は disabled）
+  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、読み取り専用（説明を出し、削除は disabled）
   const { fields, repeatField, wide } = taskRowFieldsHtml(data, t, { full: edit.full, statusHtml });
   const del = edit.askDel ? `<span class="ask">このタスクを削除します。<button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tedit-delno>やめる</button></span>` : `<button class="btn danger" data-tedit-del="${id}"${lockAttr(lock)}>削除</button>`;
   // 詳細の項目は、軽い欄のあとの別の入れ物（全幅の行）に出す。軽い欄とボタンの行は、詳細の開閉で位置も大きさも変わらない
@@ -5059,7 +5059,7 @@ const { statusCellHtml, askHtml, chipProjects, renderProjects, renderProjSort } 
 
 /** 状態の欄（選択。待ち先の入力・Done の確認が出ているときは、その表示）。リストとガントの編集の窓で共用。
  *  inline: false（リスト）では、確認を欄に入れず、select だけを返す（確認は行の直下の全幅の行に、askHtml で出す）。
- *  lock: 完了・中止したプロジェクトのタスクの理由（lockReason）。あれば select を disabled にする */
+ *  lock: 完了したプロジェクトのタスクの理由（lockReason）。あれば select を disabled にする */
 function statusCellHtml(t, opts, late, { inline = true, lock = null } = {}) {
   const ask = inline ? askHtml(t, opts) : "";
   if (ask) return ask;
@@ -5078,7 +5078,7 @@ function askHtml(t, opts) {
 }
 
 /** リストの「チェック」列。押すと、その行の下に編集欄が開く（開いているタスクは opts.checkOpen の Set）。
- *  lock（完了・中止したプロジェクト）のときも、項目があれば開いて読める。項目が無ければ（「＋ 追加」）disabled */
+ *  lock（完了したプロジェクト）のときも、項目があれば開いて読める。項目が無ければ（「＋ 追加」）disabled */
 function checkCell(t, opts, lock) {
   const { total, done } = checklistCount(t);
   const open = !!opts.checkOpen?.has(t.id);
@@ -5106,7 +5106,7 @@ function renderList(data, p, today, opts) {
   const heads = ["", "ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "繰り返し", "前のタスク", "待ち先", "重要", "メモ", "チェック", ""];
   const cols = heads.length; // 全幅の行（グループ・チェックリスト・確認）の colspan
   const rowOf = (t) => {
-    const lock = lockReason(data, t), off = lockAttr(lock); // 完了・中止したプロジェクトのタスクは、行の入力欄・ボタンをすべて disabled、⠿ を出さない
+    const lock = lockReason(data, t), off = lockAttr(lock); // 完了したプロジェクトのタスクは、行の入力欄・ボタンをすべて disabled、⠿ を出さない
     const needParty = t.status === "Waiting" && !t.waitingOn?.party ? `<span class="pill wait">待ち先を入力</span>` : "";
     const dependents = data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id);
     const delAsk = opts.askDel === t.id
@@ -5134,7 +5134,7 @@ function renderList(data, p, today, opts) {
   // (大項目, 中項目) ごとに見出し行を入れて並べる。「＋」はそのグループへ追加する入口なので、0 件でも「（なし）」を出す
   const secs = groupSections(tasks, { ensureNone: !none && !opts.filtering }); // 絞り込み中は、0 件のグループ見出しを出さない
   const kinds = sectionKinds(secs); // 見出しの ⠿（大項目なし・プロジェクトなし・絞り込み中は出さない）
-  const plock = none ? null : lockReasonOfProject(p), poff = lockAttr(plock); // 完了・中止したプロジェクト: 見出しの ⠿・＋、マイルストーンの追加を出さず、プロジェクトの項目は disabled（状態の選択だけ有効）
+  const plock = none ? null : lockReasonOfProject(p), poff = lockAttr(plock); // 完了したプロジェクト: 見出しの ⠿・＋、マイルストーンの追加を出さず、プロジェクトの項目は disabled（状態の選択だけ有効）
   const fixed = none || opts.filtering || !!plock; // 見出しの ⠿・＋ を出さない
   const rows = secs.map((sec, i) => {
     const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
@@ -5168,15 +5168,15 @@ function renderList(data, p, today, opts) {
     <div style="margin-top:18px">${delProj}</div></section>`;
 }
 
-/** タブに出すプロジェクト（状態が「完了」「中止」でないもの。選択中のものは出す） */
-const chipProjects = (data, filter) => data.projects.filter((p) => (p.status !== "完了" && p.status !== "中止") || p.id === filter);
+/** タブに出すプロジェクト（状態が「完了」でないもの。選択中のものは出す） */
+const chipProjects = (data, filter) => data.projects.filter((p) => p.status !== "完了" || p.id === filter);
 
 /**
  * @param opts.filter  "all"・"none"（プロジェクトなし）・projectId
  * @param opts.view    "gantt" | "list"
  * @param opts.window  ガントの表示期間
  * @param opts.tpop    ガントの編集の窓({ id, x, y })。なければ出さない
- * @param opts.showClosed  「すべて」に完了・中止のプロジェクトを出す（1 つを選んでいるときは、閉じていても出す）
+ * @param opts.showClosed  「すべて」に完了のプロジェクトを出す（1 つを選んでいるときは、閉じていても出す）
  */
 function renderProjects(data, today, opts = {}) {
   const { view = "gantt", hideDone = false } = opts;
@@ -5187,7 +5187,7 @@ function renderProjects(data, today, opts = {}) {
   }
   const filter = opts.filter && (data.projects.some((p) => p.id === opts.filter) || (opts.filter === "none" && hasNone)) ? opts.filter : "all";
   const ids = filter === "all" ? [...data.projects.filter((p) => opts.showClosed || !isProjectClosed(p)).map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
-  // チップは、状態が「完了」「中止」のプロジェクトを出さない(選択中のあいだだけ出す)。完了・中止のものも、プルダウンから選べる。名前だけ（状態はプルダウンに出す）
+  // チップは、状態が「完了」のプロジェクトを出さない(選択中のあいだだけ出す)。完了のものも、プルダウンから選べる。名前だけ（状態はプルダウンに出す）
   const chips = [["all", "すべて"], ...chipProjects(data, filter).map((p) => [p.id, p.name]), ...(hasNone ? [["none", NO_PROJECT.name]] : [])]
     .map(([k, l]) => `<button class="chip-btn" data-filter="${esc(k)}" aria-pressed="${filter === k}">${esc(l)}</button>`).join("");
   const pick = `<label class="pfilter">プロジェクト <select class="in sm" data-projectpick aria-label="プロジェクト名で絞り込み"><option value="all"${filter === "all" ? " selected" : ""}>すべて</option>${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === filter ? " selected" : ""}>${esc(p.name)}（${esc(p.status)}）</option>`).join("")}${hasNone ? `<option value="none"${filter === "none" ? " selected" : ""}>${NO_PROJECT.name}</option>` : ""}</select></label>`;
@@ -5206,7 +5206,7 @@ function renderProjects(data, today, opts = {}) {
     ${body}${pop}${opts.projSort ? renderProjSort(data) : ""}`;
 }
 
-/** プロジェクトの並べ替えの窓。全プロジェクト（完了・中止も）を data.projects の順に出し、行ごとにドラッグの ⠿（data-projmvh。CSS で左端に見せる）・↑（data-projmv="id:-1"）・↓（"id:1"）。両端は押せない */
+/** プロジェクトの並べ替えの窓。全プロジェクト（完了も）を data.projects の順に出し、行ごとにドラッグの ⠿（data-projmvh。CSS で左端に見せる）・↑（data-projmv="id:-1"）・↓（"id:1"）。両端は押せない */
 function renderProjSort(data) {
   const n = data.projects.length;
   const rows = data.projects.map((p, i) => `<li class="psort-r" data-projrow="${esc(p.id)}"><span>${esc(p.name)}（${esc(p.status)}）</span><span class="mv" draggable="true" data-projmvh="${esc(p.id)}" title="ドラッグで並べ替え" aria-label="${esc(p.name)} を並べ替え">⠿</span><button class="btn" data-projmv="${esc(p.id)}:-1" aria-label="${esc(p.name)} を上へ"${i === 0 ? " disabled" : ""}>↑</button><button class="btn" data-projmv="${esc(p.id)}:1" aria-label="${esc(p.name)} を下へ"${i === n - 1 ? " disabled" : ""}>↓</button></li>`).join("");
@@ -5841,7 +5841,7 @@ const { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionDropMark, pl
 
 
 
-/** 試しに当てた結果が元と同じか。投げたとき（完了・中止したプロジェクトなど）も「動かない」として true（落とし先にしない） */
+/** 試しに当てた結果が元と同じか。投げたとき（完了したプロジェクトなど）も「動かない」として true（落とし先にしない） */
 const unchanged = (data, fn) => { try { return fn() === data; } catch { return true; } };
 
 /** { data, error } を返す編集関数を、apply に渡せる形（data → data）にする */
@@ -5945,7 +5945,7 @@ function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
 
 /**
  * プロジェクトの並べ替えの窓の落とし先。ids: 窓の行のプロジェクト ID を上から順に並べたもの、i: 落とした行の位置、upper: 上半分か。
- * 上半分ならその前、下半分なら次の行の前（なければ末尾）。完了・中止も動かす。動かない・落とせないときは null
+ * 上半分ならその前、下半分なら次の行の前（なければ末尾）。完了も動かす。動かない・落とせないときは null
  */
 function planProjOrderAt(data, pid, ids, i, upper) {
   const beforeId = upper ? ids[i] : (ids[i + 1] ?? null);

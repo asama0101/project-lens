@@ -388,7 +388,7 @@ test("renderCalendar(week): 期限の行の重要のタスクの件名に impt �
   assert.ok(html.includes(`<span class="impt">${t.title}</span>`));
 });
 
-test("まとめて予定どおりにする: 完了・中止したプロジェクトの過ぎた未確認の枠は、対象にも未確認の札にも入れない。開いているプロジェクトの枠は入れる", () => {
+test("まとめて予定どおりにする: 完了したプロジェクトの過ぎた未確認の枠は、対象にも未確認の札にも入れない。開いているプロジェクトの枠は入れる", () => {
   const d = load();
   const slot = { id: "S9", date: TODAY, start: "08:00", end: "09:00", kind: "planned" };
   d.tasks.find((t) => t.id === "AA-0005").sessions.push(slot);
@@ -807,10 +807,10 @@ const NAMES = { AA: "本社コアSW更改", AB: "拠点B 回線増設", AC: "VPN
 const listNames = (html) => [...html.matchAll(/<section class="panel" aria-label="([^"]*)"/g)].map((m) => m[1]);
 const shownNames = (html, view) => (view === "gantt" ? sections(html) : listNames(html)).filter((n) => n !== "プロジェクトなし");
 
-test("renderProjects: すべてでは、showClosed が false なら完了・中止のプロジェクトを出さない。true なら出す（ガント・リスト）", () => {
+test("renderProjects: すべてでは、showClosed が false なら完了のプロジェクトを出さない。true なら出す（ガント・リスト）", () => {
   const d = load();
   d.projects.find((p) => p.id === "AB").status = "完了";
-  d.projects.find((p) => p.id === "AC").status = "中止";
+  d.projects.find((p) => p.id === "AC").status = "完了";
   for (const view of ["gantt", "list"]) {
     assert.deepEqual(shownNames(renderProjects(d, TODAY, { filter: "all", view, window: "m6" }), view), [NAMES.AA], `${view}: 既定は隠す`);
     assert.deepEqual(shownNames(renderProjects(d, TODAY, { filter: "all", view, window: "m6", showClosed: true }), view), [NAMES.AA, NAMES.AB, NAMES.AC], `${view}: 表示`);
@@ -1037,10 +1037,10 @@ test("受信箱の引き出し（開いている）: 対象の選択・書き方
   assert.ok(html.includes("まだ依頼はありません"));
 });
 
-test("受信箱の引き出し: 対象の選択に、完了・中止したプロジェクトを出さない", () => {
+test("受信箱の引き出し: 対象の選択に、完了したプロジェクトを出さない", () => {
   const d = withInbox([]);
   d.projects.find((p) => p.id === "AA").status = "完了";
-  d.projects.find((p) => p.id === "AB").status = "中止";
+  d.projects.find((p) => p.id === "AB").status = "完了";
   const html = ib(d, { open: true });
   const sel = html.match(/<select[^>]*data-ib-project[\s\S]*?<\/select>/)[0];
   assert.ok(!sel.includes('value="AA"') && !sel.includes('value="AB"'));
@@ -3648,32 +3648,31 @@ test("actualForm: 「実績を追加」の入力欄（actAdd・タスクの選�
   assert.ok(!sch.includes("actAddSpan") && !sch.includes("実績を追加") && !sch.includes("ctx.add"), "専用の関数・文言が無い");
 });
 
-// ---- 状態バッジ・中止の扱い・期間の文字 ----
+// ---- 状態バッジ・完了の扱い・期間の文字 ----
 test("projectBadgeHtml: 状態ごとのクラス。未知の状態は空", () => {
-  assert.deepEqual(PROJECT_STATUS_CLASS, { 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" });
+  assert.deepEqual(PROJECT_STATUS_CLASS, { 進行中: "prog", 保留: "hold", 完了: "done" });
   assert.equal(projectBadgeHtml("保留"), '<span class="pbadge pb-hold">保留</span>');
   assert.equal(projectBadgeHtml("謎"), "");
 });
 
-test("chipProjects: 完了・中止は出さない。選択中なら出す", () => {
+test("chipProjects: 完了は出さない。選択中なら出す", () => {
   const d = load();
-  d.projects[0].status = "完了"; d.projects[1].status = "中止"; d.projects[2].status = "保留";
+  d.projects[0].status = "完了"; d.projects[1].status = "保留"; d.projects[2].status = "進行中";
   const [a, b, c] = d.projects.map((p) => p.id);
-  assert.deepEqual(chipProjects(d, "all").map((p) => p.id), [c]);
-  assert.deepEqual(chipProjects(d, a).map((p) => p.id), [a, c]);
-  assert.deepEqual(chipProjects(d, b).map((p) => p.id), [b, c]);
+  assert.deepEqual(chipProjects(d, "all").map((p) => p.id), [b, c]);
+  assert.deepEqual(chipProjects(d, a).map((p) => p.id), [a, b, c]);
   d.projects[0].status = "進行中"; d.projects[1].status = "進行中";
   assert.equal(chipProjects(d, "all").length, 3);
 });
 
 test("ガント: 「完了・中止したタスクを隠す」は、プロジェクトを隠さない（プロジェクトの表示は showClosed が決める）", () => {
-  const d = load(); d.projects.find((p) => p.id === "AB").status = "中止";
+  const d = load(); d.projects.find((p) => p.id === "AB").status = "完了";
   assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"], { hideDone: true })), [NAMES.AA, NAMES.AB, NAMES.AC]);
 });
 
-test("タブ: 状態のバッジは付けず名前だけ。完了・中止は外れ、選択中は残る。属性の順は変わらない", () => {
+test("タブ: 状態のバッジは付けず名前だけ。完了は外れ、選択中は残る。属性の順は変わらない", () => {
   const d = load();
-  d.projects.find((p) => p.id === "AB").status = "中止";
+  d.projects.find((p) => p.id === "AB").status = "完了";
   d.projects.find((p) => p.id === "AC").status = "完了";
   const row = (html) => html.slice(html.indexOf('<div class="chips-row"'), html.indexOf('<div class="ptool-end">'));
   for (const view of ["gantt", "list"]) {
@@ -3704,8 +3703,8 @@ test("プルダウン: 各プロジェクトの選択肢に「名前（状態）
   assert.equal(opts.find((x) => x[0] === "none")[2], "プロジェクトなし");
 });
 
-test("リスト: すべてには、完了・中止のプロジェクトを、showClosed のときだけ含める", () => {
-  const d = load(); d.projects.find((p) => p.id === "AB").status = "中止";
+test("リスト: すべてには、完了のプロジェクトを、showClosed のときだけ含める", () => {
+  const d = load(); d.projects.find((p) => p.id === "AB").status = "完了";
   assert.ok(!renderProjects(d, TODAY, { view: "list" }).includes('data-row="AB-0001"'));
   assert.ok(renderProjects(d, TODAY, { view: "list", showClosed: true }).includes('data-row="AB-0001"'));
 });
@@ -3726,25 +3725,25 @@ test("projectCloseAskHtml: 「プロジェクト X を『完了』にします�
   assert.ok(c.includes("プロジェクト X を『中止』にしますか？") && c.includes(">中止にする<"), c);
 });
 
-test("renderGantt: プロジェクトの見出しの状態は、バッジの形の選択（data-pf=\"status\"・pbadge pb-*・4 つの状態）。プロジェクトなしには出さない", () => {
+test("renderGantt: プロジェクトの見出しの状態は、バッジの形の選択（data-pf=\"status\"・pbadge pb-*・3 つの状態）。プロジェクトなしには出さない", () => {
   const html = gantt(load(), ["AA", null]);
   const sel = /<span class="pbsel"><select class="pbadge pb-prog" data-pf="status" data-pid="AA"[^>]*>([\s\S]*?)<\/select><\/span>/.exec(html);
   assert.ok(sel, html.slice(0, 3000));
-  assert.deepEqual([...sel[1].matchAll(/<option( selected)?>([^<]*)<\/option>/g)].map((m) => (m[1] ? "*" : "") + m[2]), ["*進行中", "保留", "完了", "中止"]);
+  assert.deepEqual([...sel[1].matchAll(/<option( selected)?>([^<]*)<\/option>/g)].map((m) => (m[1] ? "*" : "") + m[2]), ["*進行中", "保留", "完了"]);
   assert.ok(html.includes('data-filter="none"'), "プロジェクトなしの見出しは出ている");
   assert.equal(count(html, /data-pf="status"/g), 1, "プロジェクトなしの見出しには付けない");
   const hold = gantt({ ...load(), projects: load().projects.map((p) => (p.id === "AA" ? { ...p, status: "保留" } : p)) }, ["AA"]);
   assert.match(hold, /<select class="pbadge pb-hold" data-pf="status" data-pid="AA"/);
 });
 
-test("状態の色: ガントの section.pg・リストの section.panel に data-pst（4 状態）。プロジェクトなしには付けない。class は変えない", () => {
-  for (const st of ["進行中", "保留", "完了", "中止"]) {
+test("状態の色: ガントの section.pg・リストの section.panel に data-pst（3 状態）。プロジェクトなしには付けない。class は変えない", () => {
+  for (const st of ["進行中", "保留", "完了"]) {
     const d = load(); d.projects.find((p) => p.id === "AA").status = st;
     const g = gantt(d, ["AA", null]);
     assert.ok(g.includes(`<section class="pg" aria-label="${NAMES.AA}" data-pst="${st}">`), st);
     assert.deepEqual(sections(g), [NAMES.AA, "プロジェクトなし"], st);
     assert.equal(count(g, /data-pst=/g), 1, `${st}: プロジェクトなしには付けない`);
-    const l = renderProjects(d, TODAY, { view: "list", filter: "all", showClosed: true }); // 完了・中止も出す
+    const l = renderProjects(d, TODAY, { view: "list", filter: "all", showClosed: true }); // 完了も出す
     assert.ok(l.includes(`<section class="panel" aria-label="${NAMES.AA}" data-pst="${st}">`), st);
     assert.ok(l.includes('<section class="panel" aria-label="プロジェクトなし">'), `${st}: リストのプロジェクトなし`);
     assert.equal(count(l, /data-pst=/g), 3, `${st}: 3 プロジェクトだけ`);
@@ -3762,14 +3761,14 @@ test("完了したプロジェクトでは、ガント・リストの期限超�
   const l = renderProjects(cl, TODAY, { filter: "AA", view: "list" });
   assert.ok(!l.includes("日超過") && !l.includes("期限超過 ") && !l.includes('class="pill late">期限超過'));
   const ab = load();
-  ab.projects.find((p) => p.id === "AB").status = "中止";
+  ab.projects.find((p) => p.id === "AB").status = "完了";
   ab.tasks.find((t) => t.id === "AB-0002").sessions = []; // 枠の表示は別の作業。期限の行だけを見る
   open.tasks.find((t) => t.id === "AB-0002").sessions = [];
   assert.ok(renderCalendar(open, TODAY, { view: "week", date: TODAY, now: NOW }).includes("ルータ設定の作成"));
   assert.ok(!renderCalendar(ab, TODAY, { view: "week", date: TODAY, now: NOW }).includes("ルータ設定の作成"));
 });
 
-// ---- 完了・中止したプロジェクトの読み取り専用（リスト・ガント・窓・編集欄） ----
+// ---- 完了したプロジェクトの読み取り専用（リスト・ガント・窓・編集欄） ----
 const LOCK_T = "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
 const LOCK_P = "完了したプロジェクトは編集できません。状態を戻すと編集できます";
 /** 属性 attr を持つ input・select・button のタグをすべて返す */
@@ -3807,10 +3806,6 @@ test("閉じたプロジェクトのリスト: タスクの入力欄・選択・
   assert.ok(note > html.indexOf('data-pf="status"') && note < html.indexOf('class="phead"'), "説明は状態の選択の近く（見出しの行）");
   // チェックの開閉は読むためなので有効のまま（項目があるとき）
   assert.ok(!isOff(tagsWith(html, 'data-cktoggle="AA-0005"')[0]));
-  // 中止も同じ（文言だけ違う）
-  const stop = renderProjects(closedAA("中止"), TODAY, { view: "list", filter: "AA" });
-  assert.ok(stop.includes("中止したプロジェクトは編集できません。状態を戻すと編集できます"));
-  assert.ok(tagsWith(stop, "data-f=").every(isOff));
 });
 
 test("進行中のプロジェクトのリストは今まで通り（理由の title・説明なし、⠿・＋ あり、待ち先以外の data-f は disabled なし）", () => {
@@ -3918,13 +3913,13 @@ test("スケジュールの編集欄（renderSchedule 経由）: 閉じたプロ
   for (const tag of fs) assert.ok(isOff(tag), tag);
 });
 
-/* ---------- 完了・中止したプロジェクト: カレンダーの枠・追加と付け替えの選択肢（SPEC closed-projects-readonly 流れ 3・4） ---------- */
+/* ---------- 完了したプロジェクト: カレンダーの枠・追加と付け替えの選択肢（SPEC closed-projects-readonly 流れ 3・4） ---------- */
 /** select 要素（属性 attr を持つ）の option の値の一覧 */
 const optValues = (html, attr) => [...(new RegExp(`<select[^>]*${attr}[^>]*>([^]*?)</select>`).exec(html)?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
 const selectedOf = (html, attr) => /<option value="([^"]*)"\s*selected/.exec(new RegExp(`<select[^>]*${attr}[^>]*>([^]*?)</select>`).exec(html)?.[1] ?? "")?.[1];
 
-test("renderCalendar: 完了・中止したプロジェクトのタスクの枠は、薄く（locked）出し、ドラッグ・下端のつまみ・選ぶ属性（data-dragsess・draggable・data-rz・data-actbar・data-ghost）を持たない", () => {
-  for (const st of ["完了", "中止"]) {
+test("renderCalendar: 完了したプロジェクトのタスクの枠は、薄く（locked）出し、ドラッグ・下端のつまみ・選ぶ属性（data-dragsess・draggable・data-rz・data-actbar・data-ghost）を持たない", () => {
+  for (const st of ["完了"]) {
     const d = load();
     d.projects.find((p) => p.id === "AA").status = st;
     d.projects.find((p) => p.id === "AC").status = st;
@@ -3942,24 +3937,24 @@ test("renderCalendar: 完了・中止したプロジェクトのタスクの枠�
   }
 });
 
-test("sessionSelection: 完了・中止したプロジェクトのタスクの枠は、選べない（編集欄も開かない）", () => {
+test("sessionSelection: 完了したプロジェクトのタスクの枠は、選べない（編集欄も開かない）", () => {
   const d = load();
   d.projects.find((p) => p.id === "AA").status = "完了";
   assert.deepEqual(sessionSelection(d, "S3", null), { selSess: null, taskEdit: null });
   assert.equal(sessionSelection(d, "S5", null).selSess, "S5", "開いているプロジェクトは選べる");
 });
 
-test("urgentForm: タスク追加のプロジェクトの選択肢に、完了・中止したプロジェクトを出さない。下書きのプロジェクトが閉じていれば、既定は「プロジェクトなし」", () => {
+test("urgentForm: タスク追加のプロジェクトの選択肢に、完了したプロジェクトを出さない。下書きのプロジェクトが閉じていれば、既定は「プロジェクトなし」", () => {
   const d = load();
   d.projects.find((p) => p.id === "AB").status = "完了";
-  d.projects.find((p) => p.id === "AC").status = "中止";
+  d.projects.find((p) => p.id === "AC").status = "完了";
   const html = urgentForm(d, { start: TODAY, due: "", title: "", projectId: "AB" });
   assert.deepEqual(optValues(html, 'data-ug="projectId"'), ["", "AA"]);
   assert.equal(selectedOf(html, 'data-ug="projectId"'), "", "閉じたプロジェクトの代わりに、プロジェクトなし");
   assert.equal(selectedOf(urgentForm(d, { start: TODAY, due: "", title: "", projectId: "AA" }), 'data-ug="projectId"'), "AA");
 });
 
-test("付け替えの選択肢（リストの行・窓・編集欄・一括操作）: 完了・中止したプロジェクトを出さない。現在のプロジェクトが閉じているタスクは、現在の値だけ（disabled）", () => {
+test("付け替えの選択肢（リストの行・窓・編集欄・一括操作）: 完了したプロジェクトを出さない。現在のプロジェクトが閉じているタスクは、現在の値だけ（disabled）", () => {
   const d = load();
   d.projects.find((p) => p.id === "AC").status = "完了";
   const list = renderProjects(d, TODAY, { filter: "AA", view: "list", sel: new Set(["AA-0004"]), bk: { status: "Done", days: "3", date: "", project: "" } });
@@ -3996,9 +3991,9 @@ test("renderProjects: プルダウンの隣に「並べ替え」のボタン（d
   }
 });
 
-test("renderProjSort: 全プロジェクト（完了・中止も）を data.projects の順に「名前（状態）」で並べ、先頭の ↑ と末尾の ↓ は押せない", () => {
+test("renderProjSort: 全プロジェクト（完了も）を data.projects の順に「名前（状態）」で並べ、先頭の ↑ と末尾の ↓ は押せない", () => {
   const d = load();
-  d.projects[1].status = "中止";
+  d.projects[1].status = "完了";
   d.projects.reverse(); // AC, AB, AA
   const html = renderProjSort(d);
   const rows = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);

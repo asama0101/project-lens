@@ -4,7 +4,7 @@
 import { checklistOf } from "../../core/checklist.js";
 import { esc, checkMeterHtml, lockAttr } from "../common.js";
 
-/** lock: 完了・中止したプロジェクトのタスクの理由（lockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない */
+/** lock: 完了したプロジェクトのタスクの理由（lockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない */
 export function checklistEditorHtml(t, { lock = null } = {}) {
   const id = esc(t.id);
   const off = lockAttr(lock);

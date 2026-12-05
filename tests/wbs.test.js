@@ -299,8 +299,8 @@ test("plan: 行の順序で、結果は変わらない（先の行の判定に�
   }
 });
 
-test("planWbsImport: 完了・中止したプロジェクトへの取り込みは、計画を作る前に例外（状態を戻すと取り込める旨つき）", () => {
-  for (const st of ["完了", "中止"]) {
+test("planWbsImport: 完了したプロジェクトへの取り込みは、計画を作る前に例外（状態を戻すと取り込める旨つき）", () => {
+  for (const st of ["完了"]) {
     const d = empty(); d.projects[0].status = st;
     assert.throws(() => planWbsImport(d, "AA", rows()), new RegExp(`プロジェクト AA は${st}しているので、WBS を取り込めません。状態を戻すと取り込めます`));
   }

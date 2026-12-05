@@ -30,7 +30,7 @@ export function lateInfo(task, today) {
   };
 }
 
-/** lateInfo の画面用。完了・中止したプロジェクトのタスクは、期限超過・回答予定日の超過を 0 にする（印・札・赤を出さない） */
+/** lateInfo の画面用。完了したプロジェクトのタスクは、期限超過・回答予定日の超過を 0 にする（印・札・赤を出さない） */
 export const lateInfoOf = (data, task, today) => (isTaskLocked(data, task) ? { overdue: 0, lapsed: 0 } : lateInfo(task, today));
 
 export function ganttRows(data, projectId) {
@@ -118,6 +118,6 @@ export function projectFlags(data, projectId, today) {
   const flags = [];
   if (all.includes("overdue")) flags.push("overdue-tasks");
   if (all.includes("waiting-long")) flags.push("waiting-long");
-  if (p.due < today && !["完了", "中止"].includes(p.status)) flags.push("past-due");
+  if (p.due < today && p.status !== "完了") flags.push("past-due");
   return flags;
 }

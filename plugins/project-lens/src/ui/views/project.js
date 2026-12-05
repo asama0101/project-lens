@@ -12,7 +12,7 @@ import { checklistCount } from "../../core/checklist.js";
 
 /** 状態の欄（選択。待ち先の入力・Done の確認が出ているときは、その表示）。リストとガントの編集の窓で共用。
  *  inline: false（リスト）では、確認を欄に入れず、select だけを返す（確認は行の直下の全幅の行に、askHtml で出す）。
- *  lock: 完了・中止したプロジェクトのタスクの理由（lockReason）。あれば select を disabled にする */
+ *  lock: 完了したプロジェクトのタスクの理由（lockReason）。あれば select を disabled にする */
 export function statusCellHtml(t, opts, late, { inline = true, lock = null } = {}) {
   const ask = inline ? askHtml(t, opts) : "";
   if (ask) return ask;
@@ -31,7 +31,7 @@ export function askHtml(t, opts) {
 }
 
 /** リストの「チェック」列。押すと、その行の下に編集欄が開く（開いているタスクは opts.checkOpen の Set）。
- *  lock（完了・中止したプロジェクト）のときも、項目があれば開いて読める。項目が無ければ（「＋ 追加」）disabled */
+ *  lock（完了したプロジェクト）のときも、項目があれば開いて読める。項目が無ければ（「＋ 追加」）disabled */
 function checkCell(t, opts, lock) {
   const { total, done } = checklistCount(t);
   const open = !!opts.checkOpen?.has(t.id);
@@ -59,7 +59,7 @@ function renderList(data, p, today, opts) {
   const heads = ["", "ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "繰り返し", "前のタスク", "待ち先", "重要", "メモ", "チェック", ""];
   const cols = heads.length; // 全幅の行（グループ・チェックリスト・確認）の colspan
   const rowOf = (t) => {
-    const lock = lockReason(data, t), off = lockAttr(lock); // 完了・中止したプロジェクトのタスクは、行の入力欄・ボタンをすべて disabled、⠿ を出さない
+    const lock = lockReason(data, t), off = lockAttr(lock); // 完了したプロジェクトのタスクは、行の入力欄・ボタンをすべて disabled、⠿ を出さない
     const needParty = t.status === "Waiting" && !t.waitingOn?.party ? `<span class="pill wait">待ち先を入力</span>` : "";
     const dependents = data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id);
     const delAsk = opts.askDel === t.id
@@ -87,7 +87,7 @@ function renderList(data, p, today, opts) {
   // (大項目, 中項目) ごとに見出し行を入れて並べる。「＋」はそのグループへ追加する入口なので、0 件でも「（なし）」を出す
   const secs = groupSections(tasks, { ensureNone: !none && !opts.filtering }); // 絞り込み中は、0 件のグループ見出しを出さない
   const kinds = sectionKinds(secs); // 見出しの ⠿（大項目なし・プロジェクトなし・絞り込み中は出さない）
-  const plock = none ? null : lockReasonOfProject(p), poff = lockAttr(plock); // 完了・中止したプロジェクト: 見出しの ⠿・＋、マイルストーンの追加を出さず、プロジェクトの項目は disabled（状態の選択だけ有効）
+  const plock = none ? null : lockReasonOfProject(p), poff = lockAttr(plock); // 完了したプロジェクト: 見出しの ⠿・＋、マイルストーンの追加を出さず、プロジェクトの項目は disabled（状態の選択だけ有効）
   const fixed = none || opts.filtering || !!plock; // 見出しの ⠿・＋ を出さない
   const rows = secs.map((sec, i) => {
     const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
@@ -121,15 +121,15 @@ function renderList(data, p, today, opts) {
     <div style="margin-top:18px">${delProj}</div></section>`;
 }
 
-/** タブに出すプロジェクト（状態が「完了」「中止」でないもの。選択中のものは出す） */
-export const chipProjects = (data, filter) => data.projects.filter((p) => (p.status !== "完了" && p.status !== "中止") || p.id === filter);
+/** タブに出すプロジェクト（状態が「完了」でないもの。選択中のものは出す） */
+export const chipProjects = (data, filter) => data.projects.filter((p) => p.status !== "完了" || p.id === filter);
 
 /**
  * @param opts.filter  "all"・"none"（プロジェクトなし）・projectId
  * @param opts.view    "gantt" | "list"
  * @param opts.window  ガントの表示期間
  * @param opts.tpop    ガントの編集の窓({ id, x, y })。なければ出さない
- * @param opts.showClosed  「すべて」に完了・中止のプロジェクトを出す（1 つを選んでいるときは、閉じていても出す）
+ * @param opts.showClosed  「すべて」に完了のプロジェクトを出す（1 つを選んでいるときは、閉じていても出す）
  */
 export function renderProjects(data, today, opts = {}) {
   const { view = "gantt", hideDone = false } = opts;
@@ -140,7 +140,7 @@ export function renderProjects(data, today, opts = {}) {
   }
   const filter = opts.filter && (data.projects.some((p) => p.id === opts.filter) || (opts.filter === "none" && hasNone)) ? opts.filter : "all";
   const ids = filter === "all" ? [...data.projects.filter((p) => opts.showClosed || !isProjectClosed(p)).map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
-  // チップは、状態が「完了」「中止」のプロジェクトを出さない(選択中のあいだだけ出す)。完了・中止のものも、プルダウンから選べる。名前だけ（状態はプルダウンに出す）
+  // チップは、状態が「完了」のプロジェクトを出さない(選択中のあいだだけ出す)。完了のものも、プルダウンから選べる。名前だけ（状態はプルダウンに出す）
   const chips = [["all", "すべて"], ...chipProjects(data, filter).map((p) => [p.id, p.name]), ...(hasNone ? [["none", NO_PROJECT.name]] : [])]
     .map(([k, l]) => `<button class="chip-btn" data-filter="${esc(k)}" aria-pressed="${filter === k}">${esc(l)}</button>`).join("");
   const pick = `<label class="pfilter">プロジェクト <select class="in sm" data-projectpick aria-label="プロジェクト名で絞り込み"><option value="all"${filter === "all" ? " selected" : ""}>すべて</option>${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === filter ? " selected" : ""}>${esc(p.name)}（${esc(p.status)}）</option>`).join("")}${hasNone ? `<option value="none"${filter === "none" ? " selected" : ""}>${NO_PROJECT.name}</option>` : ""}</select></label>`;
@@ -159,7 +159,7 @@ export function renderProjects(data, today, opts = {}) {
     ${body}${pop}${opts.projSort ? renderProjSort(data) : ""}`;
 }
 
-/** プロジェクトの並べ替えの窓。全プロジェクト（完了・中止も）を data.projects の順に出し、行ごとにドラッグの ⠿（data-projmvh。CSS で左端に見せる）・↑（data-projmv="id:-1"）・↓（"id:1"）。両端は押せない */
+/** プロジェクトの並べ替えの窓。全プロジェクト（完了も）を data.projects の順に出し、行ごとにドラッグの ⠿（data-projmvh。CSS で左端に見せる）・↑（data-projmv="id:-1"）・↓（"id:1"）。両端は押せない */
 export function renderProjSort(data) {
   const n = data.projects.length;
   const rows = data.projects.map((p, i) => `<li class="psort-r" data-projrow="${esc(p.id)}"><span>${esc(p.name)}（${esc(p.status)}）</span><span class="mv" draggable="true" data-projmvh="${esc(p.id)}" title="ドラッグで並べ替え" aria-label="${esc(p.name)} を並べ替え">⠿</span><button class="btn" data-projmv="${esc(p.id)}:-1" aria-label="${esc(p.name)} を上へ"${i === 0 ? " disabled" : ""}>↑</button><button class="btn" data-projmv="${esc(p.id)}:1" aria-label="${esc(p.name)} を下へ"${i === n - 1 ? " disabled" : ""}>↓</button></li>`).join("");

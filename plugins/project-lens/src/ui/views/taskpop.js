@@ -8,7 +8,7 @@ import { predecessorCandidates } from "../edit.js";
 import { checklistEditorHtml } from "./checklist.js";
 
 /** 前のタスクの足し方（選択。上）と外し方（選んだ札の ×。下）。リストの編集欄と共用。ids が false なら ID を出さず件名で出す（スケジュールの編集欄）。
- *  完了・中止したプロジェクトのタスクは、選択を disabled にし、札の × を出さない（札は読める） */
+ *  完了したプロジェクトのタスクは、選択を disabled にし、札の × を出さない（札は読める） */
 export function predEditHtml(data, t, { ids = true } = {}) {
   const lock = lockReason(data, t);
   const label = (id) => (ids ? id : data.tasks.find((u) => u.id === id)?.title ?? id);
@@ -19,7 +19,7 @@ export function predEditHtml(data, t, { ids = true } = {}) {
 }
 
 /** 開始日の入力。指定がなく前のタスクがあるときは、前のタスクの期限から決まる日を入れて「前のタスクから」と添える（空にすると指定を外す）。
- *  完了・中止したプロジェクトのタスクは disabled */
+ *  完了したプロジェクトのタスクは disabled */
 export function startInputHtml(data, t) {
   const derived = !t.start && (t.predecessors ?? []).length > 0;
   const hint = derived ? ` <small class="muted" title="開始日を指定していないので、前のタスクの期限から決まります">前のタスクから</small>` : "";
@@ -29,7 +29,7 @@ export function startInputHtml(data, t) {
 /**
  * 編集の項目 1 つの入力部分（ラベルは含まない）。窓とスケジュールの編集欄が共用する。リストの「繰り返し」の列も使う。
  * name = title|projectId|start|due|important|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
- * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了・中止したプロジェクトのタスクは、どの項目も disabled（title に理由）
+ * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）
  */
 export function taskFieldHtml(data, t, name, { ids = true } = {}) {
   const id = esc(t.id);
@@ -80,7 +80,7 @@ export function renderTaskPop(data, pop, statusHtml) {
   const t = data.tasks.find((x) => x.id === pop.id);
   if (!t) return "";
   const id = esc(t.id);
-  const lock = lockReason(data, t); // 完了・中止したプロジェクトのタスクは、開けるが読み取り専用（説明を出し、削除は disabled）
+  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、開けるが読み取り専用（説明を出し、削除は disabled）
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
     <div class="tp-h"><b class="mono">${id}</b><span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
     ${taskFieldsHtml(data, t, { statusHtml })}
@@ -118,7 +118,7 @@ export function renderTaskEditPanel(data, edit, statusHtml) {
   const t = data.tasks.find((x) => x.id === edit.id);
   if (!t) return "";
   const id = esc(t.id);
-  const lock = lockReason(data, t); // 完了・中止したプロジェクトのタスクは、読み取り専用（説明を出し、削除は disabled）
+  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、読み取り専用（説明を出し、削除は disabled）
   const { fields, repeatField, wide } = taskRowFieldsHtml(data, t, { full: edit.full, statusHtml });
   const del = edit.askDel ? `<span class="ask">このタスクを削除します。<button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tedit-delno>やめる</button></span>` : `<button class="btn danger" data-tedit-del="${id}"${lockAttr(lock)}>削除</button>`;
   // 詳細の項目は、軽い欄のあとの別の入れ物（全幅の行）に出す。軽い欄とボタンの行は、詳細の開閉で位置も大きさも変わらない

@@ -3,7 +3,7 @@ import { isDate, isTime, toMin, nowLocal, diffDays } from "./dates.js";
 import { isRepeat } from "./repeat.js";
 
 export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done"];
-export const PROJECT_STATUS = ["進行中", "保留", "完了", "中止"];
+export const PROJECT_STATUS = ["進行中", "保留", "完了"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
 export const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
 /** 廃止したタスクの状態と、読み込みで置き換える状態（LEGACY_PROJECT_STATUS と同じ扱い） */
@@ -20,8 +20,8 @@ export const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 /** 終わったタスク（Done）か */
 export const isClosed = (t) => t.status === "Done";
 
-/** 閉じたプロジェクト（完了・中止）か。タスクの終わり（isClosed: Done）とは別物 */
-export const isProjectClosed = (p) => p?.status === "完了" || p?.status === "中止";
+/** 閉じたプロジェクト（完了）か。タスクの終わり（isClosed: Done）とは別物 */
+export const isProjectClosed = (p) => p?.status === "完了";
 
 /** タスクが、閉じたプロジェクトに属していて編集できないか */
 export const isTaskLocked = (data, t) => {
@@ -29,7 +29,7 @@ export const isTaskLocked = (data, t) => {
   return isProjectClosed(data.projects?.find((p) => p.id === t.projectId));
 };
 
-/** タスクが、進行中でないプロジェクト（保留・完了・中止）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
+/** タスクが、進行中でないプロジェクト（保留・完了）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
 export const isTaskInactive = (data, t) => {
   if (t.projectId == null) return false;
   const p = data.projects?.find((x) => x.id === t.projectId);
@@ -40,12 +40,12 @@ export const isTaskInactive = (data, t) => {
 export const lockReason = (data, t) => {
   if (!isTaskLocked(data, t)) return null;
   const p = data.projects.find((x) => x.id === t.projectId);
-  return `${p.status === "完了" ? "完了" : "中止"}したプロジェクトのタスクは編集できません。状態を戻すと編集できます`;
+  return "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
 };
 
 /** 閉じたプロジェクト自体の項目を編集しようとしたときの拒否の理由。開いていれば null */
 export const lockReasonOfProject = (p) =>
-  isProjectClosed(p) ? `${p.status === "完了" ? "完了" : "中止"}したプロジェクトは編集できません。状態を戻すと編集できます` : null;
+  isProjectClosed(p) ? "完了したプロジェクトは編集できません。状態を戻すと編集できます" : null;
 
 /** 重要の印を出すタスクか（重要で、終わっていない） */
 export const isImportantMark = (t) => t.important === true && !isClosed(t);

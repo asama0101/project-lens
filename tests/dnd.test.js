@@ -88,13 +88,13 @@ test("planCkOrderAt: 動かない落とし先（自分の前後）は null", () 
 
 const pj = ["AA", "AB", "AC"]; // サンプルのプロジェクトの並び
 
-test("planProjOrderAt: 上半分ならそのプロジェクトの前、下半分なら次のプロジェクトの前（最後は末尾）。完了・中止も動かす", () => {
+test("planProjOrderAt: 上半分ならそのプロジェクトの前、下半分なら次のプロジェクトの前（最後は末尾）。完了も動かす", () => {
   const d = load();
   assert.deepEqual(planProjOrderAt(d, "AC", pj, 0, true), { beforeId: "AA", pos: "before" });
   assert.deepEqual(planProjOrderAt(d, "AA", pj, 1, false), { beforeId: "AC", pos: "after" });
   assert.deepEqual(planProjOrderAt(d, "AA", pj, 2, false), { beforeId: null, pos: "after" });
-  d.projects[0].status = "中止";
-  assert.deepEqual(planProjOrderAt(d, "AA", pj, 2, true), { beforeId: "AC", pos: "before" }, "中止でも動かす");
+  d.projects[0].status = "完了";
+  assert.deepEqual(planProjOrderAt(d, "AA", pj, 2, true), { beforeId: "AC", pos: "before" }, "完了でも動かす");
 });
 
 test("planProjOrderAt: 動かない落とし先（自分の前後）は null", () => {
@@ -183,7 +183,7 @@ test("閉じたプロジェクト: 並べ替え・見出し・チェックの落
   const d = load();
   d.projects.find((p) => p.id === "AA").status = "完了";
   assert.equal(planOrderAt(d, "AA-0005", rows, 1, true), null);
-  const sd = { ...secData(), projects: [{ id: "AA", status: "中止" }] };
+  const sd = { ...secData(), projects: [{ id: "AA", status: "完了" }] };
   assert.equal(planSectionOrderAt(sd, { kind: "group", group: "G2", subgroup: "", pid: "AA" }, secRows, 0, true), null);
   assert.equal(planCkOrderAt(d, "AA-0005", "c4", ck, 0, true), null);
 });

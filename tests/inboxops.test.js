@@ -458,12 +458,12 @@ test("summarizeSections: プロジェクトの候補の件数", () => {
 // ---- 完了・中止したプロジェクトへの依頼は、断る ----
 const closeP = (d, id, status) => { d.projects.find((p) => p.id === id).status = status; return d; };
 
-test("planOps: 完了・中止したプロジェクトへの addTask・そのタスクの moveDue・そこへの／そこからの setProject は、プロジェクトの状態つきの理由で例外。進行中は通る", () => {
+test("planOps: 完了したプロジェクトへの addTask・そのタスクの moveDue・そこへの／そこからの setProject は、プロジェクトの状態つきの理由で例外。進行中は通る", () => {
   const add = [{ op: "addTask", ref: "n", projectId: "AA", title: "追加", due: "2026-12-10" }];
   const mv = [{ op: "moveDue", taskId: "AA-0003", deltaDays: 5 }];
   assert.doesNotThrow(() => planOps(load(), add, { today: TODAY }));
   assert.doesNotThrow(() => planOps(load(), mv, { today: TODAY }));
-  for (const [st, word] of [["完了", "完了"], ["中止", "中止"]]) {
+  for (const [st, word] of [["完了", "完了"]]) {
     const d = () => closeP(load(), "AA", st);
     assert.throws(() => planOps(d(), add, { today: TODAY }), new RegExp(`プロジェクト AA は${word}しているので、タスクを追加できません`));
     assert.throws(() => planOps(d(), mv, { today: TODAY }), new RegExp(`プロジェクト AA は${word}しているので、AA-0003 の期限を動かせません`));

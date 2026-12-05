@@ -78,8 +78,8 @@ test("app.js: ボードの落とし先は dnd.js の planStatusAt で判定し�
   assert.match(src, /S\.screen === "board"\) return renderBoard\(/);
 });
 
-test("renderBoard: 完了・中止したプロジェクトのタスクは、カードにも件数にも出ない。プロジェクトなしのタスクは出る", () => {
-  for (const st of ["完了", "中止"]) {
+test("renderBoard: 完了したプロジェクトのタスクは、カードにも件数にも出ない。プロジェクトなしのタスクは出る", () => {
+  for (const st of ["完了"]) {
     const d = load();
     d.projects.find((p) => p.id === "AA").status = st;
     d.tasks.find((t) => t.id === "ZZ-0001").projectId = null;

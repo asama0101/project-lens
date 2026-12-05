@@ -1,4 +1,4 @@
-// タスクを Done にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）と、プロジェクトの完了・中止の確認（queueClose）が使う。
+// タスクを Done にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）と、プロジェクトの完了の確認（queueClose）が使う。
 import { futurePlanned } from "../core/sessions.js";
 import { checklistOf, checklistCount } from "../core/checklist.js";
 import { isClosed } from "../core/schema.js";
@@ -20,7 +20,7 @@ export const lastCheckAsk = (before, after, kept) =>
 
 const CLOSE_ASK_STATUS = ["進行中", "保留"];
 
-/** プロジェクトの完了・中止の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done なら「完了」。対象でなければ null（確認を捨てる判定にも使う） */
+/** プロジェクトの完了の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done なら「完了」。対象でなければ null（確認を捨てる判定にも使う） */
 export function projectCloseTo(data, pid) {
   const p = data.projects.find((x) => x.id === pid), ts = data.tasks.filter((t) => t.projectId === pid);
   if (!p || !CLOSE_ASK_STATUS.includes(p.status) || !ts.length || ts.some((t) => !isClosed(t))) return null;

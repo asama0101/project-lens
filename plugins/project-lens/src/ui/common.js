@@ -12,13 +12,13 @@ export const secHandleHtml = (pid, kind, sec) => {
   return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
 };
 
-/** 完了・中止したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
+/** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
 export const lockAttr = (why) => (why ? ` disabled title="${esc(why)}"` : "");
 
-/** 完了・中止したプロジェクトの見出しの、常時の説明（why が null なら空） */
+/** 完了したプロジェクトの見出しの、常時の説明（why が null なら空） */
 export const lockNoteHtml = (why) => (why ? `<span class="note lock-note">${esc(why)}</span>` : "");
 
-/** タスクの追加・付け替えで選べるプロジェクト（完了・中止したものを除く） */
+/** タスクの追加・付け替えで選べるプロジェクト（完了したものを除く） */
 export const openProjects = (data) => (data.projects ?? []).filter((p) => !isProjectClosed(p));
 
 /** タスクの「プロジェクト」の選択肢 [[値, 名前]]。現在のプロジェクト（cur）が閉じていれば、そのタスクは読み取り専用なので、現在の値だけ */
@@ -28,7 +28,7 @@ export const projectChoices = (data, cur) => {
 };
 
 /** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
-export const PROJECT_STATUS_CLASS = { 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
+export const PROJECT_STATUS_CLASS = { 進行中: "prog", 保留: "hold", 完了: "done" };
 
 /** プロジェクトの状態のバッジ。未知の状態は空文字 */
 export const projectBadgeHtml = (status) => PROJECT_STATUS_CLASS[status] ? `<span class="pbadge pb-${PROJECT_STATUS_CLASS[status]}">${esc(status)}</span>` : "";

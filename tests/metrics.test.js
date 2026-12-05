@@ -132,10 +132,10 @@ test("lateInfo: 期限超過・回答予定日の超過の日数。完了した�
   assert.deepEqual(lateInfo(t({ status: "Done" }), "2026-10-20"), { overdue: 0, lapsed: 0 }, "Done");
 });
 
-test("projectFlags / lateInfoOf: 完了・中止したプロジェクトの期限超過は出さない", () => {
+test("projectFlags / lateInfoOf: 完了したプロジェクトの期限超過は出さない", () => {
   const closed = (status) => mk([{ id: "1", due: "2026-10-01" }], { status });
   assert.ok(projectFlags(mk([{ id: "1", due: "2026-10-01" }]), "AA", TODAY).includes("overdue-tasks"));
-  for (const s of ["完了", "中止"]) {
+  for (const s of ["完了"]) {
     assert.ok(!projectFlags(closed(s), "AA", TODAY).includes("overdue-tasks"));
     assert.equal(lateInfoOf(closed(s), closed(s).tasks[0], TODAY).overdue, 0);
   }
@@ -143,9 +143,16 @@ test("projectFlags / lateInfoOf: 完了・中止したプロジェクトの期�
   assert.equal(lateInfoOf(open, open.tasks[0], TODAY).overdue, lateInfo(open.tasks[0], TODAY).overdue);
 });
 
-test("lateInfoOf: 完了・中止したプロジェクトのタスクは、回答予定日の超過（lapsed）も 0。lateInfo 自体は変えない", () => {
+test("projectFlags: プロジェクトの期限が過ぎていると past-due。完了では出さない", () => {
+  const late = (status) => mk([], { status, due: "2026-10-01" });
+  assert.ok(projectFlags(late("進行中"), "AA", TODAY).includes("past-due"));
+  assert.ok(projectFlags(late("保留"), "AA", TODAY).includes("past-due"));
+  assert.ok(!projectFlags(late("完了"), "AA", TODAY).includes("past-due"));
+});
+
+test("lateInfoOf: 完了したプロジェクトのタスクは、回答予定日の超過（lapsed）も 0。lateInfo 自体は変えない", () => {
   const w = { id: "1", status: "Waiting", due: "2026-12-01", waitingOn: { party: "X", since: "2026-10-01", expected: "2026-10-08" } };
-  for (const s of ["完了", "中止"]) {
+  for (const s of ["完了"]) {
     const d = mk([w], { status: s });
     assert.deepEqual(lateInfoOf(d, d.tasks[0], TODAY), { overdue: 0, lapsed: 0 }, s);
     assert.ok(lateInfo(d.tasks[0], TODAY).lapsed > 0, "lateInfo はプロジェクトを見ない");

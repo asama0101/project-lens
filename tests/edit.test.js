@@ -1054,7 +1054,7 @@ test("moveSection: タスクがすべて別のプロジェクトの間に挟ま�
   assert.deepEqual(n.tasks.map((t) => t.id), ["b1", "a2", "b2", "a1", "b3"]);
 });
 
-// ---- 完了・中止したプロジェクトの読み取り専用（編集の関数の拒否） ----
+// ---- 完了したプロジェクトの読み取り専用（編集の関数の拒否） ----
 const LOCK = (s = "完了") => `${s}したプロジェクトのタスクは編集できません。状態を戻すと編集できます`;
 const PLOCK = (s = "完了") => `${s}したプロジェクトは編集できません。状態を戻すと編集できます`;
 /** AB を閉じたデータ。AB-0002・ZZ-0001 にチェック、AB-0002・AB-0004 に大項目、AC-0003 は前のタスクなし、プロジェクトが不明な XX-0001 を足す */
@@ -1195,12 +1195,6 @@ test("閉じたプロジェクト: マイルストーン・プロジェクトの
   assert.equal(moveProjectDates(d, "AC", "due", 1).error, undefined);
 });
 
-test("閉じたプロジェクト: 中止のときは、文言が「中止したプロジェクト」になる", () => {
-  const d = closedData("中止");
-  refused(d, () => updateTask(d, "AB-0002", { memo: "x" }, TODAY), LOCK("中止"));
-  refused(d, () => updateProject(d, "AB", { name: "x" }), PLOCK("中止"));
-});
-
 // ---- moveProjectOrder: プロジェクトの並べ替え ----
 test("moveProjectOrder: 1 つ上・1 つ下へ動かす。両端では変えない。タスクは変えない", () => {
   const d = load();
@@ -1217,8 +1211,8 @@ test("moveProjectOrder: 1 つ上・1 つ下へ動かす。両端では変えな�
   ok(n);
 });
 
-test("moveProjectOrder: 完了・中止のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
-  for (const st of ["完了", "中止"]) {
+test("moveProjectOrder: 完了のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
+  for (const st of ["完了"]) {
     const d = load();
     d.projects[1].status = st;
     const n = moveProjectOrder(d, "AB", -1);
@@ -1246,8 +1240,8 @@ test("moveProjectTo: beforeId の前へ動かす。null は末尾。位置が変
   ok(n);
 });
 
-test("moveProjectTo: 完了・中止のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
-  for (const st of ["完了", "中止"]) {
+test("moveProjectTo: 完了のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
+  for (const st of ["完了"]) {
     const d = load();
     d.projects[2].status = st;
     const n = moveProjectTo(d, "AC", { beforeId: "AA" });

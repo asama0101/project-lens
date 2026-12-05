@@ -18,7 +18,7 @@ function checkOps(ops) {
   for (const o of ops) if (!PROPOSE_OPS.includes(o?.op)) throw new Error(`この操作は依頼では受けられません: ${o?.op}（画面で行ってください）`);
 }
 
-/** 完了・中止したプロジェクトへの変更は断る（編集の関数でも断るが、依頼には何ができないかを具体的に返す） */
+/** 完了したプロジェクトへの変更は断る（編集の関数でも断るが、依頼には何ができないかを具体的に返す） */
 function refuseClosed(data, projectId, doing) {
   const p = (data.projects ?? []).find((x) => x.id === projectId);
   if (isProjectClosed(p)) throw new Error(`プロジェクト ${p.id} は${p.status}しているので、${doing}`);

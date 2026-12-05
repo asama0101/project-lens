@@ -8,7 +8,7 @@ import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
 import { HOLIDAY_KINDS, isClosed, isTaskLocked, lockReason, lockReasonOfProject } from "../core/schema.js";
 
-/** 完了・中止したプロジェクトの拒否の理由（lockReason・lockReasonOfProject の戻り値）があれば、それで投げる */
+/** 完了したプロジェクトの拒否の理由（lockReason・lockReasonOfProject の戻り値）があれば、それで投げる */
 const refuse = (reason) => {
   if (reason) throw new Error(reason);
 };
@@ -183,7 +183,7 @@ export const checkAllChecklist = (data, taskId) => mapChecklist(data, taskId, (i
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 export const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
 
-/** patch: name / status / start / due。完了・中止したプロジェクトは、状態だけのパッチ（再開）なら直せる */
+/** patch: name / status / start / due。完了したプロジェクトは、状態だけのパッチ（再開）なら直せる */
 export function updateProject(data, projectId, patch) {
   const statusOnly = Object.keys(patch).length === 1 && "status" in patch;
   return mapProject(data, projectId, (p) => {
@@ -335,7 +335,7 @@ export function moveSection(data, projectId, unit, { beforeGroup = null, beforeS
   return putBack(data, projectId, order);
 }
 
-/** プロジェクトの並び（data.projects の順）で、1 つ上（delta -1）・1 つ下（+1）へ動かす。両端では変えない。完了・中止のプロジェクトも動かす（項目もタスクも変えないため） */
+/** プロジェクトの並び（data.projects の順）で、1 つ上（delta -1）・1 つ下（+1）へ動かす。両端では変えない。完了のプロジェクトも動かす（項目もタスクも変えないため） */
 export function moveProjectOrder(data, projectId, delta) {
   const ps = data.projects, i = ps.findIndex((p) => p.id === projectId);
   if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
@@ -344,7 +344,7 @@ export function moveProjectOrder(data, projectId, delta) {
   return moveProjectTo(data, projectId, { beforeId: delta < 0 ? ps[j].id : (ps[j + 1]?.id ?? null) });
 }
 
-/** プロジェクトを beforeId のプロジェクトの前へ動かす（null は末尾）。位置が変わらないときは同じデータ。完了・中止のプロジェクトも動かす（moveProjectOrder と同じ理由） */
+/** プロジェクトを beforeId のプロジェクトの前へ動かす（null は末尾）。位置が変わらないときは同じデータ。完了のプロジェクトも動かす（moveProjectOrder と同じ理由） */
 export function moveProjectTo(data, projectId, { beforeId = null } = {}) {
   const i = data.projects.findIndex((p) => p.id === projectId);
   if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);

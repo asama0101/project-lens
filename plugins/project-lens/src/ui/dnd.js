@@ -8,7 +8,7 @@ import { snapStart } from "./views/schedule.js";
 import { BOARD_COLS } from "./views/board.js";
 import { fmtMD, hm } from "./common.js";
 
-/** 試しに当てた結果が元と同じか。投げたとき（完了・中止したプロジェクトなど）も「動かない」として true（落とし先にしない） */
+/** 試しに当てた結果が元と同じか。投げたとき（完了したプロジェクトなど）も「動かない」として true（落とし先にしない） */
 const unchanged = (data, fn) => { try { return fn() === data; } catch { return true; } };
 
 /** { data, error } を返す編集関数を、apply に渡せる形（data → data）にする */
@@ -112,7 +112,7 @@ export function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
 
 /**
  * プロジェクトの並べ替えの窓の落とし先。ids: 窓の行のプロジェクト ID を上から順に並べたもの、i: 落とした行の位置、upper: 上半分か。
- * 上半分ならその前、下半分なら次の行の前（なければ末尾）。完了・中止も動かす。動かない・落とせないときは null
+ * 上半分ならその前、下半分なら次の行の前（なければ末尾）。完了も動かす。動かない・落とせないときは null
  */
 export function planProjOrderAt(data, pid, ids, i, upper) {
   const beforeId = upper ? ids[i] : (ids[i + 1] ?? null);
