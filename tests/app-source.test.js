@@ -1611,7 +1611,7 @@ test("app.js: カレンダーの枠のドラッグ・下端のつまみは、完
   assert.match(rz, /sessLocked\(h\.dataset\.rz\)/);
 });
 
-test("app.js: 「並べ替え」（data-projsort）で窓を開閉し、↑↓（data-projmv）は moveProjectOrder を apply する（窓は開いたまま）。閉じる・Escape・画面の移動で閉じる", () => {
+test("app.js: 「並べ替え」（data-projsort）で窓を開閉し、↑↓（data-projmv）は moveProjectOrder を apply する（窓は開いたまま）。外のクリック・Escape・画面の移動で閉じる", () => {
   assert.match(src, /q\("\[data-projsort\]"\)\) \{ S\.projSort = !S\.projSort; render\(\); return; \}/);
   assert.doesNotMatch(src, /data-projsortclose/, "閉じるボタンはない");
   assert.match(src, /document\.addEventListener\("click", \(e\) => \{[\s\S]*?if \(S\.projSort && !e\.target\.closest\("\.psort,\[data-projsort\]"\)\) \{ S\.projSort = false; render\(\); return; \}[\s\S]*?\}, true\);/, "外のクリックで閉じる（窓と「並べ替え」の中は除く。描き直しの前に判定するキャプチャ段階）");
