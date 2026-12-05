@@ -20,8 +20,6 @@
 | adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 
 ## 実装計画（どの順で作るか）
-| 文書 | 内容 |
-|---|---|
-| plans/input-forms.md | スケジュールの入力欄の作り替えの実装（時刻の部品・実績の入力欄・タスクの編集欄・行の「外す」・完了の入力欄・docs）。完了した計画は `plans/archive/` |
+進行中の計画はない。完了した計画は `plans/archive/` にある（台帳には載せない）。
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。
