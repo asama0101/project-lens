@@ -6,7 +6,7 @@ import { restDayChecker } from "../../core/holidays.js";
 import { groupSections, filterTasks } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
 import { isImportantMark, PROJECT_STATUS } from "../../core/schema.js";
-import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS } from "../common.js";
+import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml } from "../common.js";
 
 /** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
 const statusPick = (p) =>
@@ -68,9 +68,10 @@ export function isClosedProject(data, p) {
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了を隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
+ * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
  */
 export function renderGantt(data, projectIds, today, opts = {}) {
-  const { window: win = "m6", hideDone = false, askDel = null, addAt = null } = opts;
+  const { window: win = "m6", hideDone = false, askDel = null, addAt = null, msAdd = null } = opts;
   const all = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
   // 完了を隠すは、複数のプロジェクトを出しているとき、完了・中止したプロジェクトも隠す。1 つを選んでいるときは隠さない
   const ps = hideDone && all.length > 1 ? all.filter((p) => !isClosedProject(data, p)) : all;
@@ -121,8 +122,13 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       const attr = ` data-gms="${esc(p.id)}|${idx}"`;
       return `<i class="ms"${attr} style="left:${x(m.date)};top:${6 + level * 18}px" title="${esc(m.name)} ${fmtMD(m.date)}(ドラッグで日付を変更)"></i><span class="ms-l" style="left:${x(m.date)};top:${2 + level * 18}px">${esc(m.name)} <b class="mono">${fmtMD(m.date)}</b></span>`;
     }).join("");
-    const msRow = ms.length
-      ? `<div class="g-row g-msrow"><div class="g-label"><span class="id"></span><span class="muted">マイルストーン</span></div><div class="g-lane" style="width:var(--lanew);height:${msLaneHeight(levels)}px">${msItems}</div></div>`
+    // マイルストーンの行は、実在するプロジェクトなら 0 件でも出す（追加の入口）。入力欄は .g-lane でなく .g-label に置く（.g-lane の高さは layoutMilestones が決め直す）
+    const pid = esc(p.id);
+    const msCtl = none ? "" : msAdd && msAdd.pid === p.id
+      ? `<input class="in" data-msadd-name="${pid}" data-enter="msadd" placeholder="名前を入力して Enter" aria-label="追加するマイルストーンの名前">${dateInputHtml({ value: p.due, cls: "in sm", attrs: `data-msadd-date="${pid}" data-enter="msadd" aria-label="追加するマイルストーンの日付"`, label: "マイルストーンの日付" })}<button class="plus" data-msgok="${pid}">追加</button><button class="plus" data-msgno>やめる</button>`
+      : `<button class="plus" data-msgopen="${pid}">＋ マイルストーン</button>`;
+    const msRow = ms.length || !none
+      ? `<div class="g-row g-msrow"><div class="g-label"><span class="id"></span><span class="muted">マイルストーン</span>${msCtl}</div><div class="g-lane" style="width:var(--lanew);height:${msLaneHeight(levels)}px">${msItems}</div></div>`
       : "";
 
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));

@@ -1511,6 +1511,29 @@ test("layoutMilestones: 実測のラベル幅で段を決め直し、各要素�
   assert.equal(hidden.style.height, undefined);
 });
 
+test("ガント: マイルストーンが 0 件のプロジェクトにも、マイルストーンの行と「＋ マイルストーン」を出す。プロジェクトなしには出さない", () => {
+  const d = load();
+  d.projects[0].milestones = [];
+  const html = gantt(d, ["AA"]);
+  assert.match(html, /g-msrow[^]*?data-msgopen="AA"[^>]*>＋ マイルストーン</);
+  assert.match(html, /g-msrow[^]*?width:var\(--lanew\);height:44px/);
+  assert.ok(!html.includes("data-msadd-name") && !html.includes("data-msgok"), "閉じているときは入力欄を出さない");
+  assert.ok(!gantt(d, [null]).includes("g-msrow"));
+});
+
+test("ガント: msAdd を開いているプロジェクトだけ、行の見出し側（.g-label）に名前の欄・日付の欄（初期値はプロジェクトの期限）・追加・やめるを出す", () => {
+  const d = load();
+  const due = d.projects[0].due;
+  const html = gantt(d, ["AA"], { msAdd: { pid: "AA" } });
+  const row = html.slice(html.indexOf("g-msrow"));
+  const label = row.slice(0, row.indexOf('<div class="g-lane"'));
+  assert.match(label, /<input[^>]*data-msadd-name="AA"[^>]*data-enter="msadd"/);
+  assert.match(label, new RegExp(`data-msadd-date="AA"[^>]*data-enter="msadd"[^>]*value="${due}"`));
+  assert.ok(label.includes('data-msgok="AA"') && label.includes("data-msgno") && !label.includes("data-msgopen"));
+  assert.ok(!row.slice(label.length).split("g-sumrow")[0].includes("data-msadd-name"), "入力欄は .g-lane の中に置かない");
+  assert.ok(!gantt(d, ["AA"], { msAdd: { pid: "XX" } }).includes("data-msadd-name"));
+});
+
 // ---- 設定タブ: 節の折りたたみ ----
 const FOLD_IDS = ["basic", "days", "nat", "hol", "wrk", "rules", "wbs"];
 const foldTag = (html, id) => (html.match(new RegExp(`<details[^>]*data-fold="${id}"[^>]*>`)) ?? [""])[0];

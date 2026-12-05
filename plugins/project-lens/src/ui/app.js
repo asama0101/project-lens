@@ -11,7 +11,7 @@ const S = {
   askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了・中止の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
-  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
+  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
   todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）
@@ -60,7 +60,7 @@ function renderBody() {
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
     if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
@@ -183,6 +183,8 @@ function focusSelector(el) {
   if (d.pf && d.pid) return q("data-pf", d.pf) + q("data-pid", d.pid);
   if (d.mf && d.pid) return q("data-mf", d.mf) + q("data-pid", d.pid) + q("data-i", d.i);
   if (d.gadd) return q("data-gadd", d.gadd);
+  if (d.msaddName) return q("data-msadd-name", d.msaddName);
+  if (d.msaddDate) return q("data-msadd-date", d.msaddDate);
   if (d.cktext) return q("data-cktext", d.cktext);
   if (d.ckadd) return q("data-ckadd", d.ckadd);
   if (d.ckdone) return q("data-ckdone", d.ckdone);
@@ -453,6 +455,15 @@ function submitGAdd(input) {
   }
 }
 
+/** ガントのマイルストーン追加欄の確定。名前が空・日付が読めないときは、欄を赤くして追加しない。追加できたら欄を閉じる */
+function submitMsAdd(el) {
+  const pid = el.dataset.msaddName ?? el.dataset.msaddDate;
+  const nameEl = view.querySelector(`[data-msadd-name="${CSS.escape(pid)}"]`), dateEl = view.querySelector(`[data-msadd-date="${CSS.escape(pid)}"]`);
+  const name = nameEl.value.trim(), date = dateEl.value.trim();
+  if (firstBad(view, [[`[data-msadd-name="${CSS.escape(pid)}"]`, "名前", !!name, name], [`[data-msadd-date="${CSS.escape(pid)}"]`, "日付", isDate(date) && !dateEl.classList.contains("bad"), date]])) return; // 読めない日付は、欄を離れた時点（change）で元の値へ戻され、赤（bad）が付く。そのまま追加すると、戻った日付で追加してしまうので、赤のあいだは追加しない
+  if (apply((d) => addMilestone(d, pid, { name, date }), "マイルストーンを追加しました")) { S.msAdd = null; render(); }
+}
+
 /* ---------- 選択と削除 ---------- */
 const clearSel = () => { S.selSess = null; S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.bulkAct = false; };
 /** 作業枠を選ぶ（id が null なら外す）。規則は sessionSelection（編集欄も開く） */
@@ -649,10 +660,15 @@ view.addEventListener("click", (e) => {
     return;
   }
   const go = q("[data-gopen]");
-  if (go) { S.addAt = { pid: go.dataset.gopen, ...placeOf(go) }; S.focusSel = `[data-gadd="${go.dataset.gopen}"]`; render(); return; }
+  if (go) { S.msAdd = null; S.addAt = { pid: go.dataset.gopen, ...placeOf(go) }; S.focusSel = `[data-gadd="${go.dataset.gopen}"]`; render(); return; }
   const gok = q("[data-gaddok]");
   if (gok) { submitGAdd(view.querySelector(`[data-gadd="${CSS.escape(gok.dataset.gaddok)}"]`)); return; }
   if (q("[data-gaddno]")) { S.addAt = null; render(); return; }
+  const mo = q("[data-msgopen]");
+  if (mo) { S.addAt = null; S.msAdd = { pid: mo.dataset.msgopen }; S.focusSel = `[data-msadd-name="${CSS.escape(mo.dataset.msgopen)}"]`; render(); return; }
+  const mok = q("[data-msgok]");
+  if (mok) { submitMsAdd(view.querySelector(`[data-msadd-name="${CSS.escape(mok.dataset.msgok)}"]`)); return; }
+  if (q("[data-msgno]")) { S.msAdd = null; render(); return; }
   const gn = q("[data-goto]");
   if (gn) { S.tpop = null; const t = S.data.tasks.find((x) => x.id === gn.dataset.goto); S.filter = t.projectId ?? "none"; S.screen = "list"; S.hlId = t.id; S.focusSel = `#f-${t.id}-t`; S.resetScroll = true; render(); return; }
   const ma = q("[data-msadd]");
@@ -1542,6 +1558,7 @@ document.addEventListener("keydown", (e) => {
 /** Enter で確定する欄（data-enter="名前"）の確定処理。Escape で取り消すのは、データを持つ欄ごと（ガントの追加欄は下、ほかの入力欄は document の Escape） */
 const ENTER = {
   gadd: (el) => submitGAdd(el),
+  msadd: (el) => submitMsAdd(el),
   urgent: () => submitUrgent(),
   rule: () => addRule(),
   holiday: () => addHolidayFromInput(),
@@ -1555,6 +1572,7 @@ view.addEventListener("keydown", (e) => {
   const en = e.target.closest?.("[data-enter]");
   if (en && e.key === "Enter" && !imeActive(e)) { e.preventDefault(); ENTER[en.dataset.enter]?.(en); return; }
   if (e.key === "Escape" && e.target.matches("[data-gadd]")) { S.addAt = null; render(); return; }
+  if (e.key === "Escape" && e.target.matches("[data-msadd-name],[data-msadd-date]")) { S.msAdd = null; render(); return; }
 });
 
 /* ---------- Claude Code への依頼（画面下の帯） ---------- */

@@ -302,6 +302,9 @@ tr.hl td{transition:background .3s}
 .g-lane .ms-l{position:absolute;transform:translateX(10px);font-size:11px;line-height:1.3;color:var(--ink);white-space:nowrap;pointer-events:none;z-index:3}
 .g-lane .msl{position:absolute;top:0;bottom:0;border-left:1px dashed var(--ink);opacity:.3;pointer-events:none}
 .g-msrow .g-lane{height:44px}
+.g-msrow .g-label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.g-msrow .g-label .id{display:none} /* 「＋ マイルストーン」を 230px の見出しに 1 行で収めるため、ID の列を空けない */
+.g-msrow .g-label .in:not(.din){flex:1 1 100%}
 .gwk{position:absolute;top:0;bottom:0;background:var(--line-soft);opacity:.7;pointer-events:none}
 .g-axis.day{height:34px}
 .g-axis.day span{line-height:1.15;font-size:11px;text-align:center;min-width:0}
@@ -4131,9 +4134,10 @@ function isClosedProject(data, p) {
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了を隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
+ * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
  */
 function renderGantt(data, projectIds, today, opts = {}) {
-  const { window: win = "m6", hideDone = false, askDel = null, addAt = null } = opts;
+  const { window: win = "m6", hideDone = false, askDel = null, addAt = null, msAdd = null } = opts;
   const all = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
   // 完了を隠すは、複数のプロジェクトを出しているとき、完了・中止したプロジェクトも隠す。1 つを選んでいるときは隠さない
   const ps = hideDone && all.length > 1 ? all.filter((p) => !isClosedProject(data, p)) : all;
@@ -4184,8 +4188,13 @@ function renderGantt(data, projectIds, today, opts = {}) {
       const attr = ` data-gms="${esc(p.id)}|${idx}"`;
       return `<i class="ms"${attr} style="left:${x(m.date)};top:${6 + level * 18}px" title="${esc(m.name)} ${fmtMD(m.date)}(ドラッグで日付を変更)"></i><span class="ms-l" style="left:${x(m.date)};top:${2 + level * 18}px">${esc(m.name)} <b class="mono">${fmtMD(m.date)}</b></span>`;
     }).join("");
-    const msRow = ms.length
-      ? `<div class="g-row g-msrow"><div class="g-label"><span class="id"></span><span class="muted">マイルストーン</span></div><div class="g-lane" style="width:var(--lanew);height:${msLaneHeight(levels)}px">${msItems}</div></div>`
+    // マイルストーンの行は、実在するプロジェクトなら 0 件でも出す（追加の入口）。入力欄は .g-lane でなく .g-label に置く（.g-lane の高さは layoutMilestones が決め直す）
+    const pid = esc(p.id);
+    const msCtl = none ? "" : msAdd && msAdd.pid === p.id
+      ? `<input class="in" data-msadd-name="${pid}" data-enter="msadd" placeholder="名前を入力して Enter" aria-label="追加するマイルストーンの名前">${dateInputHtml({ value: p.due, cls: "in sm", attrs: `data-msadd-date="${pid}" data-enter="msadd" aria-label="追加するマイルストーンの日付"`, label: "マイルストーンの日付" })}<button class="plus" data-msgok="${pid}">追加</button><button class="plus" data-msgno>やめる</button>`
+      : `<button class="plus" data-msgopen="${pid}">＋ マイルストーン</button>`;
+    const msRow = ms.length || !none
+      ? `<div class="g-row g-msrow"><div class="g-label"><span class="id"></span><span class="muted">マイルストーン</span>${msCtl}</div><div class="g-lane" style="width:var(--lanew);height:${msLaneHeight(levels)}px">${msItems}</div></div>`
       : "";
 
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
@@ -4926,7 +4935,7 @@ function renderProjects(data, today, opts = {}) {
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
   const body = view === "gantt"
-    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, filtering, q: opts.q, status: opts.status })}</section>`
+    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status })}</section>`
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, taskFlags(pt, today, data.settings).includes("overdue"))) : "";
@@ -5766,7 +5775,7 @@ const S = {
   askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了・中止の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
-  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
+  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
   todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）
@@ -5815,7 +5824,7 @@ function renderBody() {
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
     if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
@@ -5938,6 +5947,8 @@ function focusSelector(el) {
   if (d.pf && d.pid) return q("data-pf", d.pf) + q("data-pid", d.pid);
   if (d.mf && d.pid) return q("data-mf", d.mf) + q("data-pid", d.pid) + q("data-i", d.i);
   if (d.gadd) return q("data-gadd", d.gadd);
+  if (d.msaddName) return q("data-msadd-name", d.msaddName);
+  if (d.msaddDate) return q("data-msadd-date", d.msaddDate);
   if (d.cktext) return q("data-cktext", d.cktext);
   if (d.ckadd) return q("data-ckadd", d.ckadd);
   if (d.ckdone) return q("data-ckdone", d.ckdone);
@@ -6208,6 +6219,15 @@ function submitGAdd(input) {
   }
 }
 
+/** ガントのマイルストーン追加欄の確定。名前が空・日付が読めないときは、欄を赤くして追加しない。追加できたら欄を閉じる */
+function submitMsAdd(el) {
+  const pid = el.dataset.msaddName ?? el.dataset.msaddDate;
+  const nameEl = view.querySelector(`[data-msadd-name="${CSS.escape(pid)}"]`), dateEl = view.querySelector(`[data-msadd-date="${CSS.escape(pid)}"]`);
+  const name = nameEl.value.trim(), date = dateEl.value.trim();
+  if (firstBad(view, [[`[data-msadd-name="${CSS.escape(pid)}"]`, "名前", !!name, name], [`[data-msadd-date="${CSS.escape(pid)}"]`, "日付", isDate(date) && !dateEl.classList.contains("bad"), date]])) return; // 読めない日付は、欄を離れた時点（change）で元の値へ戻され、赤（bad）が付く。そのまま追加すると、戻った日付で追加してしまうので、赤のあいだは追加しない
+  if (apply((d) => addMilestone(d, pid, { name, date }), "マイルストーンを追加しました")) { S.msAdd = null; render(); }
+}
+
 /* ---------- 選択と削除 ---------- */
 const clearSel = () => { S.selSess = null; S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.bulkAct = false; };
 /** 作業枠を選ぶ（id が null なら外す）。規則は sessionSelection（編集欄も開く） */
@@ -6404,10 +6424,15 @@ view.addEventListener("click", (e) => {
     return;
   }
   const go = q("[data-gopen]");
-  if (go) { S.addAt = { pid: go.dataset.gopen, ...placeOf(go) }; S.focusSel = `[data-gadd="${go.dataset.gopen}"]`; render(); return; }
+  if (go) { S.msAdd = null; S.addAt = { pid: go.dataset.gopen, ...placeOf(go) }; S.focusSel = `[data-gadd="${go.dataset.gopen}"]`; render(); return; }
   const gok = q("[data-gaddok]");
   if (gok) { submitGAdd(view.querySelector(`[data-gadd="${CSS.escape(gok.dataset.gaddok)}"]`)); return; }
   if (q("[data-gaddno]")) { S.addAt = null; render(); return; }
+  const mo = q("[data-msgopen]");
+  if (mo) { S.addAt = null; S.msAdd = { pid: mo.dataset.msgopen }; S.focusSel = `[data-msadd-name="${CSS.escape(mo.dataset.msgopen)}"]`; render(); return; }
+  const mok = q("[data-msgok]");
+  if (mok) { submitMsAdd(view.querySelector(`[data-msadd-name="${CSS.escape(mok.dataset.msgok)}"]`)); return; }
+  if (q("[data-msgno]")) { S.msAdd = null; render(); return; }
   const gn = q("[data-goto]");
   if (gn) { S.tpop = null; const t = S.data.tasks.find((x) => x.id === gn.dataset.goto); S.filter = t.projectId ?? "none"; S.screen = "list"; S.hlId = t.id; S.focusSel = `#f-${t.id}-t`; S.resetScroll = true; render(); return; }
   const ma = q("[data-msadd]");
@@ -7297,6 +7322,7 @@ document.addEventListener("keydown", (e) => {
 /** Enter で確定する欄（data-enter="名前"）の確定処理。Escape で取り消すのは、データを持つ欄ごと（ガントの追加欄は下、ほかの入力欄は document の Escape） */
 const ENTER = {
   gadd: (el) => submitGAdd(el),
+  msadd: (el) => submitMsAdd(el),
   urgent: () => submitUrgent(),
   rule: () => addRule(),
   holiday: () => addHolidayFromInput(),
@@ -7310,6 +7336,7 @@ view.addEventListener("keydown", (e) => {
   const en = e.target.closest?.("[data-enter]");
   if (en && e.key === "Enter" && !imeActive(e)) { e.preventDefault(); ENTER[en.dataset.enter]?.(en); return; }
   if (e.key === "Escape" && e.target.matches("[data-gadd]")) { S.addAt = null; render(); return; }
+  if (e.key === "Escape" && e.target.matches("[data-msadd-name],[data-msadd-date]")) { S.msAdd = null; render(); return; }
 });
 
 /* ---------- Claude Code への依頼（画面下の帯） ---------- */

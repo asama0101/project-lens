@@ -1503,3 +1503,15 @@ test("プロジェクトの完了・中止の確認: data-pcok は、押した�
   assert.ok(a.includes("if (to && S.pendingClose[0]?.to !== to) { render(); return; }"), a);
   assert.ok(a.indexOf("S.pendingClose[0]?.to !== to") < a.indexOf("S.pendingClose.shift()") && a.indexOf("S.pendingClose.shift()") < a.indexOf("updateProject("), "比べてから外して当てる");
 });
+
+test("app.js: ガントのマイルストーン追加は、名前が空・日付が不正なら追加せず（firstBad）、通れば addMilestone で追加する。Enter は変換中を除き、Escape で閉じる。タスク追加とは同時に開かない", () => {
+  const f = fnSource("submitMsAdd");
+  assert.ok(f.includes("firstBad(") && f.includes("isDate(") && f.includes("addMilestone("), "検査と追加");
+  assert.ok(f.indexOf("firstBad(") < f.indexOf("addMilestone("), "検査が先");
+  assert.match(f, /S\.msAdd = null/);
+  assert.match(src, /msadd: \(el\) => submitMsAdd\(el\)/);
+  assert.match(src, /e\.key === "Escape" && e\.target\.matches\("\[data-msadd-name\],\[data-msadd-date\]"\)\) \{ S\.msAdd = null;/);
+  assert.match(src, /const go = q\("\[data-gopen\]"\);\s*if \(go\) \{ S\.msAdd = null;/, "タスク追加を開くとき、マイルストーン追加を閉じる");
+  assert.match(src, /const mo = q\("\[data-msgopen\]"\);\s*if \(mo\) \{ S\.addAt = null;/, "マイルストーン追加を開くとき、タスク追加を閉じる");
+  assert.ok(src.includes("msAdd: S.msAdd"), "renderGantt へ渡す");
+});
