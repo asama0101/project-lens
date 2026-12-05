@@ -454,3 +454,34 @@ test("summarizeSections: プロジェクトの候補の件数", () => {
   assert.equal(summarizeSections([{ kind: "project", rows: [{}, {}] }]), "プロジェクトの候補 2 件");
   assert.equal(summarizeSections([{ kind: "project", rows: [{}] }]), "プロジェクトの付与 1 件");
 });
+
+// ---- 完了・中止したプロジェクトへの依頼は、断る ----
+const closeP = (d, id, status) => { d.projects.find((p) => p.id === id).status = status; return d; };
+
+test("planOps: 完了・中止したプロジェクトへの addTask・そのタスクの moveDue・そこへの／そこからの setProject は、プロジェクトの状態つきの理由で例外。進行中は通る", () => {
+  const add = [{ op: "addTask", ref: "n", projectId: "AA", title: "追加", due: "2026-12-10" }];
+  const mv = [{ op: "moveDue", taskId: "AA-0003", deltaDays: 5 }];
+  assert.doesNotThrow(() => planOps(load(), add, { today: TODAY }));
+  assert.doesNotThrow(() => planOps(load(), mv, { today: TODAY }));
+  for (const [st, word] of [["完了", "完了"], ["中止", "中止"]]) {
+    const d = () => closeP(load(), "AA", st);
+    assert.throws(() => planOps(d(), add, { today: TODAY }), new RegExp(`プロジェクト AA は${word}しているので、タスクを追加できません`));
+    assert.throws(() => planOps(d(), mv, { today: TODAY }), new RegExp(`プロジェクト AA は${word}しているので、AA-0003 の期限を動かせません`));
+    assert.throws(() => planOps(closeP(load(), "AB", st), [SP("AB")], { today: TODAY }), new RegExp(`プロジェクト AB は${word}しているので、タスク ZZ-0001 を付けられません`));
+  }
+  // 閉じたプロジェクトから出す（プロジェクトありのタスクへの setProject は、すでに別の理由で断られるが、閉じた理由が先に出る）
+  assert.throws(() => planOps(closeP(load(), "AA", "完了"), [{ op: "setProject", taskId: "AA-0003", projectId: "AB", reason: "r" }], { today: TODAY }), /プロジェクト AA は完了しているので、タスク AA-0003 を付け替えられません/);
+});
+
+test("planOps: 同じ依頼に閉じたプロジェクトが 1 件でもあれば、全体を断る（all-or-nothing）", () => {
+  const d = closeP(load(), "AB", "完了");
+  assert.throws(() => planOps(d, [{ op: "moveDue", taskId: "AA-0003", deltaDays: 5 }, { op: "addTask", ref: "n", projectId: "AB", title: "x", due: "2026-12-10" }], { today: TODAY }), /プロジェクト AB は完了しているので/);
+});
+
+test("approveEdit: 提案のあとにプロジェクトが完了されていたら、適用せず failed にする（既存の stale の扱い。データは変えない）", () => {
+  const d = proposed(load(), [{ op: "moveDue", taskId: "AA-0003", deltaDays: 45 }]);
+  const closed = closeP(structuredClone(d), "AA", "完了");
+  const out = approveEdit(closed, "R1", ARG);
+  assert.equal(getRequest(out, "R1").status, "failed");
+  assert.equal(task(out, "AA-0003").due, "2026-10-16");
+});

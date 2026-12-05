@@ -62,3 +62,4 @@ node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" <コマンド> ".project-lens/data.j
 - 曖昧な点を、推測で埋めない。日付は `YYYY-MM-DD`。
 - 書き込み後に検証したいときは `node "${CLAUDE_PLUGIN_ROOT}/tools/validate.js" ".project-lens/data.json"` を実行する（`errors` があれば報告する）。
 - コマンドは、必ずパスを二重引用符で囲む。
+- `propose` が「プロジェクト X は完了（中止）しているので〜できません」で失敗したら、完了・中止したプロジェクトへの依頼である。再試行せず、`fail` で「プロジェクトの状態を戻すと編集できます」と利用者に返す。

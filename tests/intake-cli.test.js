@@ -417,3 +417,12 @@ test("--mine: 別の場所の個人ファイルへ events が書かれる。指�
   assert.equal(existsSync(nope), false);
   assert.equal(w.read(), before);
 });
+
+test("wbs-plan: 中止したプロジェクトへの取り込みは、終了コード 1 で、標準エラーに理由", () => {
+  const w = work();
+  const d = w.json(); d.projects.find((p) => p.id === "AA").status = "中止";
+  writeTwo(w.data, d);
+  const r = run("wbs-plan", w.data, "AA", w.put("rows.json", ROWS));
+  assert.equal(r.status, 1);
+  assert.match(r.err, /プロジェクト AA は中止しているので、WBS を取り込めません。状態を戻すと取り込めます/);
+});

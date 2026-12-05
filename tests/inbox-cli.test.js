@@ -487,3 +487,15 @@ test("propose setProject: プロジェクトのあるタスクには終了コー
   assert.match(r.err, /すでにプロジェクト/);
   assert.equal(w.read(), before);
 });
+
+test("propose: 完了したプロジェクトへの依頼は、終了コード 1 で、標準エラーに理由（データは変わらない）", () => {
+  const w = work();
+  const d = w.json(); d.projects.find((p) => p.id === "AA").status = "完了"; w.write(d);
+  assert.equal(run("submit", w.data, "AA", "AA-0003 が遅れた").status, 0);
+  assert.equal(run("claim", w.data, "R1").status, 0);
+  const before = w.read();
+  const r = run("propose", w.data, "R1", w.put("ops.json", [{ op: "moveDue", taskId: "AA-0003", deltaDays: 5 }]), "--summary", "s", "--reason", "r", "--cause", "ベンダー");
+  assert.equal(r.status, 1);
+  assert.match(r.err, /プロジェクト AA は完了しているので/);
+  assert.equal(w.read(), before);
+});

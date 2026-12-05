@@ -1,7 +1,7 @@
 // WBS（Excel など）の取り込み。エージェントが読み取って正規化した行（WbsRow）を、プロジェクトのタスクと照合する。
 // plan は data を変えない。apply の結果の検証は、書き込む側（tools/cli.js の save）が行う（Node 専用。ブラウザには入れない）。
 import { isDate } from "../core/dates.js";
-import { TASK_STATUS } from "../core/schema.js";
+import { TASK_STATUS, isProjectClosed } from "../core/schema.js";
 import { addTask, updateTask } from "../ui/edit.js";
 
 const s = (v) => String(v ?? "").trim();
@@ -40,6 +40,8 @@ const given = (r, f) => r[f] !== undefined && r[f] !== null && !((f === "due" ||
 
 /** 行と既存タスクの照合。追加・更新・変更なし・WBS に無い既存・弾いた行・警告を返す。data は変えない */
 export function planWbsImport(data, projectId, rows) {
+  const project = data.projects.find((p) => p.id === projectId);
+  if (isProjectClosed(project)) throw new Error(`プロジェクト ${projectId} は${project.status}しているので、WBS を取り込めません。状態を戻すと取り込めます`);
   const tasks = data.tasks.filter((t) => t.projectId === projectId);
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const existing = new Map(tasks.filter((t) => t.wbsKey).map((t) => [t.wbsKey, t]));
