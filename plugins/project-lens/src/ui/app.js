@@ -8,7 +8,7 @@ const S = {
   data: null, openError: "",
   startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
+  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
@@ -323,6 +323,7 @@ function loaded(data) {
   S.data = data;
   S.tpop = null;
   S.checkOpen = new Set();
+  S.ckKept = new Set(); // 最後のチェックの確認で「続ける」を選んだタスク（画面の中だけ。保存しない）
   sync.reset();
   S.ruleError = "";
   S.openError = "";
@@ -665,6 +666,9 @@ view.addEventListener("click", (e) => {
   if (wk) { submitWait(wk.dataset.waitok); return; }
   if (q("[data-waitno]")) { S.pendingWait = null; render(); return; }
   if (q("[data-doneno]")) { S.pendingDone = null; render(); return; }
+  const lk = q("[data-lastok]"); // 最後のチェックのあとの「Done にする」。未来の予定の枠があれば、続けて解除の確認
+  if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
+  const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
   const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
   if (ad) { const id = ad.dataset.actdone; S.actAsk = null; setStatus(id, "Done", futurePlanned(S.data, id, clock())); return; }
@@ -936,6 +940,10 @@ function askDone(id) {
 /** Done の確認の対象が、もう確認の条件を満たさない（項目が増えた・Done になった・消えた）ときは、確認の状態も捨てる（あとで条件が戻っても、古い確認を出さない） */
 function dropStaleAsk() {
   if (S.actAsk && !(S.data && actAskTask(S.data, S.actAsk))) S.actAsk = null;
+  if (S.pendingDone?.stage === "last") { // 最後のチェックの確認: チェックを外した・項目を足した（未チェックが 0 件でない）、Done・Cancelled になった、消えたら捨てる
+    const t = S.data?.tasks.find((x) => x.id === S.pendingDone.id);
+    if (!t || isClosed(t) || !allChecked(t)) S.pendingDone = null;
+  }
 }
 
 /** 状態の変更（リストの select・編集の窓・スケジュールの編集欄）。待ち先・未来の予定枠の確認が要るときは、確認待ちにする */
@@ -1193,7 +1201,17 @@ function onChange(el) {
   }
   if (el.dataset.ckdone !== undefined) {
     const [tid, iid] = el.dataset.ckdone.split("|"), done = el.checked;
-    apply((d) => updateChecklistItem(d, tid, iid, { done }));
+    const before = S.data.tasks.find((t) => t.id === tid);
+    if (!apply((d) => updateChecklistItem(d, tid, iid, { done }))) return;
+    if (!done) { S.ckKept.delete(tid); return; } // 外したら、「続ける」の記録を消す（最後のチェックを入れ直すと、また確認する）
+    // 最後のチェックを入れたら「Done にしますか？」。実績フォーム（保存後の確認に任せる）と、右の列の「今日の分を完了」（実績の保存後に確認が出る）では出さない
+    const c = clock(), actualOpen = S.screen === "schedule" && actualFormTask(S.data, { selSess: S.selSess, draft: S.actDraft, today: c.date, now: c })?.id === tid;
+    const todayPart = S.screen === "schedule" && S.tdOpen === tid && S.tdMode === "today";
+    if (!actualOpen && !todayPart && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
+      const { future } = planDone(S.data, tid, "Done", c);
+      S.pendingDone = { id: tid, status: "Done", stage: "last", n: future.length, future, open: [], checkAll: false };
+      render();
+    }
     return;
   }
   if (el.dataset.cktext !== undefined) {

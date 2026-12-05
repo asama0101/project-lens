@@ -30,9 +30,13 @@ export function slotHtml(s, now, actuals) {
 
 /** Done・Cancelled にする前の確認（今日のタスクの行・リストの確認の行・ガントの編集の窓とスケジュールの編集欄の状態の欄が使う）。
  *  stage が "check" なら、未完了のチェック項目の警告（残りをすべてチェックして Done／やめる。不要な項目は削除してから Done にする）。
+ *  stage が "last" なら、最後のチェックを入れたときの「Done にしますか？」（Done にする／続ける）。
  *  それ以外（"future"、または stage なし）は、未来の予定の枠を解除する確認 */
 export function doneAskHtml(pd) {
   const id = esc(pd.id);
+  if (pd.stage === "last") {
+    return `<div class="ask" role="alert" style="max-width:none"><b>すべてチェックしました。Done にしますか？</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-lastok="${id}">Done にする</button><button class="btn" data-lastkeep="${id}">続ける</button></div></div>`;
+  }
   if (pd.stage === "check") {
     return `<div class="ask warn-ck" role="alert" style="max-width:none"><b>チェックリストに、未完了の項目が ${pd.open.length} 件あります。</b><ul>${pd.open.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><div class="muted">不要な項目は、削除してから ${esc(pd.status)} にできます。</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn" data-ckall="${id}">残りをすべてチェックして ${esc(pd.status)} にする</button><button class="btn" data-doneno>やめる</button></div></div>`;
   }

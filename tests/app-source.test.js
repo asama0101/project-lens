@@ -1427,3 +1427,31 @@ test("app.js: ヘッダーに「＋ 実績を追加」のボタンは無い（�
   for (const old of ["data-actadd", "actAdd", "実績を追加", "data-actcancel"]) assert.ok(!src.includes(old), old);
   assert.ok(!src.includes("recordActual(d, taskId"), "「＋ 実績を追加」の保存の経路は無い");
 });
+
+test("最後のチェックの Done の確認: onChange の ckdone の分岐で、lastCheckAsk と実績フォーム・今日の分の判定を通して stage last を立てる。外したら ckKept から消す", () => {
+  const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
+  assert.ok(i > 0, "ckdone の分岐");
+  assert.ok(b.includes("lastCheckAsk(") && b.includes("S.ckKept"), b);
+  assert.ok(b.includes('S.screen === "schedule" && actualFormTask(') && b.includes('S.tdMode === "today"'), "実績フォーム・今日の分を完了では出さない: " + b);
+  assert.ok(b.includes('stage: "last"') && b.includes('planDone(S.data, tid, "Done", '), b);
+  assert.ok(b.includes("S.ckKept.delete(tid)"), "外したら「続ける」の記録を消す");
+  assert.ok(!b.includes("S.ckBase"), "S.ckBase は右の列の完了欄でも立つので、実績フォームの判定に使わない");
+});
+
+test("最後のチェックの Done の確認: 「残りをすべてチェック」（data-ckall・data-tdckall）は確認を立てない。ckKept は loaded で空に戻す", () => {
+  const i = src.indexOf('const tdca = q("[data-tdckall]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("if (tdca)", i)));
+  assert.ok(i > 0 && !a.includes("lastCheckAsk") && !a.includes('stage: "last"'), a);
+  const j = src.indexOf('const ck = q("[data-ckall]")'), c = src.slice(j, src.indexOf('const dk = q("[data-doneok]")', j));
+  assert.ok(j > 0 && !c.includes("lastCheckAsk") && !c.includes('stage: "last"'), c);
+  assert.ok(fnSource("loaded").includes("S.ckKept = new Set()"));
+  assert.match(src, /ckKept: new Set\(\)/);
+});
+
+test("最後のチェックの Done の確認: data-lastok は予定の枠があれば future の段へ、なければ setStatus(id, \"Done\", [])。data-lastkeep は ckKept に足して閉じる", () => {
+  const i = src.indexOf('q("[data-lastok]")'), a = src.slice(i, src.indexOf("return; }", src.indexOf("setStatus(", i)) + 9);
+  assert.ok(i > 0 && a.includes('stage: "future"') && a.includes('setStatus(pd.id, "Done", [])') && a.includes("S.pendingDone = null"), a);
+  const j = src.indexOf('q("[data-lastkeep]")'), k = src.slice(j, src.indexOf("\n", j));
+  assert.ok(j > 0 && k.includes("S.ckKept.add(") && k.includes("S.pendingDone = null") && k.includes("render()"), k);
+  const d = fnSource("dropStaleAsk");
+  assert.ok(d.includes('S.pendingDone?.stage === "last"') && d.includes("S.pendingDone = null"), d);
+});

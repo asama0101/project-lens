@@ -1843,6 +1843,15 @@ test("doneAskHtml: stage が future、または stage なし（従来の形）�
   }
 });
 
+test("doneAskHtml: stage が last なら、「すべてチェックしました。Done にしますか？」と 2 つのボタン（Done にする・続ける）", () => {
+  const h = doneAskHtml({ id: "AA<1>", status: "Done", stage: "last", n: 0, future: [], open: [], checkAll: false });
+  assert.ok(h.includes("すべてチェックしました。Done にしますか？") && h.includes('role="alert"'));
+  assert.ok(h.includes('data-lastok="AA&lt;1&gt;"') && h.includes(">Done にする</button>"));
+  assert.ok(h.includes('data-lastkeep="AA&lt;1&gt;"') && h.includes(">続ける</button>"));
+  assert.equal((h.match(/<button/g) || []).length, 2, "ボタンは 2 つだけ");
+  for (const a of ["data-ckall", "data-doneok", "data-doneno", "ckkeep"]) assert.ok(!h.includes(a), a);
+});
+
 test("受信箱の提案カード: 登録の行には項目（チェックリスト）の件数を添える", () => {
   const html = cardOf([
     { kind: "add", rows: [{ ref: "t1", title: "疎通確認", projectId: "AA", group: null, subgroup: null, due: "2026-12-10", businessDays: null, start: null, predecessors: [], checklist: ["a", "b"] }] },
