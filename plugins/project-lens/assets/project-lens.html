@@ -377,6 +377,9 @@ tr.hl td{transition:background .3s}
 /* 実績とずれた予定の影（class pghost。ドラッグの見本の .ghost とは別。押して選べる）: 薄い点線の枠（予定の色）。背景は透明。実績のブロックより先に描き、うしろに出す。ドラッグ・伸縮なし */
 .blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}
 .blk.mtg.pghost{border-color:var(--meeting-edge)}
+/* 完了・中止したプロジェクトのタスクの枠（class locked・影は data-lockghost）: 表示だけ。薄さは、右の列の完了の行（.tdlist>li.closed）と同じ */
+.blk.task.locked{opacity:.55;cursor:default}
+.blk.task.pghost[data-lockghost]{cursor:default}
 /* 会議の実績後: 会議の色の濃いもの。左の実線の縁と ✓ */
 .blk.mtg.act{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
 .sw.mtgact{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
@@ -2916,8 +2919,9 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, S
 })();
 
 /* src/ui/common.js */
-const { esc, secHandleHtml, lockAttr, lockNoteHtml, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
+
 
 
 
@@ -2935,6 +2939,15 @@ const lockAttr = (why) => (why ? ` disabled title="${esc(why)}"` : "");
 
 /** 完了・中止したプロジェクトの見出しの、常時の説明（why が null なら空） */
 const lockNoteHtml = (why) => (why ? `<span class="note lock-note">${esc(why)}</span>` : "");
+
+/** タスクの追加・付け替えで選べるプロジェクト（完了・中止したものを除く） */
+const openProjects = (data) => (data.projects ?? []).filter((p) => !isProjectClosed(p));
+
+/** タスクの「プロジェクト」の選択肢 [[値, 名前]]。現在のプロジェクト（cur）が閉じていれば、そのタスクは読み取り専用なので、現在の値だけ */
+const projectChoices = (data, cur) => {
+  const c = cur == null ? null : data.projects.find((p) => p.id === cur);
+  return isProjectClosed(c) ? [[c.id, c.name]] : [["", NO_PROJECT.name], ...openProjects(data).map((p) => [p.id, p.name])];
+};
 
 /** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
 const PROJECT_STATUS_CLASS = { 計画中: "plan", 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
@@ -3007,7 +3020,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, secHandleHtml, lockAttr, lockNoteHtml, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
+return { esc, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/deps.js */
@@ -4896,7 +4909,7 @@ function taskFieldHtml(data, t, name, { ids = true } = {}) {
   switch (name) {
     case "title": return `<input class="in" ${attrs} value="${esc(t.title)}">`;
     case "projectId": {
-      const opts = [["", "プロジェクトなし"], ...data.projects.map((p) => [p.id, p.name])].map(([v, l]) => `<option value="${esc(v)}" ${(t.projectId ?? "") === v ? "selected" : ""}>${esc(l)}</option>`).join("");
+      const opts = projectChoices(data, t.projectId).map(([v, l]) => `<option value="${esc(v)}" ${(t.projectId ?? "") === v ? "selected" : ""}>${esc(l)}</option>`).join("");
       return `<select class="in sm" ${attrs}>${opts}</select>`;
     }
     case "start": return startInputHtml(data, t);
@@ -5042,7 +5055,7 @@ function bulkBarHtml(data, n, bk) {
     <select class="in sm" data-bkv="status" aria-label="変更後の状態">${TASK_STATUS.map((o) => opt(o, o, bk.status)).join("")}</select><button class="btn sm" data-bk="status">状態を変える</button>
     期限 +<input class="in sm" type="text" inputmode="numeric" data-bkv="days" value="${esc(bk.days)}" data-enter="bkdays" aria-label="期限をずらす日数" style="width:3.5em">日<button class="btn sm" data-bk="shift">期限をずらす</button>
     ${dateInputHtml({ value: bk.date, cls: "in sm", attrs: 'data-bkv="date" data-enter="bkdate" aria-label="期限にする日付"', label: "期限にする日付" })}<button class="btn sm" data-bk="date">この日にする</button>
-    <select class="in sm" data-bkv="project" aria-label="移し先のプロジェクト">${opt("", "プロジェクトを選ぶ", bk.project)}${opt("none", NO_PROJECT.name, bk.project)}${data.projects.map((o) => opt(o.id, o.name, bk.project)).join("")}</select><button class="btn sm" data-bk="project">プロジェクトを変える</button>
+    <select class="in sm" data-bkv="project" aria-label="移し先のプロジェクト">${opt("", "プロジェクトを選ぶ", bk.project)}${opt("none", NO_PROJECT.name, bk.project)}${openProjects(data).map((o) => opt(o.id, o.name, bk.project)).join("")}</select><button class="btn sm" data-bk="project">プロジェクトを変える</button>
     <button class="btn sm" data-bk="clear">選択を解除</button></div>`;
 }
 
@@ -5068,7 +5081,7 @@ function renderList(data, p, today, opts) {
       <td data-l="${esc(labels.group)}"><input class="in gi" data-f="group" data-id="${esc(t.id)}" value="${esc(t.group ?? "")}" aria-label="${esc(t.id)} の${esc(labels.group)}"${off}></td>
       <td data-l="${esc(labels.subgroup)}"><input class="in gi" data-f="subgroup" data-id="${esc(t.id)}" value="${esc(t.subgroup ?? "")}" aria-label="${esc(t.id)} の${esc(labels.subgroup)}"${off}></td>
       <td data-l="件名"><input class="in" id="f-${esc(t.id)}-t" data-f="title" data-id="${esc(t.id)}" value="${esc(t.title)}" aria-label="${esc(t.id)} の件名"${off}></td>
-      <td data-l="プロジェクト"><select class="in sm" data-f="projectId" data-id="${esc(t.id)}" aria-label="${esc(t.id)} のプロジェクト"${off}><option value=""${t.projectId == null ? " selected" : ""}>プロジェクトなし</option>${data.projects.map((o) => `<option value="${esc(o.id)}"${o.id === t.projectId ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select>${suggestWaitHtml(data, t)}</td>
+      <td data-l="プロジェクト"><select class="in sm" data-f="projectId" data-id="${esc(t.id)}" aria-label="${esc(t.id)} のプロジェクト"${off}>${projectChoices(data, t.projectId).map(([v, l]) => `<option value="${esc(v)}"${v === (t.projectId ?? "") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>${suggestWaitHtml(data, t)}</td>
       <td data-l="状態">${statusCellHtml(t, opts, late, { inline: false, lock })}</td>
       <td data-l="開始">${startInputHtml(data, t)}</td>
       <td data-l="期限">${dateInputHtml({ value: t.due, attrs: `data-f="due" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の期限"${off}`, label: "期限" })}${li.overdue ? `<span class="latenote">▲ ${li.overdue} 日超過</span>` : ""}</td>
@@ -5189,7 +5202,8 @@ function urgentDefaultStart(now) {
 /** タスク追加の入力欄（件名・プロジェクト・開始日・期限・状態）。ヘッダーの「＋ 追加」から開く。状態は To Do で固定、作業枠は作らない。下書きがないときは出さない */
 function urgentForm(data, draft) {
   if (!draft) return "";
-  const projOpts = [`<option value=""${draft.projectId === "" ? " selected" : ""}>プロジェクトなし</option>`, ...(data.projects ?? []).map((p) => `<option value="${esc(p.id)}"${draft.projectId === p.id ? " selected" : ""}>${esc(p.name)}</option>`)].join("");
+  const choices = projectChoices(data, null), cur = choices.some(([v]) => v === draft.projectId) ? draft.projectId : ""; // 完了・中止したプロジェクトは出さない。下書きの値が閉じていれば、プロジェクトなし
+  const projOpts = choices.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(l)}</option>`).join("");
   return `<div class="mtgform urgform" role="group" aria-label="タスク追加">
     <label>件名<input class="in" data-ug="title" data-enter="urgent" value="${esc(draft.title)}" placeholder="例: 見積書の作成" style="min-width:200px"></label>
     <label>プロジェクト<select class="in" data-ug="projectId" aria-label="タスクのプロジェクト">${projOpts}</select></label>
@@ -5414,11 +5428,11 @@ function snapStart(minutes, durationMin) {
 /** 選んだ枠と編集欄（タスク・詳細の開閉・削除の確認）の状態の鍵。選んでいなければ null */
 const selectionKey = (selSess, taskEdit) => (selSess ? `${selSess}|${taskEdit?.id ?? ""}|${taskEdit?.full ? 1 : 0}|${taskEdit?.askDel ? 1 : 0}` : null);
 /**
- * 作業枠を選んだときの選択と編集欄（id が null・無い枠なら両方外す）。編集欄（タスクの編集）は、詳細を開いているか（full）を prev から引き継ぐ
+ * 作業枠を選んだときの選択と編集欄（id が null・無い枠・完了・中止したプロジェクトのタスクの枠なら両方外す）。編集欄（タスクの編集）は、詳細を開いているか（full）を prev から引き継ぐ
  */
 function sessionSelection(data, id, prev) {
   const s = id ? allSessions(data).find((x) => x.id === id) : null;
-  if (!s) return { selSess: null, taskEdit: null };
+  if (!s || isTaskLocked(data, s)) return { selSess: null, taskEdit: null }; // 完了・中止したプロジェクトのタスクの枠は、選べない（allSessions の枠は、タスクの projectId を持つ）
   return { selSess: id, taskEdit: { id: s.taskId, full: prev?.full ?? false, askDel: false } };
 }
 /** 選んだ枠を見える位置へ出すか: 選択か編集欄が、この描き直しで開いた・変わったときだけ（同じ選択のままの描き直しでは、ページを動かさない） */
@@ -5512,7 +5526,8 @@ const PLAN_NOTE_MIN = 60;
 function sessionBlocks(data, d, full, g, ctx) {
   const all = allSessions(data);
   const withAct = (s) => s.kind === "planned" && s.actual;
-  const ghosts = all.filter((s) => withAct(s) && s.date === d && differs(s, s.actual)).map((s) => ghostHtml("task", "data-ghost", s.id, s, s.title, g)).join("");
+  // 完了・中止したプロジェクトのタスクの枠（isTaskLocked。枠はタスクの projectId を持つ）: 薄く出し（locked）、ドラッグ・つまみ・選ぶ属性を付けない
+  const ghosts = all.filter((s) => withAct(s) && s.date === d && differs(s, s.actual)).map((s) => ghostHtml("task", isTaskLocked(data, s) ? "data-lockghost" : "data-ghost", s.id, s, s.title, g)).join("");
   const items = all.flatMap((s) => [
     ...(!withAct(s) && s.date === d ? [{ s, t: s, bar: false, isAct: s.kind === "actual" }] : []),
     ...(withAct(s) && s.actual.date === d ? [{ s, t: s.actual, bar: true, isAct: true }] : []),
@@ -5525,11 +5540,12 @@ function sessionBlocks(data, d, full, g, ctx) {
     const imp = isImportantMark(task) ? " imp" : ""; // 重要の印。完了したタスクには付けない（isImportantMark）
     const len = toMin(t.end) - toMin(t.start);
     const short = len < SHORT_MIN ? " short" : "";
-    const attrs = bar ? `tabindex="0" data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0" data-dragsess="${esc(s.id)}"`;
+    const lock = lockReason(data, task);
+    const attrs = lock ? `tabindex="0"` : bar ? `tabindex="0" data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0" data-dragsess="${esc(s.id)}"`;
     const plan = bar ? `予定 ${fmtMD(s.date)} ${s.start}-${s.end}` : ""; // 実績のブロックに添える予定の時刻
     const note = bar && len >= PLAN_NOTE_MIN && differs(s, s.actual) ? `<span class="pl">${esc(plan)}</span>` : "";
     const nw = nowMark(ctx, d, t);
-    return `<div class="blk task ${c}${imp}${short}${nw.cls} ${ctx.selSess === s.id ? "sel" : ""}" ${attrs} style="top:${g.tp(toMin(t.start))};height:${g.ht(toMin(t.start), toMin(t.end))}${side}" title="${esc(s.title)}(${KIND_JA[c]})${bar ? ` ${esc(plan)}` : ""}"><span class="tm">${nw.tag}${bar ? "実績 " : ""}${esc(t.start)}-${esc(t.end)}${c === "act" ? " ✓" : c === "unconf" ? " 未確認" : ""}</span><span class="ttl">${esc(s.title)}</span>${st}${note}${bar ? "" : `<i class="rz" data-rz="${esc(s.id)}" aria-label="終了時刻を変更"></i>`}</div>`;
+    return `<div class="blk task ${c}${imp}${short}${nw.cls}${lock ? " locked" : ""} ${ctx.selSess === s.id ? "sel" : ""}" ${attrs} style="top:${g.tp(toMin(t.start))};height:${g.ht(toMin(t.start), toMin(t.end))}${side}" title="${esc(s.title)}(${KIND_JA[c]})${bar ? ` ${esc(plan)}` : ""}${lock ? ` ${esc(lock)}` : ""}"><span class="tm">${nw.tag}${bar ? "実績 " : ""}${esc(t.start)}-${esc(t.end)}${c === "act" ? " ✓" : c === "unconf" ? " 未確認" : ""}</span><span class="ttl">${esc(s.title)}</span>${st}${note}${bar || lock ? "" : `<i class="rz" data-rz="${esc(s.id)}" aria-label="終了時刻を変更"></i>`}</div>`;
   }).join("");
   return { ghosts, html };
 }
@@ -5733,7 +5749,7 @@ return { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf
 
 /* src/ui/views/board.js */
 const { BOARD_COLS, renderBoard } = (() => {
-// 「ボード」画面（カンバン）: 状態の 4 つの列（To Do・In Progress・Waiting・Done）にタスクのカードを並べる。Cancelled は出さない。
+// 「ボード」画面（カンバン）: 状態の 4 つの列（To Do・In Progress・Waiting・Done）にタスクのカードを並べる。Cancelled と、完了・中止したプロジェクトのタスクは出さない。
 // カードを別の列へドラッグすると状態が変わる（落とし先の判定は dnd.js の planStatusAt、変更は app.js の changeStatus＝状態の欄と同じ）。
 
 
@@ -5756,7 +5772,7 @@ function cardHtml(data, t, opts) {
  */
 function renderBoard(data, opts = {}) {
   const cols = BOARD_COLS.map((st) => {
-    const ts = data.tasks.filter((t) => t.status === st);
+    const ts = data.tasks.filter((t) => t.status === st && !isTaskLocked(data, t)); // 完了・中止したプロジェクトのタスクは出さない
     return `<div class="colb" data-bcol="${esc(st)}"><h3>${esc(st)}<span class="cnt">${ts.length}</span></h3>${ts.map((t) => cardHtml(data, t, opts)).join("")}</div>`;
   });
   return `<section class="panel"><p class="note">カードをドラッグして、状態を変えます。Cancelled のタスクは出しません。</p><div class="board">${cols.join("")}</div></section>`;
@@ -6133,7 +6149,7 @@ function render() {
   if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「時刻を直す」の欄は、スケジュールの右の列にだけある。枠が無くなったら（削除・読み直し）閉じる
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
   const calWeek = mondayOf(S.sdate); if (calWeek !== lastCalWeek) { lastCalWeek = calWeek; S.todoWeek = calWeek; } // カレンダーの週を動かしたら、候補もその週にする（右の列の ← → 今週は、候補の週だけを動かす）
-  syncCkBase(); dropStaleAsk();
+  dropLockedStates(); syncCkBase(); dropStaleAsk();
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
@@ -6995,6 +7011,25 @@ function dropStaleAsk() {
   }
 }
 
+/** 完了・中止したプロジェクトのタスク・プロジェクトに紐づく、開いている入力欄と確認を閉じる（画面の操作でも、読み直しでも、次の描き直しで）。ガントの窓（S.tpop）は、読み取り専用で開けるので閉じない */
+function dropLockedStates() {
+  if (!S.data) return;
+  const tl = (id) => { const t = id ? S.data.tasks.find((x) => x.id === id) : null; return !!t && isTaskLocked(S.data, t); };
+  const pc = (pid) => isProjectClosed(S.data.projects.find((p) => p.id === pid));
+  if (tl(S.tdOpen)) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; }
+  if (tl(S.tdPlan?.key)) S.tdPlan = null;
+  if (tl(S.tdChase?.key)) S.tdChase = null;
+  if (tl(S.taskEdit?.id) || sessLocked(S.selSess)) { S.taskEdit = null; S.selSess = null; S.actDraft = null; S.askDelSess = null; }
+  if (sessLocked(S.rtOpen)) S.rtOpen = null;
+  if (tl(S.pendingDone?.id)) S.pendingDone = null;
+  if (tl(S.actAsk?.id)) S.actAsk = null;
+  if (tl(S.askDel)) S.askDel = null;
+  if (tl(S.pendingWait)) S.pendingWait = null;
+  if (pc(S.askDelProject)) S.askDelProject = null;
+  if (pc(S.addAt?.pid)) S.addAt = null;
+  if (pc(S.msAdd?.pid)) S.msAdd = null;
+}
+
 /** 状態の変更（リストの select・編集の窓・スケジュールの編集欄）。待ち先・未来の予定枠の確認が要るときは、確認待ちにする */
 function changeStatus(id, status) {
   S.pendingDone = null; S.pendingWait = null; // 選び直したら、前の確認（Done の警告・待ち先の入力）を外す。要るときは下で立て直す
@@ -7309,6 +7344,8 @@ function onChange(el) {
 let ghost = null, drag = null;
 const minAtEl = (y, el) => { const g = calendarGeometry(), r = el.getBoundingClientRect(); return g.h0 + ((y - r.top) / r.height) * g.span; };
 const findSession = (id) => allSessions(S.data).find((s) => s.id === id);
+/** 枠が、完了・中止したプロジェクトのタスクのものか（枠はタスクの projectId を持つ）。ドラッグ・つまみ・選択の安全網 */
+const sessLocked = (id) => { const s = id ? findSession(id) : null; return !!s && isTaskLocked(S.data, s); };
 
 /** ドロップ先の判定(データは変えない): { st, end, error?, warning, next, msg }。落とし先の読み取りだけここで行い、判断は dnd.js */
 const planDrop = (dz, clientY) => planDropAt(S.data, drag, { date: dz.dataset.date, at: minAtEl(clientY, dz) }, clock());
@@ -7345,6 +7382,7 @@ view.addEventListener("dragstart", (e) => {
     return;
   }
   const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mg = e.target.closest("[data-dragmtg]"), mv = e.target.closest("[data-mvh]");
+  if (bl && sessLocked(bl.dataset.dragsess)) { e.preventDefault(); return; } // 完了・中止したプロジェクトのタスクの枠は動かさない（描画で draggable を付けないが、念のため）
   drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mg ? { kind: "mtg", id: mg.dataset.dragmtg } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
   if (!drag) return;
   if (mv) e.dataTransfer.setDragImage(mv.closest("tr,.g-label"), 12, 12); // 動かしているタスクの見た目にする（ガントは、横に長い行ではなくラベルだけ）
@@ -7469,7 +7507,7 @@ view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); clearB
 /* ---------- 枠・手入力の会議の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {
   const h = e.target.closest("[data-rz],[data-rzm]");
-  if (!h) return;
+  if (!h || sessLocked(h.dataset.rz)) return; // 完了・中止したプロジェクトのタスクの枠は、長さを変えない（描画でつまみを出さないが、念のため）
   e.preventDefault(); e.stopPropagation();
   const isMtg = h.dataset.rzm !== undefined, id = isMtg ? h.dataset.rzm : h.dataset.rz, blk = h.closest(".blk");
   blk.draggable = false; // つまみの操作中にブラウザ標準のドラッグが始まらないようにする

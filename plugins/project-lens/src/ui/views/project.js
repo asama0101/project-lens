@@ -2,7 +2,7 @@
 import { projectProgress, projectFlags, lateInfoOf } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
 import { TASK_STATUS, PROJECT_STATUS, isImportantMark, isProjectClosed, lockReason, lockReasonOfProject } from "../../core/schema.js";
-import { esc, fmtMD, overText, flagPills, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandleHtml, lockAttr, lockNoteHtml } from "../common.js";
+import { esc, fmtMD, overText, flagPills, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices } from "../common.js";
 import { groupLabels, groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
 import { renderGantt, CLOSED_HIDDEN } from "./gantt.js";
 import { doneAskHtml } from "./prio.js";
@@ -46,7 +46,7 @@ function bulkBarHtml(data, n, bk) {
     <select class="in sm" data-bkv="status" aria-label="変更後の状態">${TASK_STATUS.map((o) => opt(o, o, bk.status)).join("")}</select><button class="btn sm" data-bk="status">状態を変える</button>
     期限 +<input class="in sm" type="text" inputmode="numeric" data-bkv="days" value="${esc(bk.days)}" data-enter="bkdays" aria-label="期限をずらす日数" style="width:3.5em">日<button class="btn sm" data-bk="shift">期限をずらす</button>
     ${dateInputHtml({ value: bk.date, cls: "in sm", attrs: 'data-bkv="date" data-enter="bkdate" aria-label="期限にする日付"', label: "期限にする日付" })}<button class="btn sm" data-bk="date">この日にする</button>
-    <select class="in sm" data-bkv="project" aria-label="移し先のプロジェクト">${opt("", "プロジェクトを選ぶ", bk.project)}${opt("none", NO_PROJECT.name, bk.project)}${data.projects.map((o) => opt(o.id, o.name, bk.project)).join("")}</select><button class="btn sm" data-bk="project">プロジェクトを変える</button>
+    <select class="in sm" data-bkv="project" aria-label="移し先のプロジェクト">${opt("", "プロジェクトを選ぶ", bk.project)}${opt("none", NO_PROJECT.name, bk.project)}${openProjects(data).map((o) => opt(o.id, o.name, bk.project)).join("")}</select><button class="btn sm" data-bk="project">プロジェクトを変える</button>
     <button class="btn sm" data-bk="clear">選択を解除</button></div>`;
 }
 
@@ -72,7 +72,7 @@ function renderList(data, p, today, opts) {
       <td data-l="${esc(labels.group)}"><input class="in gi" data-f="group" data-id="${esc(t.id)}" value="${esc(t.group ?? "")}" aria-label="${esc(t.id)} の${esc(labels.group)}"${off}></td>
       <td data-l="${esc(labels.subgroup)}"><input class="in gi" data-f="subgroup" data-id="${esc(t.id)}" value="${esc(t.subgroup ?? "")}" aria-label="${esc(t.id)} の${esc(labels.subgroup)}"${off}></td>
       <td data-l="件名"><input class="in" id="f-${esc(t.id)}-t" data-f="title" data-id="${esc(t.id)}" value="${esc(t.title)}" aria-label="${esc(t.id)} の件名"${off}></td>
-      <td data-l="プロジェクト"><select class="in sm" data-f="projectId" data-id="${esc(t.id)}" aria-label="${esc(t.id)} のプロジェクト"${off}><option value=""${t.projectId == null ? " selected" : ""}>プロジェクトなし</option>${data.projects.map((o) => `<option value="${esc(o.id)}"${o.id === t.projectId ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select>${suggestWaitHtml(data, t)}</td>
+      <td data-l="プロジェクト"><select class="in sm" data-f="projectId" data-id="${esc(t.id)}" aria-label="${esc(t.id)} のプロジェクト"${off}>${projectChoices(data, t.projectId).map(([v, l]) => `<option value="${esc(v)}"${v === (t.projectId ?? "") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>${suggestWaitHtml(data, t)}</td>
       <td data-l="状態">${statusCellHtml(t, opts, late, { inline: false, lock })}</td>
       <td data-l="開始">${startInputHtml(data, t)}</td>
       <td data-l="期限">${dateInputHtml({ value: t.due, attrs: `data-f="due" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の期限"${off}`, label: "期限" })}${li.overdue ? `<span class="latenote">▲ ${li.overdue} 日超過</span>` : ""}</td>

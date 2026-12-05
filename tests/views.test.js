@@ -17,7 +17,7 @@ import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
-import { completeInput, planDefault, renderSideFull, urgentDefaultStart } from "../plugins/project-lens/src/ui/views/todo.js";
+import { completeInput, planDefault, renderSideFull, urgentDefaultStart, urgentForm } from "../plugins/project-lens/src/ui/views/todo.js";
 import { completeTask, completeToday, checkAllChecklist } from "../plugins/project-lens/src/ui/edit.js";
 
 
@@ -3893,4 +3893,60 @@ test("スケジュールの編集欄（renderSchedule 経由）: 閉じたプロ
   const fs = tagsWith(slot, 'data-f=');
   assert.ok(fs.some((tag) => tag.includes('data-f="status"')));
   for (const tag of fs) assert.ok(isOff(tag), tag);
+});
+
+/* ---------- 完了・中止したプロジェクト: カレンダーの枠・追加と付け替えの選択肢（SPEC closed-projects-readonly 流れ 3・4） ---------- */
+/** select 要素（属性 attr を持つ）の option の値の一覧 */
+const optValues = (html, attr) => [...(new RegExp(`<select[^>]*${attr}[^>]*>([^]*?)</select>`).exec(html)?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+const selectedOf = (html, attr) => /<option value="([^"]*)"\s*selected/.exec(new RegExp(`<select[^>]*${attr}[^>]*>([^]*?)</select>`).exec(html)?.[1] ?? "")?.[1];
+
+test("renderCalendar: 完了・中止したプロジェクトのタスクの枠は、薄く（locked）出し、ドラッグ・下端のつまみ・選ぶ属性（data-dragsess・draggable・data-rz・data-actbar・data-ghost）を持たない", () => {
+  for (const st of ["完了", "中止"]) {
+    const d = load();
+    d.projects.find((p) => p.id === "AA").status = st;
+    d.projects.find((p) => p.id === "AC").status = st;
+    const wk = renderCalendar(d, TODAY, { view: "week", date: TODAY, now: NOW });
+    const s3 = blkOf(wk, `title="切替手順書の作成\\(予定\\) ${st}したプロジェクトのタスクは編集できません`);
+    assert.ok(s3, "閉じたプロジェクトの枠も出る（title に理由）");
+    assert.match(s3, /class="blk task [^"]*\blocked\b/, st);
+    assert.ok(!/draggable|data-dragsess|data-rz=/.test(s3), s3);
+    const s8 = renderCalendar(d, TODAY, { view: "week", date: S8_DAY, now: NOW });
+    assert.ok(!s8.includes('data-actbar="S8"') && !s8.includes('data-ghost="S8"'), "実績のブロック・影も選べない");
+    assert.match(s8, /class="blk task act[^"]*\blocked\b/, "実績のブロックも薄い");
+    // 開いているプロジェクトの枠は、今までどおり
+    assert.ok(wk.includes('data-dragsess="S5"') && wk.includes('data-rz="S5"'), "AB の枠は動かせる");
+    assert.ok(!blkOf(wk, 'data-dragsess="S5"').includes("locked"));
+  }
+});
+
+test("sessionSelection: 完了・中止したプロジェクトのタスクの枠は、選べない（編集欄も開かない）", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AA").status = "完了";
+  assert.deepEqual(sessionSelection(d, "S3", null), { selSess: null, taskEdit: null });
+  assert.equal(sessionSelection(d, "S5", null).selSess, "S5", "開いているプロジェクトは選べる");
+});
+
+test("urgentForm: タスク追加のプロジェクトの選択肢に、完了・中止したプロジェクトを出さない。下書きのプロジェクトが閉じていれば、既定は「プロジェクトなし」", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AB").status = "完了";
+  d.projects.find((p) => p.id === "AC").status = "中止";
+  const html = urgentForm(d, { start: TODAY, due: "", title: "", projectId: "AB" });
+  assert.deepEqual(optValues(html, 'data-ug="projectId"'), ["", "AA"]);
+  assert.equal(selectedOf(html, 'data-ug="projectId"'), "", "閉じたプロジェクトの代わりに、プロジェクトなし");
+  assert.equal(selectedOf(urgentForm(d, { start: TODAY, due: "", title: "", projectId: "AA" }), 'data-ug="projectId"'), "AA");
+});
+
+test("付け替えの選択肢（リストの行・窓・編集欄・一括操作）: 完了・中止したプロジェクトを出さない。現在のプロジェクトが閉じているタスクは、現在の値だけ（disabled）", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AC").status = "完了";
+  const list = renderProjects(d, TODAY, { filter: "AA", view: "list", sel: new Set(["AA-0004"]), bk: { status: "Done", days: "3", date: "", project: "" } });
+  assert.deepEqual(optValues(list, 'data-f="projectId" data-id="AA-0004"'), ["", "AA", "AB"], "リストの行");
+  assert.deepEqual(optValues(list, 'data-bkv="project"'), ["", "none", "AA", "AB"], "一括操作");
+  for (const h of [renderTaskPop(d, { id: "AA-0004", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AA-0004", full: false }, "")]) assert.deepEqual(optValues(h, 'data-f="projectId" data-id="AA-0004"'), ["", "AA", "AB"], "窓・編集欄");
+  const ac = renderProjects(d, TODAY, { filter: "AC", view: "list" });
+  assert.deepEqual(optValues(ac, 'data-f="projectId" data-id="AC-0001"'), ["AC"], "閉じたプロジェクトのタスクは、現在の値だけ");
+  assert.match(ac, /<select[^>]*data-f="projectId" data-id="AC-0001"[^>]*disabled[^>]*><option value="AC"\s*selected/);
+  for (const h of [renderTaskPop(d, { id: "AC-0001", x: 0, y: 0 }, ""), renderTaskEditPanel(d, { id: "AC-0001", full: false }, "")]) assert.deepEqual(optValues(h, 'data-f="projectId" data-id="AC-0001"'), ["AC"], "窓・編集欄");
+  const none = load(); none.tasks.find((t) => t.id === "ZZ-0001").projectId = null;
+  assert.deepEqual(optValues(renderTaskPop(none, { id: "ZZ-0001", x: 0, y: 0 }, ""), 'data-f="projectId"'), ["", "AA", "AB", "AC"], "プロジェクトなしのタスクは閉じていない扱い");
 });

@@ -116,7 +116,7 @@ function render() {
   if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「時刻を直す」の欄は、スケジュールの右の列にだけある。枠が無くなったら（削除・読み直し）閉じる
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
   const calWeek = mondayOf(S.sdate); if (calWeek !== lastCalWeek) { lastCalWeek = calWeek; S.todoWeek = calWeek; } // カレンダーの週を動かしたら、候補もその週にする（右の列の ← → 今週は、候補の週だけを動かす）
-  syncCkBase(); dropStaleAsk();
+  dropLockedStates(); syncCkBase(); dropStaleAsk();
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
@@ -978,6 +978,25 @@ function dropStaleAsk() {
   }
 }
 
+/** 完了・中止したプロジェクトのタスク・プロジェクトに紐づく、開いている入力欄と確認を閉じる（画面の操作でも、読み直しでも、次の描き直しで）。ガントの窓（S.tpop）は、読み取り専用で開けるので閉じない */
+function dropLockedStates() {
+  if (!S.data) return;
+  const tl = (id) => { const t = id ? S.data.tasks.find((x) => x.id === id) : null; return !!t && isTaskLocked(S.data, t); };
+  const pc = (pid) => isProjectClosed(S.data.projects.find((p) => p.id === pid));
+  if (tl(S.tdOpen)) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; }
+  if (tl(S.tdPlan?.key)) S.tdPlan = null;
+  if (tl(S.tdChase?.key)) S.tdChase = null;
+  if (tl(S.taskEdit?.id) || sessLocked(S.selSess)) { S.taskEdit = null; S.selSess = null; S.actDraft = null; S.askDelSess = null; }
+  if (sessLocked(S.rtOpen)) S.rtOpen = null;
+  if (tl(S.pendingDone?.id)) S.pendingDone = null;
+  if (tl(S.actAsk?.id)) S.actAsk = null;
+  if (tl(S.askDel)) S.askDel = null;
+  if (tl(S.pendingWait)) S.pendingWait = null;
+  if (pc(S.askDelProject)) S.askDelProject = null;
+  if (pc(S.addAt?.pid)) S.addAt = null;
+  if (pc(S.msAdd?.pid)) S.msAdd = null;
+}
+
 /** 状態の変更（リストの select・編集の窓・スケジュールの編集欄）。待ち先・未来の予定枠の確認が要るときは、確認待ちにする */
 function changeStatus(id, status) {
   S.pendingDone = null; S.pendingWait = null; // 選び直したら、前の確認（Done の警告・待ち先の入力）を外す。要るときは下で立て直す
@@ -1292,6 +1311,8 @@ function onChange(el) {
 let ghost = null, drag = null;
 const minAtEl = (y, el) => { const g = calendarGeometry(), r = el.getBoundingClientRect(); return g.h0 + ((y - r.top) / r.height) * g.span; };
 const findSession = (id) => allSessions(S.data).find((s) => s.id === id);
+/** 枠が、完了・中止したプロジェクトのタスクのものか（枠はタスクの projectId を持つ）。ドラッグ・つまみ・選択の安全網 */
+const sessLocked = (id) => { const s = id ? findSession(id) : null; return !!s && isTaskLocked(S.data, s); };
 
 /** ドロップ先の判定(データは変えない): { st, end, error?, warning, next, msg }。落とし先の読み取りだけここで行い、判断は dnd.js */
 const planDrop = (dz, clientY) => planDropAt(S.data, drag, { date: dz.dataset.date, at: minAtEl(clientY, dz) }, clock());
@@ -1328,6 +1349,7 @@ view.addEventListener("dragstart", (e) => {
     return;
   }
   const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mg = e.target.closest("[data-dragmtg]"), mv = e.target.closest("[data-mvh]");
+  if (bl && sessLocked(bl.dataset.dragsess)) { e.preventDefault(); return; } // 完了・中止したプロジェクトのタスクの枠は動かさない（描画で draggable を付けないが、念のため）
   drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mg ? { kind: "mtg", id: mg.dataset.dragmtg } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
   if (!drag) return;
   if (mv) e.dataTransfer.setDragImage(mv.closest("tr,.g-label"), 12, 12); // 動かしているタスクの見た目にする（ガントは、横に長い行ではなくラベルだけ）
@@ -1452,7 +1474,7 @@ view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); clearB
 /* ---------- 枠・手入力の会議の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {
   const h = e.target.closest("[data-rz],[data-rzm]");
-  if (!h) return;
+  if (!h || sessLocked(h.dataset.rz)) return; // 完了・中止したプロジェクトのタスクの枠は、長さを変えない（描画でつまみを出さないが、念のため）
   e.preventDefault(); e.stopPropagation();
   const isMtg = h.dataset.rzm !== undefined, id = isMtg ? h.dataset.rzm : h.dataset.rz, blk = h.closest(".blk");
   blk.draggable = false; // つまみの操作中にブラウザ標準のドラッグが始まらないようにする

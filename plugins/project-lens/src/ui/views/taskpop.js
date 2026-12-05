@@ -1,7 +1,7 @@
 // ガントチャートでタスク名・バーをクリックしたときに開く、編集の小さな窓。
 // 入力の属性（data-f・data-id・data-addpre・data-rmpre）は、リストの編集欄と同じ。保存と描き直しは、リストと同じ処理が受け持つ。
 // 窓を閉じる ×: data-tpopclose / 窓: data-tpop。「リストで開く」は data-goto、削除は data-del（どちらも既存の処理）
-import { esc, fmtMD, dateInputHtml, lockAttr, lockNoteHtml } from "../common.js";
+import { esc, fmtMD, dateInputHtml, lockAttr, lockNoteHtml, projectChoices } from "../common.js";
 import { taskStart } from "../../core/metrics.js";
 import { lockReason } from "../../core/schema.js";
 import { predecessorCandidates } from "../edit.js";
@@ -38,7 +38,7 @@ export function taskFieldHtml(data, t, name, { ids = true } = {}) {
   switch (name) {
     case "title": return `<input class="in" ${attrs} value="${esc(t.title)}">`;
     case "projectId": {
-      const opts = [["", "プロジェクトなし"], ...data.projects.map((p) => [p.id, p.name])].map(([v, l]) => `<option value="${esc(v)}" ${(t.projectId ?? "") === v ? "selected" : ""}>${esc(l)}</option>`).join("");
+      const opts = projectChoices(data, t.projectId).map(([v, l]) => `<option value="${esc(v)}" ${(t.projectId ?? "") === v ? "selected" : ""}>${esc(l)}</option>`).join("");
       return `<select class="in sm" ${attrs}>${opts}</select>`;
     }
     case "start": return startInputHtml(data, t);

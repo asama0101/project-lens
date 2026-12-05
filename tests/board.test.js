@@ -79,3 +79,18 @@ test("app.js: ボードの落とし先は dnd.js の planStatusAt で判定し�
   assert.match(src, /const st = planStatusAt\([^;]*;[^\n]*changeStatus\(id, st\)/);
   assert.match(src, /S\.screen === "board"\) return renderBoard\(/);
 });
+
+test("renderBoard: 完了・中止したプロジェクトのタスクは、カードにも件数にも出ない。プロジェクトなしのタスクは出る", () => {
+  for (const st of ["完了", "中止"]) {
+    const d = load();
+    d.projects.find((p) => p.id === "AA").status = st;
+    d.tasks.find((t) => t.id === "ZZ-0001").projectId = null;
+    const cols = columns(renderBoard(d, {}));
+    for (const [s, html] of Object.entries(cols)) {
+      const want = d.tasks.filter((t) => t.status === s && t.projectId !== "AA").map((t) => t.id);
+      assert.deepEqual(cardIds(html), want, `${st} ${s}`);
+      assert.match(html, new RegExp(`<span class="cnt">${want.length}</span>`), `${s} の件数`);
+    }
+    assert.ok(cardIds(cols["In Progress"]).includes("ZZ-0001"));
+  }
+});

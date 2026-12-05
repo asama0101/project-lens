@@ -1588,3 +1588,20 @@ test("app.js: プロジェクトを閉じた直後の通知（closedMsg）は、
   assert.match(src, /apply\(\(d\) => updateProject\(d, pid, \{ status: to \}\), closedMsg\(name, to\), \{ ms: CLOSED_MS \}\)/);
   assert.match(src, /closing \? closedMsg\(p\.name, el\.value\) : "プロジェクトを更新しました", closing \? \{ ms: CLOSED_MS \} : \{\}\)/);
 });
+
+test("app.js: render() は、完了・中止したプロジェクトのタスク（とプロジェクト）に紐づく開いている入力欄・確認を、1 つの関数でまとめて閉じる（SPEC closed-projects-readonly 流れ 7）", () => {
+  const r = fnSource("render");
+  assert.match(r, /dropLockedStates\(\);\s*syncCkBase\(\);\s*dropStaleAsk\(\);/, "dropStaleAsk と同じ並びで呼ぶ");
+  const f = fnSource("dropLockedStates");
+  assert.match(f, /isTaskLocked\(/);
+  assert.match(f, /isProjectClosed\(/);
+  for (const k of ["tdOpen", "tdPlan", "tdChase", "taskEdit", "selSess", "actDraft", "rtOpen", "pendingDone", "actAsk", "askDel", "askDelSess", "pendingWait", "askDelProject", "addAt", "msAdd"]) assert.ok(new RegExp(`S\\.${k} = null`).test(f), k);
+  assert.ok(!/S\.tpop = null/.test(f), "窓は、読み取り専用で開ける（流れ 4）ので閉じない");
+});
+
+test("app.js: カレンダーの枠のドラッグ・下端のつまみは、完了・中止したプロジェクトのタスクの枠では始めない（描画の属性に加えた安全網）", () => {
+  const ds = src.slice(src.indexOf('view.addEventListener("dragstart"'), src.indexOf("function planOrder("));
+  assert.match(ds, /bl && sessLocked\(bl\.dataset\.dragsess\)/);
+  const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz],[data-rzm]")'), src.indexOf("blk.draggable = false"));
+  assert.match(rz, /sessLocked\(h\.dataset\.rz\)/);
+});
