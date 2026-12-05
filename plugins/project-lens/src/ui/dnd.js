@@ -83,6 +83,21 @@ export function planSectionOrderAt(data, unit, rows, i, upper) {
 }
 
 /**
+ * 見出しの並び替えの線の位置。rows は planSectionOrderAt と同じ、plan はその戻り値。落とした行でなく、実際に入る境目に出す:
+ * 入る前の見出し行の上（{ i, pos: "before" }）。末尾へ入るときは、大項目は「大項目なし」の見出し、中項目はその大項目の次の見出しの上。
+ * その見出しがなければ、そのプロジェクトの最後の行の下（pos: "after"）
+ */
+export function sectionDropMark(rows, unit, plan) {
+  const heads = rows.map((r, i) => ({ ...r, i })).filter((r) => !r.id && r.pid === unit.pid);
+  let h;
+  if (unit.kind === "subgroup") {
+    if (plan.beforeSubgroup !== null) h = heads.find((r) => r.g === unit.group && r.sg === plan.beforeSubgroup);
+    else h = heads.slice(heads.findLastIndex((r) => r.g === unit.group) + 1)[0];
+  } else h = heads.find((r) => r.g === (plan.beforeGroup ?? ""));
+  return h ? { i: h.i, pos: "before" } : { i: rows.findLastIndex((r) => r.id || r.pid === unit.pid), pos: "after" };
+}
+
+/**
  * チェックリストの項目の落とし先。ckIds: 同じタスクの項目 ID を上から順に並べたもの、i: 落とした項目の位置、upper: 上半分か。
  * 上半分ならその前、下半分なら次の項目の前（なければ末尾）。動かない・落とせないときは null
  */

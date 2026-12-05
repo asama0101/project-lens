@@ -1335,7 +1335,11 @@ function planOrder(e) {
   const sibs = [...row.parentNode.children].filter((r) => r.matches("tr, .g-row"));
   const box = row.getBoundingClientRect();
   const rows = sibs.map(info), i = sibs.indexOf(row), upper = e.clientY < box.top + box.height / 2;
-  if (drag.kind === "secorder") { const plan = planSectionOrderAt(S.data, drag.unit, rows, i, upper); return plan && { ...plan, pos: upper ? "before" : "after", row }; }
+  if (drag.kind === "secorder") { // 線は、落とした行でなく、実際に入る境目の見出し行に出す
+    const plan = planSectionOrderAt(S.data, drag.unit, rows, i, upper);
+    if (!plan) return null;
+    const m = sectionDropMark(rows, drag.unit, plan); return { ...plan, pos: m.pos, row: sibs[m.i] };
+  }
   const plan = planOrderAt(S.data, drag.id, rows, i, upper);
   return plan && { ...plan, row };
 }

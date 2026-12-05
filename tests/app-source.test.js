@@ -1525,7 +1525,8 @@ test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読ん�
   assert.match(ds, /mv \? \{ kind: "order", id: mv\.dataset\.mvh \}/, "タスクの ⠿ はそのまま");
   const po = src.slice(src.indexOf("function planOrder(e)"), src.indexOf("function planCkOrder("));
   assert.ok(po.includes("s.dataset.mvrow") && po.includes("planOrderAt(S.data, drag.id, rows, i, upper)"), po);
-  assert.match(po, /if \(drag\.kind === "secorder"\) \{ const plan = planSectionOrderAt\(S\.data, drag\.unit, rows, i, upper\);/);
+  assert.match(po, /if \(drag\.kind === "secorder"\) \{[^\n]*\s*const plan = planSectionOrderAt\(S\.data, drag\.unit, rows, i, upper\);/);
+  assert.match(po, /const m = sectionDropMark\(rows, drag\.unit, plan\); return \{ \.\.\.plan, pos: m\.pos, row: sibs\[m\.i\] \};/, "線は、落とした行でなく、入る境目の見出し行（sectionDropMark）");
   assert.match(body("dragover"), /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{/);
   const dr = body("drop");
   assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);

@@ -244,6 +244,11 @@ test("見出しの並び替え: ガントの完了を隠す中、隠れた行が
   const e = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b"], ["AC-0003", "X", "c"]]);
   assert.ok(!e.tasks.some((t) => t.projectId === "AC" && t.status === "Done"));
   assert.equal(count(gantt(e, ["AC"], { hideDone: true }), /data-mvsec=/g), 3, "隠れた行がなければ出る");
+  // Cancelled の行は完了を隠しても隠れないので、⠿ は出る（隠すのは Done だけ）
+  const c = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Cancelled"], ["AC-0003", "X", "c"]]);
+  const ch = gantt(c, ["AC"], { hideDone: true });
+  assert.ok(ch.includes('data-gedit="AC-0002"'), "Cancelled の行は出ている");
+  assert.equal(count(ch, /data-mvsec=/g), 3, "Cancelled だけなら出る");
   // ほかのプロジェクトの隠れた行は関係しない（AA は Done があるので出ない、AC は出る）
   const both = gantt(e, ["AA", "AC"], { hideDone: true });
   assert.deepEqual([...new Set(secHandles(both).map((h) => h.pid))], ["AC"]);

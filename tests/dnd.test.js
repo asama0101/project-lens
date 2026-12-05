@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { groupSections, sectionKinds } from "../plugins/project-lens/src/core/groups.js";
-import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt } from "../plugins/project-lens/src/ui/dnd.js";
+import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark } from "../plugins/project-lens/src/ui/dnd.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-11-24", time: "10:15" };
@@ -136,4 +136,26 @@ test("planSectionOrderAt: 別のプロジェクトの行へ落とすと null（�
 test("planSectionOrderAt: 大項目を「大項目なし」の行へ落とすと、末尾（beforeGroup が null）", () => {
   const rows = [...secRows, { pid: "AA", g: "", sg: "" }];
   assert.deepEqual(planSectionOrderAt(secData(), { kind: "group", group: "G1", subgroup: "", pid: "AA" }, rows, 8, true), { beforeGroup: null, beforeSubgroup: null });
+});
+
+test("sectionDropMark: 線は、落とした行でなく、実際に入る境目の見出し行の上に出す（末尾は「大項目なし」の見出し、なければ最後の行の下）", () => {
+  const d = secData();
+  // 画面の行: 先頭に見出しでない行（ガントの日付・全体の行）、末尾に「（なし）」の見出しと a5
+  const rows = [{}, ...secRows, { pid: "AA", g: "", sg: "" }, { id: "a5" }];
+  const at = (u, i, upper) => { const plan = planSectionOrderAt(d, u, rows, i, upper); return plan && sectionDropMark(rows, u, plan); };
+  const G1 = { kind: "group", group: "G1", subgroup: "s1", pid: "AA" }, G2 = { kind: "group", group: "G2", subgroup: "s1", pid: "AA" };
+  // (a) G1 を G2 の途中のタスク行 a3 の下半分へ → G2 の後ろ = 「（なし）」の見出しの上
+  assert.deepEqual(at(G1, 6, false), { i: 9, pos: "before" });
+  // (b) G2 を G1 の 2 つ目の中項目の見出しの上半分へ → G1 の最初の見出しの上
+  assert.deepEqual(at(G2, 3, true), { i: 1, pos: "before" });
+  // (c) 中項目 G1/s1 を G1/s2 のタスク行 a2 の下半分へ → G1 の末尾 = G1 の次の見出し（G2/s1）の上
+  assert.deepEqual(at({ kind: "subgroup", group: "G1", subgroup: "s1", pid: "AA" }, 4, false), { i: 5, pos: "before" });
+  // 中項目 G2/s2 を G2/s1 のタスク行 a3 の上半分へ → G2/s1 の見出しの上
+  assert.deepEqual(at({ kind: "subgroup", group: "G2", subgroup: "s2", pid: "AA" }, 6, true), { i: 5, pos: "before" });
+  // 中項目を末尾へ、後ろに別の見出しがない → 最後の行の下
+  const noNone = [{}, ...secRows];
+  const u = { kind: "subgroup", group: "G2", subgroup: "s1", pid: "AA" };
+  assert.deepEqual(sectionDropMark(noNone, u, { beforeGroup: "G2", beforeSubgroup: null }), { i: 8, pos: "after" });
+  // 大項目を末尾へ、「大項目なし」の見出しがない → 最後の行の下
+  assert.deepEqual(sectionDropMark(noNone, G1, { beforeGroup: null, beforeSubgroup: null }), { i: 8, pos: "after" });
 });
