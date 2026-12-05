@@ -17,5 +17,6 @@ node tools/xlsx.js doctor --data <保存先>              # Excel 用の環境�
 node tools/xlsx.js setup [--system] [--yes] --data <保存先>   # 環境を作る（既定は専用の venv、--system はシステムのユーザー領域。--yes なしは入れ先と内容を表示して終了コード 3）
 node tools/xlsx.js --data <保存先> plan.xlsx           # Excel を JSON で読む（Python と openpyxl を使う。環境が使えないときは終了コード 3）
 # xlsx.js が起動する Python・pip には上限がある（判定用 30 秒、venv・pip install 10 分、Excel の読み取り 5 分）。時間切れは失敗として扱い、Excel の読み取りは終了コード 1
+# 完了・中止したプロジェクトのタスクを変える指定（inbox.js の propose、intake.js の wbs-plan・wbs-apply）は、何も書かずに終了コード 1 と標準エラーの理由で断る（inbox.md・intake.md）
 # 個人ファイルの場所: `--mine <ファイル>`（値が無いときは終了コード 2）（`tools/cli.js` の `takeMine`）。省くと、data.json と同じフォルダの personal.json。inbox.js・intake.js・holidays.js・validate.js・init.js が受ける（相対パスは実行したフォルダから数える）。doctor.js は保存先のフォルダだけを見るので受けない。
 ```
