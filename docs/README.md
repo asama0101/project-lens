@@ -17,5 +17,6 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
+| plans/gantt-project-improvements.md | ガント・リストの改善 11 項目の実装計画（11 作業） |
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。
