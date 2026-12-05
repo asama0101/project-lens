@@ -13,6 +13,7 @@
 |---|---|
 | adr/0001-setproject-in-requests.md | 依頼の操作に `setProject` を足す |
 | adr/0002-merge-todo-into-schedule.md | ToDo タブをなくし、スケジュール画面の右の列へ集約する |
+| adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
