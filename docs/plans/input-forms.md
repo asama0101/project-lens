@@ -33,7 +33,7 @@
 
 ---
 
-## タスク 1: 時刻の部品の純関数（`core/timefield.js`）
+### Task 1: 時刻の部品の純関数（`core/timefield.js`）
 
 **ファイル:**
 - 作る: `plugins/project-lens/src/core/timefield.js`、`tests/timefield.test.js`
@@ -75,7 +75,7 @@ export function quickDates(todayDate): { today, tomorrow, friday, nextTuesday };
 
 ---
 
-## タスク 2: 時刻の部品の画面（`ui/timefield.js`）とイベント
+### Task 2: 時刻の部品の画面（`ui/timefield.js`）とイベント
 
 **ファイル:**
 - 作る: `plugins/project-lens/src/ui/timefield.js`、`tests/timefield-view.test.js`
@@ -109,7 +109,7 @@ export function readTimeField(boxEl, attr): { start, len, end, error };  // 保�
 
 ---
 
-## タスク 3: 実績の入力欄・時刻を直す欄・「この日へ」の欄
+### Task 3: 実績の入力欄・時刻を直す欄・「この日へ」の欄
 
 **ファイル（直す）:** `plugins/project-lens/src/ui/views/schedule.js`（`actualBox`・`actualForm`）、`plugins/project-lens/src/ui/views/todo.js`（`retimeForm`・`planForm`）、`plugins/project-lens/src/ui/app.js`（`data-actsave`・`data-actclear`・`data-retimesave`・`data-tdplansave` の読み取り）、`plugins/project-lens/src/ui/theme.css`、`tests/views.test.js`・`tests/app-source.test.js`・`tests/edit.test.js`（壊れるものを、新しい仕様に書き換える）
 
@@ -133,7 +133,7 @@ export function readTimeField(boxEl, attr): { start, len, end, error };  // 保�
 
 ---
 
-## タスク 4: タスクの編集欄（案 B）
+### Task 4: タスクの編集欄（案 B）
 
 **ファイル（直す）:** `plugins/project-lens/src/ui/views/taskpop.js`（`renderTaskEditPanel`・`taskRowFieldsHtml`）、`plugins/project-lens/src/ui/views/schedule.js`（`selectionKey` から `full` を外す）、`plugins/project-lens/src/ui/app.js`（`data-tedit-full` の処理を消す。`S.taskEdit` から `full` を外す）、`plugins/project-lens/src/ui/theme.css`、`tests/views.test.js`・`tests/app-source.test.js`
 
@@ -156,7 +156,7 @@ export function readTimeField(boxEl, attr): { start, len, end, error };  // 保�
 
 ---
 
-## タスク 5: 「この日のタスク」の行の「外す」
+### Task 5: 「この日のタスク」の行の「外す」
 
 **ファイル（直す）:** `plugins/project-lens/src/ui/views/todo.js`（`row`・`slotHtml` の呼び出し）、`plugins/project-lens/src/ui/app.js`（`data-tdunplan`・`data-tdunplanok`・`data-tdunplanno` の処理。`S.askUnplan`）、`plugins/project-lens/src/ui/theme.css`、`tests/views.test.js`・`tests/app-source.test.js`
 
@@ -179,7 +179,7 @@ export function readTimeField(boxEl, attr): { start, len, end, error };  // 保�
 
 ---
 
-## タスク 6: 完了の入力欄
+### Task 6: 完了の入力欄
 
 **ファイル（直す）:** `plugins/project-lens/src/ui/views/todo.js`（`completeForm`・`row`・`completeInput`）、`plugins/project-lens/src/ui/edit.js`（`completeToday`・`completeTask` の呼び出し側。関数は残す）、`plugins/project-lens/src/ui/app.js`（`data-tdmodeopen`・`data-tdmode`・`data-tdsave`・`S.tdMode` の処理。`S.tdMode` を消す）、`plugins/project-lens/src/ui/theme.css`、`tests/views.test.js`・`tests/app-source.test.js`・`tests/edit.test.js`
 
@@ -211,7 +211,7 @@ export function readTimeField(boxEl, attr): { start, len, end, error };  // 保�
 
 ---
 
-## タスク 7: docs・画像・旧名の確認
+### Task 7: docs・画像・旧名の確認
 
 **ファイル（直す）:** `docs/development/ui-today-todo.md`（18 か所）、`docs/development/design-decisions.md`（3）、`docs/development/ui-gantt-list.md`（2）、`docs/guide.md`（1）、`docs/spec/daily-tab.md`（「今日の分を完了」「実績を外す」の記述の、この SPEC に合わせた直し）、`docs/images/` の画像（旧い入力欄が写っているもの）、`README.md`（画像）、`docs/plans/input-forms.md`（状態を「完了」にして `docs/plans/archive/` へ移す）、`docs/README.md`（台帳）、`tests/app-source.test.js` と `tests/views.test.js`（旧名を使うものの残り）
 
