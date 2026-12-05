@@ -1,5 +1,7 @@
 // 保存と読み直しの順序づけ。画面の編集（data → data）を、他（Claude Code など）の更新と競合したら最新のファイルに当て直して保存し、
 // 他の更新を定期的に読み直す。保存と読み直しは 1 本の列（chain）に並べ、古い内容で上書きしない。DOM には触れず、描画・通知は deps で受ける。
+import { suggestionWaitingIds } from "../core/inbox.js";
+
 const CONFLICT ="他で更新されました。再読込してください。(再読込すると、保存できていない画面の変更は消えます)";
 
 /**
@@ -55,7 +57,7 @@ export function createSync({ store, getData, setData, render, renderBar, banner,
       chain = chain.then(async () => {
         try {
           if (sync.failed || pending.length) return; // 並んでいる間に編集があった。その保存を先にする
-          const strip = (d) => JSON.stringify({ ...d, inbox: undefined });
+          const strip = (d) => JSON.stringify({ ...d, inbox: undefined, waiting: [...suggestionWaitingIds(d)] }); // 候補の提案を待つ札（タスクの行）は、依頼の状態で変わるので、本体の描き直しに含める
           if (!(await store.changed())) { renderBar(); return; } // 更新日時を見るだけ。他の更新があるときだけ、読み込み直す
           const fresh = await store.reload();
           if (pending.length) { // 読んでいる間に、画面で編集があった。最新のファイルの上に重ねる（保存は、その編集の保存が行う）

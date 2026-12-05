@@ -339,6 +339,11 @@ tr.hl td{transition:background .3s}
 .mtgform,.actform{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:12px}
 .mtgform label,.actform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
 .mtgform label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px}
+.retime{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.retime .rtrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:6px 0}
+.retime label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.retime .in{width:116px}
+.retime .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 .mtgform .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 /* 実績の欄（予定の枠と会議で共通）: 「実績」のラベル・日付（会議は文字）・開始・終了・ボタン（右端）。下端をそろえる行で、文字は入力欄の文字の高さに合わせる */
 .actform .aclb{font-size:13px;font-weight:700;color:var(--ink);padding-bottom:5px}
@@ -372,6 +377,14 @@ tr.hl td{transition:background .3s}
 .g-lane{width:var(--lanew)}
 
 .filebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
+/* ヘッダーの「＋ 追加」のメニュー（タスク追加・会議を追加・プロジェクトを追加）。開いている間だけ .pop を出す */
+.menu{position:relative}
+.menu .pop{position:absolute;left:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0003;min-width:190px;z-index:30;display:none}
+.menu.open .pop{display:block}
+.menu .pop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:7px 14px;cursor:pointer}
+.menu .pop button:hover,.menu .pop button:focus-visible{background:var(--accent-soft)}
+/* 赤い欄（入力エラー）。依頼の帯は #view の外に描かれるので、同じ見た目をここにも置く */
+#claudebar .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 .chip-btn.pref[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:400}
 .cols.one{grid-template-columns:minmax(0,1fr) 14px}
 /* 右の列の開け閉めの取っ手。本体と右の列の境界線に置き、閉じても残る。900px 以下で列が 1 つに回り込むときは、横長の細い帯になる */
@@ -465,11 +478,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tpop .tp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .tpop .tp-a{display:flex;gap:8px;justify-content:space-between}
 
-/* ToDo 画面: 上に 2 列（左に今日の ToDo、右に週のタスク候補（組ごと）。狭い幅では縦に並べる）、下に週の見返し */
-.tdpage .toolbar{margin-bottom:12px}
-.tdcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
-@media(max-width:700px){.tdcols{grid-template-columns:minmax(0,1fr)}}
-.tdleft{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
 .td-slots .ts{display:inline-flex;align-items:center;gap:6px}
 .tdweek h3{margin:14px 0 6px;font-size:13px;color:var(--muted)}
@@ -482,12 +491,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdlist>li.closed .td-title{text-decoration:line-through}
 .td-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .td-main .pj{font-size:11px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}
+.sugwait{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:600;white-space:nowrap}
+.ib-picks{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
 .td-main .td-title{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
 .td-main .btn{font-size:12px;padding:3px 9px}
 .td-why{font-size:12px;color:var(--muted)}
 .td-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .tdlist .actform{margin:0}
-.tdactclear{min-height:22px;padding:0 8px;font-size:11px}
+.tdactclear,.tdrt{min-height:22px;padding:0 8px;font-size:11px}
 /* 催促の組: 黄色の背景と枠、見出しも黄色、行は白（面）。「催促した」は主ボタン（画面案どおり） */
 .tdchase{border-color:var(--warn);background:var(--warn-soft)}
 .tdchase h2{color:var(--warn)}
@@ -615,7 +626,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tedit .tp-a{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #view .tedit .ckedit,#view .tedit .tp-wide{flex-basis:100%}
 #view .tedit .tp-wide{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-/* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・突発タスク・タスクの編集欄。#mtgslot）・週表示の日付の見出しを積んで固定する（高さは sticky.js が測る）。
+/* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・タスク追加・タスクの編集欄。#mtgslot）・週表示の日付の見出しを積んで固定する（高さは sticky.js が測る）。
    入力欄は、積んだ高さが画面の 55% を超えないよう（下端の依頼の帯があっても、カレンダーに約 40% 残す）、高いときは欄の中でスクロールする */
 #view .stop{position:sticky;top:var(--hh,0px);z-index:9;background:var(--surface);display:flow-root}
 #view .stop>.toolbar{margin-bottom:10px}
@@ -653,7 +664,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .dpick{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:4px 4px;cursor:pointer}
 #view .dpick:disabled{opacity:.4;cursor:default}
 #view .dpick-in{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
-#view .din.bad{outline:2px solid var(--bad);outline-offset:1px}
+#view .din.bad,#view .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 /* ガントも、リストと同じく、プロジェクトごとに 1 枚のカード（section.pg。リストの section.panel と同じ線・角丸・背景・余白）に分け、カードの間を 16px 空ける。操作の帯（.gtop）も 1 枚のカード。
    外側の panel は枠を持たず、.gtop の sticky の範囲（全プロジェクト）としてだけ残す。カードの上の余白は .pgstick の中に持たせる（固定したとき、見出しの上にも同じ余白） */
 #view section.panel:has(> .gtop){background:none;border:0;border-radius:0;padding:0}
@@ -683,8 +694,31 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tbl tr.late{background:var(--bad-soft)}
 #view .tbl tr.late td:first-child{box-shadow:inset 5px 0 0 var(--bad)}
 #view .tbl tr.imp.late td:first-child{box-shadow:inset 5px 0 0 var(--imp),inset 10px 0 0 var(--bad)}
-/* 今日の ToDo に登録済みの候補: 末尾の組にまとめ、背景を沈ませて、✓ と今日の枠の時刻を出す */
+/* 今日のタスクに登録済みの候補: 末尾の組にまとめ、背景を沈ませて、✓ と今日の枠の時刻を出す */
 #view .tdlist>li.regd{background:var(--line-soft)}
 #view .tdlist>li.regd .td-title{color:var(--muted)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
+/* 右の列（ガント・リスト・プロジェクト）の「この週のタスク候補」の開け閉め（見出しのボタン）と、スケジュールのカレンダーの下の「今日の合計」 */
+#view .foldbtn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+#view .todaysum{margin-top:12px}
+#view .todaysum h3{margin:0 0 6px;font-size:14px}
+#view .side.full .retime .in{width:96px}
+
+/* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
+#view .bulk{position:sticky;top:var(--hh,0px);z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
+#view .bulk .in{background:var(--surface)}
+#view .tbl.edit td.bksel{width:2em}
+
+/* ボード（カンバン）: 状態の 4 つの列。狭い画面では横にスクロールする */
+#view .board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto;margin-top:8px}
+#view .colb{background:var(--line-soft);border-radius:10px;padding:8px;min-height:300px}
+#view .colb.drop{outline:3px dashed var(--accent);outline-offset:-3px}
+#view .colb h3{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+#view .colb .cnt{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+#view .kc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:grab}
+#view .kc .t{font-weight:700;overflow-wrap:anywhere}
+#view .kc .m{font-size:12px;color:var(--muted)}
+#view .kc .pill.kimp{color:var(--imp);border-color:var(--imp)}
+#view .colb .ask{margin:-4px 0 8px}

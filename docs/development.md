@@ -7,7 +7,7 @@ project-lens の開発者向けの情報です。利用者向けの説明は、�
 | 設計判断・実装の前提 | [development/design-decisions.md](development/design-decisions.md) |
 | 優先順位・日程変更・状態と進捗の計算 | [development/calculation.md](development/calculation.md) |
 | 全体の画面構造、ガントチャート、リスト | [development/ui-gantt-list.md](development/ui-gantt-list.md) |
-| 今日のタスク、スケジュール、ToDo タブ、会議と稼働 | [development/ui-today-todo.md](development/ui-today-todo.md) |
+| 今日のタスク、スケジュール、右の列（完了・催促・今日へ）、タスク追加、会議と稼働 | [development/ui-today-todo.md](development/ui-today-todo.md) |
 | ファイルを開く、設定、祝日、共有・個人ファイル、保存と競合 | [development/ui-files.md](development/ui-files.md) |
 | Excel の WBS・会議の取り込み（intake） | [development/intake.md](development/intake.md) |
 | HTML からの依頼（inbox） | [development/inbox.md](development/inbox.md) |

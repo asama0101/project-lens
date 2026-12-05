@@ -26,15 +26,25 @@ export function loadPrefs(storage = browserStorage()) {
 
 export const savePrefs = (prefs, storage = browserStorage()) => write(storage, KEY, JSON.stringify(prefs));
 
-// 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値は、既定の gantt にする。
+// 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo" を含む）は、既定の gantt にする。
 const SCREEN_KEY = "project-lens.screen";
-export const SCREENS = ["gantt", "list", "schedule", "todo", "workload", "settings"];
+export const SCREENS = ["gantt", "list", "schedule", "board", "workload", "settings"];
 
 export function loadScreen(storage = browserStorage()) {
   try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }
 }
 
 export const saveScreen = (screen, storage = browserStorage()) => write(storage, SCREEN_KEY, screen);
+
+// 起動時の画面。"last" は前回の画面（loadScreen）、"schedule" は毎回スケジュール。一覧に無い値は "last"。
+const STARTUP_KEY = "project-lens.startup";
+export const STARTUPS = ["last", "schedule"];
+
+export function loadStartup(storage = browserStorage()) {
+  try { const v = storage?.getItem(STARTUP_KEY); return STARTUPS.includes(v) ? v : "last"; } catch { return "last"; }
+}
+
+export const saveStartup = (value, storage = browserStorage()) => write(storage, STARTUP_KEY, value);
 
 // Claude Code への依頼の下書き。送るまで、入力の途中の文章を、このブラウザに覚える（閉じても残る）。
 const DRAFT_KEY = "project-lens.inboxDraft";

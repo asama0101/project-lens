@@ -4,6 +4,7 @@ import { allSessions, ownerOf, addSession, moveSession } from "../core/sessions.
 import { updateMeeting } from "../core/schedule.js";
 import { moveTask, moveChecklistItem } from "./edit.js";
 import { snapStart } from "./views/schedule.js";
+import { BOARD_COLS } from "./views/board.js";
 import { fmtMD, hm } from "./common.js";
 
 /** { data, error } を返す編集関数を、apply に渡せる形（data → data）にする */
@@ -63,4 +64,10 @@ export function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
   const beforeId = upper ? ckIds[i] : (ckIds[i + 1] ?? null);
   if (beforeId === iid || moveChecklistItem(data, tid, iid, beforeId) === data) return null;
   return { beforeId, pos: upper ? "before" : "after" };
+}
+
+/** ボードのカードの落とし先。col: 落とした列の状態。ボードの列で、いまと違う状態ならその状態、動かない・落とせないときは null */
+export function planStatusAt(data, id, col) {
+  const t = data.tasks.find((x) => x.id === id);
+  return t && BOARD_COLS.includes(col) && t.status !== col ? col : null;
 }

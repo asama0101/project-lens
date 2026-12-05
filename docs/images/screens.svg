@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" font-family="'Yu Gothic','Meiryo','Hiragino Sans',sans-serif" role="img" aria-labelledby="t d">
   <title id="t">画面のヘッダーと 6 つのタブ</title>
-  <desc id="d">画面上部のヘッダーには、タイトルと版の表記、6 つのタブ、読み込み中の共有ファイルと個人ファイルの札、「＋ 突発タスク」のボタンがあり、どのタブでも上に固定される。ガントチャートは、プロジェクトごとのカードで、タスクの期間をバーで見て、ドラッグで日程を変える。ID（AA-0001 など）も出る。リストは、タスクを表で見て編集する。重要とプロジェクトの列があり、繰り返しも指定できる。スケジュールは、週／日の 0〜24 時の枠（開くと 08:00 から）に、ドラッグで作業枠を置く。日付の下に期限の行がある。ToDo は、今日の枠があるタスクと、今週のタスク候補を並べ、「今日へ」で枠に入れる。回答予定日を過ぎた Waiting の催促も出る。稼働は、日／週／月ごとに、プロジェクト別の時間と、タスクの完了・進捗を集計する（初めは日）。設定は、営業日の数え方・休みと営業日の指定・会議名の規則を扱う。</desc>
+  <desc id="d">画面上部のヘッダーには、タイトルと版の表記、6 つのタブ、読み込み中の共有ファイルと個人ファイルの札、「＋ 追加」のボタンがあり、どのタブでも上に固定される。ガントチャートは、プロジェクトごとのカードで、タスクの期間をバーで見て、ドラッグで日程を変える。ID（AA-0001 など）も出る。リストは、タスクを表で見て編集する。重要とプロジェクトの列があり、繰り返しも指定でき、複数のタスクをまとめて変えられる。スケジュールは、週／日の 0〜24 時の枠（開くと 08:00 から）に、ドラッグで作業枠を置く。日付の下に期限の行があり、右の列に、今日のタスク・催促・今週のタスク候補が並び、完了と「今日へ」もここで行う。ボードは、状態ごとの列にタスクをカードで並べ、ドラッグで状態を変える。稼働は、日／週／月ごとに、プロジェクト別の時間と、タスクの完了・進捗を集計する（初めは日）。設定は、営業日の数え方・休みと営業日の指定・会議名の規則を扱う。</desc>
   <rect width="960" height="300" fill="#ffffff"/>
 
   <rect x="6" y="8" width="948" height="52" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
@@ -11,12 +11,12 @@
   <text x="224" y="39" text-anchor="middle" font-size="13" font-weight="bold" fill="#0c4a6e">ガントチャート</text>
   <text x="318" y="39" text-anchor="middle" font-size="13" fill="#1e293b">リスト</text>
   <text x="412" y="39" text-anchor="middle" font-size="13" fill="#1e293b">スケジュール</text>
-  <text x="506" y="39" text-anchor="middle" font-size="13" fill="#1e293b">ToDo</text>
+  <text x="506" y="39" text-anchor="middle" font-size="13" fill="#1e293b">ボード</text>
   <text x="590" y="39" text-anchor="middle" font-size="13" fill="#1e293b">稼働</text>
   <text x="668" y="39" text-anchor="middle" font-size="13" fill="#1e293b">設定</text>
   <rect x="812" y="18" width="134" height="32" rx="6" fill="#0f6b7d"/>
-  <text x="879" y="39" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">＋ 突発タスク</text>
-  <text x="480" y="82" text-anchor="middle" font-size="13" fill="#334155">ヘッダー（タイトルと版の表記・タブ・共有／個人ファイルの札・「＋ 突発タスク」）は、どのタブでも画面の上に固定されます</text>
+  <text x="879" y="39" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">＋ 追加</text>
+  <text x="480" y="82" text-anchor="middle" font-size="13" fill="#334155">ヘッダー（タイトルと版の表記・タブ・共有／個人ファイルの札・「＋ 追加」）は、どのタブでも画面の上に固定されます</text>
 
   <rect x="6" y="96" width="148" height="196" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
   <text x="80" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#0c4a6e">ガントチャート</text>
@@ -35,7 +35,7 @@
   <text x="240" y="194" text-anchor="middle" font-size="14" fill="#0c4a6e">タスクを表で</text>
   <text x="240" y="214" text-anchor="middle" font-size="14" fill="#0c4a6e">見て編集する</text>
   <text x="240" y="234" text-anchor="middle" font-size="14" fill="#0c4a6e">重要・プロジェクト</text>
-  <text x="240" y="254" text-anchor="middle" font-size="14" fill="#0c4a6e">繰り返しも指定</text>
+  <text x="240" y="254" text-anchor="middle" font-size="14" fill="#0c4a6e">繰り返し・一括変更</text>
 
   <rect x="326" y="96" width="148" height="196" rx="10" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/>
   <text x="400" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#7c2d12">スケジュール</text>
@@ -47,20 +47,20 @@
   <text x="400" y="194" text-anchor="middle" font-size="14" fill="#7c2d12">週／日の 0〜24 時</text>
   <text x="400" y="214" text-anchor="middle" font-size="14" fill="#7c2d12">（開くと 08:00 から）</text>
   <text x="400" y="234" text-anchor="middle" font-size="14" fill="#7c2d12">ドラッグで枠を置く</text>
-  <text x="400" y="254" text-anchor="middle" font-size="14" fill="#7c2d12">日付の下に期限の行</text>
+  <text x="400" y="254" text-anchor="middle" font-size="14" fill="#7c2d12">右の列で完了・催促</text>
 
   <rect x="486" y="96" width="148" height="196" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
-  <text x="560" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#4c1d95">ToDo</text>
+  <text x="560" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#4c1d95">ボード</text>
   <rect x="512" y="134" width="40" height="30" rx="3" fill="#ffffff" stroke="#6d28d9" stroke-width="1.5"/>
   <rect x="568" y="134" width="40" height="30" rx="3" fill="#ffffff" stroke="#6d28d9" stroke-width="1.5"/>
   <line x1="518" y1="144" x2="546" y2="144" stroke="#6d28d9" stroke-width="2"/>
   <line x1="518" y1="154" x2="540" y2="154" stroke="#6d28d9" stroke-width="2"/>
   <line x1="574" y1="144" x2="602" y2="144" stroke="#6d28d9" stroke-width="2"/>
   <line x1="574" y1="154" x2="596" y2="154" stroke="#6d28d9" stroke-width="2"/>
-  <text x="560" y="194" text-anchor="middle" font-size="14" fill="#4c1d95">今日の ToDo と</text>
-  <text x="560" y="214" text-anchor="middle" font-size="14" fill="#4c1d95">今週の候補を並べる</text>
-  <text x="560" y="234" text-anchor="middle" font-size="14" fill="#4c1d95">「今日へ」で枠に</text>
-  <text x="560" y="254" text-anchor="middle" font-size="14" fill="#4c1d95">Waiting の催促も</text>
+  <text x="560" y="194" text-anchor="middle" font-size="14" fill="#4c1d95">状態ごとの列に</text>
+  <text x="560" y="214" text-anchor="middle" font-size="14" fill="#4c1d95">カードを並べる</text>
+  <text x="560" y="234" text-anchor="middle" font-size="14" fill="#4c1d95">ドラッグで状態を</text>
+  <text x="560" y="254" text-anchor="middle" font-size="14" fill="#4c1d95">変える</text>
 
   <rect x="646" y="96" width="148" height="196" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
   <text x="720" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#14532d">稼働</text>

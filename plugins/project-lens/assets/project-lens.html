@@ -346,6 +346,11 @@ tr.hl td{transition:background .3s}
 .mtgform,.actform{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:12px}
 .mtgform label,.actform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
 .mtgform label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px}
+.retime{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.retime .rtrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:6px 0}
+.retime label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.retime .in{width:116px}
+.retime .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 .mtgform .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 /* 実績の欄（予定の枠と会議で共通）: 「実績」のラベル・日付（会議は文字）・開始・終了・ボタン（右端）。下端をそろえる行で、文字は入力欄の文字の高さに合わせる */
 .actform .aclb{font-size:13px;font-weight:700;color:var(--ink);padding-bottom:5px}
@@ -379,6 +384,14 @@ tr.hl td{transition:background .3s}
 .g-lane{width:var(--lanew)}
 
 .filebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
+/* ヘッダーの「＋ 追加」のメニュー（タスク追加・会議を追加・プロジェクトを追加）。開いている間だけ .pop を出す */
+.menu{position:relative}
+.menu .pop{position:absolute;left:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0003;min-width:190px;z-index:30;display:none}
+.menu.open .pop{display:block}
+.menu .pop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:7px 14px;cursor:pointer}
+.menu .pop button:hover,.menu .pop button:focus-visible{background:var(--accent-soft)}
+/* 赤い欄（入力エラー）。依頼の帯は #view の外に描かれるので、同じ見た目をここにも置く */
+#claudebar .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 .chip-btn.pref[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:400}
 .cols.one{grid-template-columns:minmax(0,1fr) 14px}
 /* 右の列の開け閉めの取っ手。本体と右の列の境界線に置き、閉じても残る。900px 以下で列が 1 つに回り込むときは、横長の細い帯になる */
@@ -472,11 +485,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tpop .tp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .tpop .tp-a{display:flex;gap:8px;justify-content:space-between}
 
-/* ToDo 画面: 上に 2 列（左に今日の ToDo、右に週のタスク候補（組ごと）。狭い幅では縦に並べる）、下に週の見返し */
-.tdpage .toolbar{margin-bottom:12px}
-.tdcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
-@media(max-width:700px){.tdcols{grid-template-columns:minmax(0,1fr)}}
-.tdleft{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
 .td-slots .ts{display:inline-flex;align-items:center;gap:6px}
 .tdweek h3{margin:14px 0 6px;font-size:13px;color:var(--muted)}
@@ -489,12 +498,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdlist>li.closed .td-title{text-decoration:line-through}
 .td-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .td-main .pj{font-size:11px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}
+.sugwait{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:600;white-space:nowrap}
+.ib-picks{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
 .td-main .td-title{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
 .td-main .btn{font-size:12px;padding:3px 9px}
 .td-why{font-size:12px;color:var(--muted)}
 .td-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .tdlist .actform{margin:0}
-.tdactclear{min-height:22px;padding:0 8px;font-size:11px}
+.tdactclear,.tdrt{min-height:22px;padding:0 8px;font-size:11px}
 /* 催促の組: 黄色の背景と枠、見出しも黄色、行は白（面）。「催促した」は主ボタン（画面案どおり） */
 .tdchase{border-color:var(--warn);background:var(--warn-soft)}
 .tdchase h2{color:var(--warn)}
@@ -622,7 +633,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tedit .tp-a{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #view .tedit .ckedit,#view .tedit .tp-wide{flex-basis:100%}
 #view .tedit .tp-wide{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-/* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・突発タスク・タスクの編集欄。#mtgslot）・週表示の日付の見出しを積んで固定する（高さは sticky.js が測る）。
+/* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・タスク追加・タスクの編集欄。#mtgslot）・週表示の日付の見出しを積んで固定する（高さは sticky.js が測る）。
    入力欄は、積んだ高さが画面の 55% を超えないよう（下端の依頼の帯があっても、カレンダーに約 40% 残す）、高いときは欄の中でスクロールする */
 #view .stop{position:sticky;top:var(--hh,0px);z-index:9;background:var(--surface);display:flow-root}
 #view .stop>.toolbar{margin-bottom:10px}
@@ -660,7 +671,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .dpick{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:4px 4px;cursor:pointer}
 #view .dpick:disabled{opacity:.4;cursor:default}
 #view .dpick-in{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
-#view .din.bad{outline:2px solid var(--bad);outline-offset:1px}
+#view .din.bad,#view .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 /* ガントも、リストと同じく、プロジェクトごとに 1 枚のカード（section.pg。リストの section.panel と同じ線・角丸・背景・余白）に分け、カードの間を 16px 空ける。操作の帯（.gtop）も 1 枚のカード。
    外側の panel は枠を持たず、.gtop の sticky の範囲（全プロジェクト）としてだけ残す。カードの上の余白は .pgstick の中に持たせる（固定したとき、見出しの上にも同じ余白） */
 #view section.panel:has(> .gtop){background:none;border:0;border-radius:0;padding:0}
@@ -690,11 +701,34 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tbl tr.late{background:var(--bad-soft)}
 #view .tbl tr.late td:first-child{box-shadow:inset 5px 0 0 var(--bad)}
 #view .tbl tr.imp.late td:first-child{box-shadow:inset 5px 0 0 var(--imp),inset 10px 0 0 var(--bad)}
-/* 今日の ToDo に登録済みの候補: 末尾の組にまとめ、背景を沈ませて、✓ と今日の枠の時刻を出す */
+/* 今日のタスクに登録済みの候補: 末尾の組にまとめ、背景を沈ませて、✓ と今日の枠の時刻を出す */
 #view .tdlist>li.regd{background:var(--line-soft)}
 #view .tdlist>li.regd .td-title{color:var(--muted)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
+/* 右の列（ガント・リスト・プロジェクト）の「この週のタスク候補」の開け閉め（見出しのボタン）と、スケジュールのカレンダーの下の「今日の合計」 */
+#view .foldbtn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+#view .todaysum{margin-top:12px}
+#view .todaysum h3{margin:0 0 6px;font-size:14px}
+#view .side.full .retime .in{width:96px}
+
+/* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
+#view .bulk{position:sticky;top:var(--hh,0px);z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
+#view .bulk .in{background:var(--surface)}
+#view .tbl.edit td.bksel{width:2em}
+
+/* ボード（カンバン）: 状態の 4 つの列。狭い画面では横にスクロールする */
+#view .board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto;margin-top:8px}
+#view .colb{background:var(--line-soft);border-radius:10px;padding:8px;min-height:300px}
+#view .colb.drop{outline:3px dashed var(--accent);outline-offset:-3px}
+#view .colb h3{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+#view .colb .cnt{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+#view .kc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:grab}
+#view .kc .t{font-weight:700;overflow-wrap:anywhere}
+#view .kc .m{font-size:12px;color:var(--muted)}
+#view .kc .pill.kimp{color:var(--imp);border-color:var(--imp)}
+#view .colb .ask{margin:-4px 0 8px}
 </style>
 </head>
 <body>
@@ -705,7 +739,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
       <button role="tab" id="tab-gantt" aria-selected="true">ガントチャート</button>
       <button role="tab" id="tab-list" aria-selected="false">リスト</button>
       <button role="tab" id="tab-schedule" aria-selected="false">スケジュール</button>
-      <button role="tab" id="tab-todo" aria-selected="false">ToDo</button>
+      <button role="tab" id="tab-board" aria-selected="false">ボード</button>
       <button role="tab" id="tab-workload" aria-selected="false">稼働</button>
       <button role="tab" id="tab-settings" aria-selected="false">設定</button>
     </nav>
@@ -717,7 +751,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 <div id="claudebar"></div>
 <div id="toast" class="toast" hidden role="status"></div>
 <script>/* src/core/dates.js */
-const { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal } = (() => {
+const { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal, followEndDate, followEndTime } = (() => {
 // 日付(YYYY-MM-DD)・時刻(HH:MM)の文字列演算。Date の UTC 変換によるずれを避けるため、数値分解で計算する。
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -840,7 +874,22 @@ function nowLocal() {
   return { date: today(), time: `${pad(n.getHours())}:${pad(n.getMinutes())}` };
 }
 
-return { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal };
+/**
+ * 開始を oldStart → newStart に動かしたときの終了日。newStart が oldEnd より後のときだけ、元の期間（開始から終了まで）を保って動かす。
+ * それ以外、または oldStart・oldEnd が空のときは、oldEnd のまま
+ */
+function followEndDate(oldStart, oldEnd, newStart) {
+  if (!oldStart || !oldEnd || !newStart || diffDays(newStart, oldEnd) <= 0) return oldEnd;
+  return addDays(newStart, diffDays(oldEnd, oldStart));
+}
+
+/** followEndDate の時刻版。23:59 を超えたら 23:59 */
+function followEndTime(oldStart, oldEnd, newStart) {
+  if (!oldStart || !oldEnd || !newStart || toMin(newStart) <= toMin(oldEnd)) return oldEnd;
+  return toHHMM(Math.min(toMin(newStart) + toMin(oldEnd) - toMin(oldStart), 23 * 60 + 59));
+}
+
+return { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal, followEndDate, followEndTime };
 })();
 
 /* src/core/holidays.js */
@@ -943,9 +992,9 @@ const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
 const FAR_DAYS = 3650;
 const REQUEST_STATUS = ["pending", "working", "question", "proposed", "applied", "rejected", "failed"];
-const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem"];
+const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem", "setProject"];
 /** 新しい依頼（提案・承認）で受ける操作。OP_KINDS は、保存済みの proposal.ops の検証用に残す */
-const PROPOSE_OPS = ["addTask", "moveDue"];
+const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 
 /** 終わったタスク（Done・Cancelled）か */
 const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
@@ -1370,7 +1419,7 @@ return { taskStart, lateInfo, ganttRows, ganttLayout, timeTicks, projectProgress
 })();
 
 /* src/core/sessions.js */
-const { LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, removeSession, runningPlanned, futurePlanned } = (() => {
+const { LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned } = (() => {
 // 作業枠（予定／実績）の規則。枠は「作業した時間の記録」で、タスクの状態は変えない。すべて不変更新。
 
 
@@ -1497,6 +1546,24 @@ function resizeSession(data, sessionId, end, now) {
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, end })), ...(r.warning && { warning: r.warning }) };
 }
 
+/**
+ * 入力欄から、予定の枠の日付・開始・終了をまとめて直す。検査（重なり・休みの日・23:59・実績は今より後へ動かせない）は moveSession・resizeSession と同じ（check）。
+ * 開始だけが変わった（終了の入力が元の終了のまま）ときは、終了を followEndTime で動かす。実績（actual）を持つ枠は、先に「実績を消す」が要る。
+ * 戻り値は { data, warning? }（会議と重なるときの warning は moveSession と同じ。保存はする）。
+ * 失敗は例外（メッセージに欄の名前「日付」「開始」「終了」を入れる）。時刻の形（HH:MM）の検査は呼び出し側で行う。
+ */
+function retimeSession(data, sessionId, { date, start, end }, now) {
+  const cur = findSession(data, sessionId);
+  if (!cur) throw new Error(`枠 ${sessionId} がありません`);
+  if (cur.actual) throw new Error("実績があるので、先に「実績を消す」を押してください");
+  const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
+  const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
+  if (cur.kind === "actual" && startsLater(next, now)) fail("実績は、今より後の時間には動かせません");
+  const r = check(data, next, sessionId, cur.kind);
+  if (r.error) fail(r.error);
+  return { data: mapSessions(data, sessionId, (s) => ({ ...s, ...next })), ...(r.warning && { warning: r.warning }) };
+}
+
 function removeSession(data, sessionId) {
   return mapOwners(data, (t) => ((t.sessions ?? []).some((s) => s.id === sessionId) ? { ...t, sessions: t.sessions.filter((s) => s.id !== sessionId) } : t));
 }
@@ -1515,7 +1582,7 @@ function futurePlanned(data, taskId, now) {
   return (t?.sessions ?? []).filter((s) => s.kind === "planned" && !s.actual && notStarted(s)).map((s) => s.id);
 }
 
-return { LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, removeSession, runningPlanned, futurePlanned };
+return { LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned };
 })();
 
 /* src/core/week.js */
@@ -1530,7 +1597,7 @@ const { mondayOf, weekTasks, rangeTasks, progressByProject, todayTasks, chaseTas
 // - waiting: 前のタスクのうち、data.tasks にあって、完了していないものが 1 つでもある。
 // - planned: 自身の予定の枠（actual を持つ枠も数える）の、週の日付の分。actual: 自身の実績の区間の、週の日付の分。
 // - 並び: 組の順、同じ組の中は期限の昇順（期限なしは最後）、同じなら ID の昇順。
-// 今日の ToDo（todayTasks）は、週と別に、today の日付の枠と実績の区間から求める（規則は関数の説明）。
+// 今日のタスク（todayTasks）は、週と別に、today の日付の枠と実績の区間から求める（規則は関数の説明）。
 
 
 
@@ -1595,7 +1662,7 @@ function progressByProject(rows) {
 const shownStart = (s, today) => (s.actual?.date === today ? s.actual.start : s.start);
 
 /**
- * 今日の ToDo の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク（Cancelled を除く）。
+ * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク（Cancelled を除く）。
  * slots は今日の枠: 今日の予定の枠は予定の時刻と actual（別の日の実績でも付ける）。
  * 実績だけの枠と、予定の枠が別の日にあって actual だけが今日のものは、kind "actual" で実績の時刻。
  * slots の並びと、タスクの並びの鍵は、今日に見せる時刻（actual が今日なら actual の開始、ほかは枠の開始）の昇順。
@@ -1856,7 +1923,7 @@ function openDownstream(tasks, id) {
 }
 
 /**
- * 優先順位（右の列と ToDo の候補の並び順）。対象は Done/Cancelled 以外。前のタスクが未完了（data.tasks にあって完了していない）のものも含め、理由の先頭に「前のタスク待ち」を入れる（点数は変えない）。
+ * 優先順位（右の列とスケジュールの候補の並び順）。対象は Done/Cancelled 以外。前のタスクが未完了（data.tasks にあって完了していない）のものも含め、理由の先頭に「前のタスク待ち」を入れる（点数は変えない）。
  * 点数 = 期限超過 100 + 期限点 × 倍率 + 重要(important: true で 12)
  *   期限点 = 残り 30 日以内なら (30−残り日数)×1.5（超過した分も加算）、それより先は 0
  *   倍率   = 1 + min(未チェックの項目数, 10)/10（Waiting は 1）
@@ -2001,7 +2068,7 @@ return { rankTasks, addMeeting, updateMeeting, meetingPast, meetingKind, meeting
 })();
 
 /* src/core/workload.js */
-const { hours, projectHours, workload, periodRange } = (() => {
+const { hours, projectHours, workload, todayTotals, periodRange } = (() => {
 // 稼働の集計（純関数）: 実績の作業枠（タスク）と、確認済みで参加する会議の時間をプロジェクト別に集める。
 
 
@@ -2047,6 +2114,17 @@ function workload(data, range, now) {
   return { rows, unassigned, total: sumBy(rows, (r) => r.total) + unassigned.task + unassigned.meeting, unconfirmed: unconfirmedTasks + unconfirmedMeetings, unconfirmedTasks, unconfirmedMeetings };
 }
 
+/**
+ * その日の、プロジェクト別の実績時間（h）。スケジュールの「今日の合計」が使う。
+ * 稼働タブと数字を食い違わせないため、workload（日の範囲）の「タスク」（実績の作業枠）をそのまま返す（会議は含めない）。
+ * 0 時間のプロジェクトは除き、data.projects の順。プロジェクト未設定（null・存在しない）は、末尾に projectId: null の 1 行
+ */
+function todayTotals(data, date) {
+  const w = workload(data, periodRange("day", date));
+  const rows = w.rows.filter((r) => r.task > 0).map((r) => ({ projectId: r.projectId, hours: r.task }));
+  return w.unassigned.task > 0 ? [...rows, { projectId: null, hours: w.unassigned.task }] : rows;
+}
+
 /** 日（その日だけ）・週（月曜〜日曜）・月（月初〜月末）の範囲 */
 function periodRange(period, date) {
   if (period === "day") return { start: date, end: date };
@@ -2060,7 +2138,7 @@ function periodRange(period, date) {
   return { start, end: addDays(next, -1) };
 }
 
-return { hours, projectHours, workload, periodRange };
+return { hours, projectHours, workload, todayTotals, periodRange };
 })();
 
 /* src/core/groups.js */
@@ -2112,9 +2190,9 @@ return { groupLabels, groupSections, filterTasks };
 })();
 
 /* src/core/inbox.js */
-const { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching } = (() => {
+const { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, submitProjectSuggestion, suggestionWaitingIds, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching } = (() => {
 // 受信箱（HTML から Claude Code への依頼）のデータ操作。すべて不変更新の純関数。now は ISO 日時の文字列（呼び出し側が渡す）。
-// 依頼: { id, at, projectId, status, thread: [{ role: "user"|"claude", at, text }], proposal, result }。状態の遷移は下の表のとおりで、合わない遷移は例外にする。
+// 依頼: { id, at, projectId, status, thread: [{ role: "user"|"claude", at, text }], proposal, result, taskId? }。taskId はプロジェクト候補の依頼（submitProjectSuggestion）だけが持つ。状態の遷移は下の表のとおりで、合わない遷移は例外にする。
 const MAX_REQUESTS = 20;
 const MAX_TEXT = 4000;
 const WATCH_FRESH_MS = 90000;
@@ -2159,13 +2237,30 @@ function transition(data, id, from, to, fn) {
 }
 
 /** 依頼を足す（状態 pending）。履歴は 20 件まで */
-function submitRequest(data, { text, projectId = null, now, working = false }) {
+function submitRequest(data, { text, projectId = null, now, working = false, taskId }) {
   const t = checkText(text, "依頼");
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const reqs = requestsOf(data);
   const n = reqs.reduce((m, r) => Math.max(m, Number(/^R(\d+)$/.exec(r.id)?.[1] ?? 0)), 0) + 1;
-  const r = { id: `R${n}`, at: now, projectId, status: working ? "working" : "pending", thread: [{ role: "user", at: now, text: t }], proposal: null, result: null, ...(working ? { claimedAt: now } : {}) };
+  const r = { id: `R${n}`, at: now, projectId, status: working ? "working" : "pending", thread: [{ role: "user", at: now, text: t }], proposal: null, result: null, ...(working ? { claimedAt: now } : {}), ...(taskId ? { taskId } : {}) };
   return withInbox(data, { requests: pruneRequests([...reqs, r]) });
+}
+
+/** プロジェクトなしで追加したタスクの、プロジェクト候補の依頼を積む（件名とプロジェクトの一覧を文章に入れる）。プロジェクトのあるタスクは例外 */
+function submitProjectSuggestion(data, taskId, now) {
+  const t = data.tasks.find((x) => x.id === taskId);
+  if (!t) throw new Error(`タスク ${taskId} がありません`);
+  if (t.projectId != null) throw new Error(`タスク ${taskId} には、すでにプロジェクトがあります`);
+  const list = data.projects.map((p) => `${p.id}（${p.name}）`).join("、") || "（なし）";
+  const text = `プロジェクト候補の提案: ${taskId}「${t.title}」をプロジェクトなしで追加しました。合うプロジェクトを、理由つきで提案してください。\nプロジェクト: ${list}`;
+  return submitRequest(data, { text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text, now, taskId });
+}
+
+const SUGGEST_WAITING = ["pending", "working", "question", "proposed"];
+/** 候補の提案を待っているタスクの ID（候補の依頼が終わっていない、プロジェクトなしのタスク）。承認・却下・失敗・手動の付与・削除で外れる */
+function suggestionWaitingIds(data) {
+  const open = new Set((data.tasks ?? []).filter((t) => t.projectId == null).map((t) => t.id));
+  return new Set(requestsOf(data).filter((r) => r.taskId && open.has(r.taskId) && SUGGEST_WAITING.includes(r.status)).map((r) => r.taskId));
 }
 
 const claimRequest = (data, id, now) => transition(data, id, ["pending"], "working", (r) => ({ ...r, claimedAt: now }));
@@ -2203,7 +2298,7 @@ function isWatching(data, nowMs) {
   return Number.isFinite(at) && age <= WATCH_FRESH_MS && age >= -WATCH_CLOCK_SKEW_MS; // 未来の印（時計のずれ・書き間違い）は、少しのずれまでしか許さない。許すと、いつまでも「見ています」になる
 }
 
-return { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching };
+return { MAX_REQUESTS, MAX_TEXT, WATCH_FRESH_MS, getRequest, pruneRequests, submitRequest, submitProjectSuggestion, suggestionWaitingIds, claimRequest, askQuestion, replyToRequest, setProposal, rejectRequest, markApplied, markFailed, retryRequest, touchWatching, isWatching };
 })();
 
 /* src/core/split.js */
@@ -2600,6 +2695,8 @@ return { checkShape, createStore, createPairStore };
 const { createSync } = (() => {
 // 保存と読み直しの順序づけ。画面の編集（data → data）を、他（Claude Code など）の更新と競合したら最新のファイルに当て直して保存し、
 // 他の更新を定期的に読み直す。保存と読み直しは 1 本の列（chain）に並べ、古い内容で上書きしない。DOM には触れず、描画・通知は deps で受ける。
+
+
 const CONFLICT ="他で更新されました。再読込してください。(再読込すると、保存できていない画面の変更は消えます)";
 
 /**
@@ -2655,7 +2752,7 @@ function createSync({ store, getData, setData, render, renderBar, banner, toast,
       chain = chain.then(async () => {
         try {
           if (sync.failed || pending.length) return; // 並んでいる間に編集があった。その保存を先にする
-          const strip = (d) => JSON.stringify({ ...d, inbox: undefined });
+          const strip = (d) => JSON.stringify({ ...d, inbox: undefined, waiting: [...suggestionWaitingIds(d)] }); // 候補の提案を待つ札（タスクの行）は、依頼の状態で変わるので、本体の描き直しに含める
           if (!(await store.changed())) { renderBar(); return; } // 更新日時を見るだけ。他の更新があるときだけ、読み込み直す
           const fresh = await store.reload();
           if (pending.length) { // 読んでいる間に、画面で編集があった。最新のファイルの上に重ねる（保存は、その編集の保存が行う）
@@ -2685,7 +2782,7 @@ return { createSync };
 })();
 
 /* src/ui/prefs.js */
-const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
+const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
 // 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了を出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
@@ -2714,15 +2811,25 @@ function loadPrefs(storage = browserStorage()) {
 
 const savePrefs = (prefs, storage = browserStorage()) => write(storage, KEY, JSON.stringify(prefs));
 
-// 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値は、既定の gantt にする。
+// 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo" を含む）は、既定の gantt にする。
 const SCREEN_KEY = "project-lens.screen";
-const SCREENS = ["gantt", "list", "schedule", "todo", "workload", "settings"];
+const SCREENS = ["gantt", "list", "schedule", "board", "workload", "settings"];
 
 function loadScreen(storage = browserStorage()) {
   try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }
 }
 
 const saveScreen = (screen, storage = browserStorage()) => write(storage, SCREEN_KEY, screen);
+
+// 起動時の画面。"last" は前回の画面（loadScreen）、"schedule" は毎回スケジュール。一覧に無い値は "last"。
+const STARTUP_KEY = "project-lens.startup";
+const STARTUPS = ["last", "schedule"];
+
+function loadStartup(storage = browserStorage()) {
+  try { const v = storage?.getItem(STARTUP_KEY); return STARTUPS.includes(v) ? v : "last"; } catch { return "last"; }
+}
+
+const saveStartup = (value, storage = browserStorage()) => write(storage, STARTUP_KEY, value);
 
 // Claude Code への依頼の下書き。送るまで、入力の途中の文章を、このブラウザに覚える（閉じても残る）。
 const DRAFT_KEY = "project-lens.inboxDraft";
@@ -2745,12 +2852,13 @@ function loadSettingsClosed(storage = browserStorage()) {
 
 const saveSettingsClosed = (ids, storage = browserStorage()) => write(storage, FOLD_KEY, JSON.stringify(ids));
 
-return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed };
+return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed };
 })();
 
 /* src/ui/common.js */
-const { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
+
 
 
 
@@ -2803,6 +2911,9 @@ function checkMeterHtml(t, { remain = false } = {}) {
   return `<span class="ck-meter"><span class="ck-bar"><i style="width:${pct}%"></i></span><b class="ck-n mono${done === total ? " all" : ""}">${done}/${total}${remain ? `（残り ${open} 件）` : ""}</b></span>`;
 }
 
+/** 「候補の提案を待っています」の札（プロジェクトなしで追加したタスクの、候補の依頼が終わっていない間）。待っていなければ空 */
+const suggestWaitHtml = (data, t) => (suggestionWaitingIds(data).has(t.id) ? `<span class="sugwait">候補の提案を待っています</span>` : "");
+
 /** 「プロジェクトなし」の区切り（絞り込みの値は "none"）。id が null で、プロジェクトの見出し・進捗・マイルストーンは持たない */
 const NO_PROJECT = { id: null, name: "プロジェクトなし" };
 
@@ -2815,7 +2926,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, bannerHtml };
+return { esc, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/deps.js */
@@ -2889,7 +3000,7 @@ return { depPath, depMarkup, drawDeps, focusDeps };
 })();
 
 /* src/ui/edit.js */
-const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addUrgentTask, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
+const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
 // 画面からの編集（追加・削除・更新）。すべて不変更新で、不正な入力は例外にする（呼び出し側が理由を表示する）。
 
 
@@ -2952,6 +3063,8 @@ function updateTask(data, taskId, patch, today = nowLocal().date) {
     if ("start" in patch) {
       if (patch.start != null && patch.start !== "" && !isDate(patch.start)) throw new Error("開始日は YYYY-MM-DD の形式で入力してください");
       n.start = patch.start || null;
+      // 新しい開始が元の期限より後なら、期限が期間を保って動く（patch に期限があるときは、その期限を使う）
+      if (n.start && !("due" in patch) && isDate(t.due)) n.due = followEndDate(t.start || taskStart(data, taskId), t.due, n.start);
     }
     if ("important" in patch) { if (patch.important) n.important = true; else delete n.important; }
     if ("repeat" in patch) {
@@ -3132,7 +3245,9 @@ function moveTaskDates(data, taskId, mode, days) {
   const patch = {};
   if (mode === "start" || mode === "both") patch.start = addDays(taskStart(data, taskId), days);
   if (mode === "due" || mode === "both") patch.due = addDays(t.due, days);
-  if ((patch.start ?? t.start ?? "") > (patch.due ?? t.due)) return { data, error: "開始日が期限より後になります" };
+  // 開始だけを動かして期限を超えるときは、元の期間を保って期限も動かす（updateTask・編集の窓と同じ followEndDate。期限が空なら動かさない）
+  if (mode === "start" && t.due) patch.due = followEndDate(taskStart(data, taskId), t.due, patch.start);
+  if (patch.due && (patch.start ?? t.start ?? "") > patch.due) return { data, error: "開始日が期限より後になります" };
   return { data: mapTask(data, taskId, (x) => ({ ...x, ...patch })) };
 }
 
@@ -3267,15 +3382,15 @@ function addTaskQuick(data, projectId, title, today = nowLocal().date, place = {
   return { ...data, tasks: [...data.tasks, newTask(data, projectId, title, addDays(today, 7), { start: today, ...extra })] };
 }
 
-/** 突発タスク。タスク（開始・期限は当日、In Progress）と作業枠を 1 操作で作る。projectId は null でもよい。失敗は Error（データは変わらない） */
-function addUrgentTask(data, { title, projectId, date, start, minutes }) {
+/** 「タスク追加」。To Do のタスクを 1 件作る（作業枠は作らない。今日の作業にするときは「今日へ」）。projectId は null でもよい。失敗は Error（データは変わらない） */
+function addTaskFull(data, { title, projectId, start, due }) {
   if (projectId != null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
   const name = String(title ?? "").trim();
   if (!name) throw new Error("件名を入力してください");
-  const t = newTask(data, projectId, name, date, { start: date, status: "In Progress" });
-  const r = addSession({ ...data, tasks: [...data.tasks, t] }, t.id, { date, start, end: toHHMM(toMin(start) + minutes) });
-  if (r.error) throw new Error(r.error);
-  return { data: r.data, id: t.id, ...(r.warning && { warning: r.warning }) };
+  if (!due) throw new Error("期限が空です");
+  if (start && due < start) throw new Error("期限が開始日より前です");
+  const t = newTask(data, projectId, name, due, { start: start || null });
+  return { data: { ...data, tasks: [...data.tasks, t] }, id: t.id };
 }
 
 /**
@@ -3363,6 +3478,53 @@ function completeTask(data, taskId, { actual, status }, now) {
   if (status === "Done") d = spawnNextRepeat(d, taskId, now.date);
   const spawned = d.tasks.length > count;
   return { data: d, statusChanged: status !== orig.status, released, spawned };
+}
+
+/**
+ * 状態の変更の共通の処理（状態の欄の setStatus と、一括操作の bulkUpdate が使う）。状態を変え、checkAll ならチェックをすべて済みにし、
+ * future（未来の予定の枠の ID）を解除し、Done なら定例の次回を作る。確認（未完了のチェック・待ち先）は、呼び出し側で済ませてから呼ぶ
+ */
+function applyStatus(data, id, status, { future = [], checkAll = false } = {}, today = nowLocal().date) {
+  let next = updateTask(data, id, { status }, today);
+  if (checkAll) next = checkAllChecklist(next, id);
+  for (const sid of future) next = removeSession(next, sid);
+  return status === "Done" ? spawnNextRepeat(next, id, today) : next;
+}
+
+/** 一括操作の 1 件分。対象外なら理由の文字列、変えられるなら変えた data を返す */
+function bulkOne(d, t, op, now) {
+  if (op.kind === "status") {
+    if (op.status === "Done" && (t.checklist ?? []).some((c) => !c.done)) return "未完了のチェックがあります";
+    if (op.status === "Waiting" && !t.waitingOn?.party) return "待ち先がありません（1 件ずつ、待ち先を入れてください）";
+    const future = op.status === "Done" || op.status === "Cancelled" ? futurePlanned(d, t.id, now) : [];
+    return applyStatus(d, t.id, op.status, { future }, now.date);
+  }
+  if (op.kind === "dueShift") return t.due ? updateTask(d, t.id, { due: addDays(t.due, op.days) }, now.date) : "期限が空です";
+  if (op.kind === "dueTo") return updateTask(d, t.id, { due: op.date }, now.date);
+  if ((t.predecessors ?? []).length || d.tasks.some((x) => (x.predecessors ?? []).includes(t.id))) return "前のタスク・次のタスクがあります"; // moveToProject の長い文言でなく、通知に収まる短さで
+  return moveToProject(d, t.id, op.projectId);
+}
+
+/**
+ * リストの一括操作。ids の各タスクに op を行い、変えられないタスクは skipped（{ id, reason }）に入れて、ほかを続ける。保存は呼び出し側が 1 回。
+ * op: { kind: "status", status } / { kind: "dueShift", days } / { kind: "dueTo", date } / { kind: "project", projectId }。
+ * 期限の変更は選んだタスクだけを動かす（前のタスクとの連鎖は動かさない）。全部が除外なら、同じ data を返す。op の値が不正なときは Error
+ */
+function bulkUpdate(data, ids, op, now) {
+  if (op.kind === "dueShift" && !Number.isInteger(op.days)) throw new Error("日数は整数で入れてください");
+  if (op.kind === "dueTo" && !isDate(op.date)) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
+  if (!["status", "dueShift", "dueTo", "project"].includes(op.kind)) throw new Error(`操作 ${op.kind} はありません`);
+  let d = data;
+  const skipped = [];
+  for (const id of ids) {
+    const t = d.tasks.find((x) => x.id === id);
+    if (!t) { skipped.push({ id, reason: "タスクがありません" }); continue; }
+    try {
+      const r = bulkOne(d, t, op, now);
+      if (typeof r === "string") skipped.push({ id, reason: r }); else d = r;
+    } catch (e) { skipped.push({ id, reason: e.message }); }
+  }
+  return { data: d, skipped };
 }
 
 function addTask(data, task) {
@@ -3490,7 +3652,7 @@ function deleteProject(data, projectId) {
   return { ...data, settings, events, ...(inbox ? { inbox } : {}), projects: data.projects.filter((p) => p.id !== projectId), tasks: data.tasks.filter((t) => t.projectId !== projectId) };
 }
 
-return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addUrgentTask, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
+return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
 })();
 
 /* src/ui/donecheck.js */
@@ -3514,8 +3676,9 @@ return { planDone };
 })();
 
 /* src/ui/inboxops.js */
-const { summarizeSections, planOps, applyProposal, approveEdit } = (() => {
-// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask と moveDue だけ（PROPOSE_OPS）。
+const { summarizeSections, planOps, pickCandidate, applyProposal, approveEdit } = (() => {
+// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask・moveDue・setProject（PROPOSE_OPS）。
+// setProject は、プロジェクトなしのタスク 1 つに付けるプロジェクトの候補（1〜3 件）で、ほかの操作と同じ依頼にしない。承認するときは、候補を 1 つ選ぶ（pickCandidate）。
 // 計画（planOps）は、操作を作業用のコピーに当てて、変更案の表・警告を作る。データは変えない。
 // 適用（applyProposal）は、いまのデータで同じ手順をもう一度計算して、提案の表と同じときだけ、変更履歴を足して返す。
 // 当てる順: addTask（前のタスクは足し終えてから結ぶ）→ moveDue（書かれた順）。次のタスクの動きは computeImpact の規則に合わせる。
@@ -3534,8 +3697,31 @@ function checkOps(ops) {
   for (const o of ops) if (!PROPOSE_OPS.includes(o?.op)) throw new Error(`この操作は依頼では受けられません: ${o?.op}（画面で行ってください）`);
 }
 
+/** setProject の候補の計画。候補が 1 つのときだけ、データに当てる（複数のときは、それぞれ当てられるかを確かめるだけ） */
+function simulateProject(data, ops) {
+  if (ops.some((o) => o.op !== "setProject")) throw new Error("setProject は、ほかの操作と同じ依頼にできません");
+  const id = ops[0].taskId;
+  if (ops.some((o) => o.taskId !== id)) throw new Error("setProject の候補は、1 つのタスクについて出してください");
+  if (ops.length > 3) throw new Error("setProject の候補は 3 件までにしてください");
+  if (new Set(ops.map((o) => o.projectId)).size !== ops.length) throw new Error("setProject の候補のプロジェクトが重複しています");
+  const t = data.tasks.find((x) => x.id === id);
+  if (!t) throw new Error(`タスク ${id} がありません`);
+  if (isClosed(t)) throw new Error(`タスク ${id} は完了しているので、プロジェクトを付けられません`);
+  if (t.projectId != null) throw new Error(`タスク ${id} には、すでにプロジェクトがあります`);
+  const results = ops.map((o) => {
+    if (o.projectId == null) throw new Error(`setProject（${id}）には projectId が必要です`);
+    return moveToProject(data, id, o.projectId); // 不明なプロジェクト・前のタスクや次のタスクがあるタスクは、画面の付け替えと同じく断る
+  });
+  const w = results.length === 1 ? results[0] : data;
+  const { errors } = validate(w);
+  if (errors.length) throw new Error(errors.join(" / "));
+  const rows = ops.map((o) => ({ taskId: id, title: t.title, projectId: o.projectId, reason: String(o.reason ?? "") }));
+  return { data: w, ops, sections: [{ kind: "project", rows }], warnings: [], moves: [], inboxIds: [], addCount: 0 };
+}
+
 function simulate(data, ops, today) {
   checkOps(ops);
+  if (ops.some((o) => o.op === "setProject")) return simulateProject(data, ops);
 
   const before = new Map(data.tasks.map((t) => [t.id, t]));
   let w = data;
@@ -3693,12 +3879,14 @@ function simulate(data, ops, today) {
 
 /** 変更案の表の同一性（提案と、いまのデータでの計算結果の比較用）。登録する開始日の既定（日付で変わる）と、理由の文は含めない */
 const sectionsKey = (sections) => JSON.stringify(sections.map((s) => [s.kind, s.rows.map((r) =>
-  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
+  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : s.kind === "project" ? [r.taskId, r.projectId] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
 
 const count = (sections, kind) => sections.find((s) => s.kind === kind)?.rows.length ?? 0;
 
-/** 変更案（sections）の要約。例: 「登録 2 件・期限の変更 3 件」 */
+/** 変更案（sections）の要約。例: 「登録 2 件・期限の変更 3 件」。プロジェクトの候補は「プロジェクトの候補 2 件」（選んだあとの 1 件は「プロジェクトの付与 1 件」） */
 function summarizeSections(sections) {
+  const n = count(sections, "project");
+  if (n) return n === 1 ? "プロジェクトの付与 1 件" : `プロジェクトの候補 ${n} 件`;
   return `登録 ${count(sections, "add")} 件・期限の変更 ${count(sections, "due")} 件`;
 }
 
@@ -3708,6 +3896,14 @@ function planOps(data, ops, { today }) {
   return { ops: s.ops, sections: s.sections, warnings: s.warnings };
 }
 
+/** プロジェクトの候補から 1 つ（choice は 0 始まり）を選んだ提案。候補が 1 つなら choice は要らない。setProject でない提案は、そのまま返す */
+function pickCandidate(proposal, choice) {
+  const rows = proposal.sections?.find((s) => s.kind === "project")?.rows;
+  if (!rows || (rows.length === 1 && choice == null)) return proposal;
+  if (!Number.isInteger(choice) || choice < 0 || choice >= rows.length) throw new Error(`候補を 1 つ選んでください（1〜${rows.length}）`);
+  return { ...proposal, ops: [proposal.ops[choice]], sections: [{ kind: "project", rows: [rows[choice]] }] };
+}
+
 /** 提案を適用する。いまのデータで操作をもう一度計算して、提案の表と違う（または計算できない）ときは、code: "stale" の例外（データは変えない） */
 function applyProposal(data, proposal, { reason, cause, today }) {
   const why = String(reason ?? "").trim();
@@ -3715,6 +3911,7 @@ function applyProposal(data, proposal, { reason, cause, today }) {
   if (!CAUSES.includes(cause)) throw new Error(`原因は ${CAUSES.join("・")} のいずれかにしてください`);
   // 保存済みの提案に、依頼で受けなくなった操作が残っていたら、提案後にデータが変わったときと同じく、失敗にする（code: "stale"）
   try { checkOps(proposal.ops); } catch (e) { throw Object.assign(e, { code: "stale" }); }
+  if (proposal.ops.filter((o) => o.op === "setProject").length > 1) throw new Error("プロジェクトの候補を 1 つ選んでください");
   const stale = (message = "提案のあとにデータが変わりました。もう一度提案してもらってください") => Object.assign(new Error(message), { code: "stale" });
 
   let s;
@@ -3731,17 +3928,18 @@ function applyProposal(data, proposal, { reason, cause, today }) {
   return out;
 }
 
-/** 画面の承認（HTML 自身が適用して保存する）の編集。依頼が proposed でなければ例外。提案のあとにデータが変わっていた（stale）ときは、failed にする */
-function approveEdit(data, id, { reason, cause, today, now }) {
+/** 画面の承認（HTML 自身が適用して保存する）の編集。依頼が proposed でなければ例外。提案のあとにデータが変わっていた（stale）ときは、failed にする。choice はプロジェクトの候補の番号（0 始まり） */
+function approveEdit(data, id, { reason, cause, today, now, choice }) {
   const cur = getRequest(data, id);
   if (cur?.status !== "proposed") throw new Error("この依頼は、すでに処理されています");
+  const proposal = pickCandidate(cur.proposal, choice);
   let next;
-  try { next = applyProposal(data, cur.proposal, { reason, cause, today }); }
+  try { next = applyProposal(data, proposal, { reason, cause, today }); }
   catch (e) { if (e.code === "stale") return markFailed(data, id, e.message, now); throw e; }
-  return markApplied(next, id, { by: "html", summary: `${summarizeSections(cur.proposal.sections)}を反映しました`, now });
+  return markApplied(next, id, { by: "html", summary: `${summarizeSections(proposal.sections)}を反映しました`, now });
 }
 
-return { summarizeSections, planOps, applyProposal, approveEdit };
+return { summarizeSections, planOps, pickCandidate, applyProposal, approveEdit };
 })();
 
 /* src/ui/views/checklist.js */
@@ -3758,7 +3956,7 @@ function checklistEditorHtml(t) {
     const key = `${id}|${esc(c.id)}`;
     return `<div class="ck-row" data-ckid="${esc(c.id)}"><span class="mv" draggable="true" data-ckmv="${key}" title="ドラッグで並べ替え" aria-label="${esc(c.text)} を並べ替え">⠿</span><input type="checkbox" data-ckdone="${key}"${c.done ? " checked" : ""} aria-label="済み"><input class="in${c.done ? " done" : ""}" data-cktext="${key}" value="${esc(c.text)}" aria-label="項目"><button class="gx" data-ckdel="${key}" aria-label="${esc(c.text)} を削除">×</button></div>`;
   }).join("");
-  return `<div class="ckedit" data-ckbox="${id}"><div class="ck-head"><b>チェックリスト</b> ${checkMeterHtml(t)}</div>${rows}<div class="ck-add"><input class="in" data-ckadd="${id}" placeholder="項目を追加（Enter で追加）" aria-label="項目を追加"></div></div>`;
+  return `<div class="ckedit" data-ckbox="${id}"><div class="ck-head"><b>チェックリスト</b> ${checkMeterHtml(t)}</div>${rows}<div class="ck-add"><input class="in" data-ckadd="${id}" data-enter="ckadd" placeholder="項目を追加（Enter で追加）" aria-label="項目を追加"></div></div>`;
 }
 
 return { checklistEditorHtml };
@@ -3766,7 +3964,7 @@ return { checklistEditorHtml };
 
 /* src/ui/views/prio.js */
 const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskTask, actAskHtml, todayTaskIds, renderTodayTasks, renderPrio, renderSide, renderSideToggle } = (() => {
-// 「今日のタスク」「この週のタスク候補」パネル（プロジェクト画面・スケジュール画面で共通。右の列に並ぶ）
+// 「今日のタスク」「期限超過」「この週のタスク候補」パネル（ガント・リスト・プロジェクト画面の右の列。見るだけ）と、行の部品（札・枠の時間・Done の確認）。スケジュール画面の右の列（完全版）は todo.js の renderSideFull
 
 
 
@@ -3794,7 +3992,7 @@ const restReasons = (reasons) => reasons.filter((x) => !x.startsWith("期限超�
 /** 枠の種類の札（カレンダーの凡例と同じ色の class。文字でも出す） */
 const KIND_TAG = { planned: ["plan", "予定"], actual: ["act", "実績"], unconfirmed: ["unconf", "未確認"] };
 
-/** 今日のタスクの枠の時間（ToDo 画面の今日の ToDo も使う）。前に予定・実績・未確認の札を付ける（actuals は全タスクの実績の区間。過ぎた予定に重なる実績があれば、未確認にしない）。実績（actual）を持つ予定の枠は、実績の時刻に、予定の時刻を小さく添える（実績が枠と別の日なら、実績の日付も出す） */
+/** 今日のタスクの枠の時間（スケジュールの右の列の今日のタスクも使う）。前に予定・実績・未確認の札を付ける（actuals は全タスクの実績の区間。過ぎた予定に重なる実績があれば、未確認にしない）。実績（actual）を持つ予定の枠は、実績の時刻に、予定の時刻を小さく添える（実績が枠と別の日なら、実績の日付も出す） */
 function slotHtml(s, now, actuals) {
   if (s.actual) return `<span class="ts"><span class="ktag act">実績</span>${esc(`${s.actual.date && s.actual.date !== s.date ? `${fmtMD(s.actual.date)} ` : ""}${s.actual.start}–${s.actual.end}`)}<small class="muted">${esc(`予定 ${s.start}–${s.end}`)}</small></span>`;
   const [cls, label] = KIND_TAG[sessionKind(s, now, actuals)];
@@ -3841,7 +4039,6 @@ const todayTaskIds = (data, today) => todayList(data, today).map((r) => r.t.id);
 
 /** 今日のタスク。今日に枠が無ければ空文字
  *  @param opts.pendingDone  未来の予定の枠を解除する確認待ち { id, status, n }（その行に確認を出す）
- *  @param opts.sched        true なら、終わっていないタスクの行をカレンダーへドラッグできる（同じタスクをもう 1 つ置く）
  *  @param opts.now          {date, time} 現在時刻（過ぎた予定を未確認にする。省略は today の 00:00） */
 function renderTodayTasks(data, today, opts = {}) {
   const rows = todayList(data, today);
@@ -3852,9 +4049,8 @@ function renderTodayTasks(data, today, opts = {}) {
     const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? (t.projectId == null ? "プロジェクトなし" : ""));
     const times = slots.map((s) => slotHtml(s, now, actuals)).join("");
     const ask = opts.pendingDone?.id === t.id ? doneAskHtml(opts.pendingDone) : "";
-    const drag = opts.sched && !isClosed(t) ? ` draggable="true" data-dragtask="${esc(t.id)}"` : "";
     const late = lateInfo(t, today), isLate = late.overdue || late.lapsed;
-    return `<li data-today="${esc(t.id)}"${isClosed(t) ? ' class="closed"' : isLate ? ' class="late"' : ""}${drag}><span class="pj">${proj}</span><span class="t">${esc(t.title)} ${statusPill(t)}${isImportantMark(t) ? IMP_BADGE : ""}${lateBadgesHtml(late)}</span><span class="why mono tss">${times}</span>${isClosed(t) ? "" : checkMeterHtml(t, { remain: true })}${ask}</li>`;
+    return `<li data-today="${esc(t.id)}"${isClosed(t) ? ' class="closed"' : isLate ? ' class="late"' : ""}><span class="pj">${proj}${suggestWaitHtml(data, t)}</span><span class="t">${esc(t.title)} ${statusPill(t)}${isImportantMark(t) ? IMP_BADGE : ""}${lateBadgesHtml(late)}</span><span class="why mono tss">${times}</span>${isClosed(t) ? "" : checkMeterHtml(t, { remain: true })}${ask}</li>`;
   }).join("");
   return `<section class="panel todaytasks" aria-labelledby="h-td"><h2 id="h-td">今日のタスク</h2><ul class="rank tl">${items}</ul></section>`;
 }
@@ -3862,11 +4058,10 @@ function renderTodayTasks(data, today, opts = {}) {
 /**
  * 今週（today のある週）のタスク候補のうち未完了（weekTasks の完了の組を除く）を、優先順位（rankTasks の点数の順）に並べる。
  * 今日のタスクに入っているタスクは出さない（順位の計算は変えず、表示で除く）
- * @param opts.sched   true ならスケジュール画面用（ドラッグ可。「今日へ」は出さない）
- * @param opts.weekStart 見る週の月曜日（省略は今日のある週。スケジュール画面は、表示中の週を渡す）。今日の週でないときは、見出しの下に週を出す
+ * @param opts.weekStart 見る週の月曜日（省略は今日のある週）。今日の週でないときは、見出しの下に週を出す
+ * @param opts.head    見出しの中身（HTML。省略は「この週のタスク候補」）
  */
 function renderPrio(data, today, opts = {}) {
-  const { sched = false } = opts;
   const inToday = new Set(todayTaskIds(data, today));
   const weekStart = opts.weekStart ?? mondayOf(today);
   const cand = new Set(weekTasks(data, weekStart, today).filter((r) => r.group !== "done").map((r) => r.task.id));
@@ -3874,19 +4069,35 @@ function renderPrio(data, today, opts = {}) {
   const items = shown.map((r, i) => {
     const t = data.tasks.find((x) => x.id === r.taskId);
     const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? (t.projectId == null ? "プロジェクトなし" : ""));
-    const drag = sched ? ` draggable="true" data-dragtask="${esc(t.id)}"` : "";
     const late = lateInfo(t, today);
-    return `<li${drag}${late.overdue || late.lapsed ? ' class="late"' : ""}><span class="n">${i + 1}</span><span class="pj">${proj}</span><span class="t">${r.action === "chase" ? `<span class="act">${r.reasons.some((x) => x.includes("催促")) ? "催促" : "確認"}</span>` : ""}${esc(t.title)} ${statusPill(t)}${lateBadgesHtml(late)}</span>${checkMeterHtml(t, { remain: true })}<span class="why">${isImportantMark(t) ? IMP_BADGE : ""}${esc(restReasons(r.reasons).filter((x) => x !== "重要").join("。"))}${late.overdue ? `<br>${dueLateHtml(fmtMD(t.due), late)}` : ""}</span></li>`;
+    return `<li${late.overdue || late.lapsed ? ' class="late"' : ""}><span class="n">${i + 1}</span><span class="pj">${proj}</span><span class="t">${r.action === "chase" ? `<span class="act">${r.reasons.some((x) => x.includes("催促")) ? "催促" : "確認"}</span>` : ""}${esc(t.title)} ${statusPill(t)}${lateBadgesHtml(late)}</span>${checkMeterHtml(t, { remain: true })}<span class="why">${isImportantMark(t) ? IMP_BADGE : ""}${esc(restReasons(r.reasons).filter((x) => x !== "重要").join("。"))}${late.overdue ? `<br>${dueLateHtml(fmtMD(t.due), late)}` : ""}</span></li>`;
   }).join("");
-  const note = sched
-    ? "タスクをカレンダーへドラッグして配置します(15分刻み・長さ1時間)。今日のタスクの行からも、同じタスクをもう 1 つ置けます。配置済みの枠もドラッグで移動できます。"
-    : "スケジュール画面で、時間枠に配置できます。";
-  return `<section class="panel prio" aria-labelledby="h-rk"><h2 id="h-rk">この週のタスク候補</h2>${weekStart === mondayOf(today) ? "" : `<p class="note" style="margin:0 0 8px">${fmtMD(weekStart)}〜${fmtMD(addDays(weekStart, 6))} の週</p>`}${shown.length ? `<ol class="rank">${items}</ol>` : `<p class="muted">この週のタスクはありません。</p>`}<p class="note" style="margin:10px 0 0">${note}</p></section>`;
+  return `<section class="panel prio" aria-labelledby="h-rk"><h2 id="h-rk">${opts.head ?? "この週のタスク候補"}</h2>${weekStart === mondayOf(today) ? "" : `<p class="note" style="margin:0 0 8px">${fmtMD(weekStart)}〜${fmtMD(addDays(weekStart, 6))} の週</p>`}${shown.length ? `<ol class="rank">${items}</ol>` : `<p class="muted">この週のタスクはありません。</p>`}<p class="note" style="margin:10px 0 0">スケジュール画面で、時間枠に配置できます。</p></section>`;
 }
 
-/** 右の列: 今日のタスク（あれば）＋この週のタスク候補。列の直下の要素として固定表示（sticky）にするため、1 つの箱にまとめる */
+/** 期限超過のタスク（完了していないもの。今日のタスクに出ているものは除く）。期限の古い順。無ければ空文字 */
+function renderOverdue(data, today) {
+  const inToday = new Set(todayTaskIds(data, today));
+  const rows = data.tasks.filter((t) => !isClosed(t) && !inToday.has(t.id) && lateInfo(t, today).overdue).sort((a, b) => a.due.localeCompare(b.due));
+  if (!rows.length) return "";
+  const items = rows.map((t) => {
+    const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? (t.projectId == null ? "プロジェクトなし" : ""));
+    return `<li class="late"><span class="pj">${proj}</span><span class="t">${esc(t.title)} ${statusPill(t)}</span><span class="why">${dueLateHtml(fmtMD(t.due), lateInfo(t, today))}</span></li>`;
+  }).join("");
+  return `<section class="panel overdue" data-overdue aria-labelledby="h-od"><h2 id="h-od">期限超過（${rows.length} 件）</h2><ul class="rank">${items}</ul></section>`;
+}
+
+/**
+ * 右の列（ガント・リスト・プロジェクト画面。見るだけ）: 今日のタスク（あれば）・期限超過（あれば）・この週のタスク候補。完了・「今日へ」は出さない（スケジュール画面の右の列 renderSideFull で行う）。
+ * 候補は、初めは畳む（見出しのボタン data-candopen で開け閉め。opts.candidatesOpen が true なら開く）。列の直下の要素として固定表示（sticky）にするため、1 つの箱にまとめる
+ */
 function renderSide(data, today, opts = {}) {
-  return `<div class="side">${renderTodayTasks(data, today, opts)}${renderPrio(data, today, opts)}</div>`;
+  const open = opts.candidatesOpen === true;
+  const fold = `<button class="foldbtn" data-candopen aria-expanded="${open}">${open ? "▾" : "▸"} この週のタスク候補</button>`;
+  const cand = open
+    ? renderPrio(data, today, { ...opts, head: fold })
+    : `<section class="panel prio" aria-labelledby="h-rk"><h2 id="h-rk">${fold}</h2><p class="note" style="margin:0">見るだけです。「今日へ」や完了は、スケジュール画面で行います。</p></section>`;
+  return `<div class="side">${renderTodayTasks(data, today, opts)}${renderOverdue(data, today)}${cand}</div>`;
 }
 
 /** 本体と右の列の境界線の取っ手。押すと右の列（今日のタスク・この週のタスク候補）を開け閉めする。閉じても、この取っ手は残る */
@@ -4071,7 +4282,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
       const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
-      const ctl = none || opts.filtering ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
+      const ctl = none || opts.filtering ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
       return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
     };
@@ -4096,7 +4307,7 @@ return { assignLevels, layoutMilestones, renderGantt };
 })();
 
 /* src/ui/views/workload.js */
-const { renderWorkload, shiftWorkloadDate } = (() => {
+const { renderWorkload, todayTotalsHtml, shiftWorkloadDate } = (() => {
 // 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と進捗（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
 
 
@@ -4161,6 +4372,16 @@ function renderWorkload(data, today, opts = {}) {
   </section>`;
 }
 
+/** スケジュールのカレンダーの下の「今日の合計」（プロジェクト別の実績時間）。数字は稼働タブの「タスク」の列と同じ（todayTotals）。日・週・月の集計は稼働タブ */
+function todayTotalsHtml(data, today) {
+  const rows = todayTotals(data, today);
+  const name = (id) => data.projects.find((p) => p.id === id)?.name ?? "プロジェクト未設定";
+  const body = rows.length
+    ? `<table class="tbl"><thead><tr><th>プロジェクト</th><th class="num">実績</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(name(r.projectId))}</td><td class="num mono">${h(r.hours)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="muted">今日の実績はまだありません。</p>`;
+  return `<section class="todaysum" aria-labelledby="h-tsum"><h3 id="h-tsum">今日の合計（プロジェクト別の実績時間）</h3>${body}</section>`;
+}
+
 /** 期間を 1 つ前後へ動かした日（日は 1 日、週は 7 日、月は 1 か月） */
 function shiftWorkloadDate(period, date, dir) {
   if (period === "day") return addDays(date, dir);
@@ -4170,7 +4391,7 @@ function shiftWorkloadDate(period, date, dir) {
   return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-01`;
 }
 
-return { renderWorkload, shiftWorkloadDate };
+return { renderWorkload, todayTotalsHtml, shiftWorkloadDate };
 })();
 
 /* src/ui/views/settings.js */
@@ -4190,6 +4411,7 @@ function settingsInputValues(data) {
 }
 
 /** @param opts.ruleError  規則の追加・書き換えで出たエラーの文言
+ *  @param opts.startup    起動時の画面（"last"｜"schedule"）
  *  @param opts.closed     閉じている節の ID の配列（prefs.js の SETTINGS_FOLDS）。省略はすべて開く */
 function renderSettings(data, today, opts = {}) {
   const projects = data.projects ?? [];
@@ -4207,6 +4429,10 @@ function renderSettings(data, today, opts = {}) {
   const st = data.settings ?? {};
   const countOn = st.countWeekendsAndHolidays === true; // 土日祝を営業日に数える。true 以外（"true" など）はオフ
   const iv = settingsInputValues(data);
+  const startup = `<section class="panel"><h2>起動時の画面</h2>
+      <p class="note" style="margin:0 0 10px">このブラウザだけの設定です（ファイルには書きません）。</p>
+      <label><input type="radio" name="startup" data-startup value="last"${opts.startup === "schedule" ? "" : " checked"}> 前回の画面</label>
+      <label style="margin-left:16px"><input type="radio" name="startup" data-startup value="schedule"${opts.startup === "schedule" ? " checked" : ""}> スケジュール</label></section>`;
   const basic = fold("basic", "panel fold", "h2", "基本の設定", `
       <p class="note" style="margin:0 0 10px">変更はその場でファイルに保存されます。</p>
       <div class="tscroll"><table class="tbl edit"><tbody>
@@ -4236,7 +4462,7 @@ function renderSettings(data, today, opts = {}) {
       <p class="note" style="margin:0 0 10px">有給・会社独自の休みなどを登録します。営業日の計算で飛ばします（区分は整理用で、計算は同じです）。${countOn ? "終了日を入れると期間として登録します。土日祝を営業日に数えるときは、期間内の土日と日本の祝日も除きません。" : "終了日を入れると期間として登録し、期間内の土日と日本の祝日は除きます。"}変更はその場でファイルに保存されます。</p>
       ${warnOf("holidays")}
       <div class="tscroll"><table class="tbl edit"><thead><tr><th>日付</th><th>区分</th><th>メモ</th><th></th></tr></thead><tbody>${holidayRows || `<tr><td colspan="4" class="muted">休みは登録されていません。下の行から追加します。</td></tr>`}
-        <tr><td data-l="日付">${dateInputHtml({ attrs: 'data-hnew aria-label="休みの開始日"', label: "休みの開始日" })} 〜 ${dateInputHtml({ attrs: 'data-hto aria-label="休みの終了日（期間のとき）"', label: "休みの終了日" })}</td><td data-l="区分"><select class="in sm" data-hkind aria-label="追加する休みの区分">${kindOptions()}</select></td><td data-l="メモ"><input class="in" data-hnote placeholder="メモ（任意）" aria-label="休みのメモ"></td><td data-l=""><button class="btn" data-hadd>＋ 追加</button></td></tr></tbody></table></div>
+        <tr><td data-l="日付">${dateInputHtml({ attrs: 'data-hnew data-enter="holiday" aria-label="休みの開始日"', label: "休みの開始日" })} 〜 ${dateInputHtml({ attrs: 'data-hto data-enter="holiday" aria-label="休みの終了日（期間のとき）"', label: "休みの終了日" })}</td><td data-l="区分"><select class="in sm" data-hkind aria-label="追加する休みの区分">${kindOptions()}</select></td><td data-l="メモ"><input class="in" data-hnote data-enter="holiday" placeholder="メモ（任意）" aria-label="休みのメモ"></td><td data-l=""><button class="btn" data-hadd>＋ 追加</button></td></tr></tbody></table></div>
     `, warnN("holidays"));
 
   const workdayRows = entries(st.workdays).map((x) => `<tr><td class="mono" data-l="日付">${esc(x.date)}</td>${noteTd(x)}<td data-l=""><button class="btn" data-wdel="${esc(x.date)}" aria-label="${esc(x.date)} を営業日の指定から外す">削除</button></td></tr>`).join("");
@@ -4244,7 +4470,7 @@ function renderSettings(data, today, opts = {}) {
       <p class="note" style="margin:0 0 10px">土日・祝日・休みでも、この日は営業日として数えます（休日出勤など）。変更はその場でファイルに保存されます。</p>
       ${warnOf("workdays")}
       <div class="tscroll"><table class="tbl edit"><thead><tr><th>日付</th><th>メモ</th><th></th></tr></thead><tbody>${workdayRows || `<tr><td colspan="3" class="muted">営業日の指定はありません。下の行から追加します。</td></tr>`}
-        <tr><td data-l="日付">${dateInputHtml({ attrs: 'data-wnew aria-label="営業日として扱う日"', label: "営業日として扱う日" })}</td><td data-l="メモ"><input class="in" data-wnote placeholder="メモ（任意）" aria-label="営業日の指定のメモ"></td><td data-l=""><button class="btn" data-wadd>＋ 追加</button></td></tr></tbody></table></div>
+        <tr><td data-l="日付">${dateInputHtml({ attrs: 'data-wnew data-enter="extraday" aria-label="営業日として扱う日"', label: "営業日として扱う日" })}</td><td data-l="メモ"><input class="in" data-wnote data-enter="extraday" placeholder="メモ（任意）" aria-label="営業日の指定のメモ"></td><td data-l=""><button class="btn" data-wadd>＋ 追加</button></td></tr></tbody></table></div>
     `, warnN("workdays"));
 
   const ruleRows = rules.map((r, i) => {
@@ -4257,7 +4483,7 @@ function renderSettings(data, today, opts = {}) {
       <td data-l=""><button class="btn" data-rmove="${k}|-1" aria-label="${k} を上へ"${i === 0 ? " disabled" : ""}>↑</button> <button class="btn" data-rmove="${k}|1" aria-label="${k} を下へ"${i === rules.length - 1 ? " disabled" : ""}>↓</button> <button class="btn" data-rdel="${k}" aria-label="${k} の規則を削除">削除</button></td></tr>`;
   }).join("");
   const empty = rules.length ? "" : `<tr><td colspan="4" class="muted">規則はありません。下の行から追加します。</td></tr>`;
-  const addRow = `<tr><td data-l="キーワード"><input class="in" data-rnew placeholder="件名に含むキーワード" aria-label="追加するキーワード"></td>
+  const addRow = `<tr><td data-l="キーワード"><input class="in" data-rnew data-enter="rule" placeholder="件名に含むキーワード" aria-label="追加するキーワード"></td>
       <td data-l="プロジェクト"><select class="in" data-rnewpj aria-label="追加する規則のプロジェクト">${options(projects[0]?.id)}</select></td>
       <td data-l=""></td><td data-l=""><button class="btn" data-radd ${projects.length ? "" : "disabled"}>＋ 追加</button></td></tr>`;
 
@@ -4279,7 +4505,7 @@ function renderSettings(data, today, opts = {}) {
       <p class="note" style="margin:0 0 10px">プロジェクトごとに、最後に取り込んだ WBS です（追加か更新があった取り込みを、Claude Code が自動で記録します。変更がなかった取り込みは記録しません）。</p>
       ${projects.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>ファイル</th><th>日付</th><th>追加</th><th>更新</th></tr></thead><tbody>${wbsRows}</tbody></table></div>` : `<p class="muted" style="margin:0">プロジェクトがありません。</p>`}`);
 
-  return `<div style="display:flex;flex-direction:column;gap:16px">${basic}${days}${rulesSec}${wbsSec}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:16px">${startup}${basic}${days}${rulesSec}${wbsSec}</div>`;
 }
 
 return { settingsInputValues, renderSettings };
@@ -4289,7 +4515,7 @@ return { settingsInputValues, renderSettings };
 const { ibExamples, renderInboxBar } = (() => {
 // 画面下端の「Claude Code に依頼する」の帯と引き出し（依頼の入力・履歴・提案のカード）。描画のみで、副作用はない。
 // 属性: 開閉 data-ib-toggle / 対象 data-ib-project / 入力 data-ib-text / 例 data-ib-example / 送信 data-ib-send /
-//       提案 data-ib-reason・data-ib-cause・data-ib-approve・data-ib-reply・data-ib-replysend・data-ib-reject（処理待ち・処理中にも出す）/ 再提案 data-ib-retry（値は依頼の ID）
+//       提案 data-ib-pick（プロジェクトの候補の選択。値は候補の番号）・data-ib-reason・data-ib-cause・data-ib-approve・data-ib-reply・data-ib-replysend・data-ib-reject（処理待ち・処理中にも出す）/ 再提案 data-ib-retry（値は依頼の ID）
 
 
 
@@ -4322,6 +4548,14 @@ function fmtAt(iso) {
   return Number.isNaN(d.getTime()) ? "" : `${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** プロジェクトの候補（setProject）を選ぶ欄。既定は先頭の候補 */
+function projectSectionHtml(data, s, id, pick = 0) {
+  const name = (pid) => (data.projects ?? []).find((p) => p.id === pid)?.name ?? pid;
+  const t = s.rows[0];
+  const items = s.rows.map((r, i) => `<li><label><input type="radio" name="ib-pick-${esc(id)}" data-ib-pick="${esc(id)}" value="${i}"${i === pick ? " checked" : ""}> <b>${esc(name(r.projectId))}</b>${r.reason ? ` <span class="muted">${esc(r.reason)}</span>` : ""}</label></li>`).join("");
+  return `<div class="ib-sec"><b>プロジェクトの候補（${esc(t.taskId)}「${esc(t.title)}」）</b><ul class="ib-picks">${items}</ul></div>`;
+}
+
 function sectionHtml(s) {
   if (s.kind === "due") {
     const rows = s.rows.map((r) => `<tr><td class="id">${esc(r.taskId)}</td><td>${esc(r.title)}</td><td class="mono">${fmtMD(r.oldDue)}</td><td class="mono"><b>${fmtMD(r.newDue)}</b></td><td>${esc(r.reason)}</td></tr>`).join("");
@@ -4342,9 +4576,10 @@ function detailHtml(data, r, ui) {
     const reason = ui.reasons?.[r.id] ?? p.reason ?? "";
     const cause = ui.causes?.[r.id] ?? p.cause ?? "その他";
     const warns = (p.warnings ?? []).map((w) => `<div class="ib-warn">${esc(w)}</div>`).join("");
-    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => sectionHtml(s)).join("")}${warns}
-      <div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
-      <label style="flex:1 1 220px">変更履歴に残す理由<input class="in" data-ib-reason="${esc(r.id)}" value="${esc(reason)}" aria-label="変更履歴に残す理由"></label></div>
+    const onlyProject = p.sections.length > 0 && p.sections.every((s) => s.kind === "project"); // 候補を選ぶだけの提案。原因・理由は変更履歴に残らないので出さない
+    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => (s.kind === "project" ? projectSectionHtml(data, s, r.id, ui.picks?.[r.id]) : sectionHtml(s))).join("")}${warns}
+      ${onlyProject ? "" : `<div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+      <label style="flex:1 1 220px">変更履歴に残す理由<input class="in" data-ib-reason="${esc(r.id)}" value="${esc(reason)}" aria-label="変更履歴に残す理由"></label></div>`}
       <div class="ib-act"><button class="btn primary" data-ib-approve="${esc(r.id)}">承認して反映する</button><button class="btn" data-ib-reject="${esc(r.id)}">却下する</button></div>
       <div class="ib-ctl"><input class="in" data-ib-reply="${esc(r.id)}" value="${esc(ui.replies?.[r.id] ?? "")}" placeholder="修正の依頼（例: AA-0005 は 5 営業日にして）" aria-label="修正の依頼" style="flex:1 1 240px"><button class="btn warm" data-ib-replysend="${esc(r.id)}">修正を依頼する</button></div></div>`;
   }
@@ -4365,7 +4600,7 @@ function detailHtml(data, r, ui) {
 }
 
 /**
- * @param ui { open, canWrite, nowMs, text, projectId, replies, reasons, causes }  text は入力の下書き、projectId は対象（""＝すべて）
+ * @param ui { open, canWrite, nowMs, text, projectId, replies, reasons, causes, picks }  text は入力の下書き、projectId は対象（""＝すべて）
  */
 function renderInboxBar(data, ui) {
   // 依頼や提案の形が壊れていても、帯だけを止めて、画面の本体は描く（render が帯を先に描くため、ここで例外を受ける）
@@ -4587,7 +4822,7 @@ return { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop, renderTaskE
 })();
 
 /* src/ui/views/project.js */
-const { statusCellHtml, renderProjects } = (() => {
+const { statusCellHtml, askHtml, renderProjects } = (() => {
 // プロジェクト画面: 絞り込み × ガント／リスト、右に「今日のタスク」「この週のタスク候補」
 
 
@@ -4613,7 +4848,7 @@ function statusCellHtml(t, opts, late, { inline = true } = {}) {
 function askHtml(t, opts) {
   const id = esc(t.id);
   if (opts.pendingWait === t.id) {
-    return `<div class="ask" style="max-width:none">待ち先を入力<input class="in" data-waitparty="${id}" placeholder="ベンダー・部署名" aria-label="${id} の待ち先"><div style="display:flex;gap:6px;margin-top:4px"><button class="btn" data-waitok="${id}">Waiting にする</button><button class="btn" data-waitno>やめる</button></div></div>`;
+    return `<div class="ask" style="max-width:none">待ち先を入力<input class="in" data-waitparty="${id}" data-enter="wait" placeholder="ベンダー・部署名" aria-label="${id} の待ち先"><div style="display:flex;gap:6px;margin-top:4px"><button class="btn" data-waitok="${id}">Waiting にする</button><button class="btn" data-waitno>やめる</button></div></div>`;
   }
   if (opts.pendingDone?.id === t.id && !opts.todayIds?.has(t.id)) return doneAskHtml(opts.pendingDone);
   return "";
@@ -4627,13 +4862,24 @@ function checkCell(t, opts) {
   return `<button class="ck-toggle${total ? "" : " ck-empty"}" data-cktoggle="${esc(t.id)}" aria-expanded="${open}" aria-label="${esc(t.id)} のチェックリスト">${label}</button>`;
 }
 
+/** 一括操作の帯（リストで 1 件以上選んでいるとき）。入力の値は bk（下書き）から。確定は app.js の bulkRun */
+function bulkBarHtml(data, n, bk) {
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
+  return `<div class="bulk" role="group" aria-label="選んだタスクの一括操作"><b>${n} 件を選択中</b>
+    <select class="in sm" data-bkv="status" aria-label="変更後の状態">${TASK_STATUS.map((o) => opt(o, o, bk.status)).join("")}</select><button class="btn sm" data-bk="status">状態を変える</button>
+    期限 +<input class="in sm" type="text" inputmode="numeric" data-bkv="days" value="${esc(bk.days)}" data-enter="bkdays" aria-label="期限をずらす日数" style="width:3.5em">日<button class="btn sm" data-bk="shift">期限をずらす</button>
+    ${dateInputHtml({ value: bk.date, cls: "in sm", attrs: 'data-bkv="date" data-enter="bkdate" aria-label="期限にする日付"', label: "期限にする日付" })}<button class="btn sm" data-bk="date">この日にする</button>
+    <select class="in sm" data-bkv="project" aria-label="移し先のプロジェクト">${opt("", "プロジェクトを選ぶ", bk.project)}${opt("none", NO_PROJECT.name, bk.project)}${data.projects.map((o) => opt(o.id, o.name, bk.project)).join("")}</select><button class="btn sm" data-bk="project">プロジェクトを変える</button>
+    <button class="btn sm" data-bk="clear">選択を解除</button></div>`;
+}
+
 function renderList(data, p, today, opts) {
   const none = p.id === null;
   const prog = none ? null : projectProgress(data, p.id);
   const allTasks = data.tasks.filter((t) => t.projectId === p.id);
   const tasks = opts.filtering ? filterTasks(allTasks, { q: opts.q, status: opts.status }) : allTasks; // 進捗・削除の件数は、絞り込みによらず全タスク
   const labels = groupLabels(data.settings);
-  const heads = ["ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "繰り返し", "前のタスク", "待ち先", "重要", "メモ", "チェック", ""];
+  const heads = ["", "ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "繰り返し", "前のタスク", "待ち先", "重要", "メモ", "チェック", ""];
   const cols = heads.length; // 全幅の行（グループ・チェックリスト・確認）の colspan
   const rowOf = (t) => {
     const needParty = t.status === "Waiting" && !t.waitingOn?.party ? `<span class="pill wait">待ち先を入力</span>` : "";
@@ -4644,11 +4890,11 @@ function renderList(data, p, today, opts) {
     const delCell = `<button class="btn" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">削除</button>`; // 確認は、狭い欄に入れず、全幅の行（askrow）に出す
     const late = taskFlags(t, today, data.settings).includes("overdue"), li = lateInfo(t, today);
     const rowCls = [isImportantMark(t) ? "imp" : "", li.overdue || li.lapsed ? "late" : ""].filter(Boolean).join(" ");
-    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="id" data-l="ID">${opts.filtering ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
+    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"></td><td class="id" data-l="ID">${opts.filtering ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
       <td data-l="${esc(labels.group)}"><input class="in gi" data-f="group" data-id="${esc(t.id)}" value="${esc(t.group ?? "")}" aria-label="${esc(t.id)} の${esc(labels.group)}"></td>
       <td data-l="${esc(labels.subgroup)}"><input class="in gi" data-f="subgroup" data-id="${esc(t.id)}" value="${esc(t.subgroup ?? "")}" aria-label="${esc(t.id)} の${esc(labels.subgroup)}"></td>
       <td data-l="件名"><input class="in" id="f-${esc(t.id)}-t" data-f="title" data-id="${esc(t.id)}" value="${esc(t.title)}" aria-label="${esc(t.id)} の件名"></td>
-      <td data-l="プロジェクト"><select class="in sm" data-f="projectId" data-id="${esc(t.id)}" aria-label="${esc(t.id)} のプロジェクト"><option value=""${t.projectId == null ? " selected" : ""}>プロジェクトなし</option>${data.projects.map((o) => `<option value="${esc(o.id)}"${o.id === t.projectId ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select></td>
+      <td data-l="プロジェクト"><select class="in sm" data-f="projectId" data-id="${esc(t.id)}" aria-label="${esc(t.id)} のプロジェクト"><option value=""${t.projectId == null ? " selected" : ""}>プロジェクトなし</option>${data.projects.map((o) => `<option value="${esc(o.id)}"${o.id === t.projectId ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select>${suggestWaitHtml(data, t)}</td>
       <td data-l="状態">${statusCellHtml(t, opts, late, { inline: false })}</td>
       <td data-l="開始">${startInputHtml(data, t)}</td>
       <td data-l="期限">${dateInputHtml({ value: t.due, attrs: `data-f="due" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の期限"`, label: "期限" })}${li.overdue ? `<span class="latenote">▲ ${li.overdue} 日超過</span>` : ""}</td>
@@ -4720,21 +4966,249 @@ function renderProjects(data, today, opts = {}) {
   const todayIds = showPrio ? new Set(todayTaskIds(data, today)) : new Set();
   const body = view === "gantt"
     ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, filtering, q: opts.q, status: opts.status })}</section>`
-    : `<div style="display:flex;flex-direction:column;gap:16px">${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, todayIds, filtering })).join("")}</div>`;
+    : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, todayIds, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds }, taskFlags(pt, today, data.settings).includes("overdue"))) : "";
   // チップはプロジェクトの数だけ並ぶので、1 行に収めて横にスクロールする(折り返すと、固定の行が高くなり、表が見えなくなる)。プロジェクト名のプルダウンと追加ボタンは、スクロールの外
   return `<div class="toolbar ptool"><div class="chips-row" role="group" aria-label="プロジェクトで絞り込み">${chips}</div>
     <div class="ptool-end">${find}${pick}${addBtn}</div></div>
-    <div class="cols${showPrio ? "" : " one"}">${body}${renderSideToggle(showPrio)}${showPrio ? renderSide(data, today, { sched: false, pendingDone: opts.pendingDone, now: opts.now }) : ""}</div>${pop}`;
+    <div class="cols${showPrio ? "" : " one"}">${body}${renderSideToggle(showPrio)}${showPrio ? renderSide(data, today, { pendingDone: opts.pendingDone, now: opts.now, candidatesOpen: opts.candidatesOpen }) : ""}</div>${pop}`;
 }
 
-return { statusCellHtml, renderProjects };
+return { statusCellHtml, askHtml, renderProjects };
+})();
+
+/* src/ui/views/todo.js */
+const { urgentDefaultStart, urgentForm, retimeForm, planDefault, completeInput, renderSideFull } = (() => {
+// スケジュール画面の右の列の完全版（renderSideFull）: 「今日のタスク」（todayTasks。今日の枠の時刻と札）、Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の完了・「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tf*・data-tp*）。
+// タスク追加の入力欄と、枠の時刻を直す欄（スケジュールの編集欄と共用）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
+
+
+
+
+
+
+
+
+
+
+
+
+/** 完了の入力欄で選べる状態（completeTask と同じ。Waiting は選べない） */
+const FORM_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
+
+/** 「今日へ」の入力欄で選べる長さ（分） */
+const PLAN_MINUTES = [15, 30, 45, 60];
+
+const SLOT_STEP = 15;
+
+/** 「今日へ」の開始の初期値: 現在時刻を 15 分刻みに切り上げた時刻（23:45 まで） */
+function urgentDefaultStart(now) {
+  return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, 24 * 60 - SLOT_STEP));
+}
+
+/** タスク追加の入力欄（件名・プロジェクト・開始日・期限・状態）。ヘッダーの「＋ 追加」から開く。状態は To Do で固定、作業枠は作らない。下書きがないときは出さない */
+function urgentForm(data, draft) {
+  if (!draft) return "";
+  const projOpts = [`<option value=""${draft.projectId === "" ? " selected" : ""}>プロジェクトなし</option>`, ...(data.projects ?? []).map((p) => `<option value="${esc(p.id)}"${draft.projectId === p.id ? " selected" : ""}>${esc(p.name)}</option>`)].join("");
+  return `<div class="mtgform urgform" role="group" aria-label="タスク追加">
+    <label>件名<input class="in" data-ug="title" data-enter="urgent" value="${esc(draft.title)}" placeholder="例: 見積書の作成" style="min-width:200px"></label>
+    <label>プロジェクト<select class="in" data-ug="projectId" aria-label="タスクのプロジェクト">${projOpts}</select></label>
+    <label>開始日${dateInputHtml({ value: draft.start, attrs: 'data-ug="start"', label: "開始日" })}</label>
+    <label>期限${dateInputHtml({ value: draft.due, attrs: 'data-ug="due"', label: "期限" })}</label>
+    <label>状態<input class="in" value="To Do" disabled aria-label="状態"></label>
+    <div style="display:flex;gap:6px;align-items:center"><button class="btn" data-urgsave>追加</button><button class="btn" data-urgcancel>キャンセル</button></div>
+    <span class="note" style="flex-basis:100%;margin:0">作業枠は作りません。今日の作業にするときは、追加したあと「今日へ」を押します。</span>
+  </div>`;
+}
+
+/**
+ * 枠の時刻を直す欄（日付・開始・終了・「時刻を保存」）。スケジュールの枠の編集欄と、右の列の今日の行の「時刻を直す」で共用。s は件名（title）つきの枠。値は、保存を押したときに画面から読む（app.js）。
+ * 実績（actual）を持つ枠は、先に「実績を消す」が要るので、案内を出して入力欄を無効にし、保存は出さない
+ */
+const retimeForm = (s) => {
+  const lock = s.actual ? " disabled" : "";
+  const inp = (k, label, v) => `<label>${label} <input class="in" type="text" inputmode="numeric" autocomplete="off" data-rt="${k}" value="${esc(v)}" placeholder="${k === "date" ? "2026-10-20" : "9:30"}"${lock}></label>`;
+  return `<div class="retime" role="group" aria-label="時刻を直す"><b>${esc(s.title)}（${s.kind === "actual" ? "実績の枠" : "予定の枠"}）</b><div class="rtrow">${inp("date", "日付", s.date)}${inp("start", "開始", s.start)}${inp("end", "終了", s.end)}${s.actual ? '<span class="note">先に「実績を消す」を押してください</span>' : `<button class="btn sm primary" data-retimesave="${esc(s.id)}">時刻を保存</button>`}</div><div class="note">開始を元の終了より後にすると、終了が期間を保って動きます。重なり・休みの日・23:59 超えは、ドラッグと同じ検査で断ります。</div></div>`;
+};
+
+/** 「今日へ」の入力欄の初期値: 開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）、長さ 60 分 */
+const planDefault = (now) => ({ start: urgentDefaultStart(now), minutes: 60 });
+
+/** 「今日へ」の入力欄（今日の予定の枠を足す）。値は plan（{ key, start, minutes }） */
+function planForm(t, plan) {
+  return `<div class="actform tdplan" role="group" aria-label="今日へ入れる">
+    <label>開始<input class="in" type="time" step="900" data-tp="start" value="${esc(plan.start)}"></label>
+    <label>長さ<select class="in" data-tp="minutes">${PLAN_MINUTES.map((m) => `<option value="${m}"${m === +plan.minutes ? " selected" : ""}>${m} 分</option>`).join("")}</select></label>
+    <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-tdplansave="${esc(t.id)}">今日に入れる</button><button class="btn" data-tdplancancel>キャンセル</button></div>
+  </div>`;
+}
+
+/** 催促の「次の回答予定日」で選べる日数 */
+const CHASE_DAYS = [1, 2, 3, 5, 7];
+
+/** 催促の入力欄。mode が done なら「催促した」の記録（次の回答予定日までの日数）、edit なら待ち先と回答予定日を直す。値は chase（{ key, mode, days, party, expected }） */
+function chaseForm(t, chase) {
+  const id = esc(t.id);
+  const fields = chase.mode === "done"
+    ? `<label>次の回答予定<select class="in" data-ch="days">${CHASE_DAYS.map((n) => `<option value="${n}"${n === +chase.days ? " selected" : ""}>${n} 日後</option>`).join("")}</select></label>`
+    : `<label>待ち先<input class="in" data-ch="party" value="${esc(chase.party)}"></label><label>回答予定日${dateInputHtml({ value: chase.expected, attrs: 'data-ch="expected"', label: "回答予定日" })}</label>`;
+  return `<div class="actform tdchaseform" role="group" aria-label="${chase.mode === "done" ? "催促の記録" : "待ち先・予定日を直す"}">
+    ${fields}
+    <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-chasesave="${id}">${chase.mode === "done" ? "記録する" : "保存"}</button><button class="btn" data-chasecancel>キャンセル</button></div>
+  </div>`;
+}
+
+/** 催促の組の 1 行（chaseTasks の 1 件） */
+function chaseRow(data, r, chase) {
+  const t = r.task, id = esc(t.id);
+  const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
+  const who = r.party.trim() ? `待ち先: ${esc(r.party)}` : "待ち先: 未設定";
+  const when = r.lapsedDays != null ? `回答予定 ${fmtMD(r.expected)}（${r.lapsedDays} 日超過）` : `回答待ち ${r.waitedDays} 日`;
+  return `<li class="td-row" data-chaserow="${id}">
+    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}</div>
+    <div class="td-meta"><span>${who} ・ ${when}</span></div>
+    <div class="td-main"><button class="btn primary" data-chasedone="${id}">催促した</button><button class="btn" data-chaseedit="${id}">待ち先・予定日を直す</button></div>
+    ${chase?.key === t.id ? chaseForm(t, chase) : ""}
+  </li>`;
+}
+
+const progress = (r) => (r.checked ? `${r.checked.done}/${r.checked.total}` : "—");
+
+/**
+ * 完了の入力欄。初期値は、日付が day、時刻がその日のそのタスクの、始まった予定の枠（actual なし）の時刻（なければ空）、状態が Done、チェックがタスクの今の状態。
+ * 下書き（key が同じ）があれば、その値（下書きに無い項目は、タスクの状態）。各項目の「×」と末尾の追加の欄は、押すとすぐタスクへ保存する（app.js）。Done・Cancelled で解除される未来の予定の枠があれば、その件数を添える
+ */
+function completeForm(data, t, day, now, draft, mode) {
+  const dr = draft?.key === t.id ? draft : null;
+  const today = mode === "today"; // 「今日の分を完了」: 実績だけを保存する（状態・チェックは、その場で保存済み）
+  const started = (s) => s.date < now.date || (s.date === now.date && s.start <= now.time); // 始まっていない枠の時刻は、実績に入れられないので初期値にしない
+  const plan = (t.sessions ?? []).filter((s) => s.kind === "planned" && s.date === day && !s.actual && started(s)).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const time = (k) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-tf="${k}" value="${esc(dr ? dr[k] : plan?.[k] ?? "")}"></label>`;
+  const status = dr?.status || "Done"; // 「今日の分」で開いた下書きの状態は空。「タスクを完了」へ切り替えたら Done から始める
+  const n = futurePlanned(data, t.id, now).length;
+  const seg = `<span class="seg" role="group" aria-label="入力の種類"><button class="btn${today ? " on" : ""}" data-tdmode="today" aria-pressed="${today}">今日の分を完了</button><button class="btn${today ? "" : " on"}" data-tdmode="done" aria-pressed="${!today}">タスクを完了</button></span>`;
+  const state = today ? `<span class="note">状態は変えません</span>` : `<label>状態<select class="in" data-tf="status">${FORM_STATUSES.map((s) => `<option value="${s}"${s === status ? " selected" : ""}>${s}</option>`).join("")}</select></label>`;
+  return `<div class="actform tdform" role="group" aria-label="${today ? "今日の分の入力" : "完了の入力"}">
+    ${seg}
+    <span class="note" style="flex-basis:100%;margin:0">${today ? "今日の実績（開始・終了は必須）を保存します。状態・予定の枠は変えません" : "実績（省略できます）と状態を、まとめて保存します"}。チェックリストの変更は、その場で保存します</span>
+    <label>日付${dateInputHtml({ value: dr ? dr.date : day, attrs: 'data-tf="date"', label: "実績の日付" })}</label>
+    ${time("start")}${time("end")}
+    ${state}
+    <div class="tf-cks">${checklistEditorHtml(t)}${today || !(t.checklist ?? []).length ? "" : `<button class="btn" data-tdckall="${esc(t.id)}">残りをすべてチェック</button>`}</div>
+    ${!today && n ? `<span class="note" style="flex-basis:100%;margin:0">Done・Cancelled にすると、未来の予定の枠 ${n} 件を解除します</span>` : ""}
+    <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-tdsave="${esc(t.id)}">保存</button><button class="btn" data-tdcancel>キャンセル</button></div>
+  </div>`;
+}
+
+/**
+ * 一覧の 1 行（今日のタスクと候補で共通）。r.slots があれば（今日のタスク）、今日の枠の時刻と札を足す。完了の入力欄は、開いた組（ctx.col）の行にだけ出す。「今日へ」とその入力欄、「今日のタスク」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
+ * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。今日の行は、各枠に「時刻を直す」（data-rtopen）を付け、ctx.retime の枠の下に、時刻を直す欄を出す。
+ * 未来の予定の枠を解除する確認（pendingDone）も、今日の行に出す（スケジュールの編集欄は、今日のタスクの確認を右の列に任せる。行の編集欄を開いていれば、その状態の欄に出る）
+ */
+function row(data, r, ctx, why = []) {
+  const t = r.task, id = esc(t.id);
+  const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
+  const done = t.status === "Done";
+  const open = ctx.open === t.id && ctx.openCol === ctx.col;
+  const canPlan = ctx.col === "week" && !isClosed(t), planOpen = canPlan && ctx.plan?.key === t.id;
+  const editing = ctx.edit?.id === t.id && ctx.editCol === ctx.col;
+  const rtSlot = r.slots ? r.slots.find((s) => s.id === ctx.retime) : null;
+  const still = !open && !planOpen && !editing && !rtSlot; // 入力欄を開いた行は、欄の文字を選べるよう動かさない
+  const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「今日のタスク」へドラッグして「今日へ」。カレンダーへも
+  const mode = open ? ctx.mode : null;
+  const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は完了」（保存する値は持たない）
+  const openBtn = (m, label, cls = "") => `<button class="btn${cls}" data-tdopen="${id}" data-tdcol="${ctx.col}" data-tdmodeopen="${m}" aria-expanded="${open && mode === m}">${label}</button>`;
+  const late = lateInfo(t, ctx.today);
+  const todayBtn = r.slots && !done && !isClosed(t) ? openBtn("today", "今日の分を完了", todayDone ? "" : " primary") : "";
+  const rtBtn = (s) => `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の時刻を直す">時刻を直す</button>`;
+  return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}"${drag} data-tdrow="${id}">
+    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">今日の分は完了</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">今日へ</button>` : ""}<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button></div>
+    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す">実績を外す</button>` : "") + rtBtn(s)).join("")}</div>` : ""}
+    ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }) : ""}${r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
+    ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
+    <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
+    ${open ? completeForm(data, t, ctx.day, ctx.now, ctx.draft, ctx.mode) : planOpen ? planForm(t, ctx.plan) : ""}
+    ${editing ? renderTaskEditPanel(data, ctx.edit, statusCellHtml(t, ctx.statusOpts, taskFlags(t, ctx.today, data.settings).includes("overdue"))) : ""}
+  </li>`;
+}
+
+/** スケジュールの右の列の「今日のタスクに登録済み」の短い行。今日の枠・完了・編集は「今日のタスク」の行にあるので、二重に出さない（✓・件名・「もう 1 枠入れる」とその入力欄だけ） */
+function regdRow(data, r, ctx) {
+  const t = r.task, id = esc(t.id);
+  const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
+  const planOpen = ctx.plan?.key === t.id;
+  return `<li class="td-row regd"${planOpen ? "" : ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"`} data-regdrow="${id}">
+    <div class="td-main"><span class="regchk" title="今日のタスクに登録済み" aria-label="今日のタスクに登録済み">✓</span><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">もう 1 枠入れる</button></div>
+    ${planOpen ? planForm(t, ctx.plan) : ""}
+  </li>`;
+}
+
+/** 完了の入力欄の下書き → completeTask の入力。開始・終了がどちらも空なら、日付が入っていても実績は送らない（日付は初期値で埋まるため）。片方だけなら送って、completeTask の検査で止める */
+const completeInput = (dr) => ({ actual: dr.start || dr.end ? { date: dr.date, start: dr.start, end: dr.end } : undefined, status: dr.status });
+
+/**
+ * 右の列の中身: 週の候補の一覧（list）・今日の行の一覧（tlist）・催促の組（chasePanel）・週の移動（nav）。opts は renderSideFull と同じ。
+ * 登録済みの組は短い行（regdRow）にする
+ */
+function todoParts(data, today, opts) {
+  const { week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done", retime = null } = opts;
+  const weekEnd = addDays(week, 6);
+  const base = { today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, retime, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  const ctx = { ...base, col: "week", day: today >= week && today <= weekEnd ? today : week };
+  const todayCtx = { ...base, col: "today", day: today };
+  const rows = weekTasks(data, week, today);
+  const ranked = rankTasks(data, today);
+  const rank = new Map(ranked.map((k, i) => [k.taskId, i]));
+  const todo = rows.filter((r) => r.group !== "done").sort((a, b) => (rank.get(a.task.id) ?? Infinity) - (rank.get(b.task.id) ?? Infinity)); // 順位に無い行は、元の順のまま末尾
+  const closed = rows.filter((r) => r.group === "done");
+  const trows = todayTasks(data, today);
+  const inToday = new Set(trows.map((r) => r.task.id)); // 今日のタスクに登録済み（今日の日付に枠がある）のタスク
+  const fresh = todo.filter((r) => !inToday.has(r.task.id)), regd = todo.filter((r) => inToday.has(r.task.id));
+  const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
+  const list = rows.length
+    ? (fresh.length ? `<ul class="tdlist">${fresh.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>` : "") + (regd.length ? `<h3>今日のタスクに登録済み（${regd.length} 件）</h3><ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>` : "") + (closed.length ? `<h3>完了</h3><ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>` : "")
+    : `<p class="muted">この週のタスクはありません。</p>`;
+  const tlist = trows.length
+    ? `<ul class="tdlist">${trows.map((r) => row(data, r, todayCtx)).join("")}</ul>`
+    : `<p class="muted">今日の枠のあるタスクはありません。候補から「今日へ」を押すか、カレンダーへドラッグします。</p>`;
+  const crows = chaseTasks(data, today);
+  const chasePanel = crows.length
+    ? `<section class="panel tdchase" aria-label="催促"><h2>催促（${crows.length} 件）</h2><ul class="tdlist">${crows.map((r) => chaseRow(data, r, chase)).join("")}</ul></section>`
+    : "";
+  const nav = `<div class="toolbar"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn" data-tdweek="-1" aria-label="前の週">←</button><button class="btn" data-tdweek="1" aria-label="次の週">→</button><button class="btn" data-tdweek-today>今週</button><strong style="margin-left:6px">${fmtMD(week)}〜${fmtMD(weekEnd)} の週</strong></div></div>`;
+  return { list, tlist, chasePanel, nav };
+}
+
+/**
+ * スケジュール画面の右の列（完全版）: 「今日のタスク」（今日の枠のあるタスクの 1 つの組。ドロップ先）・「催促」・「この週のタスク候補」（週の移動・登録済みの組・完了の組）。
+ * 入力欄は data-td*・data-tf・data-tp・data-ch（結線は app.js）
+ * @param opts.week  候補の週の月曜日
+ * @param opts.now   {date, time} 未来の予定の枠の判定
+ * @param opts.open  完了の入力欄を開いているタスクの ID か null
+ * @param opts.col   入力欄を開いた組（"today" か "week"。省略は "week"）。この組の行にだけ出す
+ * @param opts.draft 完了の入力欄の下書き（{ key: タスクの ID, date, start, end, status }）か null
+ * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。候補の行にだけ出す
+ * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
+ * @param opts.retime 「時刻を直す」を開いている枠の ID か null
+ */
+function renderSideFull(data, today, opts) {
+  const p = todoParts(data, today, opts);
+  return `<div class="side full">
+    <section class="panel todaytasks tdtoday" data-tddrop aria-labelledby="h-td"><h2 id="h-td">今日のタスク（${fmtMD(today)}）</h2>${p.tlist}</section>
+    ${p.chasePanel}
+    <section class="panel prio tdweek" aria-labelledby="h-rk"><h2 id="h-rk">この週のタスク候補</h2>${p.nav}${p.list}<p class="note" style="margin:10px 0 0">候補の行を「今日のタスク」へ落とすと、「今日へ」の入力欄が開きます。タスクをカレンダーへドラッグして配置します(15分刻み・長さ1時間)。今日のタスクの行からも、同じタスクをもう 1 つ置けます。配置済みの枠もドラッグで移動できます。</p></section>
+  </div>`;
+}
+
+return { urgentDefaultStart, urgentForm, retimeForm, planDefault, completeInput, renderSideFull };
 })();
 
 /* src/ui/views/schedule.js */
-const { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf, calendarGeometry, urgentDefaultStart, urgentInput, urgentForm, actAddSpan, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule } = (() => {
+const { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf, calendarGeometry, urgentInput, actAddSpan, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule } = (() => {
 // スケジュール画面（週／日）。位置と高さは 1 日（00:00〜24:00）に対する % で表し、カレンダーの高さは CSS で決める。
+
+
 
 
 
@@ -4887,20 +5361,14 @@ function dayBlocks(data, d, full, g, ctx) {
   return m.ghosts + s.ghosts + m.html + s.html;
 }
 
-/** 今日以外の日に開いたときの、突発タスクの開始の初期値 */
-const URGENT_OTHER_DAY_START = "09:00";
-
-/** 突発タスクの開始の初期値: 今日なら現在時刻を 15 分刻みに切り上げた時刻（23:45 まで）、ほかの日は 09:00 */
-function urgentDefaultStart(date, now) {
-  if (date !== now.date) return URGENT_OTHER_DAY_START;
-  return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, 24 * 60 - SLOT_STEP));
-}
-
-/** 突発タスクの入力欄の値 → addUrgentTask への入力。件名・日付・開始のどれかが空なら null（何も作らない） */
+/** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */
 function urgentInput(f) {
-  const title = f.title.trim(), date = f.date.trim(), start = f.start.trim();
-  if (!title || !date || !start) return null;
-  return { input: { title, projectId: f.projectId || null, date, start, minutes: +f.minutes } };
+  const title = f.title.trim(), start = f.start.trim(), due = f.due.trim();
+  if (!title) return { field: "title", error: "件名が空です" };
+  if (!start) return { field: "start", error: "開始日が空です" };
+  if (!due) return { field: "due", error: "期限が空です" };
+  if (due < start) return { field: "due", error: "期限が開始日より前です" };
+  return { input: { title, projectId: f.projectId || null, start, due } };
 }
 
 /** 開始が今以前（今ちょうどを含む）か。実績を入れられるのは、始まった枠・会議だけ */
@@ -4950,21 +5418,6 @@ function meetingForm(data, ctx) {
     <label class="chk"><input type="checkbox" data-mt="skip" ${m.skip ? "checked" : ""}>参加しない(稼働に数えず、作業枠と重なっても注意しない)</label>
     <div style="display:flex;gap:6px;align-items:center">${isNew ? `<button class="btn" data-mtgsave>追加</button><button class="btn" data-mtgcancel>キャンセル</button>` : `${m.source === "manual" ? `<button class="btn danger" data-delsel>会議を削除</button>` : ""}<button class="btn" data-mtgclose>閉じる</button>`}</div>
     ${!isNew && m.source === "manual" ? `<p class="note" style="flex-basis:100%;margin:0">カレンダー上でドラッグして移動（別の日へも）、下端をドラッグして長さを変えられます。</p>` : ""}${!isNew && m.source === "mcp" ? `<p class="note" style="flex-basis:100%;margin:0">予定表から取得した会議です。件名と時間は取得内容が正のため変更できません。プロジェクトは、規則で自動に付き、ここで手動に変えられます。出席しない会議は「参加しない」にします（削除しても、次の取得で戻ります）。</p>` : ""}
-  </div>`;
-}
-
-/** 突発タスクを登録する入力欄（件名・プロジェクト・長さ・日付・開始）。ヘッダーの「＋ 突発タスク」から開く。下書きがないときは出さない */
-function urgentForm(data, draft) {
-  if (!draft) return "";
-  const projOpts = [`<option value=""${draft.projectId === "" ? " selected" : ""}>プロジェクトなし</option>`, ...(data.projects ?? []).map((p) => `<option value="${esc(p.id)}"${draft.projectId === p.id ? " selected" : ""}>${esc(p.name)}</option>`)].join("");
-  const minOpts = [15, 30, 45, 60].map((m) => `<option value="${m}"${draft.minutes === m ? " selected" : ""}>${m} 分</option>`).join("");
-  return `<div class="mtgform urgform" role="group" aria-label="突発タスクの追加">
-    <label>件名<input class="in" data-ug="title" value="${esc(draft.title)}" placeholder="突発タスクの件名" style="min-width:200px"></label>
-    <label>プロジェクト<select class="in" data-ug="projectId" aria-label="突発タスクのプロジェクト">${projOpts}</select></label>
-    <label>長さ<select class="in" data-ug="minutes" aria-label="突発タスクの長さ">${minOpts}</select></label>
-    <label>日付${dateInputHtml({ value: draft.date, attrs: 'data-ug="date"', label: "突発タスクの日付" })}</label>
-    <label>開始<input class="in" type="time" step="900" data-ug="start" value="${esc(draft.start)}"></label>
-    <div style="display:flex;gap:6px;align-items:center"><button class="btn" data-urgsave>追加</button><button class="btn" data-urgcancel>キャンセル</button></div>
   </div>`;
 }
 
@@ -5083,8 +5536,9 @@ function renderCalendar(data, today, opts) {
  * @param opts.view      "week" | "day"
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
- * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中の突発タスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actAdd 「実績を追加」の入力欄 { date } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
- * @param opts.showPrio  false ならこの週のタスク候補を出さない
+ * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.mtgDraft 追加中の会議の下書き / opts.urgentDraft 追加中のタスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, full, askDel } / opts.actAdd 「実績を追加」の入力欄 { date } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
+ * @param opts.showPrio  false なら右の列（今日のタスク・催促・この週のタスク候補）を出さない
+ * @param opts.side      右の列（renderSideFull）の状態 { week, open, col, draft, mode, plan, chase, editCol, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）。編集欄（opts.taskEdit）は、枠を選んでいない間だけ行の下に出す
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない。選択中の会議だけは、隠さない）
  * @param opts.showDue   false なら週表示の期限の行を閉じる（既定は開く）
  */
@@ -5115,185 +5569,51 @@ function renderSchedule(data, today, opts) {
   const et = selSess && opts.taskEdit ? data.tasks.find((t) => t.id === opts.taskEdit.id) : null; // 編集欄は、表示中の枠を選んでいる間だけ出す（枠を選ぶと、そのタスクの編集欄になる）
   const mtgCtx = { mtgDraft: opts.mtgDraft, selMtg: selMtg?.id, actDraft: opts.actDraft, now };
   const editPanel = et ? renderTaskEditPanel(data, opts.taskEdit, statusCellHtml(et, { ...opts, todayIds: opts.showPrio === false ? new Set() : new Set(todayTaskIds(data, today)) }, taskFlags(et, today, data.settings).includes("overdue"))) : "";
-  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, add: opts.actAdd, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div></section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSide(data, today, { sched: true, pendingDone: opts.pendingDone, now, weekStart: weekStartOf(date) })}</div>`;
+  return `<div class="cols${opts.showPrio === false ? " one" : ""}"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, add: opts.actAdd, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div>${todayTotalsHtml(data, today)}</section>${renderSideToggle(opts.showPrio !== false)}${opts.showPrio === false ? "" : renderSideFull(data, today, { week: weekStartOf(date), ...opts.side, now, edit: selSess ? null : opts.taskEdit, pendingWait: opts.pendingWait, pendingDone: opts.pendingDone })}</div>`;
 }
 
 
-return { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf, calendarGeometry, urgentDefaultStart, urgentInput, urgentForm, actAddSpan, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule };
+return { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf, calendarGeometry, urgentInput, actAddSpan, bulkActTargets, actualFormTask, actualForm, renderCalendar, renderSchedule };
 })();
 
-/* src/ui/views/todo.js */
-const { planDefault, completeInput, renderTodo } = (() => {
-// 「ToDo」画面: 左に今日の ToDo（その下に、Waiting の催促の組）（todayTasks。今日の枠の時刻と札）、右に表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の完了の入力欄、右の行の「今日へ」の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tf*・data-tp*）。
+/* src/ui/views/board.js */
+const { BOARD_COLS, renderBoard } = (() => {
+// 「ボード」画面（カンバン）: 状態の 4 つの列（To Do・In Progress・Waiting・Done）にタスクのカードを並べる。Cancelled は出さない。
+// カードを別の列へドラッグすると状態が変わる（落とし先の判定は dnd.js の planStatusAt、変更は app.js の changeStatus＝状態の欄と同じ）。
 
 
 
 
 
+const BOARD_COLS = ["To Do", "In Progress", "Waiting", "Done"];
 
-
-
-
-
-
-
-
-/** 完了の入力欄で選べる状態（completeTask と同じ。Waiting は選べない） */
-const FORM_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
-
-/** 「今日へ」の入力欄で選べる長さ（分） */
-const PLAN_MINUTES = [15, 30, 45, 60];
-
-/** 「今日へ」の入力欄の初期値: 開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart の今日の規則）、長さ 60 分 */
-const planDefault = (now) => ({ start: urgentDefaultStart(now.date, now), minutes: 60 });
-
-/** 「今日へ」の入力欄（今日の予定の枠を足す）。値は plan（{ key, start, minutes }） */
-function planForm(t, plan) {
-  return `<div class="actform tdplan" role="group" aria-label="今日へ入れる">
-    <label>開始<input class="in" type="time" step="900" data-tp="start" value="${esc(plan.start)}"></label>
-    <label>長さ<select class="in" data-tp="minutes">${PLAN_MINUTES.map((m) => `<option value="${m}"${m === +plan.minutes ? " selected" : ""}>${m} 分</option>`).join("")}</select></label>
-    <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-tdplansave="${esc(t.id)}">今日に入れる</button><button class="btn" data-tdplancancel>キャンセル</button></div>
-  </div>`;
+/** カード 1 枚。待ち先の入力・Done の確認（pendingWait・pendingDone）が出ていれば、カードの下に出す */
+function cardHtml(data, t, opts) {
+  const p = data.projects.find((x) => x.id === t.projectId) ?? NO_PROJECT;
+  const { total, done } = checklistCount(t);
+  const meta = [t.due ? `期限 ${fmtMD(t.due)}` : "", total ? `チェック ${done}/${total}` : "", t.status === "Waiting" && t.waitingOn?.party ? `待ち: ${esc(t.waitingOn.party)}` : ""].filter(Boolean).join("　");
+  return `<div class="kc" draggable="true" data-bcard="${esc(t.id)}"><div class="m">${esc(p.name)}</div><div class="t">${esc(t.title)}${isImportantMark(t) ? ` <span class="pill kimp">重要</span>` : ""}</div>${meta ? `<div class="m">${meta}</div>` : ""}</div>${askHtml(t, opts)}`;
 }
-
-/** 催促の「次の回答予定日」で選べる日数 */
-const CHASE_DAYS = [1, 2, 3, 5, 7];
-
-/** 催促の入力欄。mode が done なら「催促した」の記録（次の回答予定日までの日数）、edit なら待ち先と回答予定日を直す。値は chase（{ key, mode, days, party, expected }） */
-function chaseForm(t, chase) {
-  const id = esc(t.id);
-  const fields = chase.mode === "done"
-    ? `<label>次の回答予定<select class="in" data-ch="days">${CHASE_DAYS.map((n) => `<option value="${n}"${n === +chase.days ? " selected" : ""}>${n} 日後</option>`).join("")}</select></label>`
-    : `<label>待ち先<input class="in" data-ch="party" value="${esc(chase.party)}"></label><label>回答予定日${dateInputHtml({ value: chase.expected, attrs: 'data-ch="expected"', label: "回答予定日" })}</label>`;
-  return `<div class="actform tdchaseform" role="group" aria-label="${chase.mode === "done" ? "催促の記録" : "待ち先・予定日を直す"}">
-    ${fields}
-    <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-chasesave="${id}">${chase.mode === "done" ? "記録する" : "保存"}</button><button class="btn" data-chasecancel>キャンセル</button></div>
-  </div>`;
-}
-
-/** 催促の組の 1 行（chaseTasks の 1 件） */
-function chaseRow(data, r, chase) {
-  const t = r.task, id = esc(t.id);
-  const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
-  const who = r.party.trim() ? `待ち先: ${esc(r.party)}` : "待ち先: 未設定";
-  const when = r.lapsedDays != null ? `回答予定 ${fmtMD(r.expected)}（${r.lapsedDays} 日超過）` : `回答待ち ${r.waitedDays} 日`;
-  return `<li class="td-row" data-chaserow="${id}">
-    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span></div>
-    <div class="td-meta"><span>${who} ・ ${when}</span></div>
-    <div class="td-main"><button class="btn primary" data-chasedone="${id}">催促した</button><button class="btn" data-chaseedit="${id}">待ち先・予定日を直す</button></div>
-    ${chase?.key === t.id ? chaseForm(t, chase) : ""}
-  </li>`;
-}
-
-const progress = (r) => (r.checked ? `${r.checked.done}/${r.checked.total}` : "—");
 
 /**
- * 完了の入力欄。初期値は、日付が day、時刻がその日のそのタスクの、始まった予定の枠（actual なし）の時刻（なければ空）、状態が Done、チェックがタスクの今の状態。
- * 下書き（key が同じ）があれば、その値（下書きに無い項目は、タスクの状態）。各項目の「×」と末尾の追加の欄は、押すとすぐタスクへ保存する（app.js）。Done・Cancelled で解除される未来の予定の枠があれば、その件数を添える
+ * @param opts.pendingWait  待ち先の入力を出すタスクの ID（Waiting の列へ落としたとき）
+ * @param opts.pendingDone  Done・未来の予定の枠の確認 { id, status, stage, open, future, n }（状態の欄と同じ）
  */
-function completeForm(data, t, day, now, draft, mode) {
-  const dr = draft?.key === t.id ? draft : null;
-  const today = mode === "today"; // 「今日の分を完了」: 実績だけを保存する（状態・チェックは、その場で保存済み）
-  const started = (s) => s.date < now.date || (s.date === now.date && s.start <= now.time); // 始まっていない枠の時刻は、実績に入れられないので初期値にしない
-  const plan = (t.sessions ?? []).filter((s) => s.kind === "planned" && s.date === day && !s.actual && started(s)).sort((a, b) => a.start.localeCompare(b.start))[0];
-  const time = (k) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-tf="${k}" value="${esc(dr ? dr[k] : plan?.[k] ?? "")}"></label>`;
-  const status = dr?.status || "Done"; // 「今日の分」で開いた下書きの状態は空。「タスクを完了」へ切り替えたら Done から始める
-  const n = futurePlanned(data, t.id, now).length;
-  const seg = `<span class="seg" role="group" aria-label="入力の種類"><button class="btn${today ? " on" : ""}" data-tdmode="today" aria-pressed="${today}">今日の分を完了</button><button class="btn${today ? "" : " on"}" data-tdmode="done" aria-pressed="${!today}">タスクを完了</button></span>`;
-  const state = today ? `<span class="note">状態は変えません</span>` : `<label>状態<select class="in" data-tf="status">${FORM_STATUSES.map((s) => `<option value="${s}"${s === status ? " selected" : ""}>${s}</option>`).join("")}</select></label>`;
-  return `<div class="actform tdform" role="group" aria-label="${today ? "今日の分の入力" : "完了の入力"}">
-    ${seg}
-    <span class="note" style="flex-basis:100%;margin:0">${today ? "今日の実績（開始・終了は必須）を保存します。状態・予定の枠は変えません" : "実績（省略できます）と状態を、まとめて保存します"}。チェックリストの変更は、その場で保存します</span>
-    <label>日付${dateInputHtml({ value: dr ? dr.date : day, attrs: 'data-tf="date"', label: "実績の日付" })}</label>
-    ${time("start")}${time("end")}
-    ${state}
-    <div class="tf-cks">${checklistEditorHtml(t)}${today || !(t.checklist ?? []).length ? "" : `<button class="btn" data-tdckall="${esc(t.id)}">残りをすべてチェック</button>`}</div>
-    ${!today && n ? `<span class="note" style="flex-basis:100%;margin:0">Done・Cancelled にすると、未来の予定の枠 ${n} 件を解除します</span>` : ""}
-    <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-tdsave="${esc(t.id)}">保存</button><button class="btn" data-tdcancel>キャンセル</button></div>
-  </div>`;
+function renderBoard(data, opts = {}) {
+  const cols = BOARD_COLS.map((st) => {
+    const ts = data.tasks.filter((t) => t.status === st);
+    return `<div class="colb" data-bcol="${esc(st)}"><h3>${esc(st)}<span class="cnt">${ts.length}</span></h3>${ts.map((t) => cardHtml(data, t, opts)).join("")}</div>`;
+  });
+  return `<section class="panel"><p class="note">カードをドラッグして、状態を変えます。Cancelled のタスクは出しません。</p><div class="board">${cols.join("")}</div></section>`;
 }
 
-/** 一覧の 1 行（左右の列で共通）。r.slots があれば（今日の ToDo）、今日の枠の時刻と札を足す。完了の入力欄は、開いた列（ctx.col）の行にだけ出す。「今日へ」とその入力欄、ドラッグ（data-tdrag）は、右の列（week）の未完了の行にだけ出す */
-function row(data, r, ctx, why = []) {
-  const t = r.task, id = esc(t.id);
-  const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
-  const done = t.status === "Done";
-  const open = ctx.open === t.id && ctx.openCol === ctx.col;
-  const canPlan = ctx.col === "week" && !isClosed(t), planOpen = canPlan && ctx.plan?.key === t.id;
-  const editing = ctx.edit?.id === t.id && ctx.editCol === ctx.col;
-  const drag = canPlan && !open && !planOpen && !editing ? ` draggable="true" data-tdrag="${id}"` : ""; // 左の列へドラッグして「今日へ」。入力欄を開いた行は、欄の文字を選べるよう動かさない
-  const mode = open ? ctx.mode : null;
-  const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は完了」（保存する値は持たない）
-  const openBtn = (m, label, cls = "") => `<button class="btn${cls}" data-tdopen="${id}" data-tdcol="${ctx.col}" data-tdmodeopen="${m}" aria-expanded="${open && mode === m}">${label}</button>`;
-  const late = lateInfo(t, ctx.today);
-  const todayBtn = r.slots && !done && !isClosed(t) ? openBtn("today", "今日の分を完了", todayDone ? "" : " primary") : "";
-  return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${r.regd ? " regd" : ""}"${drag} data-tdrow="${id}">
-    <div class="td-main">${r.regd ? `<span class="regchk" title="今日の ToDo に登録済み" aria-label="今日の ToDo に登録済み">✓</span>` : ""}<span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">今日の分は完了</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${r.regd ? "もう 1 枠入れる" : "今日へ"}</button>` : ""}<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button></div>
-    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す">実績を外す</button>` : "")).join("")}</div>` : ""}
-    ${r.regd ? `<div class="td-slots mono">${r.regd.map((s) => slotHtml(s, ctx.now, ctx.actuals)).join("")}</div>` : ""}
-    ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
-    <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
-    ${open ? completeForm(data, t, ctx.day, ctx.now, ctx.draft, ctx.mode) : planOpen ? planForm(t, ctx.plan) : ""}
-    ${editing ? renderTaskEditPanel(data, ctx.edit, statusCellHtml(t, ctx.statusOpts, taskFlags(t, ctx.today, data.settings).includes("overdue"))) : ""}
-  </li>`;
-}
-
-/** 完了の入力欄の下書き → completeTask の入力。開始・終了がどちらも空なら、日付が入っていても実績は送らない（日付は初期値で埋まるため）。片方だけなら送って、completeTask の検査で止める */
-const completeInput = (dr) => ({ actual: dr.start || dr.end ? { date: dr.date, start: dr.start, end: dr.end } : undefined, status: dr.status });
-
-/**
- * @param opts.week  表示中の週の月曜日
- * @param opts.now   {date, time} 未来の予定の枠の判定
- * @param opts.open  完了の入力欄を開いているタスクの ID か null
- * @param opts.col   入力欄を開いた列（"today" か "week"。省略は "week"）。同じタスクが左右にあっても、この列の行にだけ出す
- * @param opts.draft 完了の入力欄の下書き（{ key: タスクの ID, date, start, end, status }）か null
- * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。右の列の行にだけ出す
- * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
- */
-function renderTodo(data, today, opts) {
-  const { week, now, open = null, col = "week", draft = null, plan = null, chase = null, urgentDraft = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done" } = opts;
-  const weekEnd = addDays(week, 6);
-  const base = { today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
-  const ctx = { ...base, col: "week", day: today >= week && today <= weekEnd ? today : week };
-  const todayCtx = { ...base, col: "today", day: today };
-  const rows = weekTasks(data, week, today);
-  const ranked = rankTasks(data, today);
-  const rank = new Map(ranked.map((k, i) => [k.taskId, i]));
-  const todo = rows.filter((r) => r.group !== "done").sort((a, b) => (rank.get(a.task.id) ?? Infinity) - (rank.get(b.task.id) ?? Infinity)); // 順位に無い行は、元の順のまま末尾
-  const closed = rows.filter((r) => r.group === "done");
-  const trows = todayTasks(data, today);
-  const inToday = new Map(trows.map((r) => [r.task.id, r.slots])); // 今日の ToDo に登録済み（今日の日付に枠がある）のタスク
-  const fresh = todo.filter((r) => !inToday.has(r.task.id)), regd = todo.filter((r) => inToday.has(r.task.id)).map((r) => ({ ...r, regd: inToday.get(r.task.id) }));
-  const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
-  const list = rows.length
-    ? (fresh.length ? `<ul class="tdlist">${fresh.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>` : "") + (regd.length ? `<h3>今日の ToDo に登録済み（${regd.length} 件）</h3><ul class="tdlist">${regd.map((r) => row(data, r, ctx)).join("")}</ul>` : "") + (closed.length ? `<h3>完了</h3><ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>` : "")
-    : `<p class="muted">この週のタスクはありません。</p>`;
-  const tlist = trows.length
-    ? `<ul class="tdlist">${trows.map((r) => row(data, r, todayCtx)).join("")}</ul>`
-    : `<p class="muted">今日の枠のあるタスクはありません。</p>`;
-  const crows = chaseTasks(data, today);
-  const chasePanel = crows.length
-    ? `<section class="panel tdchase" aria-label="催促"><h2>催促（${crows.length} 件）</h2><ul class="tdlist">${crows.map((r) => chaseRow(data, r, chase)).join("")}</ul></section>`
-    : "";
-  return `<div class="tdpage">
-    <div class="tdcols">
-      <div class="tdleft">
-      <section class="panel tdtoday" data-tddrop aria-label="今日の ToDo"><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><h2>今日の ToDo（${fmtMD(today)}）</h2><button class="btn" data-urgent-open title="突発タスクの入力欄を開きます">＋ 突発タスク</button></div>${urgentForm(data, urgentDraft)}${tlist}</section>
-      ${chasePanel}
-      </div>
-      <section class="panel tdweek" aria-label="この週のタスク候補"><h2>この週のタスク候補</h2>
-        <div class="toolbar"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn" data-tdweek="-1" aria-label="前の週">←</button><button class="btn" data-tdweek="1" aria-label="次の週">→</button><button class="btn" data-tdweek-today>今週</button><strong style="margin-left:6px">${fmtMD(week)}〜${fmtMD(weekEnd)} の週</strong></div></div>
-        ${list}</section>
-    </div>
-  </div>`;
-}
-
-return { planDefault, completeInput, renderTodo };
+return { BOARD_COLS, renderBoard };
 })();
 
 /* src/ui/dnd.js */
-const { asEdit, planDropAt, planOrderAt, planCkOrderAt } = (() => {
+const { asEdit, planDropAt, planOrderAt, planCkOrderAt, planStatusAt } = (() => {
 // ドラッグ&ドロップの「どこへ落とすと何が起きるか」の判断。DOM には触れない（落とし先の読み取りは app.js）。データは変えない。
+
 
 
 
@@ -5360,7 +5680,13 @@ function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
   return { beforeId, pos: upper ? "before" : "after" };
 }
 
-return { asEdit, planDropAt, planOrderAt, planCkOrderAt };
+/** ボードのカードの落とし先。col: 落とした列の状態。ボードの列で、いまと違う状態ならその状態、動かない・落とせないときは null */
+function planStatusAt(data, id, col) {
+  const t = data.tasks.find((x) => x.id === id);
+  return t && BOARD_COLS.includes(col) && t.status !== col ? col : null;
+}
+
+return { asEdit, planDropAt, planOrderAt, planCkOrderAt, planStatusAt };
 })();
 
 /* src/ui/sticky.js */
@@ -5498,14 +5824,14 @@ const clock = () => (params.get("today") ? { date: params.get("today"), time: pa
 
 const S = {
   data: null, openError: "",
-  screen: loadScreen(),
+  startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, checkOpen: new Set(),
+  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actAdd: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
-  ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {} },
+  ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。ToDo 画面の週（月曜日）・完了の入力欄を開いているタスクと、開いた列（"today" か "week"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）
+  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, rtOpen: null, candOpen: false, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id、candOpen はガント・リストの右の列の候補を開いているか（どちらもメモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -5513,12 +5839,13 @@ const view = $("view");
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
 const taskTitle = (id) => S.data.tasks.find((t) => t.id === id)?.title ?? id;
 
-function toast(msg) {
+/** ms: 表示時間（省略は 3.2 秒）。長い通知（一括操作の除外の報告）は、読み切れる長さを渡す */
+function toast(msg, ms = 3200) {
   const t = $("toast");
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toast.h);
-  toast.h = setTimeout(() => { t.hidden = true; }, 3200);
+  toast.h = setTimeout(() => { t.hidden = true; }, ms);
 }
 
 /* ---------- 描画 ---------- */
@@ -5539,16 +5866,21 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, mtgDraft: S.mtgDraft, urgentDraft: S.urgentDraft, actAdd: S.actAdd, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showPrio: S.prefs.showPrio, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, bulkAct: S.bulkAct });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, mtgDraft: S.mtgDraft, urgentDraft: S.urgentDraft, actAdd: S.actAdd, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showPrio: S.prefs.showPrio, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, mode: S.tdMode, plan: S.tdPlan, chase: S.tdChase, editCol: S.tdEditCol, retime: S.rtOpen } });
 
 function renderBody() {
   const { date: today } = clock();
   if (!S.data) return startScreen();
+  if (S.screen !== "list") S.sel.clear(); // 一括操作の選択は、画面が変わると外れる（list → 別の画面 → list で残さない）
   if (S.screen === "gantt" || S.screen === "list") {
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, showPrio: S.prefs.showPrio, now: clock() });
+    // リストの一括操作の選択は、画面・絞り込み（プロジェクト・文字・状態）が変わったら外す。消えたタスクも外す（隠れた行を、気づかずに変えない）
+    const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
+    if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
+    for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, tpop: S.screen === "gantt" ? S.tpop : null, showPrio: S.prefs.showPrio, now: clock(), candidatesOpen: S.candOpen, sel: S.sel, bk: S.bk });
   }
-  if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed });
-  if (S.screen === "todo") return renderTodo(S.data, today, { week: S.todoWeek, now: clock(), open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, mode: S.tdMode, plan: S.tdPlan, chase: S.tdChase, urgentDraft: S.urgentDraft, edit: S.taskEdit, editCol: S.tdEditCol, pendingWait: S.pendingWait, pendingDone: S.pendingDone });
+  if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
+  if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock() });
   return renderSchedule(S.data, today, scheduleOpts());
 }
@@ -5574,12 +5906,13 @@ function drawAllDeps() {
   drawDeps(bodies);
 }
 
-/** 実績の入力欄のタスク（スケジュールの枠・「＋ 実績を追加」、ToDo の完了の入力欄）が変わったときだけ、開いた時点のチェックを S.ckBase に控え直す（保存の条件に使う。欄が無ければ null） */
+/** 実績の入力欄のタスク（スケジュールの枠・「＋ 実績を追加」、右の列の完了の入力欄）が変わったときだけ、開いた時点のチェックを S.ckBase に控え直す（保存の条件に使う。欄が無ければ null） */
 function syncCkBase() {
-  const ft0 = !S.data ? null : S.screen === "schedule" ? actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft, today: clock().date, now: clock() }) : S.screen === "todo" ? S.data.tasks.find((t) => t.id === S.tdOpen) : null, ft = ft0 && !isClosed(ft0) ? ft0 : null; // 完了したタスクには、条件を付けない
+  const ft0 = !S.data ? null : S.tdOpen && S.screen === "schedule" ? S.data.tasks.find((t) => t.id === S.tdOpen) : S.screen === "schedule" ? actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft, today: clock().date, now: clock() }) : null, ft = ft0 && !isClosed(ft0) ? ft0 : null; // 完了したタスクには、条件を付けない
   if ((ft?.id ?? null) !== (S.ckBase?.id ?? null)) S.ckBase = ft ? { id: ft.id, ...checkBase(ft) } : null;
 }
 let lastSelKey = null; // 前の描き直しの選択の鍵（selectionKey）
+let lastCalWeek = mondayOf(S.sdate); // 前の描き直しのカレンダーの表示週（月曜日）。変わったら、右の列の候補の週（S.todoWeek）を合わせる
 let savedScreen = S.screen; // 最後に保存したタブ。経路ごとには書かず、描き直しの入口で、変わったときだけ書く
 function render() {
   hideTip();
@@ -5587,17 +5920,19 @@ function render() {
   sync.rendered(); // 読み直しで待たせた描き直しは、この描き直しで済む
   if (S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)) S.tpop = null; // 読み直しで対象のタスクが消えたら、窓も閉じる
   if (S.selSess && !allSessions(S.data).some((s) => s.id === S.selSess)) { S.selSess = null; S.taskEdit = null; } // 読み直しなどで選択中の枠が無くなったら、選択と編集欄を外す
-  if (S.taskEdit && (!["schedule", "todo"].includes(S.screen) || !S.data.tasks.some((t) => t.id === S.taskEdit.id))) { S.taskEdit = null; S.selSess = null; } // スケジュールの編集欄も同じ（編集欄は枠の選択と一緒なので、選択も外す）
+  if (S.taskEdit && (S.screen !== "schedule" || !S.data.tasks.some((t) => t.id === S.taskEdit.id))) { S.taskEdit = null; S.selSess = null; } // スケジュールの編集欄も同じ（編集欄は枠の選択と一緒なので、選択も外す）
   if (S.bulkAct && S.screen !== "schedule") S.bulkAct = false; // 今日の未確認をまとめて実績にする確認は、スケジュールでだけ出す
   if (S.askDelSess && (S.screen !== "schedule" || S.askDelSess !== S.selSess)) S.askDelSess = null; // 削除の確認は、その枠を選んでいる間だけ（枠の id は S.data.tasks で検証しない）
   if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 読み直しなどでタスクが無くなったら（開いた列が不正でも）、完了の入力欄を閉じる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
+  if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「時刻を直す」の欄は、スケジュールの右の列にだけある。枠が無くなったら（削除・読み直し）閉じる
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
+  const calWeek = mondayOf(S.sdate); if (calWeek !== lastCalWeek) { lastCalWeek = calWeek; S.todoWeek = calWeek; } // カレンダーの週を動かしたら、候補もその週にする（右の列の ← → 今週は、候補の週だけを動かす）
   syncCkBase(); dropStaleAsk();
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
-  $("filebar").innerHTML = S.data ? `<button class="btn primary" data-urgent-open title="突発タスクの入力欄を開きます">＋ 突発タスク</button><button class="btn" data-actadd title="予定の無い作業の実績を入れる欄を開きます">＋ 実績を追加</button><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
+  $("filebar").innerHTML = S.data ? `<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false" title="タスク・会議・プロジェクトを追加します">＋ 追加 ▾</button><div class="pop" role="menu"><button role="menuitem" data-urgent-open>タスク追加</button><button role="menuitem" data-mtgadd-open>会議を追加</button><button role="menuitem" data-addproject-open>プロジェクトを追加</button></div></div><button class="btn" data-actadd title="予定の無い作業の実績を入れる欄を開きます">＋ 実績を追加</button><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
   placeFileInfo();
   renderBar();
   // ガントの横スクロール位置(全プロジェクトで同じ)とページの縦の位置は、編集で描き直しても保つ(表示期間・絞り込みなどを変えたときだけ今日の位置へ戻す)。
@@ -5676,12 +6011,14 @@ function focusSelector(el) {
   if (d.rpj !== undefined) return `[data-rpj][data-ri="${CSS.escape(d.ri)}"]`;
   if (d.rnew !== undefined) return "[data-rnew]";
   for (const k of ["hnew", "hto", "hnote", "wnew", "wnote"]) if (d[k] !== undefined) return `[data-${k}]`;
+  if (d.rt) return q("data-rt", d.rt); // 枠の時刻を直す欄
+  if (d.bkv) return q("data-bkv", d.bkv); // 一括操作の日数・日付・移し先の欄
   if (d.rnewpj !== undefined) return "[data-rnewpj]";
   if (d.waitparty) return q("data-waitparty", d.waitparty);
   if (d.tq !== undefined) return "[data-tq]"; // 検索欄・状態の絞り込み（上の帯）
   if (d.tstatus !== undefined) return "[data-tstatus]";
-  if (d.ug) return q("data-ug", d.ug); // 突発タスクの欄（読み直しで待たせた描き直しが、欄を移ったときに走る）
-  for (const k of ["tf", "tdckadd", "tp", "ch"]) if (d[k] !== undefined) return q(`data-${k}`, d[k]); // ToDo 画面の欄（完了・今日へ・催促）
+  if (d.ug) return q("data-ug", d.ug); // タスク追加の欄（読み直しで待たせた描き直しが、欄を移ったときに走る）
+  for (const k of ["tf", "tdckadd", "tp", "ch"]) if (d[k] !== undefined) return q(`data-${k}`, d[k]); // 右の列の欄（完了・今日へ・催促）
   return null;
 }
 
@@ -5708,7 +6045,7 @@ function stackBottom() {
   return px("--hh") + px("--stop-h") + px("--slot-h") + px("--dh-h") + px("--due-h");
 }
 
-/** スケジュールを開いたとき（画面の切り替え・ファイルを開いたとき・「＋ 突発タスク」）に、時間の軸の先頭に見せる時刻（分） */
+/** スケジュールを開いたとき（画面の切り替え・ファイルを開いたとき・「＋ 追加」のタスク追加）に、時間の軸の先頭に見せる時刻（分） */
 const MORNING = 8 * 60;
 /** スケジュールを開いたとき、今の時刻によらず、08:00 が固定の段（ヘッダー・操作の行・入力欄・週表示の日付の見出し・期限の行）のすぐ下（10px 下）に来るまで、ページを縦にスクロールする（時間の軸は 00:00〜24:00 で、先頭は夜中のため） */
 function scrollToMorning() {
@@ -5786,14 +6123,14 @@ const sync = createSync({
 
 /** 編集を適用して描画・保存する。edit は、いまのデータへの差分（data → data）で、例外を投げたら理由を表示して、データは変えない。
  *  決まった結果を返す編集（() => data）は、競合のとき、最新のファイルに当て直すと、他の更新を消すので、書かない */
-function apply(edit, msg, { partial = false, quiet = false } = {}) {
+function apply(edit, msg, { partial = false, quiet = false, ms } = {}) {
   const tf = view.querySelector(".tdform"); // 完了の入力欄を開いているときは、描き直しても入力が残るよう、先に下書きへ写す（チェックリストの操作は、その場で保存して描き直す）
   if (tf && S.tdOpen) S.tdDraft = tdFormDraft(tf, S.tdOpen);
   let next;
   try { next = edit(S.data); } catch (e) { toast(e.message); if (partial) renderCal(); else render(); return false; }
   S.data = next;
   if (partial) renderCal(); else if (!quiet) render();
-  if (msg) toast(msg);
+  if (msg) toast(msg, ms);
   sync.persist(edit);
   return true;
 }
@@ -5881,6 +6218,7 @@ function addRule() {
   view.querySelector(".note.err[role=alert]")?.remove();
   const kw = view.querySelector("[data-rnew]")?.value ?? "", pid = view.querySelector("[data-rnewpj]")?.value;
   if (!pid) { toast("先にプロジェクトを追加してください"); return; }
+  if (firstBad(view, [["[data-rnew]", "キーワード", !!kw.trim(), kw]])) return;
   const edit = (d) => setProjectRule(d, kw, pid);
   try { edit(S.data); } catch (e) { toast(e.message); return; }
   apply(edit, "規則を保存しました（同じキーワードは置き換えます）");
@@ -5891,6 +6229,7 @@ function addHolidayFromInput() {
   const val = (k) => view.querySelector(`[data-${k}]`)?.value ?? "";
   const from = val("hnew"), to = val("hto"), kind = val("hkind"), note = val("hnote");
   const range = to !== "";
+  if (firstBad(view, [["[data-hnew]", "休みの開始日", !!from.trim(), from]])) return;
   let msg = "休みを追加しました";
   const edit = (d) => (range ? addHolidayRange(d, { from, to, kind, note }) : addHoliday(d, { date: from, kind, note }));
   try {
@@ -5907,6 +6246,7 @@ function addHolidayFromInput() {
 /** 設定タブの営業日の指定の追加 */
 function addWorkdayFromInput() {
   const date = view.querySelector("[data-wnew]")?.value ?? "", note = view.querySelector("[data-wnote]")?.value ?? "";
+  if (firstBad(view, [["[data-wnew]", "営業日", !!date.trim(), date]])) return;
   const edit = (d) => addWorkday(d, { date, note });
   try { edit(S.data); } catch (e) { toast(e.message); return; }
   apply(edit, "営業日の指定を追加しました");
@@ -5918,7 +6258,7 @@ const placeOf = (el) => ({ group: el.dataset.ag ?? "", subgroup: el.dataset.asg 
 /** ガントの名前入力から追加する。空の名前は何もしない。追加できたら入力を閉じる */
 function submitGAdd(input) {
   const name = input.value.trim(), pid = input.dataset.gadd, place = placeOf(input);
-  if (!name) { toast("タスク名を入力してください"); return; }
+  if (!name) { badField(input, "タスク名が空です"); return; }
   const before = S.data.tasks.map((t) => t.id);
   if (apply((d) => addTaskQuick(d, pid, name, clock().date, place))) {
     S.addAt = null; render();
@@ -5927,7 +6267,7 @@ function submitGAdd(input) {
 }
 
 /* ---------- 選択と削除 ---------- */
-const clearSel = () => { S.selSess = null; S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actAdd = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.askDelSess = null; S.bulkAct = false; };
+const clearSel = () => { S.selSess = null; S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actAdd = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.bulkAct = false; };
 /** 作業枠を選ぶ（id が null なら外す）。規則は sessionSelection（編集欄も開く） */
 const selectSession = (id) => { Object.assign(S, sessionSelection(S.data, id, S.taskEdit)); };
 
@@ -5983,20 +6323,51 @@ document.querySelector("nav").addEventListener("click", (e) => {
   S.resetScroll = true;
   render();
 });
-/** 突発タスクの入力欄を開く(ヘッダーと ToDo タブの左の列のボタン)。ToDo タブでは画面を移さず、開いていればそのまま残す */
+/** タスク追加の入力欄を開く(ヘッダーのボタン)。スケジュール画面へ移して開く。スケジュール画面で開いていれば、打った入力を残して、件名へフォーカスするだけ。右の列の入力欄（完了・今日へ・催促・編集）は clearSel で閉じる */
 function openUrgent() {
-  if (S.screen === "todo" && S.urgentDraft) { view.querySelector('[data-ug="title"]')?.focus(); return; }
+  if (S.screen === "schedule" && S.urgentDraft) { view.querySelector('[data-ug="title"]')?.focus(); return; }
   clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
   const date = S.screen === "schedule" ? S.sdate : clock().date;
-  if (S.screen !== "todo") { S.screen = "schedule"; S.sdate = date; S.resetScroll = true; } // ToDo タブでは、その場で開く
-  S.urgentDraft = { date, start: urgentDefaultStart(date, clock()), title: "", projectId: "", minutes: 30 };
+  S.screen = "schedule"; S.sdate = date; S.resetScroll = true;
+  S.urgentDraft = { start: date, due: "", title: "", projectId: "" };
   render(); view.querySelector('[data-ug="title"]')?.focus();
+}
+
+/** 「＋ 追加」のメニューを閉じる（描き直しで filebar が作り直されたときも閉じた状態に戻る） */
+function closeAddMenu() {
+  const m = $("addmenu");
+  if (!m?.classList.contains("open")) return;
+  m.classList.remove("open");
+  m.querySelector("[data-addmenu]")?.setAttribute("aria-expanded", "false");
+}
+
+/** 会議の入力欄を開く（スケジュール画面の「＋ 会議を追加」と、ヘッダーの「＋ 追加」で共通）。スケジュール以外からは、今日のスケジュール画面へ移して開く */
+function openMeetingDraft() {
+  const { date: today, time } = clock();
+  clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
+  if (S.screen !== "schedule") { S.screen = "schedule"; S.sdate = today; S.resetScroll = true; }
+  const base = S.sdate === today ? Math.ceil((toMin(time) + 1) / 60) * 60 : 10 * 60;
+  const st = Math.min(base, 22 * 60); // 1 時間の会議が 23:59 までに収まる、最後の正時
+  S.mtgDraft = { date: S.sdate, start: toHHMM(st), end: toHHMM(st + 60), title: "", skip: false };
+  render(); toast("会議の内容を入力して「追加」を押してください");
+}
+
+/** プロジェクトを 1 件足して、リストでその名前の欄を開く（ガント・リストの「＋ プロジェクトを追加」と、ヘッダーの「＋ 追加」で共通） */
+function addProjectNow() {
+  const before = S.data.projects.map((p) => p.id);
+  if (apply((d) => addProject(d, { name: "新しいプロジェクト", type: "その他" }, clock().date), "プロジェクトを追加しました。名前・期間を入力してください")) {
+    const id = S.data.projects.map((p) => p.id).find((x) => !before.includes(x));
+    clearSel(); S.tpop = null; S.filter = id; S.screen = "list"; S.resetScroll = true; S.focusSel = `[data-pf="name"][data-pid="${id}"]`; render();
+  }
 }
 
 $("filebar").addEventListener("click", async (e) => {
   const fi = e.target.closest("[data-fileinfo]");
   if (fi) { S.fileInfo = S.fileInfo === fi.dataset.fileinfo ? null : fi.dataset.fileinfo; render(); return; }
-  if (e.target.closest("[data-urgent-open]")) { openUrgent(); return; }
+  if (e.target.closest("[data-addmenu]")) { const m = $("addmenu"), open = !m.classList.contains("open"); m.classList.toggle("open", open); m.querySelector("[data-addmenu]").setAttribute("aria-expanded", String(open)); return; }
+  if (e.target.closest("[data-urgent-open]")) { closeAddMenu(); openUrgent(); return; }
+  if (e.target.closest("[data-mtgadd-open]")) { closeAddMenu(); openMeetingDraft(); return; }
+  if (e.target.closest("[data-addproject-open]")) { closeAddMenu(); addProjectNow(); return; }
   if (e.target.closest("[data-actadd]")) { // 予定の無い作業の実績を入れる欄。開いている日（スケジュール以外からは今日）を初期値にする
     clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
     const date = S.screen === "schedule" ? S.sdate : clock().date;
@@ -6033,10 +6404,11 @@ $("banner").addEventListener("click", async (e) => {
 /** 画面の外(ヘッダー・余白)のクリックでも、枠・会議の選択と追加中の下書きを外す。
  *  画面の描き直しで target が DOM から外れる前に判定するため、キャプチャ段階で処理する */
 document.addEventListener("click", (e) => {
+  if (!e.target.closest("#addmenu")) closeAddMenu(); // メニューの外のクリックで閉じる
   if (S.fileInfo && !e.target.closest(".fileinfo,[data-fileinfo]")) closeFileInfo(); // 札の詳細は、外のクリックで閉じる（以降の処理は、そのまま続ける）
   if (S.tpop && !view.contains(e.target)) { S.tpop = null; render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
   if (view.contains(e.target) || !(S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.actAdd || S.taskEdit)) return;
-  if (e.target.closest("[data-delsel],[data-urgent-open],.fileinfo,[data-fileinfo]")) return; // 「＋ 突発タスク」は openUrgent が外す（ToDo タブで開いていれば、打った入力を残す）
+  if (e.target.closest("[data-delsel],[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return; // 「＋ 追加」のメニューの項目は、それぞれの開く処理（openUrgent など）が外す（スケジュール画面で開いていれば、打った入力を残す）
   clearSel();
   render();
 }, true);
@@ -6053,10 +6425,9 @@ view.addEventListener("click", (e) => {
   if (ge) { const r = ge.getBoundingClientRect(); openTaskPop(ge.dataset.gedit, e.detail ? e.clientX : r.left, e.detail ? e.clientY : r.bottom); return; } // キーボード(detail 0)は、ボタンの位置に出す
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
-  if (q("[data-urgent-open]")) { openUrgent(); return; }
   let cleared = false;
   // 欄外のクリックで、枠・会議の選択と追加中の下書きを外す
-  if ((S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.actAdd || S.taskEdit) && !q("[data-urgent-open],[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsel],[data-delsessok],[data-delsessno],.mtgform,.actform,[data-mtgadd],[data-actadd],[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear]")) { clearSel(); cleared = true; }
+  if ((S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.actAdd || S.taskEdit) && !q("[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsel],[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-mtgadd],[data-actadd],[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear]")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -6081,18 +6452,12 @@ view.addEventListener("click", (e) => {
   /* プロジェクト画面 */
   const gw = q("[data-gwin]"); if (gw) { S.gwin = gw.dataset.gwin; S.resetScroll = true; render(); return; }
   if (q("[data-tclear]")) { S.tq = ""; S.tstatus = ""; render(); return; }
+  const bkb = q("[data-bk]"); if (bkb) { bulkRun(bkb.dataset.bk); return; }
   if (q("[data-hidedone]")) { S.prefs = { ...S.prefs, hideDone: !S.prefs.hideDone }; savePrefs(S.prefs); render(); return; }
   if (q("[data-gotoday]")) { scrollToday(true); return; }
   const f = q("[data-filter]"); if (f) { S.filter = f.dataset.filter; S.resetScroll = true; render(); return; }
   const o = q("[data-open]"); if (o) { S.filter = o.dataset.open; S.screen = "list"; S.resetScroll = true; render(); return; }
-  if (q("[data-addproject]")) {
-    const before = S.data.projects.map((p) => p.id);
-    if (apply((d) => addProject(d, { name: "新しいプロジェクト", type: "その他" }, today), "プロジェクトを追加しました。名前・期間を入力してください")) {
-      const id = S.data.projects.map((p) => p.id).find((x) => !before.includes(x));
-      S.filter = id; S.screen = "list"; S.resetScroll = true; S.focusSel = `[data-pf="name"][data-pid="${id}"]`; render();
-    }
-    return;
-  }
+  if (q("[data-addproject]")) { addProjectNow(); return; }
   const rp = q("[data-rmpre]");
   if (rp) { const [id, pre] = rp.dataset.rmpre.split("|"); apply((d) => updateTask(d, id, { predecessors: d.tasks.find((t) => t.id === id).predecessors.filter((x) => x !== pre) }, today), "前のタスクを外しました"); return; }
   const at = q("[data-addat]");
@@ -6145,16 +6510,19 @@ view.addEventListener("click", (e) => {
     return;
   }
 
-  /* ToDo 画面 */
+  /* スケジュールの右の列（今日のタスク・催促・この週のタスク候補） */
+  const rto = q("[data-rtopen]"); // 右の列の今日の行の「時刻を直す」。行の下に、その枠の日付・開始・終了の欄を開く（同じ枠をもう一度押すと閉じる）。ほかの入力欄は閉じる
+  if (rto) { const id = rto.dataset.rtopen; S.rtOpen = S.rtOpen === id ? null : id; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : null; render(); return; }
+  if (q("[data-candopen]")) { S.candOpen = !S.candOpen; render(); return; } // ガント・リストの右の列の「この週のタスク候補」の開け閉め
   const tw = q("[data-tdweek]"); if (tw) { moveTodoWeek(addDays(S.todoWeek, 7 * +tw.dataset.tdweek)); return; }
   if (q("[data-tdweek-today]")) { moveTodoWeek(mondayOf(today)); return; }
   // 完了の入力欄。「今日の分を完了」（data-tdmodeopen="today"）と「完了」（"done"）で開く。同じ行の同じボタンをもう一度押すと閉じる。編集欄は閉じる
   const tdo = q("[data-tdopen]");
-  if (tdo) { const id = tdo.dataset.tdopen, col = tdo.dataset.tdcol, m = tdo.dataset.tdmodeopen, same = S.tdOpen === id && S.tdCol === col && S.tdMode === m; S.tdOpen = same ? null : id; S.tdCol = same ? null : col; S.tdMode = m; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.tdOpen ? '[data-tf="start"]' : null; render(); return; }
+  if (tdo) { const id = tdo.dataset.tdopen, col = tdo.dataset.tdcol, m = tdo.dataset.tdmodeopen, same = S.tdOpen === id && S.tdCol === col && S.tdMode === m; S.tdOpen = same ? null : id; S.tdCol = same ? null : col; S.tdMode = m; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.tdOpen ? '[data-tf="start"]' : null; render(); return; }
   const tdm = q("[data-tdmode]"); // 入力欄の「今日の分を完了」⇔「タスクを完了」の切り替え。入力は残す
   if (tdm) { S.tdDraft = tdFormDraft(tdm.closest(".tdform"), S.tdOpen); S.tdMode = tdm.dataset.tdmode; render(); return; }
   const tde = q("[data-tdedit]"); // 編集欄（ガント・リスト・スケジュールと同じ）。同じ行をもう一度押すと閉じる。完了・今日へ・催促の入力欄は閉じる
-  if (tde) { const id = tde.dataset.tdedit, col = tde.dataset.tdcol, same = S.taskEdit?.id === id && S.tdEditCol === col; S.taskEdit = same ? null : { id, full: false, askDel: false }; S.tdEditCol = same ? null : col; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; render(); return; }
+  if (tde) { const id = tde.dataset.tdedit, col = tde.dataset.tdcol, same = S.taskEdit?.id === id && S.tdEditCol === col; S.taskEdit = same ? null : { id, full: false, askDel: false }; S.tdEditCol = same ? null : col; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; render(); return; }
   const tdca = q("[data-tdckall]"); // 入力欄の「残りをすべてチェック」。ほかのチェックの操作と同じく、すぐタスクへ保存する
   if (tdca) { apply((d) => checkAllChecklist(d, tdca.dataset.tdckall)); return; }
   const tds = q("[data-tdsave]"); // 完了の保存。入力欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に下書きへ写す
@@ -6187,7 +6555,7 @@ view.addEventListener("click", (e) => {
     const id = tps.dataset.tdplansave;
     S.tdPlan = tdPlanDraft(tps.closest(".tdplan"), id);
     const { start, minutes } = S.tdPlan, title = taskTitle(id);
-    if (!isTime(start)) { toast("開始を入力してください"); return; }
+    if (firstBad(tps.closest(".tdplan"), [['[data-tp="start"]', "開始時刻", isTime(start), start]])) return;
     const end = toHHMM(toMin(start) + minutes); // 23:59 を超えるときは、addSession のエラーに任せる
     let r;
     if (apply((d) => { r = addSession(d, id, { date: today, start, end }); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) {
@@ -6204,9 +6572,10 @@ view.addEventListener("click", (e) => {
     const id = chs.dataset.chasesave;
     S.tdChase = tdChaseDraft(chs.closest(".tdchaseform"), id, S.tdChase?.mode);
     const { mode, days, party, expected } = S.tdChase, title = taskTitle(id);
+    if (mode === "edit" && firstBad(chs.closest(".tdchaseform"), [['[data-ch="party"]', "待ち先", !!party.trim(), party]])) return;
     const edit = mode === "done"
       ? (d) => markChased(d, id, days, today)
-      : (d) => { if (!party.trim()) throw new Error("待ち先を入力してください"); return updateTask(d, id, { waitingOn: { party, expected: expected || null } }, today); };
+      : (d) => updateTask(d, id, { waitingOn: { party, expected: expected || null } }, today);
     if (apply(edit, null, { quiet: true })) {
       S.tdChase = null; render();
       toast(mode === "done" ? `「${title}」の催促を記録しました（${days} 日後に回答予定）` : `「${title}」の待ち先・予定日を直しました`);
@@ -6227,6 +6596,19 @@ view.addEventListener("click", (e) => {
   if (q("[data-sskip]")) { togglePref("showSkipped"); return; }
   if (q("[data-sdue]")) { togglePref("showDue"); return; }
   const dy0 = q("[data-day]"); if (dy0) { S.sdate = dy0.dataset.day; S.sview = "day"; render(); return; }
+  const rts = q("[data-retimesave]"); // 枠の日付・開始・終了を入力で直す。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
+  if (rts) {
+    const box = rts.closest(".retime"), f = (k) => box.querySelector(`[data-rt="${k}"]`)?.value.trim() ?? "";
+    const hhmm = (v) => /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, "0") : v; // 9:30 → 09:30
+    const slot = { date: f("date"), start: hhmm(f("start")), end: hhmm(f("end")) };
+    const bad = [["日付", "date", isDate(slot.date)], ["開始時刻", "start", isTime(slot.start)], ["終了時刻", "end", isTime(slot.end)]].find((x) => !x[2]);
+    if (bad) { badField(box.querySelector(`[data-rt="${bad[1]}"]`), f(bad[1]) ? `${bad[0]}の形が正しくありません（${bad[1] === "date" ? "2026-10-20" : "9:30 や 09:30"} の形）` : `${bad[0]}が空です`); return; }
+    const sid = rts.dataset.retimesave; let warn;
+    const edit = (d) => { const r = retimeSession(d, sid, slot, now); warn = r.warning; return r.data; };
+    try { edit(S.data); } catch (e) { toast(e.message); return; }
+    if (apply(edit, null, { quiet: true })) { const s = allSessions(S.data).find((x) => x.id === sid); S.rtOpen = null; render(); toast(`${taskTitle(s?.taskId)} の時刻を ${s?.start}–${s?.end} に直しました${warn ? `(${warn})` : ""}`); } // 終了は、開始に合わせて動いたあとの値（保存した枠）で言う
+    return;
+  }
   const acs = q("[data-actsave]"); // 実績の保存。入力欄の値は、押したときに読む。data-actsave に枠の ID があれば、その予定の枠の actual を書く（なければ「＋ 実績を追加」）
   if (acs) {
     const f = (k) => view.querySelector(`[data-ac="${k}"]`)?.value ?? "", sid = acs.dataset.actsave;
@@ -6235,7 +6617,7 @@ view.addEventListener("click", (e) => {
     if (sid) { // 失敗しても打った値が消えないよう、検査の前に下書きへ写す
       const slot = { date: f("date"), start: f("start"), end: f("end") }, had = !!allSessions(S.data).find((x) => x.id === sid)?.actual;
       S.actDraft = { key: sid, task: "", ...slot };
-      if (!isDate(slot.date) || !isTime(slot.start) || !isTime(slot.end)) { toast("日付・時刻を入力してください"); return; }
+      if (firstBad(view, [['[data-ac="date"]', "日付", isDate(slot.date), slot.date], ['[data-ac="start"]', "開始時刻", isTime(slot.start), slot.start], ['[data-ac="end"]', "終了時刻", isTime(slot.end), slot.end]])) return;
       const tk = S.data.tasks.find((x) => x.id === allSessions(S.data).find((y) => y.id === sid)?.taskId), why = !had && tk && S.ckBase?.id === tk.id ? actualGate(tk, S.ckBase) : null; // 更新（実績が既にある枠）は、条件も確認も対象外
       if (why) { toast(why); return; }
       if (apply((d) => { r = recordSlotActual(d, sid, slot, now); return r.data; }, null, { quiet: true })) {
@@ -6246,7 +6628,7 @@ view.addEventListener("click", (e) => {
       return;
     }
     const taskId = f("task"), slot = { date: f("date"), start: f("start"), end: f("end") };
-    if (!taskId || !slot.date || !slot.start || !slot.end) { toast("タスク・日付・時刻を入力してください"); return; }
+    if (firstBad(view, [['[data-ac="task"]', "タスク", !!taskId, taskId], ['[data-ac="date"]', "日付", !!slot.date, slot.date], ['[data-ac="start"]', "開始時刻", !!slot.start, slot.start], ['[data-ac="end"]', "終了時刻", !!slot.end, slot.end]])) return;
     const tk = S.data.tasks.find((x) => x.id === taskId), why = tk && S.ckBase?.id === taskId ? actualGate(tk, S.ckBase) : null;
     if (why) { toast(why); return; }
     if (apply((d) => { r = recordActual(d, taskId, slot, now); return r.data; }, null, { quiet: true })) {
@@ -6265,7 +6647,7 @@ view.addEventListener("click", (e) => {
     }
     return;
   }
-  const tac = q("[data-tdactclear]"); // ToDo の左の行の「実績を外す」。予定の枠の実績（actual）だけを外す。実績だけの枠は、枠ごと消す（外す先の予定が無い）
+  const tac = q("[data-tdactclear]"); // 右の列の今日の行の「実績を外す」。予定の枠の実績（actual）だけを外す。実績だけの枠は、枠ごと消す（外す先の予定が無い）
   if (tac) {
     const s = allSessions(S.data).find((x) => x.id === tac.dataset.tdactclear);
     if (s && apply((d) => { if (s.kind !== "planned") return removeSession(d, s.id); const r = clearActual(d, s.id); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) { render(); toast(`${taskTitle(s.taskId)} の実績を外しました`); }
@@ -6290,16 +6672,11 @@ view.addEventListener("click", (e) => {
   const dsok = q("[data-delsessok]");
   if (dsok) { const s = allSessions(S.data).find((x) => x.id === dsok.dataset.delsessok); if (s && S.askDelSess === s.id) removeSelectedSession(s); else { S.askDelSess = null; render(); } return; }
   if (q("[data-delsessno]")) { S.askDelSess = null; render(); return; }
-  const sb = q("[data-dragsess],[data-actbar],[data-ghost]"); // 予定のブロック・実績のブロック・影は、同じ枠を選ぶ
-  if (sb && !q("[data-rz]")) { const id = sb.dataset.dragsess ?? sb.dataset.actbar ?? sb.dataset.ghost; selectSession(S.selSess === id ? null : id); S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actAdd = null; S.actDraft = null; render(); return; }
+  const sb = q("[data-dragsess],[data-actbar],[data-ghost]"); // 予定のブロック・実績のブロック・影は、同じ枠を選ぶ。右の列の完了・時刻を直す欄は閉じる（実績の欄を同時に 2 つ開くと、チェックの条件 S.ckBase が片方のタスクにしか付かない）
+  if (sb && !q("[data-rz]")) { const id = sb.dataset.dragsess ?? sb.dataset.actbar ?? sb.dataset.ghost; selectSession(S.selSess === id ? null : id); S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actAdd = null; S.actDraft = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.rtOpen = null; render(); return; }
   const mb = q("[data-mtg],[data-mact],[data-mghost]"); // 予定の会議・実績の会議・影は、同じ会議を選ぶ
   if (mb && !q("[data-rzm]")) { const id = mb.dataset.mtg ?? mb.dataset.mact ?? mb.dataset.mghost; S.selMtg = S.selMtg === id ? null : id; S.selSess = null; S.mtgDraft = null; S.urgentDraft = null; S.actAdd = null; S.actDraft = null; S.taskEdit = null; render(); return; }
-  if (q("[data-mtgadd]")) {
-    const base = S.sdate === today ? Math.ceil((toMin(time) + 1) / 60) * 60 : 10 * 60;
-    const st = Math.min(base, 22 * 60); // 1 時間の会議が 23:59 までに収まる、最後の正時
-    clearSel(); S.mtgDraft = { date: S.sdate, start: toHHMM(st), end: toHHMM(st + 60), title: "", skip: false };
-    render(); toast("会議の内容を入力して「追加」を押してください"); return;
-  }
+  if (q("[data-mtgadd]")) { openMeetingDraft(); return; }
   if (q("[data-mtgsave]")) {
     const m = S.mtgDraft; let id;
     const clash = allSessions(S.data).some((s) => s.date === m.date && toMin(s.start) < toMin(m.end) && toMin(s.end) > toMin(m.start));
@@ -6317,23 +6694,23 @@ view.addEventListener("click", (e) => {
   if (cleared) render();
 });
 
-/** ToDo 画面の週を動かす（完了の入力欄は閉じる） */
+/** 右の列の候補の週を動かす（カレンダーの週は動かさない。完了・今日へ・催促の入力欄は閉じる） */
 function moveTodoWeek(week) {
   S.todoWeek = week; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null;
   render();
 }
 
-/** 「今日へ」の入力欄を、そのタスクの行の下に開く（「今日へ」のボタンと、左の列へのドロップで共通）。完了の入力欄は閉じる */
+/** 「今日へ」の入力欄を、そのタスクの行の下に開く（「今日へ」のボタンと、「今日のタスク」へのドロップで共通）。ほかの入力欄（完了・催促・時刻を直す・編集・タスク追加）は閉じる。ドロップはクリックの clearSel を通らないので、タスク追加もここで閉じる */
 function openPlan(id) {
-  S.tdPlan = { key: id, ...planDefault(clock()) }; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdChase = null; S.taskEdit = null; S.focusSel = '[data-tp="start"]';
+  S.tdPlan = { key: id, ...planDefault(clock()) }; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.urgentDraft = null; S.focusSel = '[data-tp="start"]';
   render();
 }
 
-/** 催促の入力欄を、そのタスクの行の下に開く。ほかの入力欄（完了・今日へ・突発タスク）は閉じる。初期値は、done が 3 日後、edit が今の待ち先と回答予定日 */
+/** 催促の入力欄を、そのタスクの行の下に開く。ほかの入力欄（完了・今日へ・タスク追加）は閉じる。初期値は、done が 3 日後、edit が今の待ち先と回答予定日 */
 function openChase(id, mode) {
   const w = S.data.tasks.find((t) => t.id === id)?.waitingOn;
   S.tdChase = { key: id, mode, days: 3, party: w?.party ?? "", expected: w?.expected ?? "" };
-  S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.urgentDraft = null; S.taskEdit = null; S.focusSel = mode === "done" ? '[data-ch="days"]' : '[data-ch="party"]';
+  S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.rtOpen = null; S.urgentDraft = null; S.taskEdit = null; S.focusSel = mode === "done" ? '[data-ch="days"]' : '[data-ch="party"]';
   render();
 }
 
@@ -6356,18 +6733,37 @@ function tdFormDraft(form, key) {
   return { key, date: f("date"), start: f("start"), end: f("end"), status: f("status") };
 }
 
-/** 突発タスクの入力欄の確定。件名が空なら何もしない。Error のときは通知だけで、入力欄を残す */
+/** 入力エラー: 通知に欄の名前つきの文言を出し、その欄を赤くして（日付欄は din.bad、ほかは in.bad）、フォーカスを移す。次に打つ・選ぶと赤を外す */
+function badField(el, msg) {
+  toast(msg);
+  if (!el) return;
+  el.classList.add("bad");
+  el.addEventListener("input", () => el.classList.remove("bad"), { once: true });
+  el.addEventListener("change", () => el.classList.remove("bad"), { once: true });
+  el.focus();
+}
+
+/** 入力の検査: items = [[セレクタ, 欄の名前, 正しいか, 打った値]]。最初の悪い欄を、空なら「…が空です」、形が悪ければ「…の形が正しくありません」で知らせ（badField）、真を返す。全部よければ偽 */
+function firstBad(root, items) {
+  const bad = items.find((x) => !x[2]);
+  if (!bad) return false;
+  badField(root.querySelector(bad[0]), bad[3] ? `${bad[1]}の形が正しくありません` : `${bad[1]}が空です`);
+  return true;
+}
+
+/** タスク追加の入力欄の確定。足りない欄は、欄の名前つきの通知・赤い欄・フォーカスで知らせ、入力欄を残す。プロジェクトなしなら、候補の依頼を同じ保存で積む */
 function submitUrgent() {
-  const u = S.urgentDraft, f = (k) => view.querySelector(`[data-ug="${k}"]`).value;
+  const u = S.urgentDraft, el = (k) => view.querySelector(`[data-ug="${k}"]`);
   if (!u) return;
-  const r = urgentInput({ title: f("title"), projectId: f("projectId"), minutes: f("minutes"), date: f("date"), start: f("start") });
-  S.urgentDraft = { ...u, title: f("title").trim(), projectId: f("projectId"), minutes: +f("minutes"), date: f("date"), start: f("start") }; // 空・Error で描き直しても、入力を残す
-  if (!r) return;
-  const { input } = r, title = input.title;
-  let warning;
-  if (apply((d) => { const r = addUrgentTask(d, input); warning = r.warning; return r.data; }, null, { quiet: true })) {
-    S.urgentDraft = null; if (S.screen !== "todo") S.sdate = input.date; render();
-    toast(`${title} を ${input.start} に ${input.minutes} 分で登録しました${warning ? `(${warning})` : ""}`);
+  const form = { title: el("title").value, projectId: el("projectId").value, start: el("start").value, due: el("due").value };
+  S.urgentDraft = { ...u, ...form, title: form.title.trim() }; // 失敗で描き直しても、入力を残す
+  const r = urgentInput(form);
+  if (r.error) { badField(el(r.field), r.error); return; }
+  const { input } = r;
+  const suggest = !input.projectId && store.hasFile, now = nowIso(); // プロジェクトなしなら、候補の依頼を同じ保存で積む（依頼はファイルへの直接保存が要る）
+  if (apply((d) => { const a = addTaskFull(d, input); return suggest ? submitProjectSuggestion(a.data, a.id, now) : a.data; }, null, { quiet: true })) {
+    S.urgentDraft = null; render();
+    toast(`「${input.title}」を追加しました${suggest ? "。候補の提案を待っています" : ""}`);
   }
 }
 
@@ -6398,10 +6794,7 @@ function setStatus(id, status, future, checkAll = false) {
   const n0 = S.data.tasks.length;
   const doneMsg = future.length ? `${taskTitle(id)} の状態を ${status} にしました。未来の予定の枠 ${future.length} 件を解除しました${keptMsg}` : `変更を保存しました${keptMsg}`;
   apply((d) => {
-    let next = updateTask(d, id, { status }, clock().date);
-    if (checkAll) next = checkAllChecklist(next, id);
-    for (const sid of future) next = removeSession(next, sid);
-    return status === "Done" ? spawnNextRepeat(next, id, clock().date) : next; // 定例なら、次回を作る
+    return applyStatus(d, id, status, { future, checkAll }, clock().date); // Done の副作用（チェック・予定の枠の解除・定例の次回）は、一括操作と共通
   }, doneMsg);
   if (S.data.tasks.length > n0) {
     const sp = S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned);
@@ -6409,26 +6802,50 @@ function setStatus(id, status, future, checkAll = false) {
   }
 }
 
+/** リストの一括操作の帯の確定。種類: status・shift（+N 日）・date（日付を指定）・project・clear。入力の誤りは、欄の名前つきで赤くしてフォーカス（badField）。保存は 1 回で、除いたタスクは件名と理由を通知に出す */
+function bulkRun(kind) {
+  if (kind === "clear") { S.sel.clear(); render(); return; }
+  const f = (k) => view.querySelector(`[data-bkv="${k}"]`)?.value ?? "";
+  let op;
+  if (kind === "status") op = { kind: "status", status: f("status") };
+  else if (kind === "shift") {
+    if (firstBad(view, [['[data-bkv="days"]', "日数", /^[1-9]\d*$/.test(f("days").trim()), f("days").trim()]])) return;
+    op = { kind: "dueShift", days: Number(f("days").trim()) };
+  } else if (kind === "date") {
+    if (firstBad(view, [['[data-bkv="date"]', "日付", isDate(f("date")), f("date").trim()]])) return;
+    op = { kind: "dueTo", date: f("date") };
+  } else {
+    if (firstBad(view, [['[data-bkv="project"]', "移し先のプロジェクト", !!f("project"), f("project")]])) return;
+    op = { kind: "project", projectId: f("project") === "none" ? null : f("project") };
+  }
+  const ids = [...S.sel], now = clock();
+  const r = bulkUpdate(S.data, ids, op, now);
+  const skip = r.skipped.length ? `。除いたもの: ${r.skipped.map((s) => `${taskTitle(s.id)}（${s.reason}）`).join("、")}` : "";
+  const done = (n) => ({ status: `${n} 件を ${op.status} にしました`, dueShift: `${n} 件の期限を +${op.days} 日にしました`, dueTo: `${n} 件の期限を ${op.date} にしました`, project: `${n} 件のプロジェクトを変えました` })[op.kind];
+  const ms = Math.min(20000, 3200 + skip.length * 120); // 除外の報告は、文字数に比例して長く出す（読み切れるように）
+  if (r.data === S.data) { toast(`変えられるタスクがありませんでした${skip}`, ms); return; } // 全部が除外のとき: 保存しない
+  apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`, { ms });
+}
+
 function submitWait(id) {
   const input = view.querySelector(`[data-waitparty="${id}"]`);
   const party = input.value.trim();
-  if (!party) { toast("待ち先を入力してください"); return; }
+  if (!party) { badField(input, "待ち先が空です"); return; }
   S.pendingWait = null;
   apply((d) => updateTask(d, id, { status: "Waiting", waitingOn: { party, since: clock().date } }, clock().date), `${taskTitle(id)} を Waiting にしました`);
 }
 
 /* ---------- 入力の変更 ---------- */
 // 入力欄から次の欄へ移るとき、フォーカスの移動が終わってから描き直す(先に描き直すと移動先が消える)
-/** チェックリストの追加欄: Enter で追加する。日本語入力の変換確定の Enter（isComposing）では追加しない */
-view.addEventListener("keydown", (e) => {
-  const el = e.target.closest("[data-ckadd]");
-  if (!el || e.key !== "Enter" || e.isComposing) return;
-  e.preventDefault();
+/** チェックリストの追加欄の確定（Enter）。空は、何もしない */
+function submitCkAdd(el) {
   const text = el.value.trim(), id = el.dataset.ckadd;
   if (!text) return;
   S.focusSel = `[data-ckadd="${id}"]`;
   apply((d) => addChecklistItem(d, id, text));
-});
+}
+/** 日本語入力の変換中か（変換を確定する Enter。isComposing が false になったあとの keydown は keyCode 229 で来る）。Enter で確定する欄は、これが真のとき確定しない */
+const imeActive = (e) => e.isComposing || e.keyCode === 229;
 /**
  * 日付の欄（data-date）の確定: 打った文字（2026/10/20・20261020 など）を YYYY-MM-DD に直して el.value に入れる（以後の処理は、いつも YYYY-MM-DD を読む）。
  * 読めないときは、元の値に戻して通知し、false を返す（呼び出し側が、その確定を止める）。空は、欄ごとの扱いのまま通す
@@ -6458,7 +6875,7 @@ view.addEventListener("change", (e) => {
 }, true);
 // Enter で確定する欄（休み・営業日の追加）も、先に日付を直す
 view.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" || e.isComposing || !e.target.matches?.("[data-date]")) return;
+  if (e.key !== "Enter" || imeActive(e) || !e.target.matches?.("[data-date]")) return;
   if (!normalizeDateField(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 // 「📅」: 隠れた日付の欄に今の値を入れて、ブラウザの日付の選択を開く（showPicker が使えないときは、その欄を押す）
@@ -6524,19 +6941,40 @@ function onChange(el) {
   }
   if (el.dataset.tq !== undefined) { S.tq = el.value; render(); return; } // 検索欄は、Enter・フォーカスが外れたとき（change）に反映する（1 文字ごとに描き直すと、日本語入力の変換中の文字が消える）
   if (el.dataset.tstatus !== undefined) { S.tstatus = el.value; render(); return; }
-  // 突発タスクの欄は、確定した値を下書きに残す（読み直しの描き直しで、打った内容を消さない）
-  if (el.dataset.ug !== undefined) { if (S.urgentDraft) S.urgentDraft = { ...S.urgentDraft, [el.dataset.ug]: el.dataset.ug === "minutes" ? +el.value : el.value }; return; }
+  // タスク追加の欄は、確定した値を下書きに残す（読み直しの描き直しで、打った内容を消さない）
+  if (el.dataset.ug !== undefined) {
+    if (!S.urgentDraft) return;
+    S.urgentDraft = { ...S.urgentDraft, [el.dataset.ug]: el.value };
+    if (el.dataset.ug === "start") { // 開始日を変えたら、期限も同じ規則で動かす（開始が元の期限より後のとき、期間を保つ）
+      const dueEl = view.querySelector('[data-ug="due"]'), old = el.dataset.prev ?? el.defaultValue;
+      if (dueEl && isDate(old) && isDate(el.value) && isDate(dueEl.value)) { dueEl.value = followEndDate(old, dueEl.value, el.value); S.urgentDraft.due = dueEl.value; }
+      el.dataset.prev = el.value;
+    }
+    return;
+  }
   // 実績の欄も同じ。どの欄の下書きかを key で持ち、描き直しても入力を残す（保存の成功・キャンセル・選択の変更で消す）
   if (el.dataset.ac !== undefined || el.dataset.ma !== undefined) {
     const form = el.closest(".actform"), g = (a, k) => form?.querySelector(`[data-${a}="${k}"]`)?.value ?? "";
+    if (el.dataset.ac === "start") { // 開始時刻を変えたら、終了も同じ規則で動かす（開始が元の終了より後のとき、期間を保つ）
+      const endEl = form?.querySelector('[data-ac="end"]'), old = el.dataset.prev ?? el.defaultValue;
+      if (endEl && isTime(old) && isTime(el.value) && isTime(endEl.value)) endEl.value = followEndTime(old, endEl.value, el.value);
+      el.dataset.prev = el.value;
+    }
     const mid = form?.querySelector("[data-mtgact]")?.dataset.mtgact, sid = form?.querySelector("[data-actsave]")?.dataset.actsave;
     if (mid !== undefined || sid !== undefined) S.actDraft = { key: mid !== undefined ? `m:${mid}` : sid || "add", task: g("ac", "task"), date: g("ac", "date"), start: g(mid !== undefined ? "ma" : "ac", "start"), end: g(mid !== undefined ? "ma" : "ac", "end") };
     if (el.dataset.ac === "task") render(); // タスクを選び直したら、そのタスクのチェックの編集欄に出し直す
     return;
   }
-  // ToDo 画面
+  if (el.dataset.bksel !== undefined) { if (el.checked) S.sel.add(el.dataset.bksel); else S.sel.delete(el.dataset.bksel); render(); return; } // 行頭のチェック。帯の出し入れのため描き直す
+  if (el.dataset.bkv !== undefined) { S.bk[el.dataset.bkv] = el.value; return; } // 帯の入力は、描き直しで消さないよう下書きに残す
+  // スケジュールの右の列
   if (el.dataset.tf !== undefined) { // 完了の入力欄の下書き（描き直しても入力を残す）。この欄を開いたままのときだけ
     const form = el.closest(".tdform"), key = form?.querySelector("[data-tdsave]")?.dataset.tdsave;
+    if (el.dataset.tf === "start") { // 開始時刻を変えたら、終了も同じ規則で動かす（実績の欄と同じ。開始が元の終了より後のとき、期間を保つ）
+      const endEl = form?.querySelector('[data-tf="end"]'), old = el.dataset.prev ?? el.defaultValue;
+      if (endEl && isTime(old) && isTime(el.value) && isTime(endEl.value)) endEl.value = followEndTime(old, endEl.value, el.value);
+      el.dataset.prev = el.value;
+    }
     if (key && key === S.tdOpen) S.tdDraft = tdFormDraft(form, key);
     return;
   }
@@ -6563,16 +7001,17 @@ function onChange(el) {
       return;
     }
     if (S.mtgDraft) {
-      if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; toast("日付と時刻を入力してください"); return; }
+      if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
       S.mtgDraft = { ...m, [f]: v };
       if (toMin(S.mtgDraft.end) <= toMin(S.mtgDraft.start)) { S.mtgDraft = m; el.value = old; toast("終了は開始より後にしてください"); return; }
       renderCal();
       return;
     }
-    if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; toast("日付と時刻を入力してください"); return; }
+    if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
     if (!apply((d) => updateMeeting(d, m.id, { [f]: v }), f === "skip" ? (v ? "参加しない会議にしました。稼働に数えず、作業枠と重なっても注意しません" : "参加する会議に戻しました") : "会議を更新しました", { partial: true })) { el.value = old; }
     return;
   }
+  if (el.dataset.startup !== undefined) { S.startup = el.value; saveStartup(S.startup); return; } // 起動時の画面は、このブラウザだけの好み（ファイルには書かない）。描き直さない
   if (el.dataset.set !== undefined) { changeSetting(el); return; }
   if (el.dataset.hrowkind !== undefined) {
     const date = el.dataset.hrowkind, kind = el.value;
@@ -6645,8 +7084,10 @@ function showTip(text, x, y) {
 function hideTip() { document.getElementById("dragtip")?.remove(); }
 
 view.addEventListener("dragstart", (e) => {
-  const tr = e.target.closest("[data-tdrag]"); // ToDo タブの候補の行 → 左の列へ落として「今日へ」。スケジュール画面のドラッグの判定には進まない
-  if (tr) { drag = { kind: "today", id: tr.dataset.tdrag }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "copy"; return; }
+  const bc = e.target.closest("[data-bcard]"); // ボードのカード → 別の状態の列（data-bcol）へ落として、状態を変える
+  if (bc) { drag = { kind: "board", id: bc.dataset.bcard }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "move"; return; }
+  const tr = e.target.closest("[data-tdrag]"); // 右の列の候補の行 → 「今日のタスク」（data-tddrop）へ落として「今日へ」。カレンダーへ落として配置もできる（kind task）
+  if (tr) { drag = { kind: "task", id: tr.dataset.tdrag, today: true }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "copyMove"; return; }
   const ckm = e.target.closest("[data-ckmv]");
   if (ckm) { // チェックリストの項目の並べ替え（同じタスクの中だけ）
     drag = { kind: "ckorder", id: ckm.dataset.ckmv };
@@ -6685,12 +7126,19 @@ function planCkOrder(e) {
 }
 const clearOrderLine = () => view.querySelectorAll(".drop-before,.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
 const clearTdDrop = () => view.querySelector("[data-tddrop].drop")?.classList.remove("drop");
+const clearBoardDrop = () => view.querySelector("[data-bcol].drop")?.classList.remove("drop");
 view.addEventListener("dragover", (e) => {
-  if (drag?.kind === "today") { // 左の列（今日の ToDo の列）の上だけ落とせる。上にいる間だけ強調する
+  if (drag?.kind === "board") { // 落とせる列（いまと違う状態）の上にいる間だけ強調する。判断は dnd.js
+    const col = e.target.closest("[data-bcol]");
+    if (!col?.classList.contains("drop")) clearBoardDrop();
+    if (!planStatusAt(S.data, drag.id, col?.dataset.bcol)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "move"; col.classList.add("drop");
+    return;
+  }
+  if (drag?.today) { // 「今日のタスク」（data-tddrop）の上で落とせる。上にいる間だけ強調する。外では、カレンダーの判定へ進む
     const z = e.target.closest("[data-tddrop]");
     view.querySelector("[data-tddrop]")?.classList.toggle("drop", !!z);
-    if (z) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
-    return;
+    if (z) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; return; }
   }
   if (drag?.kind === "ckorder") {
     const p = planCkOrder(e);
@@ -6720,14 +7168,14 @@ view.addEventListener("dragover", (e) => {
   if (p.error) hideTip(); else showTip(`${hm(p.st)}–${hm(p.end)}`, e.clientX, e.clientY);
 });
 view.addEventListener("drop", (e) => {
-  if (drag?.kind === "today") {
+  if (drag?.kind === "board") { // 状態の変更は、状態の欄と同じ changeStatus（Done の警告・待ち先の入力・予定の枠の解除・定例の次回・Waiting から出すと待ち先を外す）
     e.preventDefault();
-    const id = drag.id;
-    clearTdDrop();
-    drag = null;
-    if (e.target.closest("[data-tddrop]")) openPlan(id);
+    const id = drag.id, col = e.target.closest("[data-bcol]");
+    drag = null; clearBoardDrop();
+    const st = planStatusAt(S.data, id, col?.dataset.bcol); if (st) changeStatus(id, st);
     return;
   }
+  if (drag?.today && e.target.closest("[data-tddrop]")) { e.preventDefault(); const id = drag.id; clearTdDrop(); drag = null; openPlan(id); return; }
   if (drag?.kind === "ckorder") {
     e.preventDefault();
     const p = planCkOrder(e);
@@ -6754,7 +7202,7 @@ view.addEventListener("drop", (e) => {
   if (p.error) { toast(p.error); return; }
   apply((d) => p.next(d), `${p.msg}${p.warning ? `(${p.warning})` : ""}`);
 });
-view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
+view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); clearBoardDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
 
 /* ---------- 枠・手入力の会議の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {
@@ -6832,7 +7280,10 @@ view.addEventListener("mousedown", (e) => {
   const pct = (n) => `${((n / total) * 100).toFixed(3)}%`;
   // 右つまみ: 開始日の指定がなく、開始 ≥ 期限のタスク（点・前のタスクだけが頼りの帯）は、前のタスクの期限へ跳ばさず、そのまま動かす。それ以外は開始日より前へ動かさない
   const edges = (dd) => {
-    if (mode === "l") return [Math.min(s + dd, en), en];
+    if (mode === "l") {
+      if (kind === "t" && raw <= en && s + dd > en) return [s + dd, s + dd + (en - s)]; // タスクの開始は期限を超えて動かせる。期限は、元の期間を保って一緒に動く（moveTaskDates の followEndDate と同じ）
+      return [Math.min(s + dd, en), en];
+    }
     if (mode === "r") {
       const free = kind === "m" || (kind === "t" && !t.start && s >= en);
       const ne = free ? en + dd : Math.max(en + dd, s);
@@ -6883,19 +7334,27 @@ view.addEventListener("mousedown", (e) => {
 document.addEventListener("keydown", (e) => {
   const typing = e.target.matches?.("input,select,textarea") || !!e.target.closest?.("[data-tedit], .mtgform, .actform"); // 編集欄・入力欄のボタンでも、枠を消さない
   if ((e.key === "Delete" || e.key === "Backspace") && S.screen === "schedule" && (S.selSess || S.selMtg) && !typing) { e.preventDefault(); deleteSelected({ key: true }); }
+  if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
-  if (e.key === "Escape" && (S.screen === "schedule" || S.screen === "todo") && (S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.actAdd || S.taskEdit)) { clearSel(); render(); }
+  if (e.key === "Escape" && S.screen === "schedule" && (S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.actAdd || S.taskEdit)) { clearSel(); render(); }
 });
+/** Enter で確定する欄（data-enter="名前"）の確定処理。Escape で取り消すのは、データを持つ欄ごと（ガントの追加欄は下、ほかの入力欄は document の Escape） */
+const ENTER = {
+  gadd: (el) => submitGAdd(el),
+  urgent: () => submitUrgent(),
+  rule: () => addRule(),
+  holiday: () => addHolidayFromInput(),
+  extraday: () => addWorkdayFromInput(),
+  wait: (el) => submitWait(el.dataset.waitparty),
+  ckadd: (el) => submitCkAdd(el),
+  bkdays: () => bulkRun("shift"),
+  bkdate: () => bulkRun("date"),
+};
 view.addEventListener("keydown", (e) => {
-  // 日本語入力の変換確定の Enter(isComposing)では追加しない
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-gadd]")) { e.preventDefault(); submitGAdd(e.target); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-ug=\"title\"]")) { e.preventDefault(); submitUrgent(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-rnew]")) { e.preventDefault(); addRule(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-hnew],[data-hto],[data-hnote]")) { e.preventDefault(); addHolidayFromInput(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-wnew],[data-wnote]")) { e.preventDefault(); addWorkdayFromInput(); return; }
+  const en = e.target.closest?.("[data-enter]");
+  if (en && e.key === "Enter" && !imeActive(e)) { e.preventDefault(); ENTER[en.dataset.enter]?.(en); return; }
   if (e.key === "Escape" && e.target.matches("[data-gadd]")) { S.addAt = null; render(); return; }
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("[data-waitparty]")) { e.preventDefault(); submitWait(e.target.dataset.waitparty); return; }
 });
 
 /* ---------- Claude Code への依頼（画面下の帯） ---------- */
@@ -6911,6 +7370,7 @@ function captureBar() {
   for (const [attr, key] of [["data-ib-reply", "replies"], ["data-ib-reason", "reasons"], ["data-ib-cause", "causes"]]) {
     for (const x of el.querySelectorAll(`[${attr}]`)) S.ib[key][x.getAttribute(attr)] = x.value;
   }
+  for (const x of el.querySelectorAll("[data-ib-pick]:checked")) S.ib.picks[x.dataset.ibPick] = +x.value;
 }
 
 /** 描き直しのあとに、フォーカスを戻す入力欄の特定（data-ib-text など。依頼ごとの欄は ID つき） */
@@ -6944,7 +7404,7 @@ const barSignature = () => JSON.stringify([S.data?.inbox?.requests, S.data?.proj
 function sendRequest() {
   captureBar();
   const text = S.ib.text.trim();
-  if (!text) { toast("依頼を入力してください"); return; }
+  if (!text) { badField($("claudebar").querySelector("[data-ib-text]"), "依頼が空です"); return; }
   const projectId = S.ib.projectId || null, now = nowIso();
   if (apply((d) => submitRequest(d, { text, projectId, now }), "依頼を送りました。Claude Code が受け取ると、状態が変わります")) {
     $("claudebar").querySelector("[data-ib-text]").value = ""; //描き直しは、画面の入力欄の値を先に取り込むので、画面側も空にする
@@ -6957,7 +7417,7 @@ function sendRequest() {
 function replyRequest(id) {
   captureBar();
   const text = (S.ib.replies[id] ?? "").trim();
-  if (!text) { toast("返信を入力してください"); return; }
+  if (!text) { badField($("claudebar").querySelector(`[data-ib-reply="${CSS.escape(id)}"]`), "返信が空です"); return; }
   const now = nowIso();
   if (apply((d) => replyToRequest(d, id, text, now), "返信しました")) { delete S.ib.replies[id]; renderBar(); }
 }
@@ -6969,9 +7429,10 @@ function approveRequest(id) {
   if (!req || req.status !== "proposed") { toast("この依頼は、すでに処理されています"); sync.pollInbox(true); return; }
   const reason = String(S.ib.reasons[id] ?? req.proposal.reason ?? "").trim();
   const cause = S.ib.causes[id] ?? req.proposal.cause ?? "その他";
-  if (!reason) { toast("変更履歴に残す理由を入力してください"); return; }
+  if (!reason) { badField($("claudebar").querySelector(`[data-ib-reason="${CSS.escape(id)}"]`), "変更履歴に残す理由が空です"); return; }
   const today = clock().date, now = nowIso();
-  const ok = apply((d) => approveEdit(d, id, { reason, cause, today, now }), null);
+  const choice = S.ib.picks[id] ?? 0; // プロジェクトの候補の番号（候補の無い提案では使わない）
+  const ok = apply((d) => approveEdit(d, id, { reason, cause, today, now, choice }), null);
   if (!ok) return;
   const after = getRequest(S.data, id)?.status;
   toast(after === "applied" ? "反映しました" : "提案のあとにデータが変わったので、反映しませんでした。「もう一度提案してもらう」を押してください");
@@ -7008,10 +7469,10 @@ $("claudebar").addEventListener("input", (e) => {
 });
 $("claudebar").addEventListener("change", (e) => {
   if (e.target.matches("[data-ib-project]")) S.ib.projectTouched = true; // 利用者が選び直したら、画面の絞り込みで上書きしない
-  if (e.target.matches("[data-ib-project],[data-ib-cause],[data-ib-reason],[data-ib-reply]")) captureBar();
+  if (e.target.matches("[data-ib-project],[data-ib-cause],[data-ib-reason],[data-ib-reply],[data-ib-pick]")) captureBar();
 });
 $("claudebar").addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" || e.isComposing) return;
+  if (e.key !== "Enter" || imeActive(e)) return;
   if (e.target.matches("[data-ib-reply]")) { e.preventDefault(); replyRequest(e.target.dataset.ibReply); }
   else if (e.target.matches("[data-ib-text]") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendRequest(); }
 });

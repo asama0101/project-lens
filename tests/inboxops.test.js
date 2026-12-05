@@ -370,3 +370,87 @@ test("approveEdit: proposed でない（すでに処理された・ない）依�
   assert.throws(() => approveEdit(done, "R1", ARG), /すでに処理されています/);
   assert.throws(() => approveEdit(d, "R9", ARG), /すでに処理されています/);
 });
+
+// ---- setProject（プロジェクトなしで追加したタスクに、プロジェクトの候補を付ける） ----
+import { pickCandidate } from "../plugins/project-lens/src/ui/inboxops.js";
+
+const SP = (projectId, reason = "理由") => ({ op: "setProject", taskId: "ZZ-0001", projectId, reason });
+const projRows = (p) => p.sections.find((s) => s.kind === "project")?.rows ?? [];
+
+test("planOps(setProject): 候補（1〜3 件）を表の行にする（件名・プロジェクト・理由）。データは変えない", () => {
+  const d = load(); const before = JSON.stringify(d);
+  const p = planOps(d, [SP("AC", "VPN の問い合わせ"), SP("AB")], { today: TODAY });
+  assert.deepEqual(projRows(p).map((r) => [r.taskId, r.title, r.projectId, r.reason]), [["ZZ-0001", "問い合わせ対応", "AC", "VPN の問い合わせ"], ["ZZ-0001", "問い合わせ対応", "AB", "理由"]]);
+  assert.equal(JSON.stringify(d), before);
+});
+
+test("applyProposal(setProject): 承認すると、そのタスクの projectId が変わる（承認前は変わらない）。validate が通る", () => {
+  const d = load();
+  const p = planOps(d, [SP("AC")], { today: TODAY });
+  assert.equal(task(d, "ZZ-0001").projectId, null, "承認前は変わらない");
+  const out = applyProposal(d, p, { reason: "候補", cause: "その他", today: TODAY });
+  assert.equal(task(out, "ZZ-0001").projectId, "AC");
+  assert.deepEqual(validate(out).errors, []);
+});
+
+test("pickCandidate・applyProposal(setProject): 候補が複数なら、選んだ 1 件だけを当てる。選ばずに当てると例外", () => {
+  const d = load();
+  const p = planOps(d, [SP("AC"), SP("AB")], { today: TODAY });
+  assert.throws(() => applyProposal(d, p, { reason: "候補", cause: "その他", today: TODAY }), /候補を 1 つ選んで/);
+  const out = applyProposal(d, pickCandidate(p, 1), { reason: "候補", cause: "その他", today: TODAY });
+  assert.equal(task(out, "ZZ-0001").projectId, "AB");
+  assert.throws(() => pickCandidate(p, 2), /候補/);
+  assert.equal(pickCandidate(planOps(d, [SP("AC")], { today: TODAY })).ops.length, 1, "1 件なら選ばなくてよい");
+});
+
+test("applyProposal(setProject): 提案のあとにタスクが削除・完了・手動でプロジェクト付与されていたら stale で、データは変えない", () => {
+  const p = planOps(load(), [SP("AC")], { today: TODAY });
+  const mod = (fn) => { const d = load(); d.tasks = fn(d.tasks); return d; };
+  for (const [label, d] of [
+    ["削除", mod((ts) => ts.filter((t) => t.id !== "ZZ-0001"))],
+    ["完了", mod((ts) => ts.map((t) => (t.id === "ZZ-0001" ? { ...t, status: "Done", doneAt: "2026-10-21" } : t)))],
+    ["手動付与", mod((ts) => ts.map((t) => (t.id === "ZZ-0001" ? { ...t, projectId: "AB" } : t)))],
+  ]) {
+    const before = JSON.stringify(d);
+    assert.throws(() => applyProposal(d, p, { reason: "候補", cause: "その他", today: TODAY }), (e) => e.code === "stale", label);
+    assert.equal(JSON.stringify(d), before, label);
+  }
+});
+
+test("planOps(setProject): ほかの操作との混在・別のタスク・4 件以上・重複・不明なプロジェクト・プロジェクトありのタスク・前のタスクを持つタスクは例外", () => {
+  const plan = (ops, d = load()) => () => planOps(d, ops, { today: TODAY });
+  assert.throws(plan([SP("AC"), { op: "moveDue", taskId: "AA-0003", deltaDays: 1 }]), /ほかの操作/);
+  assert.throws(plan([SP("AC"), { ...SP("AB"), taskId: "AA-0003" }]), /1 つのタスク/);
+  const d4 = load(); d4.projects.push({ ...d4.projects[0], id: "AD", name: "4 つ目" });
+  assert.throws(plan([SP("AA"), SP("AB"), SP("AC"), SP("AD")], d4), /3 件まで/);
+  assert.throws(plan([SP("AC"), SP("AC")]), /重複/);
+  assert.throws(plan([SP("XX")]), /プロジェクト XX がありません/);
+  assert.throws(plan([{ ...SP("AC"), taskId: "AA-0003" }]), /すでにプロジェクト/);
+  const dp = load(); dp.tasks.push({ ...task(dp, "ZZ-0001"), id: "ZZ-0002", predecessors: ["ZZ-0001"] });
+  assert.throws(plan([SP("AC")], dp), /付け替えられません/);
+});
+
+test("validate: 保存済みの提案の ops に setProject があっても通る（OP_KINDS）。addTask・moveDue だけの古い提案も通る", () => {
+  const d = load();
+  const p = planOps(d, [SP("AC")], { today: TODAY });
+  const req = (ops) => ({ id: "R1", at: "2026-10-21T00:00:00.000Z", projectId: null, status: "proposed", thread: [{ role: "user", at: "2026-10-21T00:00:00.000Z", text: "x" }], proposal: { ...p, ops }, result: null });
+  assert.deepEqual(validate({ ...d, inbox: { watching: null, requests: [req(p.ops)] } }).errors, []);
+  assert.deepEqual(validate({ ...d, inbox: { watching: null, requests: [req([{ op: "addTask" }, { op: "moveDue" }])] } }).errors, []);
+});
+
+test("approveEdit(setProject): 選んだ候補（choice）を当てて applied。選ばずに複数候補を承認すると例外（データは変わらない）", () => {
+  const t = "2026-10-21T00:00:00.000Z";
+  const d0 = load();
+  let d = claimRequest(submitRequest(d0, { text: "候補", now: t }), "R1", t);
+  d = setProposal(d, "R1", { ...planOps(d0, [SP("AC"), SP("AB")], { today: TODAY }), summary: "候補", reason: "候補", cause: "その他" }, t);
+  assert.throws(() => approveEdit(d, "R1", ARG), /候補を 1 つ選んで/);
+  const out = approveEdit(d, "R1", { ...ARG, choice: 1 });
+  assert.equal(task(out, "ZZ-0001").projectId, "AB");
+  assert.equal(getRequest(out, "R1").status, "applied");
+  assert.match(getRequest(out, "R1").result.summary, /プロジェクトの付与 1 件/);
+});
+
+test("summarizeSections: プロジェクトの候補の件数", () => {
+  assert.equal(summarizeSections([{ kind: "project", rows: [{}, {}] }]), "プロジェクトの候補 2 件");
+  assert.equal(summarizeSections([{ kind: "project", rows: [{}] }]), "プロジェクトの付与 1 件");
+});

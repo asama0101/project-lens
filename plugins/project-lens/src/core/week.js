@@ -8,7 +8,7 @@
 // - waiting: 前のタスクのうち、data.tasks にあって、完了していないものが 1 つでもある。
 // - planned: 自身の予定の枠（actual を持つ枠も数える）の、週の日付の分。actual: 自身の実績の区間の、週の日付の分。
 // - 並び: 組の順、同じ組の中は期限の昇順（期限なしは最後）、同じなら ID の昇順。
-// 今日の ToDo（todayTasks）は、週と別に、today の日付の枠と実績の区間から求める（規則は関数の説明）。
+// 今日のタスク（todayTasks）は、週と別に、today の日付の枠と実績の区間から求める（規則は関数の説明）。
 import { isClosed } from "./schema.js";
 import { checklistCount } from "./checklist.js";
 import { actualSpans } from "./sessions.js";
@@ -73,7 +73,7 @@ export function progressByProject(rows) {
 const shownStart = (s, today) => (s.actual?.date === today ? s.actual.start : s.start);
 
 /**
- * 今日の ToDo の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク（Cancelled を除く）。
+ * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク（Cancelled を除く）。
  * slots は今日の枠: 今日の予定の枠は予定の時刻と actual（別の日の実績でも付ける）。
  * 実績だけの枠と、予定の枠が別の日にあって actual だけが今日のものは、kind "actual" で実績の時刻。
  * slots の並びと、タスクの並びの鍵は、今日に見せる時刻（actual が今日なら actual の開始、ほかは枠の開始）の昇順。

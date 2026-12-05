@@ -8,7 +8,7 @@ import { readJson, readData, saveData, takeMineOrExit, out } from "./cli.js";
 import {
   submitRequest, claimRequest, askQuestion, setProposal, rejectRequest, markApplied, markFailed, touchWatching, getRequest,
 } from "../src/core/inbox.js";
-import { planOps, applyProposal, summarizeSections } from "../src/ui/inboxops.js";
+import { planOps, applyProposal, summarizeSections, pickCandidate } from "../src/ui/inboxops.js";
 import { fetchHolidays, holidayStatus, needsHolidayUpdate } from "./holidays.js";
 
 const USAGE = `使い方: node tools/inbox.js <コマンド> <data.json> ...   （個人ファイルは同じフォルダの personal.json。別の場所なら --mine <ファイル> を付ける）
@@ -18,7 +18,7 @@ const USAGE = `使い方: node tools/inbox.js <コマンド> <data.json> ...   �
   claim   <data.json> <id>                        受け取る（pending → working）
   ask     <data.json> <id> <text>                 聞き返す（→ question）
   propose <data.json> <id> <ops.json> [--summary <文>] [--reason <文>] [--cause <原因>]   提案を書く（→ proposed）
-  approve <data.json> <id>                        承認して適用する（proposed のときだけ）
+  approve <data.json> <id> [--choice <番号>]      承認して適用する（proposed のときだけ。プロジェクトの候補が複数なら、番号（1 から）で 1 つ選ぶ）
   reject  <data.json> <id>                        却下する
   fail    <data.json> <id> <message>              できない・失敗として返す`;
 
@@ -68,14 +68,15 @@ const COMMANDS = {
     const r = getRequest(d, id);
     if (!r) throw new Error(`依頼 ${id} がありません`);
     if (r.status !== "proposed") throw new Error(`依頼 ${id} は ${r.status} なので、承認できません`);
+    const proposal = pickCandidate(r.proposal, o.choice === undefined ? undefined : Number(o.choice) - 1);
     let applied;
     try {
-      applied = applyProposal(d, r.proposal, { reason: r.proposal.reason, cause: r.proposal.cause, today: today() });
+      applied = applyProposal(d, proposal, { reason: proposal.reason, cause: proposal.cause, today: today() });
     } catch (e) {
       if (e.code === "stale") save(path, markFailed(d, id, e.message, now()), o);
       throw e;
     }
-    save(path, markApplied(applied, id, { by: "claude", summary: `${summarizeSections(r.proposal.sections)}を反映しました`, now: now() }), o);
+    save(path, markApplied(applied, id, { by: "claude", summary: `${summarizeSections(proposal.sections)}を反映しました`, now: now() }), o);
     out({ ok: true, id, status: "applied" });
   }],
   reject: [2, (d, [path, id], o) => { save(path, rejectRequest(d, id, now()), o); out({ ok: true, id, status: "rejected" }); }],
@@ -111,7 +112,7 @@ function wait(path, o) {
 
 // --flag 値 を取り除いて、残りを位置引数にする
 const { mine, rest: argv } = takeMineOrExit(process.argv.slice(2));
-const FLAGS = ["summary", "reason", "cause", "timeout", "interval"];
+const FLAGS = ["summary", "reason", "cause", "timeout", "interval", "choice"];
 const opts = { mine };
 const rest = [];
 for (let i = 0; i < argv.length; i++) {

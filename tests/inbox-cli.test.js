@@ -456,3 +456,34 @@ test("wait: 見ている印は personal.json に書かれ、data.json は変わ�
   assert.ok(rdJson(join(w.dir, "personal.json")).inbox.watching.at);
   assert.equal(readFileSync(w.data, "utf8"), shared);
 });
+
+test("propose setProject → approve --choice: 候補を選んで承認すると、そのタスクのプロジェクトが変わる。複数候補で --choice が無い・範囲外なら終了コード 1 でデータ不変", () => {
+  const w = work();
+  run("submit", w.data, "-", "ZZ-0001 のプロジェクト候補"); run("claim", w.data, "R1");
+  const ops = [{ op: "setProject", taskId: "ZZ-0001", projectId: "AC", reason: "VPN の問い合わせ" }, { op: "setProject", taskId: "ZZ-0001", projectId: "AB", reason: "回線" }];
+  const p = run("propose", w.data, "R1", w.put("ops.json", ops), "--summary", "候補 2 件");
+  assert.equal(p.status, 0, p.err);
+  assert.deepEqual(p.out.sections.map((s) => s.kind), ["project"]);
+  assert.equal(w.json().tasks.find((t) => t.id === "ZZ-0001").projectId, null, "承認前は変わらない");
+  const before = w.read();
+  for (const extra of [[], ["--choice", "3"], ["--choice", "x"]]) {
+    const r = run("approve", w.data, "R1", ...extra);
+    assert.equal(r.status, 1, extra.join(" "));
+    assert.match(r.err, /候補/);
+    assert.equal(w.read(), before);
+  }
+  const a = run("approve", w.data, "R1", "--choice", "2");
+  assert.equal(a.status, 0, a.err);
+  assert.equal(w.json().tasks.find((t) => t.id === "ZZ-0001").projectId, "AB");
+  assert.equal(w.json().inbox.requests[0].status, "applied");
+});
+
+test("propose setProject: プロジェクトのあるタスクには終了コード 1 で、データは変わらない", () => {
+  const w = work();
+  run("submit", w.data, "-", "x"); run("claim", w.data, "R1");
+  const before = w.read();
+  const r = run("propose", w.data, "R1", w.put("ops.json", [{ op: "setProject", taskId: "AA-0003", projectId: "AB" }]));
+  assert.equal(r.status, 1);
+  assert.match(r.err, /すでにプロジェクト/);
+  assert.equal(w.read(), before);
+});

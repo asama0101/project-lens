@@ -1,6 +1,6 @@
 // 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と進捗（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
 import { addDays } from "../../core/dates.js";
-import { workload, periodRange } from "../../core/workload.js";
+import { workload, periodRange, todayTotals } from "../../core/workload.js";
 import { rangeTasks, progressByProject } from "../../core/week.js";
 import { esc, fmtMD, wdJa } from "../common.js";
 
@@ -60,6 +60,16 @@ export function renderWorkload(data, today, opts = {}) {
     <h2>タスク</h2>
     ${tasksTbl}
   </section>`;
+}
+
+/** スケジュールのカレンダーの下の「今日の合計」（プロジェクト別の実績時間）。数字は稼働タブの「タスク」の列と同じ（todayTotals）。日・週・月の集計は稼働タブ */
+export function todayTotalsHtml(data, today) {
+  const rows = todayTotals(data, today);
+  const name = (id) => data.projects.find((p) => p.id === id)?.name ?? "プロジェクト未設定";
+  const body = rows.length
+    ? `<table class="tbl"><thead><tr><th>プロジェクト</th><th class="num">実績</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(name(r.projectId))}</td><td class="num mono">${h(r.hours)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="muted">今日の実績はまだありません。</p>`;
+  return `<section class="todaysum" aria-labelledby="h-tsum"><h3 id="h-tsum">今日の合計（プロジェクト別の実績時間）</h3>${body}</section>`;
 }
 
 /** 期間を 1 つ前後へ動かした日（日は 1 日、週は 7 日、月は 1 か月） */

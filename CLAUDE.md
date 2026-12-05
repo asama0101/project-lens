@@ -9,7 +9,7 @@
   | 設計判断（「なぜそうしたか」「何を見送ったか」） | `design-decisions.md` |
   | 優先順位の点数、日程変更、状態と進捗 | `calculation.md` |
   | 画面の全体、ガントチャート、リスト | `ui-gantt-list.md` |
-  | 今日のタスク、スケジュール、ToDo タブ、会議と稼働 | `ui-today-todo.md` |
+  | 今日のタスク、スケジュール、右の列（完了・催促・今日へ）、タスク追加、会議と稼働 | `ui-today-todo.md` |
   | ファイルを開く、設定、祝日、共有・個人ファイル、保存と競合 | `ui-files.md` |
   | 取り込み（intake） | `intake.md` |
   | HTML からの依頼（inbox） | `inbox.md` |

@@ -1,6 +1,7 @@
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 import { weekday } from "../core/dates.js";
 import { checklistCount } from "../core/checklist.js";
+import { suggestionWaitingIds } from "../core/inbox.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -50,6 +51,9 @@ export function checkMeterHtml(t, { remain = false } = {}) {
   const pct = Math.round((done / total) * 100);
   return `<span class="ck-meter"><span class="ck-bar"><i style="width:${pct}%"></i></span><b class="ck-n mono${done === total ? " all" : ""}">${done}/${total}${remain ? `（残り ${open} 件）` : ""}</b></span>`;
 }
+
+/** 「候補の提案を待っています」の札（プロジェクトなしで追加したタスクの、候補の依頼が終わっていない間）。待っていなければ空 */
+export const suggestWaitHtml = (data, t) => (suggestionWaitingIds(data).has(t.id) ? `<span class="sugwait">候補の提案を待っています</span>` : "");
 
 /** 「プロジェクトなし」の区切り（絞り込みの値は "none"）。id が null で、プロジェクトの見出し・進捗・マイルストーンは持たない */
 export const NO_PROJECT = { id: null, name: "プロジェクトなし" };

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 1936" width="352" height="1936" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q1 スケジュールと ToDo の統合…</text>
+<text x="24" y="52" fill="#212121">ToDo タブをなくし、スケジュ…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q2 いま特に使いづらい点</text>
+<text x="24" y="120" fill="#212121">決着</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q3 「突発タスク」→「タスク追加」の…</text>
+<text x="24" y="188" fill="#212121">決着</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q4 プロジェクト候補の自動提案を始め…</text>
+<text x="24" y="256" fill="#212121">プロジェクトなしで追加したら、自…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q5 提案の対象にするタスク</text>
+<text x="24" y="324" fill="#212121">「タスク追加」で、プロジェクトな…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q6 「タスク追加」の入力欄をどうする…</text>
+<text x="24" y="392" fill="#212121">ガントの「＋」と同じ入力に統一し…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q7 予定の時間を、ドラッグ以外で変え…</text>
+<text x="24" y="460" fill="#212121">A と B の両方</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="512" fill="#212121">Q8 集約後の右の列に置く ToDo …</text>
+<text x="24" y="528" fill="#212121">完了の入力欄（今日の分を完了・タ…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q9 プロジェクト候補の提案を、どう見…</text>
+<text x="24" y="596" fill="#212121">提案カードに候補を出し、承認した…</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q10 見張り（Claude Code）…</text>
+<text x="24" y="664" fill="#212121">「候補の提案を待っています」とタ…</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="716" fill="#212121">Q11 「タスク追加」を押したときの開き…</text>
+<text x="24" y="732" fill="#212121">ヘッダーから、ガントの「＋」と同…</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q12 右の列の「今日のタスク」と「今日…</text>
+<text x="24" y="800" fill="#212121">「今日の ToDo」に一本化する…</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q13 ToDo の機能を出す画面の範囲</text>
+<text x="24" y="868" fill="#212121">スケジュール画面だけに出す。ガン…</text>
+<rect x="16" y="900" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="920" fill="#212121">Q14 時間変更の入力欄が直す枠</text>
+<text x="24" y="936" fill="#212121">行には、今日の枠ごとに「時刻を直…</text>
+<rect x="16" y="968" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="988" fill="#212121">Q15 プロジェクト候補の提案の後始末</text>
+<text x="24" y="1004" fill="#212121">「待っています」は、承認・却下・…</text>
+<rect x="16" y="1036" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1056" fill="#212121">Q16 「タスク」と「ToDo」の名前</text>
+<text x="24" y="1072" fill="#212121">「ToDo」をやめ、「タスク」に…</text>
+<rect x="16" y="1104" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1124" fill="#212121">Q17 「チェックリスト」との違いの出し…</text>
+<text x="24" y="1140" fill="#212121">Q16 の「ToDo」の名前の整…</text>
+<rect x="16" y="1172" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1192" fill="#212121">Q18 SPEC を分けるか、1 つにま…</text>
+<text x="24" y="1208" fill="#212121">分けない: 選んだものを全部、今…</text>
+<rect x="16" y="1240" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1260" fill="#212121">Q19 「開始を終了の未来日にすると終了…</text>
+<text x="24" y="1276" fill="#212121">タスクの開始日と期限、枠の日付・…</text>
+<rect x="16" y="1308" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1328" fill="#212121">Q20 クイック入力と会話入力の関係</text>
+<text x="24" y="1344" fill="#212121">1 つの 1 行入力にまとめる:…</text>
+<rect x="16" y="1376" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1396" fill="#212121">Q21 カンバン（状態の列）の位置づけ</text>
+<text x="24" y="1412" fill="#212121">新しい「ボード」のタブを足す。列…</text>
+<rect x="16" y="1444" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1464" fill="#212121">Q22 一括操作（複数選択）の画面と操作</text>
+<text x="24" y="1480" fill="#212121">状態を変える（Done にすると…</text>
+<rect x="16" y="1512" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1532" fill="#212121">Q23 ヘッダーの「＋追加」メニューの中…</text>
+<text x="24" y="1548" fill="#212121">メニューに、タスク追加・会議を追…</text>
+<rect x="16" y="1580" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1600" fill="#212121">Q24 1 行入力で、「書式で読める」入…</text>
+<text x="24" y="1616" fill="#212121">決着</text>
+<rect x="16" y="1648" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1668" fill="#212121">Q25 「#プロジェクト名」が合わないと…</text>
+<text x="24" y="1684" fill="#212121">決着</text>
+<rect x="16" y="1716" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1736" fill="#212121">Q26 依頼の帯の機能の移し先</text>
+<text x="24" y="1752" fill="#212121">決着</text>
+<rect x="16" y="1784" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1804" fill="#212121">Q27 書式で作った入力の取り消し</text>
+<text x="24" y="1820" fill="#212121">決着</text>
+<rect x="16" y="1852" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1872" fill="#212121">Q28 「チェックリストとの違い」と「画…</text>
+<text x="24" y="1888" fill="#212121">どちらも、追加の対応はしない。使…</text>
+</svg>

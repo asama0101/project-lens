@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>project-lens HTML の案（合意用モック）</title>
+<style>
+/* 合意用のモック。データは保存しない（読み直すと元に戻る）。色と部品は、実際の画面（theme.css）に合わせた */
+:root{--bg:#F0F3F7;--surface:#fff;--ink:#16202E;--muted:#5A6678;--line:#D6DDE8;--line-soft:#E8ECF3;--accent:#0B6E8A;--accent-soft:#DCEEF4;--warn:#B26B00;--warn-soft:#FBEBD0;--bad:#C23A3A;--bad-soft:#F9DEDE;--ok:#2E7D5B;--imp:#6D3FC9;--imp-soft:#EFE8FB;--meeting:#EBE4F7;--on-accent:#fff;--act:#DDEFE4;--plan:#DCEEF4;
+--f-body:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;--f-mono:ui-monospace,Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1520;--surface:#162030;--ink:#E5EBF3;--muted:#9AA7B9;--line:#2A3850;--line-soft:#1F2C40;--accent:#55B8D4;--accent-soft:#17323D;--warn:#E3A94B;--warn-soft:#3A2D14;--bad:#EE7B7B;--bad-soft:#3B1D1F;--ok:#5CC08F;--imp:#B79BF2;--imp-soft:#2A2145;--meeting:#2D2548;--on-accent:#0E1520;--act:#14301F;--plan:#17323D;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 var(--f-body)}
+button,input,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 16px 6px;border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:18px;margin:0}h1 small{font-weight:400;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:2px;background:var(--line-soft);padding:3px;border-radius:8px}
+.tab{border:0;background:none;padding:5px 14px;border-radius:6px;cursor:pointer;color:var(--muted)}
+.tab[aria-selected=true]{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:0 1px 2px #0002}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+.btn.sm{padding:1px 9px;font-size:12px}
+.menu{position:relative}.menu .pop{position:absolute;top:100%;left:0;margin-top:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0003;min-width:190px;z-index:30;display:none}
+.menu.open .pop{display:block}.pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 14px;cursor:pointer}.pop button:hover{background:var(--accent-soft)}
+.chip{font-size:12px;padding:0 9px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:inline-block}
+.chip.imp{background:var(--imp-soft);color:var(--imp);border-color:var(--imp)}.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}.chip.ok{background:var(--act);color:var(--ok);border-color:var(--ok)}
+main{padding:14px 16px 90px;max-width:1500px;margin:0 auto}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font-size:15px;margin:0 0 8px}.muted{color:var(--muted)}.mono{font-family:var(--f-mono);font-size:12px}
+.note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:6px 12px;margin:0 0 12px;font-size:13px;border-radius:0 6px 6px 0}
+.cal{display:grid;grid-template-columns:44px repeat(5,1fr)}
+.cal .h{padding:4px;text-align:center;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+.cal .h.today{background:var(--accent);color:var(--on-accent);font-weight:700;border-radius:6px 6px 0 0}
+.cal .col{position:relative;height:440px;border-left:1px solid var(--line-soft);background:repeating-linear-gradient(var(--surface) 0 43px,var(--line-soft) 43px 44px)}
+.cal .tm{height:440px;font-size:11px;color:var(--muted);position:relative}.cal .tm span{position:absolute;right:4px}
+.blk{position:absolute;left:3px;right:3px;border-radius:5px;padding:2px 6px;font-size:12px;overflow:hidden;cursor:pointer;border:1px solid var(--accent);background:var(--plan)}
+.blk.act{background:var(--act);border-color:var(--ok)}.blk.mtg{background:var(--meeting);border-color:#7B5CC4}.blk.sel{outline:3px solid var(--ink)}
+.nowline{position:absolute;left:0;right:0;border-top:2px solid var(--bad);z-index:2}
+.edit{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.edit label{margin-right:10px;font-size:13px}.edit input{width:116px;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.row{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--surface)}
+.row .t{font-weight:700}.row .m{font-size:12px;color:var(--muted)}.row .a{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.row.bad{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.grp{border-radius:10px;padding:10px 12px;margin-bottom:12px}.grp.chase{background:var(--warn-soft);border:1px solid var(--warn)}
+.sugg{background:var(--accent-soft);border:1px solid var(--accent);border-radius:8px;padding:8px 10px;margin-top:6px}
+.sugg label{display:block}.wait{color:var(--warn);font-size:12px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line-soft);padding:6px 8px;text-align:left}th{font-size:12px;color:var(--muted)}
+.bulk{position:sticky;top:96px;z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bulk .btn,.bulk select{color:var(--ink)}.bulk select{background:var(--surface);border:1px solid var(--line);border-radius:4px}.bulk input[type=text]{width:50px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 4px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto}
+.colb{background:var(--line-soft);border-radius:10px;padding:8px;min-height:300px}.colb.drop{outline:3px dashed var(--accent)}
+.colb h3{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between}
+.kc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:grab}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;background:#16202E;color:#fff;padding:8px 18px;border-radius:8px;z-index:60;max-width:90vw}
+.dlg{position:fixed;inset:0;background:#0006;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding-top:80px}
+.dlg .card{width:min(560px,94vw)}.f{display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:center;margin:8px 0}
+.f input,.f select{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);width:100%}
+.dock{position:fixed;left:0;right:0;bottom:0;background:#16202E;color:#fff;padding:10px 16px;font-size:13px;z-index:15}
+.legend{font-size:12px;color:var(--muted)}
+.empty{color:var(--muted);padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>project-lens <small>HTML の案（モック。保存はしません）　2026/10/20(火) 10:15</small></h1>
+    <div class="tabs" role="tablist" id="tabs"></div>
+  </div>
+  <div class="bar">
+    <div class="menu" id="addmenu">
+      <button class="btn primary" id="addbtn" aria-haspopup="true">＋ 追加 ▾</button>
+      <div class="pop"><button data-m="task">タスク追加</button><button data-m="meeting">会議を追加</button><button data-m="project">プロジェクトを追加</button></div>
+    </div>
+    <button class="btn" id="actadd">＋ 実績を追加</button>
+    <button class="btn">更新</button>
+    <span class="chip ok">● 共有 data.json</span><span class="chip ok">● 個人 personal.json</span>
+    <button class="btn">JSON を書き出す</button>
+  </div>
+</header>
+<main id="main"></main>
+<div class="dock">Claude Code に依頼する　<span style="color:#9fd">（いまのまま。下端の帯は残す）</span></div>
+<div id="layer"></div>
+<script>
+const $=s=>document.querySelector(s);
+const PROJ={AA:"本社コアSW更改",AB:"拠点B 回線増設",AC:"VPN 断続切断の対処"};
+let S={
+ tab:"schedule",selSlot:null,openAct:null,
+ tasks:[
+  {id:"AA-0003",title:"機器の発注（ベンダーX）",p:"AA",st:"Waiting",due:"10/16",imp:true,chase:true,party:"ベンダーX"},
+  {id:"AB-0005",title:"回線図の更新",p:"AB",st:"In Progress",due:"10/16",over:true},
+  {id:"AC-0001",title:"ログの収集",p:"AC",st:"In Progress",due:"10/22",imp:true},
+  {id:"ZZ-0001",title:"問い合わせ対応",p:null,st:"In Progress",due:"10/23"},
+  {id:"AA-0005",title:"切替手順書の作成",p:"AA",st:"In Progress",due:"12/25",ck:[2,4]},
+  {id:"AB-0002",title:"ルータ設定の作成",p:"AB",st:"In Progress",due:"10/23"},
+  {id:"AC-0003",title:"恒久対策の適用",p:"AC",st:"To Do",due:"11/13"},
+  {id:"AA-0007",title:"本番切替",p:"AA",st:"To Do",due:"2/20",imp:true,ck:[0,3]}],
+ slots:[{id:"S9",task:"AA-0005",day:1,s:"14:00",e:"16:00",kind:"plan"},{id:"S20",task:"AB-0002",day:1,s:"18:00",e:"19:00",kind:"plan"},{id:"S3",task:"AA-0005",day:0,s:"10:00",e:"11:30",kind:"act"}],
+ sel:new Set(),pend:{},startup:"last",ganttOpen:false};
+const tn=id=>S.tasks.find(t=>t.id===id);
+const mm=t=>{const[a,b]=t.split(":").map(Number);return a*60+b};
+const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),3600)}
+/* 開始を直したとき、新しい開始が元の終了より後なら、終了も期間を保って動かす（SPEC 流れ 2） */
+function shiftEnd(oldS,oldE,newS){const o=mm(oldS),e=mm(oldE),n=mm(newS);return n>e?hm(Math.min(n+(e-o),1439)):oldE}
+function shiftDate(oldS,oldE,newS){if(!oldE)return oldE;const d=x=>new Date(x+"T00:00:00Z");const o=d(oldS),e=d(oldE),n=d(newS);if(n<=e)return oldE;return new Date(n.getTime()+(e-o)).toISOString().slice(0,10)}
+
+const TABS=[["gantt","ガントチャート"],["list","リスト"],["schedule","スケジュール"],["board","ボード"],["work","稼働"],["settings","設定"]];
+function renderTabs(){$("#tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${S.tab===k}" data-tab="${k}">${l}</button>`).join("")}
+
+/* ---------- 右の列 ---------- */
+function slotRow(sl){const t=tn(sl.task);const open=S.openAct===sl.id;
+ return `<div class="row"><div class="m">${t.p?PROJ[t.p]:"プロジェクトなし"}</div><div class="t">${t.title}</div>
+ <div class="m"><span class="chip ${sl.kind==="act"?"ok":""}">${sl.kind==="act"?"実績":"予定"}</span> <span class="mono">${sl.s}–${sl.e}</span> <span class="chip">${t.st}</span></div>
+ <div class="a"><button class="btn sm" data-fix="${sl.id}">時刻を直す</button><button class="btn sm" data-done="${t.id}">今日の分を完了</button><button class="btn sm" data-edit="${t.id}">編集</button></div>
+ ${open?`<div class="edit" style="margin-top:8px"><label>開始 <input data-ts="${sl.id}" data-f="s" value="${sl.s}"></label><label>終了 <input data-ts="${sl.id}" data-f="e" value="${sl.e}"></label><div class="m">開始を元の終了より後にすると、終了が期間（${mm(sl.e)-mm(sl.s)}分）を保って動きます。</div></div>`:""}</div>`}
+function side(full){
+ const todays=S.slots.filter(s=>s.day===1);
+ let h=`<div class="card"><h2>今日のタスク（10/20）</h2>${todays.map(slotRow).join("")||'<div class="empty">今日の枠のあるタスクはありません。候補から「今日へ」を押すか、カレンダーへドラッグします。</div>'}</div>`;
+ const chase=S.tasks.filter(t=>t.chase);
+ if(full&&chase.length)h+=`<div class="grp chase" style="margin-top:12px"><b>催促（${chase.length} 件）</b>${chase.map(t=>`<div class="row"><div class="t">${t.title}</div><div class="m">待ち先: ${t.party}・回答待ち 11 日</div><div class="a"><button class="btn sm primary" data-chase="${t.id}">催促した</button><button class="btn sm">待ち先・予定日を直す</button></div></div>`).join("")}</div>`;
+ const over=S.tasks.filter(t=>t.over);
+ if(!full)h+=`<div class="card" style="margin-top:12px"><h2>期限超過（${over.length} 件）</h2>${over.map(t=>`<div class="row bad"><div class="t">${t.title}</div><div class="m">期限 ${t.due}</div></div>`).join("")}</div>
+ <div class="card" style="margin-top:12px"><button class="btn sm" data-gantt="1">${S.ganttOpen?"▾":"▸"} この週のタスク候補（初めは畳んであります）</button>${S.ganttOpen?'<div class="muted" style="margin-top:6px">見るだけです。「今日へ」や完了は、スケジュール画面で行います。</div>':""}</div>`;
+ else h+=`<div class="card" style="margin-top:12px"><h2>この週のタスク候補 <span class="m muted">← 今週 →</span></h2>
+ ${S.tasks.filter(t=>!todays.some(s=>s.task===t.id)&&t.st!=="Done").slice(0,6).map(t=>`<div class="row ${t.over?"bad":""}"><div class="m">${t.p?PROJ[t.p]:"プロジェクトなし"}</div><div class="t">${t.title} ${t.imp?'<span class="chip imp">重要</span>':""}</div>
+ <div class="m"><span class="chip">${t.st}</span> 期限 ${t.due}</div>${S.pend[t.id]==="wait"?'<div class="wait">候補の提案を待っています</div>':""}
+ ${S.pend[t.id]==="card"?`<div class="sugg"><b>提案カード（Claude Code が作成）</b><div class="m">「${t.title}」のプロジェクト候補</div><label><input type="radio" name="s${t.id}" checked> 本社コアSW更改　理由: 件名や期限が近い</label><label><input type="radio" name="s${t.id}"> 拠点B 回線増設　理由: 同じ期限のタスクが多い</label><div class="a" style="margin-top:6px"><button class="btn sm primary" data-ok="${t.id}">承認して反映</button><button class="btn sm" data-no="${t.id}">却下</button></div></div>`:""}
+ <div class="a"><button class="btn sm" data-plan="${t.id}">今日へ</button><button class="btn sm" data-edit="${t.id}">編集</button></div></div>`).join("")}
+ <div class="m muted">「今日のタスクに登録済み」の組と、完了の組も、この列に並びます。</div></div>`;
+ return h}
+
+/* ---------- 画面 ---------- */
+function vSchedule(){
+ const sel=S.slots.find(s=>s.id===S.selSlot);const t=sel&&tn(sel.task);
+ const days=["10/19(月)","10/20(火)","10/21(水)","10/22(木)","10/23(金)"];
+ const blocks=d=>S.slots.filter(s=>s.day===d).map(s=>{const top=(mm(s.s)-480)/60*44,h=(mm(s.e)-mm(s.s))/60*44;return `<div class="blk ${s.kind==="act"?"act":""} ${S.selSlot===s.id?"sel":""}" style="top:${top}px;height:${h}px" data-slot="${s.id}"><span class="mono">${s.s}-${s.e}</span> ${tn(s.task).title}</div>`}).join("")+(d===1?`<div class="blk mtg" style="top:${(570-480)/60*44}px;height:44px">NW運用定例</div><div class="nowline" style="top:${(615-480)/60*44}px"></div>`:"");
+ return `<div class="note">集約後のスケジュール画面です。右の列に、ToDo タブの機能（完了・催促・今日へ・編集・週の移動）が入ります。カレンダーの枠か、右の行の「時刻を直す」で、開始・終了を入力できます（開始を終了より後にすると、終了が動きます）。</div>
+ <div class="layout"><div>
+ <div class="card" style="margin-bottom:12px"><div class="bar" style="margin:0"><button class="btn">←</button><button class="btn">→</button><button class="btn">今日</button><b>10/19〜10/25 の週</b><span class="legend">予定 ／ 実績✓ ／ 未確認 ／ 会議 ／ 現在時刻</span></div>
+ <div class="bar" style="margin:6px 0 0"><span class="chip">実績 1.5 時間</span><span class="chip">予定 2 件</span><button class="btn sm">週</button><button class="btn sm">日</button></div></div>
+ ${sel?`<div class="edit"><b>${t.title}（${sel.kind==="act"?"実績の枠":"予定の枠"}）</b><div style="margin-top:6px">${sel.kind==="act"?'<span class="muted">実績のある枠は、先に「実績を消す」を押してから、時刻を直します。</span> <button class="btn sm">実績を消す</button>':`<label>日付 <input value="2026-10-2${sel.day}" disabled></label><label>開始 <input data-ts="${sel.id}" data-f="s" value="${sel.s}"></label><label>終了 <input data-ts="${sel.id}" data-f="e" value="${sel.e}"></label><button class="btn sm primary" data-save="1">時刻を保存</button>`}</div>
+ <div class="m muted" style="margin-top:4px">重なり・休みの日・23:59 超えは、ドラッグと同じ検査で断ります。</div></div>`:""}
+ <div class="card"><div class="cal"><div></div>${days.map((d,i)=>`<div class="h ${i===1?"today":""}">${d}</div>`).join("")}
+ <div class="tm">${[8,10,12,14,16,18].map(h=>`<span style="top:${(h-8)*44-6}px">${h}:00</span>`).join("")}</div>${days.map((_,i)=>`<div class="col">${blocks(i)}</div>`).join("")}</div></div>
+ <div class="card" style="margin-top:12px"><h2>今日の合計（プロジェクト別の実績時間）</h2><div class="m">日表示の下に出る欄です。稼働タブの 10/20 と同じ数字になります（同じ関数で計算）。</div><table><tr><th>プロジェクト</th><th>実績</th></tr><tr><td>拠点B 回線増設</td><td>0.0 時間</td></tr><tr><td>本社コアSW更改</td><td>0.0 時間</td></tr></table></div>
+ </div><aside>${side(true)}</aside></div>`}
+function vList(){
+ const n=S.sel.size;
+ return `<div class="note">リストの一括操作です。行頭のチェックで選び、帯から状態・期限・プロジェクトをまとめて変えます（削除はありません）。「切替手順書の作成」は未完了のチェックがあるので Done にできず、「本番切替」は前のタスクがあるのでプロジェクトを付け替えられません（除いて報告します）。</div>
+ ${n?`<div class="bulk"><b>${n} 件を選択中</b>
+  <select id="bst"><option>To Do</option><option>In Progress</option><option>Waiting</option><option selected>Done</option></select><button class="btn sm" data-bulk="st">状態を変える</button>
+  期限 +<input id="bd" type="text" value="3">日<button class="btn sm" data-bulk="due">期限をずらす</button>
+  <select id="bp"><option value="AA">本社コアSW更改</option><option value="AB">拠点B 回線増設</option><option value="AC">VPN 断続切断の対処</option></select><button class="btn sm" data-bulk="p">プロジェクトを変える</button>
+  <button class="btn sm" data-bulk="x">選択を解除</button></div>`:""}
+ <div class="card"><table><tr><th></th><th>ID</th><th>件名</th><th>プロジェクト</th><th>状態</th><th>期限</th><th>チェック</th></tr>
+ ${S.tasks.map(t=>`<tr><td><input type="checkbox" data-sel="${t.id}" ${S.sel.has(t.id)?"checked":""}></td><td class="mono">${t.id}</td><td>${t.title}</td><td>${t.p?PROJ[t.p]:'<span class="chip warn">プロジェクトなし</span>'} ${S.pend[t.id]==="wait"?'<span class="wait">候補の提案を待っています</span>':""}</td><td><span class="chip">${t.st}</span></td><td>${t.due||"—"}</td><td>${t.ck?`${t.ck[0]}/${t.ck[1]}`:"—"}</td></tr>`).join("")}</table></div>`}
+function vBoard(){
+ const cols=["To Do","In Progress","Waiting","Done"];
+ return `<div class="note">ボード（カンバン）です。カードをドラッグして、状態を変えます。Done へは、未完了のチェックがあると警告が出ます（「切替手順書の作成」「本番切替」で試せます）。Waiting へは、待ち先の入力欄が出ます。Cancelled は出しません。</div>
+ <div class="board">${cols.map(c=>`<div class="colb" data-col="${c}"><h3>${c}<span class="chip">${S.tasks.filter(t=>t.st===c).length}</span></h3>
+ ${S.tasks.filter(t=>t.st===c).map(t=>`<div class="kc" draggable="true" data-card="${t.id}"><div class="m">${t.p?PROJ[t.p]:"プロジェクトなし"}</div><div class="t">${t.title}</div><div class="m">期限 ${t.due}${t.ck?`　チェック ${t.ck[0]}/${t.ck[1]}`:""} ${t.imp?'<span class="chip imp">重要</span>':""}</div></div>`).join("")}</div>`).join("")}</div>`}
+function vGantt(){return `<div class="note">ガントチャート（いまのまま）。右の列は「今日のタスク」と期限超過だけを出し、完了や「今日へ」は出しません。「この週のタスク候補」は、初めは畳んであります。</div>
+ <div class="layout"><div class="card"><h2>本社コアSW更改</h2>${[["要件整理",5,25],["機器の発注",30,20],["切替手順書の作成",40,30],["本番切替",75,15]].map(([n,l,w])=>`<div style="display:flex;align-items:center;margin:6px 0"><span style="width:150px" class="m">${n}</span><div style="flex:1;background:var(--line-soft);height:16px;border-radius:4px;position:relative"><div style="position:absolute;left:${l}%;width:${w}%;height:100%;background:var(--accent);border-radius:4px"></div></div></div>`).join("")}</div><aside>${side(false)}</aside></div>`}
+function vWork(){return `<div class="note">稼働（いまのまま）。日・週・月の集計は、ここに残ります。</div><div class="card"><h2>10/20（火）</h2><table><tr><th>プロジェクト</th><th>実績</th><th>会議</th></tr><tr><td>拠点B 回線増設</td><td>0.0 時間</td><td>—</td></tr><tr><td>本社コアSW更改</td><td>0.0 時間</td><td>1.0 時間</td></tr></table></div>`}
+function vSettings(){return `<div class="note">設定に「起動時の画面」を足します。保存先は、ブラウザの記憶（いまの「前回の画面」と同じ）です。</div>
+ <div class="card"><h2>起動時の画面</h2><label><input type="radio" name="su" value="last" ${S.startup==="last"?"checked":""}> 前回の画面（初めの値。いまの動き）</label><br><label><input type="radio" name="su" value="schedule" ${S.startup==="schedule"?"checked":""}> スケジュール</label>
+ <div class="m muted" style="margin-top:8px">営業日の数え方・祝日・休み・会議名の規則は、いまのままです。</div></div>`}
+function render(){renderTabs();$("#main").innerHTML={gantt:vGantt,list:vList,schedule:vSchedule,board:vBoard,work:vWork,settings:vSettings}[S.tab]()}
+
+/* ---------- ダイアログ ---------- */
+function dlgTask(){
+ $("#layer").innerHTML=`<div class="dlg"><div class="card"><h2>タスク追加</h2>
+ <div class="m muted">ガントの「＋」と同じ項目の窓です。プロジェクトは「プロジェクトなし」も選べます。</div>
+ <div class="f"><label>件名</label><input id="n_t" placeholder="例: 見積書の作成"></div>
+ <div class="f"><label>プロジェクト</label><select id="n_p"><option value="">プロジェクトなし</option>${Object.entries(PROJ).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></div>
+ <div class="f"><label>開始日</label><input id="n_s" type="date" value="2026-10-20"></div>
+ <div class="f"><label>期限</label><input id="n_d" type="date" value="2026-10-23"></div>
+ <div class="m muted" id="n_hint">開始日を期限より後にすると、期限が期間を保って動きます（試せます）。</div>
+ <div class="f"><label>状態</label><input value="To Do（作業枠は作りません。今日に入れるときは「今日へ」）" disabled></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" data-close="1">キャンセル</button><button class="btn primary" id="n_ok">追加</button></div></div></div>`;
+ $("#n_t").focus();
+ let prevS="2026-10-20";
+ $("#n_s").onchange=e=>{const d=$("#n_d");const nd=shiftDate(prevS,d.value,e.target.value);if(nd!==d.value){d.value=nd;$("#n_hint").textContent="開始日を "+e.target.value+" にしたので、期限も "+nd+" に動かしました（期間を保つ）。"}prevS=e.target.value};
+ $("#n_ok").onclick=()=>{const t=$("#n_t").value.trim();if(!t){$("#n_t").style.borderColor="var(--bad)";toast("件名が空です。件名を入力してください");$("#n_t").focus();return}
+  const p=$("#n_p").value||null;const id="ZZ-"+String(S.tasks.length+10).padStart(4,"0");S.tasks.push({id,title:t,p,st:"To Do",due:$("#n_d").value.slice(5).replace("-","/")});
+  $("#layer").innerHTML="";
+  if(!p){S.pend[id]="wait";toast("「"+t+"」を追加しました。候補の提案を待っています");setTimeout(()=>{if(tn(id)&&!tn(id).p){S.pend[id]="card";render();toast("Claude Code が、プロジェクト候補を提案しました（スケジュールの右の列で見られます）")}},3500)}
+  else toast("「"+t+"」を追加しました");render()}}
+function dlgSimple(title,body){$("#layer").innerHTML=`<div class="dlg"><div class="card"><h2>${title}</h2>${body}<div style="text-align:right;margin-top:10px"><button class="btn" data-close="1">閉じる</button></div></div></div>`}
+
+/* ---------- 操作 ---------- */
+document.addEventListener("click",e=>{
+ const g=a=>e.target.closest("["+a+"]");let x;
+ if(!e.target.closest("#addmenu"))$("#addmenu").classList.remove("open");
+ if(e.target.closest("#addbtn"))return $("#addmenu").classList.toggle("open");
+ if(x=g("data-m")){$("#addmenu").classList.remove("open");const m=x.dataset.m;return m==="task"?dlgTask():dlgSimple(m==="meeting"?"会議を追加":"プロジェクトを追加",'<div class="muted">いまの窓と同じです（このモックでは省略）。</div>')}
+ if(e.target.id==="actadd")return dlgSimple("実績を追加",'<div class="muted">いまのまま、単独のボタンです。タスク・日付・開始・終了を入れます（このモックでは省略）。</div>');
+ if(g("data-close")){$("#layer").innerHTML="";return}
+ if(x=g("data-tab")){S.tab=x.dataset.tab;S.selSlot=null;return render()}
+ if(x=g("data-slot")){S.selSlot=x.dataset.slot;return render()}
+ if(x=g("data-fix")){S.openAct=S.openAct===x.dataset.fix?null:x.dataset.fix;return render()}
+ if(g("data-save")){toast("時刻を保存しました（モックなので、保存はしません）");return}
+ if(x=g("data-done")){return toast("「"+tn(x.dataset.done).title+"」の完了の入力欄が、行の下に開きます（実績・状態・チェックリスト）")}
+ if(g("data-edit")){return toast("行の下に、編集欄が開きます（いまのスケジュールの編集欄と同じ）")}
+ if(g("data-plan")){return toast("「今日へ」: 行の下に、開始と長さの入力欄が開きます（今日の枠を足します）")}
+ if(g("data-chase")){return toast("「催促した」: 次の回答予定日（1・2・3・5・7 日後）を選ぶ欄が、行の下に開きます")}
+ if(g("data-gantt")){S.ganttOpen=!S.ganttOpen;return render()}
+ if(x=g("data-ok")){const t=tn(x.dataset.ok);t.p="AA";delete S.pend[t.id];toast("「"+t.title+"」を「本社コアSW更改」にしました");return render()}
+ if(x=g("data-no")){delete S.pend[x.dataset.no];toast("却下しました。プロジェクトなしのままです");return render()}
+ if(x=g("data-bulk")){return bulk(x.dataset.bulk)}
+});
+document.addEventListener("change",e=>{
+ const t=e.target;
+ if(t.dataset.sel){t.checked?S.sel.add(t.dataset.sel):S.sel.delete(t.dataset.sel);return render()}
+ if(t.name==="su"){S.startup=t.value;return toast("起動時の画面: "+(t.value==="last"?"前回の画面":"スケジュール")+"（モックなので、保存はしません）")}
+ if(t.dataset.ts){const sl=S.slots.find(s=>s.id===t.dataset.ts);const f=t.dataset.f;
+  if(!/^\d{1,2}:\d{2}$/.test(t.value)){t.style.borderColor="var(--bad)";toast((f==="s"?"開始":"終了")+"時刻が空か、形が違います。「14:00」の形で入力してください");t.focus();return}
+  if(f==="s"){const ne=shiftEnd(sl.s,sl.e,t.value);const moved=ne!==sl.e;sl.s=hm(mm(t.value));sl.e=ne;toast(moved?"開始を "+sl.s+" にしました。終了も "+ne+" に動かしました（期間を保つ）":"開始を "+sl.s+" にしました")}
+  else{sl.e=hm(mm(t.value))}
+  render()}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#layer").innerHTML=""});
+function bulk(k){
+ const ids=[...S.sel];
+ if(k==="x"){S.sel.clear();return render()}
+ if(k==="st"){const v=$("#bst").value;const skip=[];ids.forEach(i=>{const t=tn(i);if(v==="Done"&&t.ck&&t.ck[0]<t.ck[1])skip.push(t.title);else t.st=v});
+  toast(skip.length?`${ids.length-skip.length} 件を ${v} にしました。未完了のチェックがあるため、除いたもの: ${skip.join("、")}`:`${ids.length} 件を ${v} にしました`)}
+ if(k==="due"){const n=+$("#bd").value||0;ids.forEach(i=>{const t=tn(i);if(!t.due)return;const[a,b]=t.due.split("/").map(Number);const d=new Date(2026,a-1,b+n);t.due=(d.getMonth()+1)+"/"+d.getDate()});toast(`期限を +${n} 日にしました（前のタスクとの連鎖は動かしません）`)}
+ if(k==="p"){const v=$("#bp").value;const skip=[];ids.forEach(i=>{const t=tn(i);if(i==="AA-0007")skip.push(t.title+"（前のタスクあり）");else{t.p=v;delete S.pend[i]}});toast("プロジェクトを変えました"+(skip.length?`。付け替えられないため除いたもの: ${skip.join("、")}`:""))}
+ render()}
+/* ボードのドラッグ */
+document.addEventListener("dragstart",e=>{const c=e.target.closest("[data-card]");if(c)e.dataTransfer.setData("text/plain",c.dataset.card)});
+document.addEventListener("dragover",e=>{const c=e.target.closest("[data-col]");if(c){e.preventDefault();c.classList.add("drop")}});
+document.addEventListener("dragleave",e=>{const c=e.target.closest("[data-col]");if(c)c.classList.remove("drop")});
+document.addEventListener("drop",e=>{const c=e.target.closest("[data-col]");if(!c)return;e.preventDefault();const id=e.dataTransfer.getData("text/plain");const t=tn(id);const to=c.dataset.col;if(!t||t.st===to)return render();
+ if(to==="Done"&&t.ck&&t.ck[0]<t.ck[1]){render();return toast(`「${t.title}」は未完了のチェックが ${t.ck[1]-t.ck[0]} 件あります。チェックするか、削除してから Done にしてください`)}
+ if(to==="Waiting"){t.st="Waiting";render();return toast("Waiting にしました。待ち先と回答予定日の入力欄が、カードの下に開きます")}
+ t.st=to;if(to==="Done")toast("Done にしました（未来の予定の枠の解除と、定例の次回の作成も、状態の欄と同じに行います）");render()});
+render();
+</script>
+</body>
+</html>
