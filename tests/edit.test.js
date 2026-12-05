@@ -8,7 +8,7 @@ import { groupSections } from "../plugins/project-lens/src/core/groups.js";
 import {
   updateTask, updateProject, addMilestone, updateMilestone, deleteMilestone, moveTaskDates, moveProjectDates, moveMilestone,
   addTaskQuick, predecessorCandidates, addTask, deleteTask, addProject, deleteProject,
-  addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask,
+  addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask, moveSection,
   nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased,
 } from "../plugins/project-lens/src/ui/edit.js";
 
@@ -981,4 +981,64 @@ test("プロジェクト種別の廃止: addProject は type を書かず、upda
   d.projects[0].type = "legacy-x";
   const u = updateProject(d, d.projects[0].id, { status: "保留" });
   assert.equal(u.projects[0].type, "legacy-x");
+});
+
+// ---- moveSection: 大項目・中項目の並び替え ----
+const T = (id, projectId, group, subgroup) => ({ id, projectId, group: group || null, subgroup: subgroup || null });
+// AA は大項目 G1（s1・s2）・G2（s1・s2）・なし。G1 のタスクはデータの中で離れ、間に別のプロジェクトのタスクが挟まる
+const secData = () => ({
+  tasks: [T("a1", "AA", "G1", "s1"), T("b1", "AB"), T("a2", "AA", "G2", "s1"), T("b2", "AB"), T("a3", "AA", "G1", "s2"), T("a4", "AA", "G2", "s2"), T("b3", "AB"), T("a5", "AA")],
+  projects: [{ id: "AA" }, { id: "AB" }],
+});
+const unitG = (group) => ({ kind: "group", group, subgroup: "" });
+const unitS = (group, subgroup) => ({ kind: "subgroup", group, subgroup });
+
+test("moveSection: 大項目ごと動かすと、配下の全中項目が動く。ほかのプロジェクトの位置は変わらない", () => {
+  const d = secData();
+  const n = moveSection(d, "AA", unitG("G1"), { beforeGroup: null, beforeSubgroup: null });
+  assert.deepEqual(shownOrder(n, "AA"), ["a2", "a4", "a1", "a3", "a5"], "「大項目なし」の前の末尾");
+  assert.deepEqual(n.tasks.map((t) => t.id).filter((i) => i.startsWith("b")), ["b1", "b2", "b3"]);
+  n.tasks.forEach((t, i) => assert.equal(t.projectId, d.tasks[i].projectId), "AA・AB の位置はそのまま");
+  assert.equal(d.tasks[0].id, "a1", "元のデータは変えない");
+  const m = moveSection(d, "AA", unitG("G2"), { beforeGroup: "G1", beforeSubgroup: null });
+  assert.deepEqual(shownOrder(m, "AA"), ["a2", "a4", "a1", "a3", "a5"]);
+});
+
+test("moveSection: 中項目は同じ大項目の中だけ動く", () => {
+  const n = moveSection(secData(), "AA", unitS("G1", "s2"), { beforeGroup: "G1", beforeSubgroup: "s1" });
+  assert.deepEqual(shownOrder(n, "AA"), ["a3", "a1", "a2", "a4", "a5"]);
+  const e = moveSection(secData(), "AA", unitS("G2", "s1"), { beforeGroup: "G2", beforeSubgroup: null });
+  assert.deepEqual(shownOrder(e, "AA"), ["a1", "a3", "a4", "a2", "a5"], "beforeSubgroup が null なら、その大項目の末尾");
+});
+
+test("moveSection: 中項目を別の大項目へは動かさない（同じ data）", () => {
+  const d = secData();
+  assert.equal(moveSection(d, "AA", unitS("G1", "s1"), { beforeGroup: "G2", beforeSubgroup: "s1" }), d);
+});
+
+test("moveSection: 同じ大項目のタスクがデータの中で離れていても、動かしたあとはつながる", () => {
+  const n = moveSection(secData(), "AA", unitG("G2"), { beforeGroup: "G1", beforeSubgroup: null });
+  const ids = n.tasks.map((t) => t.id);
+  assert.deepEqual(ids, ["a2", "b1", "a4", "b2", "a1", "a3", "b3", "a5"], "AA の位置へ、新しい順に戻る");
+});
+
+test("moveSection: 今と同じ並びになる落とし先は、同じ data（===）", () => {
+  const d = secData();
+  assert.equal(moveSection(d, "AA", unitG("G1"), { beforeGroup: "G2", beforeSubgroup: null }), d);
+  assert.equal(moveSection(d, "AA", unitG("G2"), { beforeGroup: null, beforeSubgroup: null }), d);
+  assert.equal(moveSection(d, "AA", unitS("G1", "s1"), { beforeGroup: "G1", beforeSubgroup: "s2" }), d);
+  assert.equal(moveSection(d, "AA", unitS("G1", "s2"), { beforeGroup: "G1", beforeSubgroup: null }), d);
+});
+
+test("moveSection: 「大項目なし」の組・知らないプロジェクトは動かさない（同じ data）", () => {
+  const d = secData();
+  assert.equal(moveSection(d, "AA", unitG(""), { beforeGroup: "G1", beforeSubgroup: null }), d);
+  assert.equal(moveSection(d, "AA", unitS("", ""), { beforeGroup: "G1", beforeSubgroup: "s1" }), d);
+  assert.equal(moveSection(d, "ZZ", unitG("G1"), { beforeGroup: null, beforeSubgroup: null }), d);
+});
+
+test("moveSection: タスクがすべて別のプロジェクトの間に挟まっていても、そのプロジェクトの位置へ戻る", () => {
+  const d = { tasks: [T("b1", "AB"), T("a1", "AA", "G1", "s1"), T("b2", "AB"), T("a2", "AA", "G2", "s1"), T("b3", "AB")], projects: [{ id: "AA" }, { id: "AB" }] };
+  const n = moveSection(d, "AA", unitG("G2"), { beforeGroup: "G1", beforeSubgroup: null });
+  assert.deepEqual(n.tasks.map((t) => t.id), ["b1", "a2", "b2", "a1", "b3"]);
 });

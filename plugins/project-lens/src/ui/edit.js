@@ -282,8 +282,43 @@ export function moveTask(data, id, { beforeId = null, group = "", subgroup = "" 
   const before = shown.flatMap((s) => s.tasks);
   const same = order.every((x, i) => x.id === before[i].id) && (t.group ?? "") === g && (t.subgroup ?? "") === sg;
   if (same) return data;
+  return putBack(data, t.projectId, order);
+}
+
+/** そのプロジェクトのタスクを order の順にして、配列の中でそのプロジェクトが占めていた位置へ戻す（他のプロジェクトの位置は変わらない） */
+function putBack(data, projectId, order) {
   let k = 0;
-  return { ...data, tasks: data.tasks.map((x) => (x.projectId === t.projectId ? order[k++] : x)) };
+  return { ...data, tasks: data.tasks.map((x) => (x.projectId === projectId ? order[k++] : x)) };
+}
+
+/**
+ * 大項目・中項目の並び替え。unit: { kind: "group" | "subgroup", group, subgroup }（group なら、その大項目の全部の組が動く）。
+ * target: { beforeGroup, beforeSubgroup }。group は beforeGroup の大項目の前、subgroup は同じ大項目の中の beforeSubgroup の前
+ * （beforeSubgroup が null ならその大項目の末尾）。beforeGroup が null なら、大項目の並びの末尾（「大項目なし」の前）。
+ * 「大項目なし」・別の大項目へ入れる中項目・知らないプロジェクト・今と同じ並びのときは、同じデータを返す。
+ */
+export function moveSection(data, projectId, unit, { beforeGroup = null, beforeSubgroup = null } = {}) {
+  const mine = data.tasks.filter((x) => x.projectId === projectId);
+  const secs = groupSections(mine);
+  const isSub = unit.kind === "subgroup";
+  if (!unit.group) return data;
+  const moving = secs.filter((s) => s.group === unit.group && (!isSub || s.subgroup === unit.subgroup));
+  if (!moving.length) return data;
+  const rest = secs.filter((s) => !moving.includes(s));
+  let at;
+  if (isSub) {
+    if (beforeGroup !== null && beforeGroup !== unit.group) return data;
+    if (beforeSubgroup === null) at = rest.findLastIndex((s) => s.group === unit.group) + 1;
+    else if ((at = rest.findIndex((s) => s.group === unit.group && s.subgroup === beforeSubgroup)) < 0) return data;
+  } else if (beforeGroup === null || beforeGroup === "") {
+    at = rest.findIndex((s) => s.group === "");
+    if (at < 0) at = rest.length;
+  } else if ((at = rest.findIndex((s) => s.group === beforeGroup)) < 0) return data;
+  rest.splice(at, 0, ...moving);
+  const order = rest.flatMap((s) => s.tasks);
+  const before = secs.flatMap((s) => s.tasks);
+  if (order.every((x, i) => x.id === before[i].id)) return data;
+  return putBack(data, projectId, order);
 }
 
 /**

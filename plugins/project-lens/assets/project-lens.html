@@ -2993,7 +2993,7 @@ return { depPath, depMarkup, drawDeps, focusDeps };
 })();
 
 /* src/ui/edit.js */
-const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
+const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
 // 画面からの編集（追加・削除・更新）。すべて不変更新で、不正な入力は例外にする（呼び出し側が理由を表示する）。
 
 
@@ -3278,8 +3278,43 @@ function moveTask(data, id, { beforeId = null, group = "", subgroup = "" } = {})
   const before = shown.flatMap((s) => s.tasks);
   const same = order.every((x, i) => x.id === before[i].id) && (t.group ?? "") === g && (t.subgroup ?? "") === sg;
   if (same) return data;
+  return putBack(data, t.projectId, order);
+}
+
+/** そのプロジェクトのタスクを order の順にして、配列の中でそのプロジェクトが占めていた位置へ戻す（他のプロジェクトの位置は変わらない） */
+function putBack(data, projectId, order) {
   let k = 0;
-  return { ...data, tasks: data.tasks.map((x) => (x.projectId === t.projectId ? order[k++] : x)) };
+  return { ...data, tasks: data.tasks.map((x) => (x.projectId === projectId ? order[k++] : x)) };
+}
+
+/**
+ * 大項目・中項目の並び替え。unit: { kind: "group" | "subgroup", group, subgroup }（group なら、その大項目の全部の組が動く）。
+ * target: { beforeGroup, beforeSubgroup }。group は beforeGroup の大項目の前、subgroup は同じ大項目の中の beforeSubgroup の前
+ * （beforeSubgroup が null ならその大項目の末尾）。beforeGroup が null なら、大項目の並びの末尾（「大項目なし」の前）。
+ * 「大項目なし」・別の大項目へ入れる中項目・知らないプロジェクト・今と同じ並びのときは、同じデータを返す。
+ */
+function moveSection(data, projectId, unit, { beforeGroup = null, beforeSubgroup = null } = {}) {
+  const mine = data.tasks.filter((x) => x.projectId === projectId);
+  const secs = groupSections(mine);
+  const isSub = unit.kind === "subgroup";
+  if (!unit.group) return data;
+  const moving = secs.filter((s) => s.group === unit.group && (!isSub || s.subgroup === unit.subgroup));
+  if (!moving.length) return data;
+  const rest = secs.filter((s) => !moving.includes(s));
+  let at;
+  if (isSub) {
+    if (beforeGroup !== null && beforeGroup !== unit.group) return data;
+    if (beforeSubgroup === null) at = rest.findLastIndex((s) => s.group === unit.group) + 1;
+    else if ((at = rest.findIndex((s) => s.group === unit.group && s.subgroup === beforeSubgroup)) < 0) return data;
+  } else if (beforeGroup === null || beforeGroup === "") {
+    at = rest.findIndex((s) => s.group === "");
+    if (at < 0) at = rest.length;
+  } else if ((at = rest.findIndex((s) => s.group === beforeGroup)) < 0) return data;
+  rest.splice(at, 0, ...moving);
+  const order = rest.flatMap((s) => s.tasks);
+  const before = secs.flatMap((s) => s.tasks);
+  if (order.every((x, i) => x.id === before[i].id)) return data;
+  return putBack(data, projectId, order);
 }
 
 /**
@@ -3645,7 +3680,7 @@ function deleteProject(data, projectId) {
   return { ...data, settings, events, ...(inbox ? { inbox } : {}), projects: data.projects.filter((p) => p.id !== projectId), tasks: data.tasks.filter((t) => t.projectId !== projectId) };
 }
 
-return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
+return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
 })();
 
 /* src/ui/donecheck.js */
@@ -5557,8 +5592,9 @@ return { BOARD_COLS, renderBoard };
 })();
 
 /* src/ui/dnd.js */
-const { asEdit, planDropAt, planOrderAt, planCkOrderAt, planStatusAt } = (() => {
+const { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionKinds, planCkOrderAt, planStatusAt } = (() => {
 // ドラッグ&ドロップの「どこへ落とすと何が起きるか」の判断。DOM には触れない（落とし先の読み取りは app.js）。データは変えない。
+
 
 
 
@@ -5617,6 +5653,37 @@ function planOrderAt(data, dragId, rows, i, upper) {
 }
 
 /**
+ * 見出しの並び替えの落とし先。unit: { kind, group, subgroup }、rows・i・upper は planOrderAt と同じ（落とした行から、プロジェクトと落とし先の大項目・中項目を読む）。
+ * moveSection に渡す { beforeGroup, beforeSubgroup }（null は末尾）を返す。動かせない・動かないときは null
+ */
+function planSectionOrderAt(data, unit, rows, i, upper) {
+  const here = rows[i];
+  const target = here.id ? data.tasks.find((t) => t.id === here.id) : null;
+  const pid = target ? target.projectId : here.pid;
+  const g = target ? (target.group ?? "") : here.g, sg = target ? (target.subgroup ?? "") : here.sg;
+  if (!pid || !unit.group) return null;
+  const secs = groupSections(data.tasks.filter((t) => t.projectId === pid));
+  const at = secs.findIndex((s) => s.group === g && s.subgroup === sg);
+  if (at < 0) return null;
+  let plan;
+  if (unit.kind === "subgroup") {
+    if (g !== unit.group) return null;
+    const next = secs[at + 1];
+    plan = { beforeGroup: g, beforeSubgroup: upper ? sg : next && next.group === g ? next.subgroup : null };
+  } else {
+    const next = upper ? secs[at] : secs.slice(at + 1).find((s) => s.group !== g);
+    plan = { beforeGroup: next?.group || null, beforeSubgroup: null };
+  }
+  return moveSection(data, pid, unit, plan) === data ? null : plan;
+}
+
+/** 各組の取っ手の種類。大項目の最初の組は "group"、ほかは "subgroup"、大項目が空の組は null。secs: groupSections の出力 */
+function sectionKinds(secs) {
+  const seen = new Set();
+  return secs.map((s) => (!s.group ? null : seen.has(s.group) ? "subgroup" : (seen.add(s.group), "group")));
+}
+
+/**
  * チェックリストの項目の落とし先。ckIds: 同じタスクの項目 ID を上から順に並べたもの、i: 落とした項目の位置、upper: 上半分か。
  * 上半分ならその前、下半分なら次の項目の前（なければ末尾）。動かない・落とせないときは null
  */
@@ -5632,7 +5699,7 @@ function planStatusAt(data, id, col) {
   return t && BOARD_COLS.includes(col) && t.status !== col ? col : null;
 }
 
-return { asEdit, planDropAt, planOrderAt, planCkOrderAt, planStatusAt };
+return { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionKinds, planCkOrderAt, planStatusAt };
 })();
 
 /* src/ui/sticky.js */

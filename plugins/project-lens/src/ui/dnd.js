@@ -2,7 +2,8 @@
 import { toMin, toHHMM } from "../core/dates.js";
 import { allSessions, ownerOf, addSession, moveSession } from "../core/sessions.js";
 import { updateMeeting } from "../core/schedule.js";
-import { moveTask, moveChecklistItem } from "./edit.js";
+import { groupSections } from "../core/groups.js";
+import { moveTask, moveSection, moveChecklistItem } from "./edit.js";
 import { snapStart } from "./views/schedule.js";
 import { BOARD_COLS } from "./views/board.js";
 import { fmtMD, hm } from "./common.js";
@@ -54,6 +55,37 @@ export function planOrderAt(data, dragId, rows, i, upper) {
   }
   if (moveTask(data, dragId, plan) === data) return null;
   return plan;
+}
+
+/**
+ * 見出しの並び替えの落とし先。unit: { kind, group, subgroup }、rows・i・upper は planOrderAt と同じ（落とした行から、プロジェクトと落とし先の大項目・中項目を読む）。
+ * moveSection に渡す { beforeGroup, beforeSubgroup }（null は末尾）を返す。動かせない・動かないときは null
+ */
+export function planSectionOrderAt(data, unit, rows, i, upper) {
+  const here = rows[i];
+  const target = here.id ? data.tasks.find((t) => t.id === here.id) : null;
+  const pid = target ? target.projectId : here.pid;
+  const g = target ? (target.group ?? "") : here.g, sg = target ? (target.subgroup ?? "") : here.sg;
+  if (!pid || !unit.group) return null;
+  const secs = groupSections(data.tasks.filter((t) => t.projectId === pid));
+  const at = secs.findIndex((s) => s.group === g && s.subgroup === sg);
+  if (at < 0) return null;
+  let plan;
+  if (unit.kind === "subgroup") {
+    if (g !== unit.group) return null;
+    const next = secs[at + 1];
+    plan = { beforeGroup: g, beforeSubgroup: upper ? sg : next && next.group === g ? next.subgroup : null };
+  } else {
+    const next = upper ? secs[at] : secs.slice(at + 1).find((s) => s.group !== g);
+    plan = { beforeGroup: next?.group || null, beforeSubgroup: null };
+  }
+  return moveSection(data, pid, unit, plan) === data ? null : plan;
+}
+
+/** 各組の取っ手の種類。大項目の最初の組は "group"、ほかは "subgroup"、大項目が空の組は null。secs: groupSections の出力 */
+export function sectionKinds(secs) {
+  const seen = new Set();
+  return secs.map((s) => (!s.group ? null : seen.has(s.group) ? "subgroup" : (seen.add(s.group), "group")));
 }
 
 /**
