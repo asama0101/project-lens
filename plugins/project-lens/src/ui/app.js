@@ -10,7 +10,7 @@ const S = {
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
   askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
-  sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
+  sview: "week", sdate: clock().date, selSess: null, selMtg: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
@@ -53,7 +53,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, mtgDraft: S.mtgDraft, urgentDraft: S.urgentDraft, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showPrio: S.prefs.showPrio, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, mode: S.tdMode, plan: S.tdPlan, chase: S.tdChase, editCol: S.tdEditCol, retime: S.rtOpen } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, urgentDraft: S.urgentDraft, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showPrio: S.prefs.showPrio, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, mode: S.tdMode, plan: S.tdPlan, chase: S.tdChase, editCol: S.tdEditCol, retime: S.rtOpen } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -120,7 +120,7 @@ function render() {
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
-  $("filebar").innerHTML = S.data ? `<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false" title="タスク・会議・プロジェクトを追加します">＋ 追加 ▾</button><div class="pop" role="menu"><button role="menuitem" data-urgent-open>タスク追加</button><button role="menuitem" data-mtgadd-open>会議を追加</button><button role="menuitem" data-addproject-open>プロジェクトを追加</button></div></div><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
+  $("filebar").innerHTML = S.data ? `<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false" title="タスク・プロジェクトを追加します">＋ 追加 ▾</button><div class="pop" role="menu"><button role="menuitem" data-urgent-open>タスク追加</button><button role="menuitem" data-addproject-open>プロジェクトを追加</button></div></div><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
   placeFileInfo();
   renderBar();
   // ガントの横スクロール位置(全プロジェクトで同じ)とページの縦の位置は、編集で描き直しても保つ(表示期間・絞り込みなどを変えたときだけ今日の位置へ戻す)。
@@ -470,7 +470,7 @@ function submitMsAdd(el) {
 }
 
 /* ---------- 選択と削除 ---------- */
-const clearSel = () => { S.selSess = null; S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.bulkAct = false; };
+const clearSel = () => { S.selSess = null; S.selMtg = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.bulkAct = false; };
 /** 作業枠を選ぶ（id が null なら外す）。規則は sessionSelection（編集欄も開く） */
 const selectSession = (id) => { Object.assign(S, sessionSelection(S.data, id, S.taskEdit)); };
 
@@ -544,17 +544,6 @@ function closeAddMenu() {
   m.querySelector("[data-addmenu]")?.setAttribute("aria-expanded", "false");
 }
 
-/** 会議の入力欄を開く（スケジュール画面の「＋ 会議を追加」と、ヘッダーの「＋ 追加」で共通）。スケジュール以外からは、今日のスケジュール画面へ移して開く */
-function openMeetingDraft() {
-  const { date: today, time } = clock();
-  clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
-  if (S.screen !== "schedule") { S.screen = "schedule"; S.sdate = today; S.resetScroll = true; }
-  const base = S.sdate === today ? Math.ceil((toMin(time) + 1) / 60) * 60 : 10 * 60;
-  const st = Math.min(base, 22 * 60); // 1 時間の会議が 23:59 までに収まる、最後の正時
-  S.mtgDraft = { date: S.sdate, start: toHHMM(st), end: toHHMM(st + 60), title: "", skip: false };
-  render(); toast("会議の内容を入力して「追加」を押してください");
-}
-
 /** プロジェクトを 1 件足して、リストでその名前の欄を開く（ガント・リストの「＋ プロジェクトを追加」と、ヘッダーの「＋ 追加」で共通） */
 function addProjectNow() {
   const before = S.data.projects.map((p) => p.id);
@@ -569,7 +558,6 @@ $("filebar").addEventListener("click", async (e) => {
   if (fi) { S.fileInfo = S.fileInfo === fi.dataset.fileinfo ? null : fi.dataset.fileinfo; render(); return; }
   if (e.target.closest("[data-addmenu]")) { const m = $("addmenu"), open = !m.classList.contains("open"); m.classList.toggle("open", open); m.querySelector("[data-addmenu]").setAttribute("aria-expanded", String(open)); return; }
   if (e.target.closest("[data-urgent-open]")) { closeAddMenu(); openUrgent(); return; }
-  if (e.target.closest("[data-mtgadd-open]")) { closeAddMenu(); openMeetingDraft(); return; }
   if (e.target.closest("[data-addproject-open]")) { closeAddMenu(); addProjectNow(); return; }
   if (e.target.closest("[data-refresh]")) {
     await sync.whenIdle();
@@ -603,7 +591,7 @@ document.addEventListener("click", (e) => {
   if (S.fileInfo && !e.target.closest(".fileinfo,[data-fileinfo]")) closeFileInfo(); // 札の詳細は、外のクリックで閉じる（以降の処理は、そのまま続ける）
   if (S.projSort && !e.target.closest(".psort,[data-projsort]")) { S.projSort = false; render(); return; } // 並べ替えの窓は、窓と「並べ替え」の外のクリックで閉じる（↑↓で描き直しても、キャプチャ段階なので中の判定を誤らない）
   if (S.tpop && !view.contains(e.target)) { S.tpop = null; render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
-  if (view.contains(e.target) || !(S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.taskEdit)) return;
+  if (view.contains(e.target) || !(S.selSess || S.selMtg || S.urgentDraft || S.taskEdit)) return;
   if (e.target.closest("[data-delsel],[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return; // 「＋ 追加」のメニューの項目は、それぞれの開く処理（openUrgent など）が外す（スケジュール画面で開いていれば、打った入力を残す）
   clearSel();
   render();
@@ -626,7 +614,7 @@ view.addEventListener("click", (e) => {
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = false;
   // 欄外のクリックで、枠・会議の選択と追加中の下書きを外す
-  if ((S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.taskEdit) && !q("[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsel],[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-mtgadd],[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear]")) { clearSel(); cleared = true; }
+  if ((S.selSess || S.selMtg || S.urgentDraft || S.taskEdit) && !q("[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsel],[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear]")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -873,17 +861,9 @@ view.addEventListener("click", (e) => {
   if (dsok) { const s = allSessions(S.data).find((x) => x.id === dsok.dataset.delsessok); if (s && S.askDelSess === s.id) removeSelectedSession(s); else { S.askDelSess = null; render(); } return; }
   if (q("[data-delsessno]")) { S.askDelSess = null; render(); return; }
   const sb = q("[data-dragsess],[data-actbar],[data-ghost]"); // 予定のブロック・実績のブロック・影は、同じ枠を選ぶ。右の列の完了・時刻を直す欄は閉じる（実績の欄を同時に 2 つ開くと、チェックの条件 S.ckBase が片方のタスクにしか付かない）
-  if (sb && !q("[data-rz]")) { const id = sb.dataset.dragsess ?? sb.dataset.actbar ?? sb.dataset.ghost; selectSession(S.selSess === id ? null : id); S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.rtOpen = null; render(); return; }
+  if (sb && !q("[data-rz]")) { const id = sb.dataset.dragsess ?? sb.dataset.actbar ?? sb.dataset.ghost; selectSession(S.selSess === id ? null : id); S.selMtg = null; S.urgentDraft = null; S.actDraft = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.rtOpen = null; render(); return; }
   const mb = q("[data-mtg],[data-mact],[data-mghost]"); // 予定の会議・実績の会議・影は、同じ会議を選ぶ
-  if (mb && !q("[data-rzm]")) { const id = mb.dataset.mtg ?? mb.dataset.mact ?? mb.dataset.mghost; S.selMtg = S.selMtg === id ? null : id; S.selSess = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; render(); return; }
-  if (q("[data-mtgadd]")) { openMeetingDraft(); return; }
-  if (q("[data-mtgsave]")) {
-    const m = S.mtgDraft; let id;
-    const clash = allSessions(S.data).some((s) => s.date === m.date && toMin(s.start) < toMin(m.end) && toMin(s.end) > toMin(m.start));
-    if (apply((d) => { const r = addMeeting(d, m); id = r.id; return r.data; }, clash ? "会議を追加しました。配置済みの枠と重なっています" : "会議を追加しました")) { S.mtgDraft = null; S.selMtg = id; S.sdate = m.date; render(); }
-    return;
-  }
-  if (q("[data-mtgcancel]")) { S.mtgDraft = null; render(); return; }
+  if (mb && !q("[data-rzm]")) { const id = mb.dataset.mtg ?? mb.dataset.mact ?? mb.dataset.mghost; S.selMtg = S.selMtg === id ? null : id; S.selSess = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; render(); return; }
   if (q("[data-mtgclose]")) { S.selMtg = null; render(); return; }
   if (q("[data-urgsave]")) { submitUrgent(); return; }
   if (q("[data-tedit-full]")) { S.taskEdit = { ...S.taskEdit, full: !S.taskEdit.full, askDel: false }; render(); return; }
@@ -1225,21 +1205,13 @@ function onChange(el) {
   }
   if (el.dataset.mt) {
     const f = el.dataset.mt, v = f === "skip" ? el.checked : el.value;
-    const m = S.mtgDraft ?? S.data.events.find((o) => o.id === S.selMtg);
+    const m = S.data.events.find((o) => o.id === S.selMtg);
     if (!m) return;
     const old = m[f];
     if (f === "start" && v && toMin(v) >= toMin(m.end)) {
       const end = toHHMM(Math.min(toMin(v) + (toMin(m.end) - toMin(m.start)), 23 * 60 + 45));
       const endInput = view.querySelector('[data-mt="end"]');
-      if (S.mtgDraft) { S.mtgDraft = { ...m, start: v, end }; if (endInput) endInput.value = end; renderCal(); return; }
       if (apply((d) => updateMeeting(d, m.id, { start: v, end }), "会議を更新しました", { partial: true }) && endInput) endInput.value = end;
-      return;
-    }
-    if (S.mtgDraft) {
-      if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
-      S.mtgDraft = { ...m, [f]: v };
-      if (toMin(S.mtgDraft.end) <= toMin(S.mtgDraft.start)) { S.mtgDraft = m; el.value = old; toast("終了は開始より後にしてください"); return; }
-      renderCal();
       return;
     }
     if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
@@ -1629,7 +1601,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
   if (e.key === "Escape" && S.projSort) { S.projSort = false; render(); return; }
-  if (e.key === "Escape" && S.screen === "schedule" && (S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.taskEdit)) { clearSel(); render(); }
+  if (e.key === "Escape" && S.screen === "schedule" && (S.selSess || S.selMtg || S.urgentDraft || S.taskEdit)) { clearSel(); render(); }
 });
 /** Enter で確定する欄（data-enter="名前"）の確定処理。Escape で取り消すのは、データを持つ欄ごと（ガントの追加欄は下、ほかの入力欄は document の Escape） */
 const ENTER = {

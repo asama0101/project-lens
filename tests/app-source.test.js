@@ -1353,25 +1353,22 @@ test("スケジュール: 実績の入力欄は同時に 2 つ開かない（チ
   assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.tdOpen = null;[^\n]*S\.rtOpen = null;/);
 });
 
-test("app.js: ヘッダーに「＋ 追加」のメニュー（タスク追加・会議を追加・プロジェクトを追加）だけがある（単独の「＋ 実績を追加」は廃止した）。「突発」の文字は、画面の HTML（filebar）にない", () => {
+test("app.js: ヘッダーに「＋ 追加」のメニュー（タスク追加・プロジェクトを追加）だけがある（単独の「＋ 実績を追加」は廃止した）。「突発」の文字は、画面の HTML（filebar）にない", () => {
   const h = src.slice(src.indexOf('$("filebar").innerHTML ='), src.indexOf("\n", src.indexOf('$("filebar").innerHTML =')));
   assert.match(h, /<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false"[^>]*>＋ 追加 ▾<\/button><div class="pop" role="menu">/);
   assert.ok(h.indexOf("data-urgent-open") > 0 && h.indexOf(">タスク追加</button>") > h.indexOf("data-urgent-open"), "タスク追加");
-  assert.match(h, /data-mtgadd-open[^>]*>会議を追加<\/button>/);
   assert.match(h, /data-addproject-open[^>]*>プロジェクトを追加<\/button>/);
   assert.ok(h.includes("data-refresh") && h.includes("data-download"), "更新・JSON を書き出すは、そのまま");
   assert.ok(!h.includes("突発"), "ヘッダーに「突発」の文字がない");
   assert.ok(!/title="[^"]*突発|aria-label="[^"]*突発/.test(src), "属性の文言にも「突発」がない");
 });
 
-test("app.js: 「＋ 追加」のメニューは、ボタンで開閉し、外のクリック・Escape・項目の選択で閉じる。会議・プロジェクトの追加は、画面の中のボタンと同じ処理（openMeetingDraft・addProjectNow）", () => {
+test("app.js: 「＋ 追加」のメニューは、ボタンで開閉し、外のクリック・Escape・項目の選択で閉じる。プロジェクトの追加は、画面の中のボタンと同じ処理（addProjectNow）", () => {
   assert.ok(src.includes('$("filebar").addEventListener("click"'));
   const fb = src.slice(src.indexOf('$("filebar").addEventListener("click"'), src.indexOf('$("banner").addEventListener("click"'));
   assert.match(fb, /\[data-addmenu\]/);
   assert.match(fb, /closeAddMenu\(\)/);
-  assert.match(fb, /data-mtgadd-open[\s\S]*openMeetingDraft\(\)/);
   assert.match(fb, /data-addproject-open[\s\S]*addProjectNow\(\)/);
-  assert.match(src, /if \(q\("\[data-mtgadd\]"\)\) \{ openMeetingDraft\(\); return; \}/, "画面の中のボタンも同じ処理");
   assert.match(src, /if \(q\("\[data-addproject\]"\)\) \{ addProjectNow\(\); return; \}/);
   const cap = src.slice(src.indexOf('document.addEventListener("click", (e) => {'), src.indexOf("}, true);", src.indexOf('document.addEventListener("click", (e) => {')));
   assert.ok(cap.includes('#addmenu') && cap.includes("closeAddMenu()"), "外のクリックで閉じる。メニューの項目を押しても、枠の選択・下書きを外さない");
@@ -1641,4 +1638,15 @@ test("app.js: プロジェクトの並べ替えの窓の「⠿」（data-projmvh
   const dr = body("drop"), at = dr.indexOf('drag?.kind === "projorder"');
   assert.match(dr, /if \(drag\?\.kind === "projorder"\) \{\s*e\.preventDefault\(\);\s*const p = planProjOrder\(e\), id = drag\.id;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveProjectTo\(d, id, \{ beforeId: p\.beforeId \}\), "並べ替えました"\);\s*return;/);
   assert.doesNotMatch(dr.slice(at, dr.indexOf("return;", at)), /projSort/, "窓は閉じない");
+});
+
+test("app.js: 会議を手で足す入口と下書きが無い。メニューはタスク追加・プロジェクトを追加の 2 項目", () => {
+  assert.doesNotMatch(src, /mtgDraft|openMeetingDraft|data-mtgadd|data-mtgsave|data-mtgcancel/);
+  assert.match(src, /<div class="pop" role="menu"><button role="menuitem" data-urgent-open>タスク追加<\/button><button role="menuitem" data-addproject-open>プロジェクトを追加<\/button><\/div>/);
+  for (const f of ["views/schedule.js", "theme.css"]) assert.doesNotMatch(readFileSync(new URL(`../plugins/project-lens/src/ui/${f}`, import.meta.url), "utf8"), /会議を追加|mtgadd|mtgDraft/, f);
+});
+
+test("app.js: 下書きが無くても、会議の選択は Escape・外側のクリックで外れる", () => {
+  assert.match(src, /e\.key === "Escape" && S\.screen === "schedule" && \(S\.selSess \|\| S\.selMtg \|\| S\.urgentDraft \|\| S\.taskEdit\)\) \{ clearSel\(\); render\(\); \}/);
+  assert.ok(src.includes("!(S.selSess || S.selMtg || S.urgentDraft || S.taskEdit)"));
 });
