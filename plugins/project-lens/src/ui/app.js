@@ -10,7 +10,7 @@ const S = {
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
   askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
-  sview: "week", sdate: clock().date, selSess: null, selMtg: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
+  sview: "day", sdate: clock().date, selSess: null, selMtg: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,

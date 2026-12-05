@@ -338,6 +338,9 @@ export function renderSchedule(data, today, opts) {
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
     : renderSideFull(data, today, { week: weekStartOf(date), ...opts.side, now, edit: selSess ? null : opts.taskEdit, pendingWait: opts.pendingWait, pendingDone: opts.pendingDone });
-  return `<div class="cols"><section class="panel"><div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div><div id="calslot">${renderCalendar(data, today, calOpts)}</div>${todayTotalsHtml(data, today)}</section>${side}</div>`;
+  const head = `<div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div>`;
+  const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
+  if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>`;
+  return `<div class="cols"><section class="panel">${head}${cal}${todayTotalsHtml(data, today)}</section>${side}</div>`;
 }
 

@@ -1658,3 +1658,20 @@ test("app.js: 右の列の取っ手と showPrio の結線が無い。theme.css �
   for (const s of ["side-toggle", ".cols.one", "@media(max-width:860px){.cols"]) assert.ok(!css.includes(s), s);
   for (const s of [".cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}", "@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}"]) assert.ok(css.includes(s), s);
 });
+
+test("app.js: スケジュールは日表示から始まる（保存しない）。タブの移動・週／日の切り替えは、見ている日と週／日を変えない", () => {
+  assert.match(src, /sview: "day", sdate: clock\(\)\.date/);
+  const i = src.indexOf('document.querySelector("nav").addEventListener');
+  const body = src.slice(i, src.indexOf("});", i));
+  assert.ok(!body.includes("S.sview") && !body.includes("S.sdate"));
+  assert.match(src, /const sv = q\("\[data-sview\]"\); if \(sv\) \{ S\.sview = sv\.dataset\.sview; render\(\); return; \}/);
+  assert.doesNotMatch(src, /save\w*\([^)]*sview/);
+});
+
+test("theme.css: 日表示の 1 日の列は週表示と同じ式。900px 以下で積む。860px の規則はスケジュールに効かない", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".sday .dgrid{display:grid;grid-template-columns:calc(44px + (100% - 60px - clamp(260px,22vw,340px)) / 7) minmax(0,1fr);gap:16px;align-items:start}"));
+  const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
+  for (const s of [".sday .dgrid{grid-template-columns:minmax(0,1fr)}", ".sday .dayright{position:static;max-height:none;overflow:visible}", ".sday .dcols{grid-template-columns:minmax(0,1fr)}"]) assert.ok(m.includes(s), s);
+  assert.doesNotMatch(css, /@media\(max-width:860px\)\{[^}]*\.(cols|sday|dgrid|dayright)/);
+});

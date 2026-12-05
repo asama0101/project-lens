@@ -201,7 +201,7 @@ function todoParts(data, today, opts) {
 }
 
 /**
- * スケジュール画面の右の列（完全版）: 「今日のタスク」（今日の枠のあるタスクの 1 つの組。ドロップ先）・「催促」・「この週のタスク候補」（週の移動・登録済みの組・完了の組）。
+ * スケジュール画面の右の列（完全版）: 「今日のタスク」（今日の枠のあるタスクの 1 つの組。ドロップ先）・「催促」・「この週のタスク候補」（登録済みの組・完了の組。週の移動は無い）。催促の帯 → 2 列（今日のタスク・候補）の並び。
  * 入力欄は data-td*・data-tf・data-tp・data-ch（結線は app.js）
  * @param opts.week  候補の週の月曜日
  * @param opts.now   {date, time} 未来の予定の枠の判定
@@ -214,10 +214,12 @@ function todoParts(data, today, opts) {
  */
 export function renderSideFull(data, today, opts) {
   const p = todoParts(data, today, opts);
-  return `<div class="side full">
-    <section class="panel todaytasks tdtoday" data-tddrop aria-labelledby="h-td"><h2 id="h-td">今日のタスク（${fmtMD(today)}）</h2>${p.tlist}</section>
+  return `<div class="side full dayright">
     ${p.chasePanel}
-    <section class="panel prio tdweek" aria-labelledby="h-rk"><h2 id="h-rk">この週のタスク候補</h2>${p.nav}${p.list}<p class="note" style="margin:10px 0 0">候補の行を「今日のタスク」へ落とすと、「今日へ」の入力欄が開きます。タスクをカレンダーへドラッグして配置します(15分刻み・長さ1時間)。今日のタスクの行からも、同じタスクをもう 1 つ置けます。配置済みの枠もドラッグで移動できます。</p></section>
+    <div class="dcols">
+      <section class="panel todaytasks tdtoday" data-tddrop aria-labelledby="h-td"><h2 id="h-td">今日のタスク（${fmtMD(today)}）</h2>${p.tlist}</section>
+      <section class="panel prio tdweek" aria-labelledby="h-rk"><h2 id="h-rk">この週のタスク候補</h2>${p.list}<p class="note" style="margin:10px 0 0">候補の行を「今日のタスク」へ落とすと、「今日へ」の入力欄が開きます。タスクをカレンダーへドラッグして配置します(15分刻み・長さ1時間)。今日のタスクの行からも、同じタスクをもう 1 つ置けます。配置済みの枠もドラッグで移動できます。</p></section>
+    </div>
   </div>`;
 }
 
