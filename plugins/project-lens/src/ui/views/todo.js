@@ -4,7 +4,8 @@ import { addDays, toMin, toHHMM } from "../../core/dates.js";
 import { rankTasks } from "../../core/schedule.js";
 import { weekTasks, todayTasks, chaseTasks } from "../../core/week.js";
 import { futurePlanned, actualSlots } from "../../core/sessions.js";
-import { isClosed } from "../../core/schema.js";
+import { isClosed, lockReason } from "../../core/schema.js";
+import { timeFieldHtml } from "../timefield.js";
 import { esc, fmtMD, overText, dateInputHtml, suggestWaitHtml, projectChoices } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
 import { checklistEditorHtml } from "./checklist.js";
@@ -14,9 +15,6 @@ import { lateInfoOf } from "../../core/metrics.js";
 
 /** 完了の入力欄で選べる状態（completeTask と同じ。Waiting は選べない） */
 const FORM_STATUSES = ["To Do", "In Progress", "Done"];
-
-/** 「今日へ」の入力欄で選べる長さ（分） */
-const PLAN_MINUTES = [15, 30, 45, 60];
 
 const SLOT_STEP = 15;
 
@@ -42,13 +40,19 @@ export function urgentForm(data, draft) {
 }
 
 /**
- * 枠の時刻を直す欄（日付・開始・終了・「時刻を保存」）。スケジュールの枠の編集欄と、右の列の今日の行の「時刻を直す」で共用。s は件名（title）つきの枠。値は、保存を押したときに画面から読む（app.js）。
- * 実績（actual）を持つ枠は、先に「実績を消す」が要るので、案内を出して入力欄を無効にし、保存は出さない
+ * 枠の時刻を直す欄（日付・時刻の部品・「時刻を保存」・左下の「この枠を削除」）。スケジュールの枠の編集欄と、右の列の今日の行の「時刻を直す」で共用。s は件名（title）つきの枠。値は、保存を押したときに画面から読む（app.js）。
+ * 実績（actual）を持つ枠は、先に「実績を消す」が要るので、入力欄と「この枠を削除」を無効にして案内を出す。opts.askDel が真なら、削除の確認（S.askDelSess）を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
  */
-export const retimeForm = (s) => {
-  const lock = s.actual ? " disabled" : "";
-  const inp = (k, label, v) => `<label>${label} <input class="in" type="text" inputmode="numeric" autocomplete="off" data-rt="${k}" value="${esc(v)}" placeholder="${k === "date" ? "2026-10-20" : "9:30"}"${lock}></label>`;
-  return `<div class="retime" role="group" aria-label="時刻を直す"><b>${esc(s.title)}（${s.kind === "actual" ? "実績の枠" : "予定の枠"}）</b><div class="rtrow">${inp("date", "日付", s.date)}${inp("start", "開始", s.start)}${inp("end", "終了", s.end)}${s.actual ? '<span class="note">先に「実績を消す」を押してください</span>' : `<button class="btn sm primary" data-retimesave="${esc(s.id)}">時刻を保存</button>`}</div><div class="note">開始を元の終了より後にすると、終了が期間を保って動きます。重なり・休みの日・23:59 超えは、ドラッグと同じ検査で断ります。</div></div>`;
+export const retimeForm = (s, { askDel = false, lock = null } = {}) => {
+  const hasAct = !!s.actual, off = hasAct || lock, id = esc(s.id);
+  const why = hasAct ? "先に実績を消してください" : lock ?? "";
+  const dis = off ? ` disabled${why ? ` title="${esc(why)}"` : ""}` : "";
+  const date = `<label>日付 <input class="in" type="text" inputmode="numeric" autocomplete="off" data-rt="date" value="${esc(s.date)}" placeholder="2026-10-20"${off ? " disabled" : ""}></label>`;
+  const ask = askDel && !hasAct && !lock
+    ? `<span class="note ask">${s.kind === "actual" ? `この実績の枠を削除します（実績 ${toMin(s.end) - toMin(s.start)} 分も消えます）` : "この枠だけ削除します。タスクは、候補へ戻ります"}</span><button class="btn danger" data-delsessok="${id}">削除する</button><button class="btn" data-delsessno>やめる</button>`
+    : `<button type="button" class="btn danger" data-delsessask="${id}"${dis}>🗑 この枠を削除</button>`;
+  const btns = hasAct || lock ? "" : `<button class="btn sm primary" data-retimesave="${id}">時刻を保存</button><button class="btn sm" data-retimecancel>キャンセル</button>`;
+  return `<div class="retime" role="group" aria-label="時刻を直す"><b>${esc(s.title)}（${s.kind === "actual" ? "実績の枠" : "予定の枠"}）</b><div class="rtrow">${date}${timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off })}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}<div class="acfoot"><div class="danger-zone">${ask}</div><div class="acbtns">${btns}</div></div><div class="note">重なり・休みの日・今より後の時間は、保存のときに断ります。</div></div>`;
 };
 
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
@@ -62,8 +66,7 @@ const dayLabelOf = (ctx) => (ctx.viewDay === ctx.today ? "今日" : "この日")
 /** 「今日へ」「この日へ」の入力欄（見ている日の予定の枠を足す）。値は plan（{ key, start, minutes }） */
 function planForm(t, plan, dayLabel) {
   return `<div class="actform tdplan" role="group" aria-label="${dayLabel}へ入れる">
-    <label>開始<input class="in" type="time" step="900" data-tp="start" value="${esc(plan.start)}"></label>
-    <label>長さ<select class="in" data-tp="minutes">${PLAN_MINUTES.map((m) => `<option value="${m}"${m === +plan.minutes ? " selected" : ""}>${m} 分</option>`).join("")}</select></label>
+    ${timeFieldHtml({ attr: "tp", start: plan.start, len: plan.minutes })}
     <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-tdplansave="${esc(t.id)}">${dayLabel}に入れる</button><button class="btn" data-tdplancancel>キャンセル</button></div>
   </div>`;
 }
@@ -154,7 +157,7 @@ function row(data, r, ctx, why = []) {
     <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は完了</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}${ctx.plain ? "" : `<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button>`}</div>
     ${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す"${off}>実績を外す</button>` : "") + rtBtn(s)).join("")}</div>` : ""}
-    ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }) : ""}${r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
+    ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }, { askDel: ctx.askDel === rtSlot.id, lock: lockReason(data, t) }) : ""}${r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
     ${open ? completeForm(data, t, ctx.day, ctx.today, ctx.now, ctx.draft, ctx.mode) : planOpen ? planForm(t, ctx.plan, dayLabel) : ""}
@@ -181,9 +184,9 @@ export const completeInput = (dr) => ({ actual: dr.start || dr.end ? { date: dr.
  * 登録済みの組は短い行（regdRow）にする。opts.plain（週表示）なら、登録済みの組に分けず、候補の行はドラッグだけの簡素な行にする
  */
 function todoParts(data, today, opts) {
-  const { plain = false, week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done", retime = null } = opts;
+  const { plain = false, week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done", retime = null, askDel = null } = opts;
   const weekEnd = addDays(week, 6);
-  const base = { plain, today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, retime, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  const base = { plain, today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, retime, askDel, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
   const day = opts.day ?? today; // 見ている日（省略は今日）
   const ctx = { ...base, col: "week", day: today >= week && today <= weekEnd ? today : week, viewDay: day };
   const dayCtx = { ...base, col: "today", day, viewDay: day };

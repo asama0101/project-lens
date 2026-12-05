@@ -29,6 +29,7 @@ export const MODULES = [
   "src/ui/sync.js",
   "src/ui/prefs.js",
   "src/ui/common.js",
+  "src/ui/timefield.js",
   "src/ui/deps.js",
   "src/ui/edit.js",
   "src/ui/donecheck.js",
@@ -46,7 +47,6 @@ export const MODULES = [
   "src/ui/views/schedule.js",
   "src/ui/dnd.js",
   "src/ui/sticky.js",
-  "src/ui/timefield.js",
   "src/ui/app.js",
 ];
 

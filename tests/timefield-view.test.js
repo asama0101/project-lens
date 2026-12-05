@@ -120,3 +120,24 @@ test("readValues: allowEmptyStart で開始が空ならエラーなし", () => {
   assert.equal(readValues(v("", "", ""), { allowEmptyStart: true }).error, null);
   assert.match(readValues(v("", "60", "")).error, /開始/);
 });
+
+// ---- 実績の結果のバー ----
+import { actualBarHtml } from "../plugins/project-lens/src/ui/timefield.js";
+
+test("actualBarHtml: 予定の破線・実績の実線と、「開始 → 終了（長さ）」「予定より N 分長い／短い／長さは同じ」", () => {
+  const long = actualBarHtml({ plan: { start: "09:00", end: "10:00" }, act: { start: "09:00", end: "10:30" } });
+  assert.match(long, /class="acbar"/);
+  assert.match(long, /acbar-seg plan/);
+  assert.match(long, /acbar-seg act/);
+  assert.ok(long.includes("09:00 → 10:30（90 分）"), long);
+  assert.ok(long.includes("予定より 30 分長い"), long);
+  assert.ok(actualBarHtml({ plan: { start: "09:00", end: "10:00" }, act: { start: "09:00", end: "09:45" } }).includes("予定より 15 分短い"));
+  assert.ok(actualBarHtml({ plan: { start: "09:00", end: "10:00" }, act: { start: "09:30", end: "10:30" } }).includes("長さは同じ"));
+});
+
+test("actualBarHtml: 軸（8:00〜20:00）の外は、端に「◀ 7:00」「21:00 ▶」の印を出す。中なら出さない", () => {
+  const out = actualBarHtml({ plan: { start: "07:00", end: "08:30" }, act: { start: "19:30", end: "21:00" } });
+  assert.ok(out.includes("◀ 7:00") && out.includes("21:00 ▶"), out);
+  const inside = actualBarHtml({ plan: { start: "08:00", end: "09:00" }, act: { start: "19:00", end: "20:00" } });
+  assert.ok(!inside.includes("◀") && !inside.includes("▶"), inside);
+});

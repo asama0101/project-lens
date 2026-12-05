@@ -1,11 +1,12 @@
 // スケジュール画面（週／日）。位置と高さは 1 日（00:00〜24:00）に対する % で表し、カレンダーの高さは CSS で決める。
-import { addDays, toMin, weekday } from "../../core/dates.js";
+import { addDays, toMin, weekday, isTime } from "../../core/dates.js";
 import { meetingKind, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { offDayChecker } from "../../core/holidays.js";
 import { sessionKind, allSessions, actualSlots, LAST_END } from "../../core/sessions.js";
 import { isImportantMark, isClosed, isTaskLocked, isTaskInactive, lockReason } from "../../core/schema.js";
 import { esc, fmtMD, wdJa, STATUS_UI, dateInputHtml } from "../common.js";
+import { timeFieldHtml, actualBarHtml } from "../timefield.js";
 import { todayTaskIds } from "./prio.js";
 import { statusCellHtml } from "./project.js";
 import { renderTaskEditPanel } from "./taskpop.js";
@@ -172,12 +173,23 @@ const started = (x, now) => x.date < now.date || (x.date === now.date && x.start
  * 実績の欄（予定の枠と会議で共通。#mtgslot の先頭に出す）。並び: 「実績」のラベル・日付・開始・終了・ボタン（右端。保存か更新、あれば消す）。
  * date.editable が false（会議。日付は会議の日付で固定）なら、日付は文字で出す。attr は時刻の入力欄の属性（枠は ac、会議は ma）。buttons は [属性, 文言] の列
  */
-function actualBox({ note = "", date, start, end, attr, buttons, extra = "" }) {
-  const time = (k, v) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-${attr}="${k}" value="${esc(v)}"></label>`;
+function actualBox({ note = "", date, start, end, attr, buttons, extra = "", plan = null, danger = "" }) {
   const dateHtml = date.editable ? `<label>日付${dateInputHtml({ value: date.value, attrs: 'data-ac="date"', label: "実績の日付" })}</label>` : `<span class="acdt">日付<b>${esc(fmtMD(date.value))}(${wdJa(date.value)})</b></span>`;
+  const btns = buttons.map(([a, label, cls = ""]) => `<button class="btn${cls}" ${a}>${label}</button>`).join("");
+  const head = `${note ? `<span class="note" style="flex-basis:100%;margin:0">${note}</span>` : ""}<span class="aclb">実績</span>${dateHtml}`;
+  if (attr === "ac") { // 時刻の部品（開始・長さ・終了）。結果のバーは、入力のたびに updateActualBar が描き直す
+    const ok = isTime(start) && isTime(end) && start < end;
+    const bar = ok ? actualBarHtml({ plan: { start: plan.start, end: plan.end }, act: { start, end } }) : "";
+    return `<div class="actform" role="group" aria-label="実績の入力">
+    ${head}<div class="acrow">${timeFieldHtml({ attr, start, end })}<button type="button" class="btn sm" data-acplan data-plan-start="${esc(plan.start)}" data-plan-len="${toMin(plan.end) - toMin(plan.start)}">予定どおり</button></div>
+    <div class="acbarwrap" data-acbar data-plan-start="${esc(plan.start)}" data-plan-end="${esc(plan.end)}">${bar}</div>
+    ${extra}<div class="acfoot">${danger}<div class="acbtns">${btns}</div></div>
+  </div>`;
+  }
+  const time = (k, v) => `<label>${k === "start" ? "開始" : "終了"}<input class="in" type="time" step="900" data-${attr}="${k}" value="${esc(v)}"></label>`;
   return `<div class="actform" role="group" aria-label="実績の入力">
-    ${note ? `<span class="note" style="flex-basis:100%;margin:0">${note}</span>` : ""}<span class="aclb">実績</span>${dateHtml}${time("start", start)}${time("end", end)}
-    ${extra}<div class="acbtns">${buttons.map(([a, label]) => `<button class="btn" ${a}>${label}</button>`).join("")}</div>
+    ${head}${time("start", start)}${time("end", end)}
+    ${extra}<div class="acbtns">${btns}</div>
   </div>`;
 }
 
@@ -212,9 +224,9 @@ function meetingForm(data, ctx) {
   </div>`;
 }
 
-/** 実績つきの予定の枠・実績だけの枠の削除の確認（opts.askDelSess が選択中の枠の id のとき）。N は、実績だけの枠なら枠の分数、予定の枠ならその枠の actual の分数 */
-const delAsk = (s, askId) => s && (s.actual || s.kind === "actual") && askId === s.id
-  ? `<div class="ask" role="alert"><span class="note">実績 ${s.kind === "actual" ? toMin(s.end) - toMin(s.start) : toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
+/** 実績つきの予定の枠の削除の確認（opts.askDelSess が選択中の枠の id のとき。ツールバーの「枠を削除」から）。実績だけの枠の確認は、時刻を直す欄（retimeForm）が出す */
+const delAsk = (s, askId) => s && s.actual && askId === s.id
+  ? `<div class="ask" role="alert"><span class="note">実績 ${toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
 
 /**
  * 今日の未確認の作業枠のうち、まとめて予定どおりの実績にできるもの（targets。開始の順。完了していないタスクの枠で、完了したプロジェクトのタスクの枠を除く）と、完了済み・完了したプロジェクトのタスクで対象外の枠の数（excluded）。
@@ -259,8 +271,13 @@ export function actualForm(data, ctx) {
   const task = actualFormTask(data, ctx);
   const checks = task && !isClosed(task) && (task.checklist ?? []).length && !s.actual ? checklistEditorHtml(task) : ""; // 実績を更新するだけの欄・完了したタスクには出さない
   const a = s.actual ?? s; // 初期値は、実績（actual）があればその値、なければ枠の日付と予定の時刻
-  const buttons = [[`data-actsave="${esc(s.id)}"`, s.actual ? "実績を更新" : "実績を保存"], ...(s.actual ? [[`data-actclear="${esc(s.id)}"`, "実績を消す"]] : [])];
-  return actualBox({ note: `「${esc(s.title)}」の実績を${s.actual ? "更新します" : "入れます"}（予定の枠は残ります）`, date: { value: dr?.date || a.date, editable: true }, start: dr?.start ?? a.start, end: dr?.end ?? a.end, attr: "ac", buttons, extra: checks });
+  const lock = isTaskLocked(data, s) ? ` disabled title="${esc(lockReason(data, task) ?? "")}"` : ""; // 完了したプロジェクトのタスクの枠は、ふつう選べない。念のため押せなくする
+  const clearBtn = `<button type="button" class="btn danger" data-askclear="${esc(s.id)}"${lock}>🗑 実績を消す</button>`;
+  const danger = !s.actual ? "" : `<div class="danger-zone">${ctx.askClearAct === s.id
+    ? `<span class="note ask">実績 ${esc(s.actual.start)}–${esc(s.actual.end)} を消します（予定の枠は残ります）</span><button class="btn danger" data-actclear="${esc(s.id)}"${lock}>消す</button><button class="btn" data-askclearno>やめる</button>`
+    : clearBtn}</div>`;
+  const buttons = [[`data-actsave="${esc(s.id)}"`, s.actual ? "実績を更新" : "実績を保存", " primary"], ["data-acclose", "キャンセル"]];
+  return actualBox({ note: `「${esc(s.title)}」の実績を${s.actual ? "更新します" : "入れます"}（予定の枠は残ります）。予定 ${esc(s.start)}–${esc(s.end)}`, date: { value: dr?.date || a.date, editable: true }, start: dr?.start ?? a.start, end: dr?.end ?? a.end, attr: "ac", buttons, extra: checks, plan: { start: s.start, end: s.end }, danger });
 }
 
 /** 色の凡例（上の操作の行に置く）。枠・会議それぞれの 3 つの状態（予定・未確認・実績）と、実績とずれた予定の影。現在時刻の線、参加しない会議を出すときはその印も */
@@ -338,7 +355,7 @@ export function renderSchedule(data, today, opts) {
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
     : renderSideFull(data, today, { ...opts.side, week: weekStartOf(date), day: date, now, edit: selSess ? null : opts.taskEdit, pendingWait: opts.pendingWait, pendingDone: opts.pendingDone });
-  const head = `<div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, draft: opts.actDraft, today, now })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div>`;
+  const head = `<div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, draft: opts.actDraft, today, now, askClearAct: opts.askClearAct })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess, { askDel: opts.askDelSess === selSess.id, lock: lockReason(data, data.tasks.find((t) => t.id === selSess.taskId)) }) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>`;
   return `<div class="cols"><section class="panel">${head}${cal}${todayTotalsHtml(data, today)}</section>${side}</div>`;

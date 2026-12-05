@@ -747,7 +747,7 @@ test("app.js: 実績の保存（data-actsave）は、入力欄（data-ac）を�
   const i = src.indexOf('q("[data-actsave]")');
   assert.ok(i > 0, "data-actsave のハンドラ");
   const a = src.slice(i, src.indexOf('q("[data-actclear]")'));
-  assert.ok(a.includes('view.querySelector(`[data-ac="${k}"]`)') && a.includes("recordSlotActual(d, sid, slot, now)") && a.includes("apply("), a);
+  assert.ok(a.includes('form.querySelector(`[data-ac="${k}"]`)') && a.includes('readTimeField(form, "ac")') && a.includes("recordSlotActual(d, sid, slot, now)") && a.includes("apply("), a);
   assert.equal(a.match(/apply\(/g).length, 1, "apply は、予定の枠（recordSlotActual）の経路で 1 回");
   assert.ok(a.includes("taskTitle(r.taskId)") && a.includes("の実績を入れました") && a.includes("状態を In Progress にしました") && a.includes("待ち先の記録は外しました"), a);
   assert.ok(a.includes("clearSel()"), "保存したら、選択と入力欄を閉じる");
@@ -911,7 +911,8 @@ test("app.js: 予定の枠の実績の保存（data-actsave に枠の ID）は�
   const i = src.indexOf('q("[data-actsave]")');
   const a = src.slice(i, src.indexOf('q("[data-actclear]")'));
   const slotPath = a;
-  assert.match(slotPath, /S\.actDraft = \{ key: sid, task: "", \.\.\.slot \};[\s\S]*firstBad\(view, \[\['\[data-ac="date"\]', "日付", isDate\(slot\.date\)[^\n]*\)\) return;/, slotPath);
+  assert.match(slotPath, /S\.actDraft = \{ key: sid, task: "", \.\.\.slot \};[\s\S]*firstBad\(form, \[\['\[data-ac="date"\]', "日付", isDate\(slot\.date\)[^\n]*\)\) return;\s*if \(tf\.error\) \{ showTfError\(form, tf\.error\); return; \}/, slotPath);
+  assert.ok(slotPath.includes('readTimeField(form, "ac")'), "開始・終了は、時刻の部品から読む（長さ・終了の連動と検査は部品）");
   assert.ok(slotPath.indexOf("S.actDraft = { key: sid") < slotPath.indexOf("isDate(slot.date)"), "検査の前に下書きへ写す");
   assert.match(slotPath, /apply\(\(d\) => \{ r = recordSlotActual\(d, sid, slot, now\); return r\.data; \}, null, \{ quiet: true \}\)/);
   assert.ok(!slotPath.slice(0, slotPath.indexOf("if (apply(")).includes("S.actDraft = null"), "失敗の経路では下書きを消さない");
@@ -1011,7 +1012,7 @@ test("枠の削除: actual を持つ予定の枠は S.askDelSess に入れて描
   assert.match(src, /askDelSess: S\.askDelSess/);
   assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.askDelSess = null;/);
   assert.match(src, /\[data-delsel\],\[data-delsessok\],\[data-delsessno\]/, "確認のボタンは、欄外のクリックにならない");
-  assert.match(src, /S\.askDelSess && \(S\.screen !== "schedule" \|\| S\.askDelSess !== S\.selSess\)\) S\.askDelSess = null/);
+  assert.match(src, /S\.askDelSess && \(S\.screen !== "schedule" \|\| \(S\.askDelSess !== S\.selSess && S\.askDelSess !== S\.rtOpen\)\)\) S\.askDelSess = null/);
   assert.ok(!/S\.askDelSess[^;]*tasks\.some/.test(src), "S.data.tasks で検証しない");
 });
 
@@ -1090,11 +1091,11 @@ test("右の列: 今日に入れる（data-tdplansave）は、先に S.tdPlan �
   assert.ok(i > 0, "ハンドラ");
   const w = a.indexOf("S.tdPlan = tdPlanDraft("), ap = a.indexOf("addSession(d, id, { date: S.sdate, start, end })");
   assert.ok(w > 0 && ap > w, "写すのが先");
-  assert.match(a, /end = toHHMM\(toMin\(start\) \+ minutes\)/);
+  assert.match(a, /const \{ start, end \} = tf, title = taskTitle\(id\);/);
   assert.match(a, /if \(apply\(\(d\) => \{ r = addSession\(d, id, \{ date: S\.sdate, start, end \}\); if \(r\.error\) throw new Error\(r\.error\); return r\.data; \}, null, \{ quiet: true \}\)\) \{\s*S\.tdPlan = null; render\(\);/);
   assert.equal(a.split("S.tdPlan = null").length, 2, "外すのは成功のときだけ");
   assert.ok(a.includes("を今日の ${start}–${end} に入れました") && a.includes("r.warning ? `（${r.warning}）`"), a);
-  assert.match(src, /function tdPlanDraft\(form, key\) \{[^]*?return \{ key, start: f\("start"\), minutes: \+f\("minutes"\) \};/);
+  assert.match(src, /function tdPlanDraft\(form, key\) \{[^]*?return \{ key, start: f\("start"\), minutes: parseLength\(f\("len"\)\) \?\? [^\n]*\};/);
 });
 
 test("右の列: S.tdPlan は clearSel・週の移動・render() の検証（タスクが無い）で外す。欄の change は S.tdPlan へ写す。フォーカスを保つ欄に tp", () => {
@@ -1281,23 +1282,23 @@ test("app.js: 枠の時刻を保存（data-retimesave）は、形を検査して
   const i = src.indexOf('q("[data-retimesave]")');
   assert.ok(i > 0, "data-retimesave のハンドラ");
   const a = src.slice(i, src.indexOf('q("[data-actsave]")'));
-  assert.ok(a.includes("isDate(slot.date)") && a.includes("isTime(slot.start)") && a.includes("isTime(slot.end)") && a.includes("が空です") && a.includes("の形が正しくありません"), a);
+  assert.ok(a.includes("isDate(date)") && a.includes('readTimeField(box, "rt")') && a.includes("showTfError(box, tf.error)") && a.includes("が空です") && a.includes("の形が正しくありません"), a);
   assert.ok(a.includes("retimeSession(d, sid, slot, now)") && a.includes("try { edit(S.data); } catch (e) { toast(e.message); return; }"), "先に試して、失敗なら描き直さない");
   assert.equal(a.match(/apply\(/g).length, 1);
   assert.ok(src.includes(".mtgform,.actform,.retime,"), "選択を外さない対象");
 });
 
-test("app.js: 実績の開始時刻（data-ac=start）を変えると、形式を検査してから followEndTime で終了の欄も動かし、下書きは動かした後の値を写す", () => {
-  const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 3500);
-  const i = onChange.indexOf('el.dataset.ac === "start"');
-  assert.ok(i > 0, "開始時刻の分岐");
-  const b = onChange.slice(i, onChange.indexOf("S.actDraft = {", i));
-  assert.ok(b.includes("isTime(old) && isTime(el.value) && isTime(endEl.value)") && b.includes("followEndTime(old, endEl.value, el.value)"), b);
+test("app.js: 実績の開始時刻（data-ac=start）の change では、終了を動かさない（時刻の部品が、入力のたびに開始・長さ・終了を連動させる。ここで動かすと二重にずれる）。完了の欄（data-tf）には、いまの followEndTime が残る", () => {
+  const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 4000);
+  assert.ok(!onChange.includes('el.dataset.ac === "start"'), "実績の欄の開始→終了の連動は、部品に任せる");
+  assert.ok(onChange.includes('el.dataset.tf === "start"') && onChange.includes("followEndTime(old, endEl.value, el.value)"), "完了の欄は、いまのまま");
+  const i = onChange.indexOf("S.actDraft = {");
+  assert.ok(i > 0 && onChange.slice(i - 400, i).includes("[data-actsave]"), "下書きへ写す");
 });
 
 
 test("右の列（完全版）: scheduleOpts は右の列の状態（S.todoWeek・S.tdOpen・S.tdPlan・S.tdChase など）と S.rtOpen を side で渡す。ガント・リストには右の列の設定を渡さない", () => {
-  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, mode: S\.tdMode, plan: S\.tdPlan, chase: S\.tdChase, editCol: S\.tdEditCol, retime: S\.rtOpen \}/);
+  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, mode: S\.tdMode, plan: S\.tdPlan, chase: S\.tdChase, editCol: S\.tdEditCol, retime: S\.rtOpen, askDel: S\.askDelSess \}/);
   const body = src.slice(src.indexOf("function renderBody()"), src.indexOf("function placeTaskPop"));
   assert.ok(!body.includes("candidatesOpen") && !body.includes("showPrio"), "ガント・リストに右の列の設定は渡さない");
   assert.match(src, /rtOpen: null, ckBase: null/);
@@ -1391,12 +1392,13 @@ test("app.js: 入力エラーは badField で、欄の名前つきの通知・�
   assert.match(fnSource("submitUrgent"), /badField\(el\(r\.field\), r\.error\)/);
   assert.match(fnSource("submitGAdd"), /badField\(input, "タスク名が空です"\)/);
   assert.match(fnSource("submitWait"), /badField\(input, "待ち先が空です"\)/);
-  assert.match(src, /badField\(box\.querySelector\(`\[data-rt="\$\{bad\[1\]\}"\]`\)/, "時刻を直す欄の、悪い欄を赤くする");
+  assert.match(src, /badField\(box\.querySelector\('\[data-rt="date"\]'\)/, "時刻を直す欄の、日付の欄を赤くする");
+  assert.match(fnSource("showTfError"), /\[data-tf-err\][^\n]*textContent = msg/, "時刻の部品の入力エラーは、部品の赤い文に出す");
 });
 
 test("app.js: 残りの入力エラーも、欄の名前つきの通知・赤い欄・フォーカス（badField）。toast だけで知らせる経路を持たない", () => {
   for (const old of ['toast("開始を入力してください")', 'toast("日付・時刻を入力してください")', 'toast("タスク・日付・時刻を入力してください")', 'toast("日付と時刻を入力してください")', 'toast("依頼を入力してください")', 'toast("返信を入力してください")', 'toast("変更履歴に残す理由を入力してください")', 'throw new Error("待ち先を入力してください")']) assert.ok(!src.includes(old), old);
-  assert.match(src, /firstBad\(tps\.closest\("\.tdplan"\), \[\['\[data-tp="start"\]', "開始時刻"/, "今日へ");
+  assert.match(src, /readTimeField\(form, "tp"\);[^]*?if \(tf\.error\) \{ showTfError\(form, tf\.error\); return; \}/, "今日へ");
   assert.match(fnSource("sendRequest"), /badField\([\s\S]*?data-ib-text[\s\S]*?"依頼が空です"\)/);
   assert.match(fnSource("replyRequest"), /badField\([\s\S]*?data-ib-reply[\s\S]*?"返信が空です"\)/);
   assert.match(fnSource("approveRequest"), /badField\([\s\S]*?data-ib-reason[\s\S]*?"変更履歴に残す理由が空です"\)/);

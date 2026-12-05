@@ -585,6 +585,29 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tfield .tf-note{flex-basis:100%}
 .tfield input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
 
+/* 実績の入力欄・時刻を直す欄: 部品の行、結果のバー、左下の「消す」「削除」の枠 */
+.actform .acrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex-basis:100%}
+.actform .acbarwrap{flex-basis:100%;min-width:0}
+.actform .acbarwrap:empty{display:none}
+.acbar{display:flex;flex-direction:column;gap:3px;max-width:520px}
+.acbar-axis{position:relative;height:14px;margin-left:34px;font-size:10px;color:var(--muted)}
+.acbar-axis span{position:absolute;transform:translateX(-50%)}
+.acbar-row{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.acbar-lb{width:28px;flex:none}
+.acbar-track{position:relative;flex:1;height:14px;background:var(--line-soft);border-radius:3px}
+.acbar-seg{position:absolute;top:1px;bottom:1px;border-radius:2px;box-sizing:border-box}
+.acbar-seg.plan{border:2px dashed var(--accent);background:transparent}
+.acbar-seg.act{background:var(--accent)}
+.acbar-out{position:absolute;top:0;font-size:10px;font-weight:400;color:var(--ink);line-height:14px;padding:0 3px;background:var(--surface);border-radius:2px}
+.acbar-out.l{left:0}
+.acbar-out.r{right:0}
+.acsum{flex-basis:100%;font-size:12px;color:var(--ink)}
+.actform .acfoot,.retime .acfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin-top:4px}
+.actform .acfoot .acbtns,.retime .acfoot .acbtns{margin-left:auto}
+.danger-zone{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--bad);border-radius:6px;background:var(--bad-soft)}
+.danger-zone .ask{color:var(--bad);max-width:none}
+.danger-zone .btn:disabled{opacity:.55}
+
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
 #banner:not(:empty){margin-block:8px}
