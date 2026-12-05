@@ -1024,6 +1024,16 @@ test("受信箱の引き出し（開いている）: 対象の選択・書き方
   assert.ok(html.includes("まだ依頼はありません"));
 });
 
+test("受信箱の引き出し: 対象の選択に、完了・中止したプロジェクトを出さない", () => {
+  const d = withInbox([]);
+  d.projects.find((p) => p.id === "AA").status = "完了";
+  d.projects.find((p) => p.id === "AB").status = "中止";
+  const html = ib(d, { open: true });
+  const sel = html.match(/<select[^>]*data-ib-project[\s\S]*?<\/select>/)[0];
+  assert.ok(!sel.includes('value="AA"') && !sel.includes('value="AB"'));
+  assert.ok(sel.includes('<option value="">すべて</option>') && sel.includes('value="AC"'));
+});
+
 test("受信箱の履歴: 新しい順に、状態（送信済み・処理中・聞き返し・提案・反映済み・却下・失敗）を出す", () => {
   const reqs = [reqOf("R1", "applied", { result: { at: T0, by: "html", summary: "期限 1 件を反映しました" } }), reqOf("R2", "rejected"), reqOf("R3", "pending"), reqOf("R4", "working"), reqOf("R5", "question", { thread: [{ role: "user", at: T0, text: "依頼 R5" }, { role: "claude", at: T0, text: "どのプロジェクトですか" }] }), reqOf("R6", "proposed", { proposal: PROPOSAL }), reqOf("R7", "failed", { thread: [{ role: "user", at: T0, text: "依頼 R7" }, { role: "claude", at: T0, text: "提案のあとにデータが変わりました" }] })];
   const html = ib(withInbox(reqs), { open: true });

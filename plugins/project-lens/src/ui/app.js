@@ -1717,7 +1717,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 $("claudebar").addEventListener("click", (e) => {
   const q = (sel) => e.target.closest(sel);
-  if (q("[data-ib-toggle]")) { captureBar(); S.ib.open = !S.ib.open; if (S.ib.open && !S.ib.projectTouched && !S.ib.projectId && S.filter !== "all" && S.filter !== "none") S.ib.projectId = S.filter; renderBar(); if (S.ib.open) sync.pollInbox(true); return; }
+  if (q("[data-ib-toggle]")) { captureBar(); S.ib.open = !S.ib.open; if (S.ib.open && !S.ib.projectTouched && !S.ib.projectId && S.filter !== "all" && S.filter !== "none" && openProjects(S.data).some((p) => p.id === S.filter)) S.ib.projectId = S.filter; renderBar(); if (S.ib.open) sync.pollInbox(true); return; }
   const ex = q("[data-ib-example]");
   if (ex) {
     captureBar();

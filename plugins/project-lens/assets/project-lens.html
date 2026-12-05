@@ -4800,7 +4800,7 @@ function inboxBarHtml(data, ui) {
   if (!ui.open) return `<div class="ib">${head}</div>`;
 
   const projects = data.projects ?? [];
-  const select = `<select class="in" data-ib-project aria-label="対象のプロジェクト"><option value="">すべて</option>${projects.map((p) => `<option value="${esc(p.id)}"${p.id === ui.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`;
+  const select = `<select class="in" data-ib-project aria-label="対象のプロジェクト"><option value="">すべて</option>${openProjects(data).map((p) => `<option value="${esc(p.id)}"${p.id === ui.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`;
   const examples = EXAMPLES.map(([k, l]) => `<button class="ib-ex" data-ib-example="${k}">${l}</button>`).join("");
   const history = [...reqs].reverse().map((r) => {
     const [label, tone] = STATUS[r.status] ?? [r.status, "off"];
@@ -7750,7 +7750,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 $("claudebar").addEventListener("click", (e) => {
   const q = (sel) => e.target.closest(sel);
-  if (q("[data-ib-toggle]")) { captureBar(); S.ib.open = !S.ib.open; if (S.ib.open && !S.ib.projectTouched && !S.ib.projectId && S.filter !== "all" && S.filter !== "none") S.ib.projectId = S.filter; renderBar(); if (S.ib.open) sync.pollInbox(true); return; }
+  if (q("[data-ib-toggle]")) { captureBar(); S.ib.open = !S.ib.open; if (S.ib.open && !S.ib.projectTouched && !S.ib.projectId && S.filter !== "all" && S.filter !== "none" && openProjects(S.data).some((p) => p.id === S.filter)) S.ib.projectId = S.filter; renderBar(); if (S.ib.open) sync.pollInbox(true); return; }
   const ex = q("[data-ib-example]");
   if (ex) {
     captureBar();

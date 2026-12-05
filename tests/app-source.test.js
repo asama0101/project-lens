@@ -177,6 +177,11 @@ test("app.js: 帯の対象は、利用者が選び直したあとは、画面の
   assert.ok(src.includes('!S.ib.projectTouched && !S.ib.projectId && S.filter !== "all"'));
 });
 
+test("app.js: 帯を開いたとき、選択中のプロジェクトが完了・中止なら、対象に自動で入れない", () => {
+  const toggle = src.slice(src.indexOf('q("[data-ib-toggle]")')).split("\n")[0];
+  assert.match(toggle, /openProjects\(S\.data\)\.some\(\(p\) => p\.id === S\.filter\)[^\n]*S\.ib\.projectId = S\.filter/);
+});
+
 test("app.js: 設定タブの保存の編集は updateSettings(d, patch)。不正な入力の復元は、不正になりうる待ち長期化の日数だけ（呼び名は不正にならない）", () => {
   const fn = src.slice(src.indexOf("function changeSetting(el)"), src.indexOf("function changeSetting(el)") + 2000);
   assert.ok(fn.includes("const edit = (d) => updateSettings(d, patch);"));
