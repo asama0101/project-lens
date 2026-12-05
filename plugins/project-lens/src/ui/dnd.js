@@ -58,7 +58,7 @@ export function planOrderAt(data, dragId, rows, i, upper) {
 }
 
 /**
- * 見出しの並び替えの落とし先。unit: { kind, group, subgroup }、rows・i・upper は planOrderAt と同じ（落とした行から、プロジェクトと落とし先の大項目・中項目を読む）。
+ * 見出しの並び替えの落とし先。unit: { kind, group, subgroup, pid }（pid は動かす見出しのプロジェクト。落とした行のプロジェクトと違えば null）、rows・i・upper は planOrderAt と同じ（落とした行から、プロジェクトと落とし先の大項目・中項目を読む）。
  * moveSection に渡す { beforeGroup, beforeSubgroup }（null は末尾）を返す。動かせない・動かないときは null
  */
 export function planSectionOrderAt(data, unit, rows, i, upper) {
@@ -66,7 +66,7 @@ export function planSectionOrderAt(data, unit, rows, i, upper) {
   const target = here.id ? data.tasks.find((t) => t.id === here.id) : null;
   const pid = target ? target.projectId : here.pid;
   const g = target ? (target.group ?? "") : here.g, sg = target ? (target.subgroup ?? "") : here.sg;
-  if (!pid || !unit.group) return null;
+  if (!pid || !unit.pid || pid !== unit.pid || !unit.group) return null;
   const secs = groupSections(data.tasks.filter((t) => t.projectId === pid));
   const at = secs.findIndex((s) => s.group === g && s.subgroup === sg);
   if (at < 0) return null;

@@ -295,6 +295,7 @@ function putBack(data, projectId, order) {
  * 大項目・中項目の並び替え。unit: { kind: "group" | "subgroup", group, subgroup }（group なら、その大項目の全部の組が動く）。
  * target: { beforeGroup, beforeSubgroup }。group は beforeGroup の大項目の前、subgroup は同じ大項目の中の beforeSubgroup の前
  * （beforeSubgroup が null ならその大項目の末尾）。beforeGroup が null なら、大項目の並びの末尾（「大項目なし」の前）。
+ * beforeSubgroup の "" は実在する中項目の名前で、末尾を指すのは null だけ。
  * 「大項目なし」・別の大項目へ入れる中項目・知らないプロジェクト・今と同じ並びのときは、同じデータを返す。
  */
 export function moveSection(data, projectId, unit, { beforeGroup = null, beforeSubgroup = null } = {}) {

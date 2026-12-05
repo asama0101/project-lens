@@ -91,7 +91,6 @@ test("planDropAt(task): 持ち主の無い ID は、例外でなく error（タ�
   assert.match(p.error, /タスク XX がありません/);
 });
 
-
 // ---- 見出しの並び替え ----
 const T = (id, projectId, group, subgroup) => ({ id, projectId, group: group || null, subgroup: subgroup || null });
 const secData = () => ({ tasks: [T("a1", "AA", "G1", "s1"), T("a2", "AA", "G1", "s2"), T("a3", "AA", "G2", "s1"), T("a4", "AA", "G2", "s2"), T("a5", "AA")], projects: [{ id: "AA" }] });
@@ -107,19 +106,34 @@ test("sectionKinds: 大項目の最初の組は group、ほかは subgroup、大
 });
 
 test("planSectionOrderAt: 大項目は、上半分ならその大項目の前、下半分なら次の大項目の前（なければ末尾）", () => {
-  const d = secData(), u = { kind: "group", group: "G1", subgroup: "" };
+  const d = secData(), u = { kind: "group", group: "G1", subgroup: "", pid: "AA" };
   assert.deepEqual(planSectionOrderAt(d, u, secRows, 4, false), { beforeGroup: null, beforeSubgroup: null }, "G2 の見出しの下半分 → 末尾");
   assert.equal(planSectionOrderAt(d, u, secRows, 4, true), null, "G2 の前 = 今の並び");
-  const g2 = { kind: "group", group: "G2", subgroup: "" };
+  const g2 = { kind: "group", group: "G2", subgroup: "", pid: "AA" };
   assert.deepEqual(planSectionOrderAt(d, g2, secRows, 0, true), { beforeGroup: "G1", beforeSubgroup: null });
   assert.equal(planSectionOrderAt(d, g2, secRows, 1, false), null, "G1 の下半分 = 次の大項目の前 = G2 自身の前 = 今の並び");
 });
 
 test("planSectionOrderAt: 中項目は、上半分ならその中項目の前、下半分なら次の中項目の前（なければ大項目の末尾）。別の大項目は null", () => {
-  const d = secData(), u = { kind: "subgroup", group: "G2", subgroup: "s2" };
+  const d = secData(), u = { kind: "subgroup", group: "G2", subgroup: "s2", pid: "AA" };
   assert.deepEqual(planSectionOrderAt(d, u, secRows, 4, true), { beforeGroup: "G2", beforeSubgroup: "s1" });
   assert.equal(planSectionOrderAt(d, u, secRows, 6, false), null, "自分の下 = 末尾 = 今の並び");
   assert.equal(planSectionOrderAt(d, u, secRows, 2, true), null, "別の大項目");
-  const s1 = { kind: "subgroup", group: "G2", subgroup: "s1" };
+  const s1 = { kind: "subgroup", group: "G2", subgroup: "s1", pid: "AA" };
   assert.deepEqual(planSectionOrderAt(d, s1, secRows, 7, false), { beforeGroup: "G2", beforeSubgroup: null }, "タスク行の下半分 → 大項目の末尾");
+});
+
+test("planSectionOrderAt: 別のプロジェクトの行へ落とすと null（同じ名前の見出しがあっても）。pid がなくても null", () => {
+  const d = secData();
+  d.tasks.push(T("b1", "AB", "G1", "s1"), T("b2", "AB", "G2", "s1"));
+  const rowsB = [{ pid: "AB", g: "G1", sg: "s1" }, { id: "b1", pid: "AB" }, { pid: "AB", g: "G2", sg: "s1" }, { id: "b2", pid: "AB" }];
+  assert.equal(planSectionOrderAt(d, { kind: "group", group: "G2", subgroup: "", pid: "AA" }, rowsB, 0, true), null, "大項目");
+  assert.equal(planSectionOrderAt(d, { kind: "subgroup", group: "G1", subgroup: "s1", pid: "AA" }, rowsB, 2, true), null, "中項目");
+  assert.equal(planSectionOrderAt(d, { kind: "group", group: "G2", subgroup: "" }, secRows, 0, true), null, "pid なし");
+  assert.deepEqual(planSectionOrderAt(d, { kind: "group", group: "G2", subgroup: "", pid: "AB" }, rowsB, 0, true), { beforeGroup: "G1", beforeSubgroup: null }, "同じプロジェクトなら動く");
+});
+
+test("planSectionOrderAt: 大項目を「大項目なし」の行へ落とすと、末尾（beforeGroup が null）", () => {
+  const rows = [...secRows, { pid: "AA", g: "", sg: "" }];
+  assert.deepEqual(planSectionOrderAt(secData(), { kind: "group", group: "G1", subgroup: "", pid: "AA" }, rows, 8, true), { beforeGroup: null, beforeSubgroup: null });
 });
