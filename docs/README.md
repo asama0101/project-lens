@@ -6,6 +6,7 @@
 | spec/external-command-timeout.md | 外部コマンド（Python・pip）のタイムアウト |
 | spec/actual-checklist-done.md | 実績の入力とチェックリスト・Done の連動 |
 | spec/todo-tab-merge.md | スケジュール画面への集約・タスク追加・プロジェクト候補の自動提案・ボードと一括操作 |
+| spec/gantt-project-improvements.md | ガント・リストの改善 11 項目（完了・Done の確認、待ちの超過日数、見出しの並び替え、プロジェクト種別の廃止、状態の色など） |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |
