@@ -3259,6 +3259,18 @@ test("renderGantt: バーの右端が 70% 以内なら文字は右、超える�
   assert.ok(!/gwait/.test(waitRow(gantt(d, ["AA"]), "AA-0003")), "点の行");
 });
 
+test("renderGantt: バーの右端が 70% を超えても、バーの左の空きが右の空きより狭ければ、文字は右に置く（left なし）", () => {
+  const wo = { party: "ベンダーX", since: "2026-10-09", expected: "2026-10-28" };
+  const d = withWait("AA-0005", wo); const t = d.tasks.find((x) => x.id === "AA-0005");
+  const html0 = gantt(d, ["AA"]);
+  const s0 = /data-s0="([^"]+)"/.exec(html0)[1], span = +/data-span="(\d+)"/.exec(html0)[1];
+  t.start = s0; t.due = addDays(s0, Math.round(span * 0.8) - 1); // 範囲の先頭から 80% まで
+  const lr = waitRow(gantt(d, ["AA"]), "AA-0005");
+  assert.ok(/gwait-lab/.test(lr) && !/gwait-lab left/.test(lr) && /data-gwait-lab style="left:/.test(lr), "左の空きが無い → 右置き");
+  t.start = addDays(s0, Math.round(span * 0.5)); // 遅く始まり 80% で終わる
+  assert.ok(/gwait-lab left/.test(waitRow(gantt(d, ["AA"]), "AA-0005")), "左の空きが広い → 左置き");
+});
+
 test("renderGantt: Waiting の印を足しても、バー（data-gt・つまみ）の HTML は変わらない", () => {
   const bar = (h) => /<i class="gbar[^"]*"[^>]*data-gt="AA-0003".*?<\/i>/.exec(waitRow(h, "AA-0003"))[0];
   const plain = bar(gantt(withWait("AA-0003", undefined), ["AA"]));

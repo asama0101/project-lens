@@ -4311,7 +4311,8 @@ function renderGantt(data, projectIds, today, opts = {}) {
       if (wo) {
         const ed = exp ? diffDays(exp, s0) : -1;
         const mk = exp && ed >= 0 && ed < total ? `<i class="gwait-mk${over ? " late" : ""}" data-gwait="${esc(t.id)}" style="left:calc(${x(exp)} + ${(50 / total).toFixed(3)}%)"></i>` : "";
-        const onLeft = ((diffDays(r.end, s0) + 1) / total) > 0.7; // バーの右端が 70% を超えたら、文字はバーの左に置く（右に収まらない）
+        const endFrac = (diffDays(r.end, s0) + 1) / total;
+        const onLeft = endFrac > 0.7 && diffDays(r.start, s0) / total > 1 - endFrac; // バーの右端が 70% を超え、かつバーの左の空きが右の空きより広いときだけ、文字はバーの左に置く（左の空きが狭いと、細い縦の列に折り返すため）
         const pos = onLeft ? `right:calc(100% - ${x(r.start)})` : `left:${x(addDays(r.end, 1))}`;
         wait = `${mk}<span class="gwait-lab${onLeft ? " left" : ""}${!onLeft && lateInfo(t, today).overdue ? " afterdue" : ""}${over ? " late" : ""}" data-gwait-lab style="${pos}">${waitText}</span>`;
       }
