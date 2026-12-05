@@ -8,7 +8,7 @@ const S = {
   data: null, openError: "",
   startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了・中止の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
+  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
@@ -22,9 +22,9 @@ const view = $("view");
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
 const taskTitle = (id) => S.data.tasks.find((t) => t.id === id)?.title ?? id;
 
-/** プロジェクトを完了・中止にしたときの通知。「すべて」から消えるので、戻し方を書く（選択中なら消えないが、同じ文言） */
+/** プロジェクトを完了にしたときの通知。「すべて」から消えるので、戻し方を書く（選択中なら消えないが、同じ文言） */
 const CLOSED_MS = 8000; // closedMsg は長いので、既定（3.2 秒）より長く出す
-const closedMsg = (name, to) => `「${name}」を${to}にしました。見るには「完了・中止を表示」を押すか、プロジェクトの選択で ${name} を選んでください`;
+const closedMsg = (name, to) => `「${name}」を${to}にしました。見るには「完了を表示」を押すか、プロジェクトの選択で ${name} を選んでください`;
 
 /** ms: 表示時間（省略は 3.2 秒）。長い通知（一括操作の除外の報告）は、読み切れる長さを渡す */
 function toast(msg, ms = 3200) {
@@ -142,7 +142,7 @@ function render() {
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
   const reset = S.resetScroll;
-  if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了・中止したタスクを隠すなど)、位置は保つ
+  if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了したタスクを隠すなど)、位置は保つ
   else bars.forEach((c) => { c.scrollLeft = prevLeft; });
   S.resetScroll = false;
   // チップの行(横スクロール)は、描き直しても位置を保つ。選択中のチップが見えなければ、行の中だけを動かす(scrollIntoView はページの縦も動かすので使わない)
@@ -177,7 +177,7 @@ function render() {
     S.hlId = null;
     if (row) { row.classList.add("hl"); row.scrollIntoView({ block: "center" }); setTimeout(() => row.classList.remove("hl"), 2200); }
   }
-  if (S.closeNew) { S.closeNew = false; window.scrollTo(0, 0); } // プロジェクトの完了・中止の確認を積んだら、画面の先頭に出した確認が見えるよう、ページの先頭へ戻す（描き直しの最後。スケジュールの位置の調整より後）
+  if (S.closeNew) { S.closeNew = false; window.scrollTo(0, 0); } // プロジェクトの完了の確認を積んだら、画面の先頭に出した確認が見えるよう、ページの先頭へ戻す（描き直しの最後。スケジュールの位置の調整より後）
 }
 
 /** 描き直しの前後でフォーカスを保つための、入力欄を特定するセレクタ */
@@ -701,7 +701,7 @@ view.addEventListener("click", (e) => {
   const lk = q("[data-lastok]"); // 最後のチェックのあとの「Done にする」。未来の予定の枠があれば、続けて解除の確認
   if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
   const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
-  const pco = q("[data-pcok]"); // プロジェクトの完了・中止の確認の「完了にする」「中止にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
+  const pco = q("[data-pcok]"); // プロジェクトの完了の確認の「完了にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
   if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), closedMsg(name, to), { ms: CLOSED_MS }); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
   if (q("[data-pcno]")) { S.pendingClose.shift(); render(); return; } // 「続ける」: そのプロジェクトのタスクの状態が変わって、また未完了が 0 件になるまで出ない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
@@ -983,7 +983,7 @@ function dropStaleAsk() {
   }
 }
 
-/** 完了・中止したプロジェクトのタスク・プロジェクトに紐づく、開いている入力欄と確認を閉じる（画面の操作でも、読み直しでも、次の描き直しで）。ガントの窓（S.tpop）は、読み取り専用で開けるので閉じない */
+/** 完了したプロジェクトのタスク・プロジェクトに紐づく、開いている入力欄と確認を閉じる（画面の操作でも、読み直しでも、次の描き直しで）。ガントの窓（S.tpop）は、読み取り専用で開けるので閉じない */
 function dropLockedStates() {
   if (!S.data) return;
   const tl = (id) => { const t = id ? S.data.tasks.find((x) => x.id === id) : null; return !!t && isTaskLocked(S.data, t); };
@@ -1054,7 +1054,7 @@ function bulkRun(kind) {
   if (apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`, { ms }) && op.kind === "status" && queueClose(before)) render();
 }
 
-/** 画面でタスクの状態を変えたあと（before → いまの S.data）、未完了が 0 件になったプロジェクトの完了・中止の確認を積む。同じプロジェクトの古い確認は置き換える。
+/** 画面でタスクの状態を変えたあと（before → いまの S.data）、未完了が 0 件になったプロジェクトの完了の確認を積む。同じプロジェクトの古い確認は置き換える。
  *  呼ぶのは setStatus・右の列の完了・一括の状態だけ（apply の中では判定しない: inbox の承認・規則・削除では出さない）。積んだら true（呼び手が描き直す） */
 function queueClose(before) {
   const asks = projectCloseAsks(before, S.data);
@@ -1316,7 +1316,7 @@ function onChange(el) {
 let ghost = null, drag = null;
 const minAtEl = (y, el) => { const g = calendarGeometry(), r = el.getBoundingClientRect(); return g.h0 + ((y - r.top) / r.height) * g.span; };
 const findSession = (id) => allSessions(S.data).find((s) => s.id === id);
-/** 枠が、完了・中止したプロジェクトのタスクのものか（枠はタスクの projectId を持つ）。ドラッグ・つまみ・選択の安全網 */
+/** 枠が、完了したプロジェクトのタスクのものか（枠はタスクの projectId を持つ）。ドラッグ・つまみ・選択の安全網 */
 const sessLocked = (id) => { const s = id ? findSession(id) : null; return !!s && isTaskLocked(S.data, s); };
 
 /** ドロップ先の判定(データは変えない): { st, end, error?, warning, next, msg }。落とし先の読み取りだけここで行い、判断は dnd.js */
@@ -1346,7 +1346,7 @@ view.addEventListener("dragstart", (e) => {
     return;
   }
   const pj = e.target.closest("[data-projmvh]");
-  if (pj) { // プロジェクトの並べ替えの窓（完了・中止も動かす）
+  if (pj) { // プロジェクトの並べ替えの窓（完了も動かす）
     drag = { kind: "projorder", id: pj.dataset.projmvh };
     e.dataTransfer.setDragImage(pj.closest(".psort-r"), 12, 12);
     e.dataTransfer.setData("text/plain", drag.id);
@@ -1362,7 +1362,7 @@ view.addEventListener("dragstart", (e) => {
     return;
   }
   const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mg = e.target.closest("[data-dragmtg]"), mv = e.target.closest("[data-mvh]");
-  if (bl && sessLocked(bl.dataset.dragsess)) { e.preventDefault(); return; } // 完了・中止したプロジェクトのタスクの枠は動かさない（描画で draggable を付けないが、念のため）
+  if (bl && sessLocked(bl.dataset.dragsess)) { e.preventDefault(); return; } // 完了したプロジェクトのタスクの枠は動かさない（描画で draggable を付けないが、念のため）
   drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mg ? { kind: "mtg", id: mg.dataset.dragmtg } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
   if (!drag) return;
   if (mv) e.dataTransfer.setDragImage(mv.closest("tr,.g-label"), 12, 12); // 動かしているタスクの見た目にする（ガントは、横に長い行ではなくラベルだけ）
@@ -1512,7 +1512,7 @@ view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); clearB
 /* ---------- 枠・手入力の会議の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {
   const h = e.target.closest("[data-rz],[data-rzm]");
-  if (!h || sessLocked(h.dataset.rz)) return; // 完了・中止したプロジェクトのタスクの枠は、長さを変えない（描画でつまみを出さないが、念のため）
+  if (!h || sessLocked(h.dataset.rz)) return; // 完了したプロジェクトのタスクの枠は、長さを変えない（描画でつまみを出さないが、念のため）
   e.preventDefault(); e.stopPropagation();
   const isMtg = h.dataset.rzm !== undefined, id = isMtg ? h.dataset.rzm : h.dataset.rz, blk = h.closest(".blk");
   blk.draggable = false; // つまみの操作中にブラウザ標準のドラッグが始まらないようにする
@@ -1577,7 +1577,7 @@ view.addEventListener("mousedown", (e) => {
     kind = "m"; const [pid, i] = tg.dataset.gms.split("|");
     p = S.data.projects.find((x) => x.id === pid); mIdx = +i; s = en = idx(p.milestones[mIdx].date); mode = "r";
   }
-  // 完了・中止したプロジェクト（描画はドラッグの入口を出さない。ここは安全網）: タスクのバーは動かさず、クリックで窓だけ開く。◆・全体バーは始めない
+  // 完了したプロジェクト（描画はドラッグの入口を出さない。ここは安全網）: タスクのバーは動かさず、クリックで窓だけ開く。◆・全体バーは始めない
   const locked = kind === "t" && isTaskLocked(S.data, t);
   if (kind !== "t" && lockReasonOfProject(p)) return;
   e.preventDefault();

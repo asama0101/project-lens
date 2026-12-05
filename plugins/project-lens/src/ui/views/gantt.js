@@ -12,8 +12,8 @@ import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PR
 const statusPick = (p) =>
   `<span class="pbsel"><select class="pbadge pb-${PROJECT_STATUS_CLASS[p.status] ?? ""}" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態" title="プロジェクトの状態を選びます">${PROJECT_STATUS.map((o) => `<option${o === p.status ? " selected" : ""}>${o}</option>`).join("")}</select></span>`;
 
-/** 「すべて」で、完了・中止したプロジェクトが全部隠れたときの案内（ガント・リストで共用） */
-export const CLOSED_HIDDEN = "完了・中止したプロジェクトを隠しています。『完了・中止を表示』を押すと、また出ます。";
+/** 「すべて」で、完了したプロジェクトが全部隠れたときの案内（ガント・リストで共用） */
+export const CLOSED_HIDDEN = "完了したプロジェクトを隠しています。『完了を表示』を押すと、また出ます。";
 
 const GANTT_WINDOWS = [["m1", "1か月"], ["m3", "3か月"], ["m6", "6か月"], ["y1", "1年"], ["all", "全期間"]];
 
@@ -21,7 +21,7 @@ const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="po
 
 function tools(win, hideDone) {
   const seg = GANTT_WINDOWS.map(([k, l]) => `<button data-gwin="${k}" aria-pressed="${win === k}">${l}</button>`).join("");
-  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了・中止したタスクを隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button></div>`;
+  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了したタスクを隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button></div>`;
 }
 
 /**
@@ -93,7 +93,7 @@ export function layoutWaitLabels(gbodies) {
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
  * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
- * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了・中止したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
+ * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
  * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
@@ -131,7 +131,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
   const scrollAttrs = ` data-todayfrac="${(diffDays(today, s0) / total).toFixed(5)}" data-s0="${s0}" data-span="${total}"`; // 全プロジェクト共通(ドラッグ・今日へ移動が .gscroll から読む)
   const sections = ps.map((p) => {
     const none = p.id === null;
-    const plock = none ? null : lockReasonOfProject(p); // 完了・中止したプロジェクト: ドラッグ・取っ手・×・＋・＋ マイルストーンを出さない（状態の選択だけ使える）
+    const plock = none ? null : lockReasonOfProject(p); // 完了したプロジェクト: ドラッグ・取っ手・×・＋・＋ マイルストーンを出さない（状態の選択だけ使える）
     const g = geo.get(p.id);
     const prog = none ? null : projectProgress(data, p.id);
     const hh = none ? null : projectHours(data, p.id);
@@ -175,7 +175,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       const ui = STATUS_UI[t.status] ?? STATUS_UI["To Do"];
       const hasPre = (t.predecessors ?? []).length > 0;
       const gt = ` data-gt="${esc(t.id)}"${hasPre ? ` data-pre="${esc(t.predecessors.join(" "))}"` : ""}`;
-      const locked = isTaskLocked(data, t); // 完了・中止したプロジェクトのタスク: ドラッグ・つまみ・⠿・× を出さない（data-gt は残し、クリックで読み取り専用の窓を開く）
+      const locked = isTaskLocked(data, t); // 完了したプロジェクトのタスク: ドラッグ・つまみ・⠿・× を出さない（data-gt は残し、クリックで読み取り専用の窓を開く）
       const drag = locked ? "" : " gdrag";
       const handles = locked ? "" : `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
       const label = `${esc(t.id)} ${esc(t.title)} ${fmtMD(r.start)}〜${fmtMD(r.end)}`;
@@ -184,7 +184,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       // Waiting で待ち先があれば、回答予定日に ◆、バーの横に「待ち: 待ち先 ・ 回答予定日」。回答予定日が今日より前なら赤（超過）。ポイントの行には出さない
       const wo = t.status === "Waiting" && !r.point && t.waitingOn?.party ? t.waitingOn : null;
       const exp = wo?.expected;
-      const over = lateInfoOf(data, t, today).lapsed > 0; // 回答予定日が今日より前（完了・中止したプロジェクトのタスクは出さない）
+      const over = lateInfoOf(data, t, today).lapsed > 0; // 回答予定日が今日より前（完了したプロジェクトのタスクは出さない）
       const waitText = wo ? `待ち: ${esc(wo.party)}${exp ? ` ・ ${fmtMD(exp)}` : ""}${over ? ` ${overText(lateInfoOf(data, t, today).lapsed)}` : ""}` : ""; // ラベルとバーの title（ホバーの全文）で同じ文
       const bar = r.point
         ? `<i class="dot mk${drag} ${ui.dot}${late ? " is-late" : ""}"${gt} style="left:calc(${x(r.end)} + ${(50 / total).toFixed(3)}%)" title="${label}${locked ? "" : "(ドラッグで期限を変更)"}"></i>`
@@ -211,9 +211,9 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       return `<div class="g-row">${lab}<div class="g-lane" ${laneStyle}>${bar}<span class="g-due mono${lateInfoOf(data, t, today).overdue ? " lt" : ""}" style="left:${x(addDays(r.end, 1))}">${fmtMD(t.due)}${lateInfoOf(data, t, today).overdue ? ` ▲ ${lateInfoOf(data, t, today).overdue} 日超過` : ""}</span>${wait}</div></div>`;
     };
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
-    // 見出しは完了・中止したタスクを隠していても残す（そのグループへ追加できるように）
+    // 見出しは完了したタスクを隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了・中止したプロジェクト・完了・中止したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了したプロジェクト・完了したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
     const secLocked = none || opts.filtering || !!plock || base.some((r) => !shown(r));
     const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;

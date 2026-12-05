@@ -42,7 +42,7 @@ test("lastCheckAsk: 「続ける」を選んだタスク（kept にある）は�
   assert.equal(lastCheckAsk(ckTask([true, false], { id: "T2" }), ckTask([true, true], { id: "T2" }), kept), true);
 });
 
-// プロジェクトの完了・中止の確認。st は { タスクの id: 状態 }、ps は { プロジェクトの id: 状態 }
+// プロジェクトの完了の確認。st は { タスクの id: 状態 }、ps は { プロジェクトの id: 状態 }
 const withStatus = (d, st, ps = {}) => ({ ...d, tasks: d.tasks.map((t) => (st[t.id] ? { ...t, status: st[t.id] } : t)), projects: d.projects.map((p) => (ps[p.id] ? { ...p, status: ps[p.id] } : p)) });
 const AC_LAST = { "AC-0001": "Done", "AC-0002": "Done" }; // AC は AC-0003（To Do）だけが未完了
 
@@ -61,12 +61,12 @@ test("projectCloseAsks: 2 件から 1 件（未完了が残る）は出さない
   assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0002": "Done" })), []);
 });
 
-test("projectCloseAsks: 進行中・保留は聞く。完了・中止のプロジェクトは聞かない", () => {
+test("projectCloseAsks: 進行中・保留は聞く。完了のプロジェクトは聞かない", () => {
   for (const ps of ["進行中", "保留"]) {
     const before = withStatus(load(), AC_LAST, { AC: ps });
     assert.equal(projectCloseAsks(before, withStatus(before, { "AC-0003": "Done" })).length, 1, ps);
   }
-  for (const ps of ["完了", "中止"]) {
+  for (const ps of ["完了"]) {
     const before = withStatus(load(), AC_LAST, { AC: ps });
     assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Done" })), [], ps);
   }

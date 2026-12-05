@@ -177,7 +177,7 @@ test("app.js: 帯の対象は、利用者が選び直したあとは、画面の
   assert.ok(src.includes('!S.ib.projectTouched && !S.ib.projectId && S.filter !== "all"'));
 });
 
-test("app.js: 帯を開いたとき、選択中のプロジェクトが完了・中止なら、対象に自動で入れない", () => {
+test("app.js: 帯を開いたとき、選択中のプロジェクトが完了なら、対象に自動で入れない", () => {
   const toggle = src.slice(src.indexOf('q("[data-ib-toggle]")')).split("\n")[0];
   assert.match(toggle, /openProjects\(S\.data\)\.some\(\(p\) => p\.id === S\.filter\)[^\n]*S\.ib\.projectId = S\.filter/);
 });
@@ -238,13 +238,13 @@ test("app.js: S.pview は廃止し、S.screen の初期値は保存したタブ�
   assert.match(src, /S\.screen = "list"/);
 });
 
-test("app.js: 「完了・中止を表示」（data-showclosed）は S.prefs.showClosed を反転して savePrefs し、描画へ渡す", () => {
+test("app.js: 「完了を表示」（data-showclosed）は S.prefs.showClosed を反転して savePrefs し、描画へ渡す", () => {
   assert.match(src, /q\("\[data-showclosed\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, showClosed: !S\.prefs\.showClosed \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
   assert.match(src, /showClosed: S\.prefs\.showClosed/);
 });
 
-test("app.js: プロジェクトを完了・中止にしたとき（確認の pcok・見出しの data-pf=status）、戻し方を書いた通知を 1 回出す", () => {
-  assert.ok(src.includes("を${to}にしました。見るには「完了・中止を表示」を押すか、プロジェクトの選択で ${name} を選んでください"), "文言（完了・中止は to で切り替える）");
+test("app.js: プロジェクトを完了にしたとき（確認の pcok・見出しの data-pf=status）、戻し方を書いた通知を 1 回出す", () => {
+  assert.ok(src.includes("を${to}にしました。見るには「完了を表示」を押すか、プロジェクトの選択で ${name} を選んでください") && !src.includes("見るには「完了・中止"), "文言（to は「完了」）");
   const pco = src.slice(src.indexOf('const pco = q("[data-pcok]")'), src.indexOf('const pco = q("[data-pcok]")') + 700);
   assert.match(pco, /closedMsg\(name, to\)/, "pcok は通知の文言を使う");
   const pf = src.slice(src.indexOf("if (el.dataset.pf) {"), src.indexOf("if (el.dataset.pf) {") + 500);
@@ -252,7 +252,7 @@ test("app.js: プロジェクトを完了・中止にしたとき（確認の pc
   assert.match(pf, /isProjectClosed/, "閉じた状態へ変えたときだけ");
 });
 
-test("app.js: 「完了・中止したタスクを隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
+test("app.js: 「完了したタスクを隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
   assert.match(src, /q\("\[data-hidedone\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, hideDone: !S\.prefs\.hideDone \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
   assert.match(src, /hideDone: S\.prefs\.hideDone/, "描画へ渡す値は、保存する好みから");
   assert.doesNotMatch(src, /S\.hideDone/, "保存しない二重の状態を持たない");
@@ -1485,7 +1485,7 @@ test("最後のチェックの Done の確認: data-lastok は予定の枠があ
   assert.ok(d.includes('S.pendingDone?.stage === "last"') && d.includes("S.pendingDone = null"), d);
 });
 
-test("プロジェクトの完了・中止の確認: 状態を変える 3 つの経路（setStatus・右の列の完了 data-tdsave・一括の状態）で、変更前の S.data を控え、apply が成功したら queueClose(before) で積む", () => {
+test("プロジェクトの完了の確認: 状態を変える 3 つの経路（setStatus・右の列の完了 data-tdsave・一括の状態）で、変更前の S.data を控え、apply が成功したら queueClose(before) で積む", () => {
   const ss = fnSource("setStatus");
   assert.ok(ss.includes("const before = S.data;") && /if \(apply\(/.test(ss) && ss.includes("queueClose(before)"), ss);
   const i = src.indexOf('const tds = q("[data-tdsave]")'), td = src.slice(i, src.indexOf('if (q("[data-tdcancel]"))', i));
@@ -1500,7 +1500,7 @@ test("プロジェクトの完了・中止の確認: 状態を変える 3 つの
   assert.equal(src.match(/(?<!function )queueClose\(before\)/g).length, 3, "呼ぶのは 3 か所だけ");
 });
 
-test("プロジェクトの完了・中止の確認: render は先頭の 1 件を projectCloseAskHtml で出す。対象でなくなったものは dropStaleAsk で捨てる。開き直し・タブの切り替えで空にする", () => {
+test("プロジェクトの完了の確認: render は先頭の 1 件を projectCloseAskHtml で出す。対象でなくなったものは dropStaleAsk で捨てる。開き直し・タブの切り替えで空にする", () => {
   const r = fnSource("render");
   assert.ok(r.includes('view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0]'), r);
   assert.ok(r.indexOf("projectCloseAskHtml(") < r.indexOf("actAskHtml("), "Done の確認（actAsk）を上に出す");
@@ -1511,13 +1511,13 @@ test("プロジェクトの完了・中止の確認: render は先頭の 1 件�
   assert.match(src, /pendingClose: \[\]/);
 });
 
-test("プロジェクトの完了・中止の確認: data-pcok は先頭を外し、updateProject(d, pid, { status: to }) を apply する。data-pcno（続ける）は先頭を外して描き直すだけ", () => {
+test("プロジェクトの完了の確認: data-pcok は先頭を外し、updateProject(d, pid, { status: to }) を apply する。data-pcno（続ける）は先頭を外して描き直すだけ", () => {
   const i = src.indexOf('const pco = q("[data-pcok]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
   assert.ok(i > 0 && a.includes("S.pendingClose.shift()") && a.includes("updateProject(d, pid, { status: to })"), a);
   assert.match(src, /if \(q\("\[data-pcno\]"\)\) \{ S\.pendingClose\.shift\(\); render\(\); return; \}/);
 });
 
-test("プロジェクトの完了・中止の確認: queueClose は積んだとき S.closeNew を立て、render の最後（スケジュールの位置の調整より後）でページの先頭へ戻す。開き直しで下ろす", () => {
+test("プロジェクトの完了の確認: queueClose は積んだとき S.closeNew を立て、render の最後（スケジュールの位置の調整より後）でページの先頭へ戻す。開き直しで下ろす", () => {
   const q = fnSource("queueClose");
   assert.ok(q.indexOf("S.closeNew = true;") > q.indexOf("if (!asks.length) return false;"), "積んだときだけ: " + q);
   const r = fnSource("render"), i = r.indexOf("if (S.closeNew) { S.closeNew = false; window.scrollTo(0, 0); }");
@@ -1527,7 +1527,7 @@ test("プロジェクトの完了・中止の確認: queueClose は積んだと�
   assert.match(src, /closeNew: false/);
 });
 
-test("プロジェクトの完了・中止の確認: data-pcok は、押した時点の行き先が、出した確認（先頭の to）と違えば、当てずに描き直す", () => {
+test("プロジェクトの完了の確認: data-pcok は、押した時点の行き先が、出した確認（先頭の to）と違えば、当てずに描き直す", () => {
   const i = src.indexOf('const pco = q("[data-pcok]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
   assert.ok(a.includes("if (to && S.pendingClose[0]?.to !== to) { render(); return; }"), a);
   assert.ok(a.indexOf("S.pendingClose[0]?.to !== to") < a.indexOf("S.pendingClose.shift()") && a.indexOf("S.pendingClose.shift()") < a.indexOf("updateProject("), "比べてから外して当てる");
@@ -1561,24 +1561,24 @@ test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読ん�
   assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
 });
 
-test("theme.css: プロジェクトの状態の色。12 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
-  for (const s of ["prog", "hold", "done", "stop"]) for (const k of ["c", "bg", "bar"]) {
+test("theme.css: プロジェクトの状態の色。9 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
+  for (const s of ["prog", "hold", "done"]) for (const k of ["c", "bg", "bar"]) {
     assert.equal(css.split(`--pj-${s}-${k}:`).length - 1, 3, `--pj-${s}-${k}`);
   }
   assert.ok(!css.includes("--pj-plan") && !css.includes("pb-plan"), "廃止した計画中（plan）の色は持たない");
-  for (const s of ["prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbadge.pb-${s}{color:var(--pj-${s}-c);border-color:var(--pj-${s}-c);background:var(--pj-${s}-bg)`), s);
-  for (const s of ["prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbsel:has(.pb-${s})::after{color:var(--pj-${s}-c)}`), `▾ ${s}`);
-  for (const [st, s] of [["保留", "hold"], ["完了", "done"], ["中止", "stop"]]) {
+  for (const s of ["prog", "hold", "done"]) assert.ok(css.includes(`.pbadge.pb-${s}{color:var(--pj-${s}-c);border-color:var(--pj-${s}-c);background:var(--pj-${s}-bg)`), s);
+  for (const s of ["prog", "hold", "done"]) assert.ok(css.includes(`.pbsel:has(.pb-${s})::after{color:var(--pj-${s}-c)}`), `▾ ${s}`);
+  for (const [st, s] of [["保留", "hold"], ["完了", "done"]]) {
     assert.ok(css.includes(`#view section.pg[data-pst="${st}"] .pg-head`) && css.includes(`#view section.panel[data-pst="${st}"] > .pstick`), `見出しの背景 ${st}`);
     assert.ok(css.includes(`--pj-${s}-bg`));
   }
-  const R = `#view section.pg:is([data-pst="保留"],[data-pst="完了"],[data-pst="中止"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow)`;
+  const R = `#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow)`;
   assert.ok(css.includes(`${R} > .g-lane,${R} > .g-label > :not(.gx),${R} > .g-label::before,${R} > .g-label::after{opacity:var(--pj-dim)}`), "ガントの行は子を薄くする");
   assert.ok(css.includes(`${R},${R} > .g-label{background-image:var(--pj-wash)}`), "ラベルの背景は不透明のまま薄める");
-  assert.ok(css.includes(`#view section.panel:is([data-pst="保留"],[data-pst="完了"],[data-pst="中止"]) tbody tr[data-row]{opacity:var(--pj-dim)}`), "リストの行");
-  assert.ok(css.includes(`#view section:is(.pg,.panel):is([data-pst="保留"],[data-pst="完了"],[data-pst="中止"]){--pj-dim:.55;`), "薄さ");
+  assert.ok(css.includes(`#view section.panel:is([data-pst="保留"],[data-pst="完了"]) tbody tr[data-row]{opacity:var(--pj-dim)}`), "リストの行");
+  assert.ok(css.includes(`#view section:is(.pg,.panel):is([data-pst="保留"],[data-pst="完了"]){--pj-dim:.55;`), "薄さ");
   assert.ok(css.includes('section.pg[data-pst="保留"] .gsum{') && css.includes("repeating-linear-gradient") && css.includes("1px dashed var(--pj-hold-c)"), "保留のバー");
-  assert.ok(/section\.pg\[data-pst="中止"\] \.proj-name\{[^}]*line-through/.test(css), "中止の取り消し線");
+  assert.ok(!css.includes("--pj-stop") && !css.includes("pb-stop") && !css.includes('data-pst="中止"'), "中止の色・バッジ・規則は持たない");
 });
 
 test("app.js: ガントのドラッグは、閉じたプロジェクトのタスクのバー・◆・全体バーでは始めない（安全網）。moveMilestone の例外も通知にする", () => {
@@ -1595,7 +1595,7 @@ test("app.js: プロジェクトを閉じた直後の通知（closedMsg）は、
   assert.match(src, /closing \? closedMsg\(p\.name, el\.value\) : "プロジェクトを更新しました", closing \? \{ ms: CLOSED_MS \} : \{\}\)/);
 });
 
-test("app.js: render() は、完了・中止したプロジェクトのタスク（とプロジェクト）に紐づく開いている入力欄・確認を、1 つの関数でまとめて閉じる（SPEC closed-projects-readonly 流れ 7）", () => {
+test("app.js: render() は、完了したプロジェクトのタスク（とプロジェクト）に紐づく開いている入力欄・確認を、1 つの関数でまとめて閉じる（SPEC closed-projects-readonly 流れ 7）", () => {
   const r = fnSource("render");
   assert.match(r, /dropLockedStates\(\);\s*syncCkBase\(\);\s*dropStaleAsk\(\);/, "dropStaleAsk と同じ並びで呼ぶ");
   const f = fnSource("dropLockedStates");
@@ -1605,7 +1605,7 @@ test("app.js: render() は、完了・中止したプロジェクトのタスク
   assert.ok(!/S\.tpop = null/.test(f), "窓は、読み取り専用で開ける（流れ 4）ので閉じない");
 });
 
-test("app.js: カレンダーの枠のドラッグ・下端のつまみは、完了・中止したプロジェクトのタスクの枠では始めない（描画の属性に加えた安全網）", () => {
+test("app.js: カレンダーの枠のドラッグ・下端のつまみは、完了したプロジェクトのタスクの枠では始めない（描画の属性に加えた安全網）", () => {
   const ds = src.slice(src.indexOf('view.addEventListener("dragstart"'), src.indexOf("function planOrder("));
   assert.match(ds, /bl && sessLocked\(bl\.dataset\.dragsess\)/);
   const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz],[data-rzm]")'), src.indexOf("blk.draggable = false"));

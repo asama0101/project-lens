@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects, chipProjects, statusCellHtml, renderProjSort } from "../plugins/project-lens/src/ui/views/project.js";
-import { renderGantt, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
+import { renderGantt, CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
@@ -196,7 +196,7 @@ test("ガント: 保存順が X/a, Y/b, X/c でも、X の2件が続けて並ぶ
   assert.deepEqual(gotoOrder(gantt(d, ["AC"])), ["AC-0001", "AC-0003", "AC-0002"]);
 });
 
-test("ガント: 完了・中止したタスクを隠す中でも、グループの見出しが残る", () => {
+test("ガント: 完了したタスクを隠す中でも、グループの見出しが残る", () => {
   const d = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Done"], ["AC-0003", "X", "c"]]);
   const html = gantt(d, ["AC"], { hideDone: true });
   assert.ok(html.includes('data-ag="Y"') && !html.includes('data-gedit="AC-0002"'));
@@ -237,7 +237,7 @@ test("見出しの並び替え: プロジェクトなしの見出しには「⠿
   assert.equal(count(renderProjects(d, TODAY, { filter: "none", view: "list" }), /data-mvsec=/g), 0, "リスト");
 });
 
-test("見出しの並び替え: ガントの完了・中止したタスクを隠す中、隠れた行があるプロジェクトには「⠿」を出さない（隠れた行がなければ出す）", () => {
+test("見出しの並び替え: ガントの完了したタスクを隠す中、隠れた行があるプロジェクトには「⠿」を出さない（隠れた行がなければ出す）", () => {
   const d = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Done"], ["AC-0003", "X", "c"]]);
   assert.equal(count(gantt(d, ["AC"], { hideDone: true }), /data-mvsec=/g), 0, "隠れた行あり");
   assert.equal(count(gantt(d, ["AC"]), /data-mvsec=/g), 3, "隠していなければ出る");
@@ -268,13 +268,13 @@ test("ガント: 大項目が空で中項目だけあるタスクは「（なし
   assert.deepEqual(gotoOrder(gantt(d, ["AC"])), ["AC-0001", "AC-0002", "AC-0003"]);
 });
 
-test("renderGantt: 完了・中止したタスクを隠すと Done の行だけが減る（進捗は変わらない）。ボタンの表示名", () => {
+test("renderGantt: 完了したタスクを隠すと Done の行だけが減る（進捗は変わらない）。ボタンの表示名", () => {
   const d = longData();
   d.tasks.find((t) => t.id === "AA-0007").status = "Done";
   const all = gantt(d, ["AA"]);
   const hid = gantt(d, ["AA"], { hideDone: true });
   assert.ok(!hid.includes('data-gt="AA-0007"'), "Done の行が隠れる");
-  assert.match(hid, /<button class="chip-btn" data-hidedone aria-pressed="true">完了・中止したタスクを隠す<\/button>/);
+  assert.match(hid, /<button class="chip-btn" data-hidedone aria-pressed="true">完了したタスクを隠す<\/button>/);
   const done = d.tasks.filter((t) => t.projectId === "AA" && t.status === "Done").length;
   assert.equal(count(all, /data-gt="/g) - count(hid, /data-gt="/g), done);
   assert.ok(hid.includes("3/7 Done"), "進捗は隠す前と同じ");
@@ -822,27 +822,27 @@ test("renderProjects: 閉じたプロジェクトを選ぶと、showClosed が f
   for (const view of ["gantt", "list"]) assert.deepEqual(shownNames(renderProjects(d, TODAY, { filter: "AB", view, window: "m6" }), view), [NAMES.AB], view);
 });
 
-test("renderProjects: 全タスクが Done でも、状態が進行中のプロジェクトは隠れない（完了・中止したタスクを隠すでも）", () => {
+test("renderProjects: 全タスクが Done でも、状態が進行中のプロジェクトは隠れない（完了したタスクを隠すでも）", () => {
   const d = load();
   for (const t of d.tasks.filter((x) => x.projectId === "AC")) t.status = "Done";
   for (const view of ["gantt", "list"]) assert.ok(shownNames(renderProjects(d, TODAY, { filter: "all", view, window: "m6", hideDone: true }), view).includes(NAMES.AC), view);
 });
 
-test("renderProjects: 全プロジェクトが閉じて隠れたとき、ガント・リストの両方に案内と「完了・中止を表示」のボタンを出す", () => {
+test("renderProjects: 全プロジェクトが閉じて隠れたとき、ガント・リストの両方に案内と「完了を表示」のボタンを出す", () => {
   const d = load(); for (const p of d.projects) p.status = "完了";
   d.tasks = d.tasks.filter((t) => t.projectId != null); // プロジェクトなしの群があると、全部は隠れない
   for (const view of ["gantt", "list"]) {
     const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
-    assert.ok(html.includes("完了・中止したプロジェクトを隠しています。『完了・中止を表示』を押すと、また出ます。"), view);
-    assert.match(html, /<button class="chip-btn" data-showclosed aria-pressed="false">完了・中止を表示<\/button>/, view);
+    assert.ok(html.includes("完了したプロジェクトを隠しています。『完了を表示』を押すと、また出ます。"), view);
+    assert.match(html, /<button class="chip-btn" data-showclosed aria-pressed="false">完了を表示<\/button>/, view);
     assert.deepEqual(shownNames(html, view), [], view);
   }
 });
 
-test("renderProjects: 「完了・中止を表示」のボタンは、ガント・リストの両方に出て、aria-pressed は showClosed", () => {
+test("renderProjects: 「完了を表示」のボタンは、ガント・リストの両方に出て、aria-pressed は showClosed", () => {
   for (const view of ["gantt", "list"]) {
-    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6" }), /data-showclosed aria-pressed="false">完了・中止を表示</, view);
-    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6", showClosed: true }), /data-showclosed aria-pressed="true">完了・中止を表示</, view);
+    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6" }), /data-showclosed aria-pressed="false">完了を表示</, view);
+    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6", showClosed: true }), /data-showclosed aria-pressed="true">完了を表示</, view);
   }
 });
 
@@ -3203,7 +3203,7 @@ test("右の列: 『今日のタスク』の行には「今日へ」も、その
   assert.equal(html.split('data-tdplansave="AA-0002"').length, 2, "入力欄は 1 つだけ");
 });
 
-test("右の列: 未完了の候補の行に draggable と data-tdrag（「今日のタスク」へ）。完了・中止の行、今日のタスクの行、入力欄を開いた行には付かない。「今日のタスク」がドロップ先（data-tddrop）", () => {
+test("右の列: 未完了の候補の行に draggable と data-tdrag（「今日のタスク」へ）。完了の行、今日のタスクの行、入力欄を開いた行には付かない。「今日のタスク」がドロップ先（data-tddrop）", () => {
   const d = tdData();
   d.tasks.push(tdTask("AA-0006", { title: "中止の今週", status: "Done", sessions: [{ id: "S6", date: "2026-10-21", start: "09:00", end: "10:00", kind: "planned" }] }));
   const html = tdHtml(d);
@@ -3665,7 +3665,7 @@ test("chipProjects: 完了は出さない。選択中なら出す", () => {
   assert.equal(chipProjects(d, "all").length, 3);
 });
 
-test("ガント: 「完了・中止したタスクを隠す」は、プロジェクトを隠さない（プロジェクトの表示は showClosed が決める）", () => {
+test("ガント: 「完了したタスクを隠す」は、プロジェクトを隠さない（プロジェクトの表示は showClosed が決める）", () => {
   const d = load(); d.projects.find((p) => p.id === "AB").status = "完了";
   assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"], { hideDone: true })), [NAMES.AA, NAMES.AB, NAMES.AC]);
 });
@@ -3687,7 +3687,7 @@ test("タブ: 状態のバッジは付けず名前だけ。完了は外れ、選
 
 test("プルダウン: 各プロジェクトの選択肢に「名前（状態）」。すべて・プロジェクトなしには付かない。selected は現在の絞り込み", () => {
   const d = load();
-  const sts = ["進行中", "保留", "完了", "中止"];
+  const sts = ["進行中", "保留", "完了", "進行中"];
   while (d.projects.length < 4) d.projects.push({ ...d.projects[0], id: `Z${d.projects.length}`, name: `追加${d.projects.length}` });
   d.projects.forEach((p, i) => { p.status = sts[i]; });
   d.projects[0].name = "A<&>";
@@ -3715,14 +3715,13 @@ test("ガントの期間の span に proj-term。theme.css は 14px", () => {
   assert.ok(readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8").includes(".proj-term{font-size:14px}"));
 });
 
-test("projectCloseAskHtml: 「プロジェクト X を『完了』にしますか？」と、data-pcok（その状態にする）・data-pcno（続ける）を出す。中止も同じ形", () => {
+test("projectCloseAskHtml: 「プロジェクト X を『完了』にしますか？」と、data-pcok（その状態にする）・data-pcno（続ける）を出す。「中止にする」は出さない", () => {
   const h = projectCloseAskHtml({ projectId: "AC", to: "完了" }, "拠点C <移設>");
   assert.ok(h.includes("プロジェクト 拠点C &lt;移設&gt; を『完了』にしますか？"), h);
   assert.match(h, /<button class="btn primary" data-pcok="AC">完了にする<\/button>/);
   assert.match(h, /<button class="btn" data-pcno>続ける<\/button>/);
   assert.match(h, /role="alert"/);
-  const c = projectCloseAskHtml({ projectId: "AC", to: "中止" }, "X");
-  assert.ok(c.includes("プロジェクト X を『中止』にしますか？") && c.includes(">中止にする<"), c);
+  assert.ok(!h.includes("中止"), "「中止にする」は出さない");
 });
 
 test("renderGantt: プロジェクトの見出しの状態は、バッジの形の選択（data-pf=\"status\"・pbadge pb-*・3 つの状態）。プロジェクトなしには出さない", () => {
@@ -3837,7 +3836,7 @@ test("閉じたプロジェクトのガント: バーに gdrag・つまみを付
   assert.ok(!open.includes("編集できません"));
 });
 
-test("閉じたプロジェクトの「すべて」（完了・中止を表示）: 閉じたプロジェクトだけ読み取り専用で、ほかは編集できる", () => {
+test("閉じたプロジェクトの「すべて」（完了を表示）: 閉じたプロジェクトだけ読み取り専用で、ほかは編集できる", () => {
   const html = gantt(closedAA(), ["AA", "AB"]);
   assert.ok(html.includes('data-gp="AB"') && !html.includes('data-gp="AA"'));
   assert.ok(html.includes('data-gopen="AB"') && !html.includes('data-gopen="AA"'));
@@ -4008,7 +4007,7 @@ test("renderProjSort: 全プロジェクト（完了も）を data.projects の�
   assert.equal(count(one, /disabled/g), 2, "1 件なら両方押せない");
 });
 
-test("renderProjSort: 行ごとにドラッグの「⠿」（data-projmvh）を出し、行は data-projrow を持つ（完了・中止も）", () => {
+test("renderProjSort: 行ごとにドラッグの「⠿」（data-projmvh）を出し、行は data-projrow を持つ（完了も）", () => {
   const d = load();
   d.projects[1].status = "完了";
   const rows = [...renderProjSort(d).matchAll(/<li[^>]*>[\s\S]*?<\/li>/g)].map((m) => m[0]);
@@ -4037,7 +4036,7 @@ test("今日のタスクの「タスクを完了」の注記は「Done にする
 });
 
 test("projectCloseAskHtml: 確認の本文に Cancelled は出ない（「タスクが全部 Done になりました」）", () => {
-  for (const to of ["完了", "中止"]) {
+  for (const to of ["完了"]) {
     const h = projectCloseAskHtml({ projectId: "AC", to }, "X");
     assert.ok(h.includes("タスクが全部 Done になりました") && !h.includes("Cancelled"), h);
   }
@@ -4054,4 +4053,23 @@ test("renderGantt: バーの塗り（gck）と hideDone は、Done だけを対�
   for (const f of ["ui/views/gantt.js", "ui/common.js", "ui/views/prio.js", "ui/views/schedule.js", "ui/views/todo.js", "ui/views/board.js", "ui/app.js", "ui/theme.css"]) {
     assert.ok(!/Cancelled|s-cancel|b-cancel/.test(readFileSync(new URL(`../plugins/project-lens/src/${f}`, import.meta.url), "utf8")), f);
   }
+});
+
+test("文言: 完了を表示のボタン・ガントの隠すボタン・案内に「中止」は出ない。隠すボタンは Done の行だけを隠す", () => {
+  const d = load();
+  for (const view of ["gantt", "list"]) assert.match(renderProjects(d, TODAY, { filter: "all", view, window: "m6" }), /<button class="chip-btn" data-showclosed aria-pressed="false">完了を表示<\/button>/, view);
+  assert.match(gantt(d, ["AA"]), /<button class="chip-btn" data-hidedone aria-pressed="false">完了したタスクを隠す<\/button>/);
+  assert.equal(CLOSED_HIDDEN, "完了したプロジェクトを隠しています。『完了を表示』を押すと、また出ます。");
+  assert.ok(!CLOSED_HIDDEN.includes("中止") && !gantt(d, ["AA"]).includes("中止"));
+});
+
+test("projectCloseAskHtml: 「完了にする」だけで、「中止にする」は出ない", () => {
+  const h = projectCloseAskHtml({ projectId: "AC", to: "完了" }, "X");
+  assert.ok(h.includes(">完了にする<") && !h.includes("中止"), h);
+});
+
+test("見出しの状態の選択は 3 つ（進行中・保留・完了）", () => {
+  const html = gantt(load(), ["AA"]);
+  const m = /data-pf="status" data-pid="AA"[^>]*>([\s\S]*?)<\/select>/.exec(html);
+  assert.deepEqual([...m[1].matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((x) => x[1]), ["進行中", "保留", "完了"]);
 });
