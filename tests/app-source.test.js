@@ -1541,3 +1541,22 @@ test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読ん�
   const dr = body("drop");
   assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
 });
+
+test("theme.css: プロジェクトの状態の色。15 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
+  for (const s of ["plan", "prog", "hold", "done", "stop"]) for (const k of ["c", "bg", "bar"]) {
+    assert.equal(css.split(`--pj-${s}-${k}:`).length - 1, 3, `--pj-${s}-${k}`);
+  }
+  for (const s of ["plan", "prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbadge.pb-${s}{color:var(--pj-${s}-c);border-color:var(--pj-${s}-c);background:var(--pj-${s}-bg)`), s);
+  for (const s of ["plan", "prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbsel:has(.pb-${s})::after{color:var(--pj-${s}-c)}`), `▾ ${s}`);
+  for (const [st, s] of [["保留", "hold"], ["完了", "done"], ["中止", "stop"]]) {
+    assert.ok(css.includes(`#view section.pg[data-pst="${st}"] .pg-head`) && css.includes(`#view section.panel[data-pst="${st}"] > .pstick`), `見出しの背景 ${st}`);
+    assert.ok(css.includes(`--pj-${s}-bg`));
+  }
+  const R = `#view section.pg:is([data-pst="保留"],[data-pst="完了"],[data-pst="中止"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow)`;
+  assert.ok(css.includes(`${R} > .g-lane,${R} > .g-label > :not(.gx),${R} > .g-label::before,${R} > .g-label::after{opacity:var(--pj-dim)}`), "ガントの行は子を薄くする");
+  assert.ok(css.includes(`${R},${R} > .g-label{background-image:var(--pj-wash)}`), "ラベルの背景は不透明のまま薄める");
+  assert.ok(css.includes(`#view section.panel:is([data-pst="保留"],[data-pst="完了"],[data-pst="中止"]) tbody tr[data-row]{opacity:var(--pj-dim)}`), "リストの行");
+  assert.ok(css.includes(`#view section:is(.pg,.panel):is([data-pst="保留"],[data-pst="完了"],[data-pst="中止"]){--pj-dim:.55;`), "薄さ");
+  assert.ok(css.includes('section.pg[data-pst="保留"] .gsum{') && css.includes("repeating-linear-gradient") && css.includes("1px dashed var(--pj-hold-c)"), "保留のバー");
+  assert.ok(/section\.pg\[data-pst="中止"\] \.proj-name\{[^}]*line-through/.test(css), "中止の取り消し線");
+});

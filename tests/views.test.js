@@ -3682,3 +3682,17 @@ test("renderGantt: プロジェクトの見出しの状態は、バッジの形�
   const hold = gantt({ ...load(), projects: load().projects.map((p) => (p.id === "AA" ? { ...p, status: "保留" } : p)) }, ["AA"]);
   assert.match(hold, /<select class="pbadge pb-hold" data-pf="status" data-pid="AA"/);
 });
+
+test("状態の色: ガントの section.pg・リストの section.panel に data-pst（5 状態）。プロジェクトなしには付けない。class は変えない", () => {
+  for (const st of ["計画中", "進行中", "保留", "完了", "中止"]) {
+    const d = load(); d.projects.find((p) => p.id === "AA").status = st;
+    const g = gantt(d, ["AA", null]);
+    assert.ok(g.includes(`<section class="pg" aria-label="${NAMES.AA}" data-pst="${st}">`), st);
+    assert.deepEqual(sections(g), [NAMES.AA, "プロジェクトなし"], st);
+    assert.equal(count(g, /data-pst=/g), 1, `${st}: プロジェクトなしには付けない`);
+    const l = renderProjects(d, TODAY, { view: "list", filter: "all" });
+    assert.ok(l.includes(`<section class="panel" aria-label="${NAMES.AA}" data-pst="${st}">`), st);
+    assert.ok(l.includes('<section class="panel" aria-label="プロジェクトなし">'), `${st}: リストのプロジェクトなし`);
+    assert.equal(count(l, /data-pst=/g), 3, `${st}: 3 プロジェクトだけ`);
+  }
+});
