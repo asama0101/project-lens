@@ -19,6 +19,5 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
-| plans/closed-projects-readonly.md | 完了・中止したプロジェクトの読み取り専用化（8 作業） |
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。
