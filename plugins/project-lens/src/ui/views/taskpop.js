@@ -3,7 +3,8 @@
 // 窓を閉じる ×: data-tpopclose / 窓: data-tpop。「リストで開く」は data-goto、削除は data-del（どちらも既存の処理）
 import { esc, fmtMD, dateInputHtml, lockAttr, lockNoteHtml, projectChoices } from "../common.js";
 import { taskStart } from "../../core/metrics.js";
-import { lockReason } from "../../core/schema.js";
+import { lockReason, TASK_STATUS } from "../../core/schema.js";
+import { isDate, diffDays } from "../../core/dates.js";
 import { predecessorCandidates } from "../edit.js";
 import { checklistEditorHtml } from "./checklist.js";
 
@@ -88,45 +89,61 @@ export function renderTaskPop(data, pop, statusHtml) {
   </div>`;
 }
 
-/**
- * スケジュールの編集欄の項目（会議の入力欄と同じ、ラベル付きの横並び）。窓の taskFieldsHtml とは別の並べ方。
- * fields = 軽い欄（1 行に折り返して並べる項目）、repeatField・wide = 詳細の入れ物に出す繰り返しと、全幅の行にする編集欄（full のときだけ）
- */
-function taskRowFieldsHtml(data, t, { full, statusHtml }) {
-  const f = (name) => taskFieldHtml(data, t, name, { ids: false });
-  const field = (cls, label, inner) => `<label${cls ? ` class="${cls}"` : ""}><span>${label}</span>${inner}</label>`;
-  const fields = [
-    field("tp-title", "件名", f("title")),
-    field("", "開始", f("start")),
-    field("", "期限", f("due")),
-    `<div class="tp-st"><span>状態</span><div>${statusHtml}</div></div>`,
-    ...(t.status === "Waiting" ? [field("", "待ち先", f("party")), field("", "回答予定日", f("expected"))] : []),
-    `<label class="chk">${f("important")}重要</label>`,
-    field("", "プロジェクト", f("projectId")),
-    field("tp-memo", "メモ", f("memo")),
-  ].join("\n    ");
-  const repeatField = full ? field("", "繰り返し", f("repeat")) : "";
-  const wide = full ? `${checklistEditorHtml(t, { lock: lockReason(data, t) })}<div class="tp-wide"><span>前のタスク</span>${predEditHtml(data, t, { ids: false })}</div>` : "";
-  return { fields, repeatField, wide };
+const QUICK_DUE = [["today", "今日"], ["tomorrow", "明日"], ["friday", "金曜"], ["nextTuesday", "来週火曜"]];
+const QUICK_EXPECTED = [1, 2, 3, 5, 7];
+
+/** 「開始 → 期限：N 日間」（開始と期限を含む日数）。開始・期限のどちらかが日付でない、または期限が開始より前なら "" */
+function spanHtml(data, t) {
+  const start = taskStart(data, t.id);
+  if (!isDate(start) || !isDate(t.due) || diffDays(t.due, start) < 0) return "";
+  return `<div class="te-span muted">開始 → 期限：${diffDays(t.due, start) + 1} 日間</div>`;
 }
 
 /**
- * スケジュール画面の編集欄（#mtgslot に出す）。対象のタスクが無ければ空。見出しに ID は出さない（スケジュールは件名だけで表す）。会議の入力欄と同じ、ラベル付きの項目が折り返して並ぶ形
- * @param edit { id, full, askDel }  askDel が真なら削除の確認を出す。full が真なら、繰り返し・チェックリスト・前のタスク・削除も出す
+ * スケジュールの編集欄の属性（右の列）。状態は 4 つのボタン（data-qst。2×2）。Waiting のときだけ待ち先・回答予定日（と「N 日後」）。
+ * 期限の下に「今日」「明日」「金曜」「来週火曜」（data-qdue）。完了したプロジェクトのタスクは、ボタンも disabled
+ */
+function attrHtml(data, t, statusHtml) {
+  const f = (name) => taskFieldHtml(data, t, name, { ids: false });
+  const id = esc(t.id);
+  const lock = lockReason(data, t);
+  const field = (cls, label, inner) => `<label${cls ? ` class="${cls}"` : ""}><span>${label}</span>${inner}</label>`;
+  const stBtns = TASK_STATUS.map((o) => `<button type="button" class="btn te-stb" data-qst="${o}" data-id="${id}" aria-pressed="${o === t.status}"${lockAttr(lock)}>${o}</button>`).join("");
+  const ask = /class="ask"/.test(statusHtml) ? statusHtml : ""; // 待ち先の入力・Done の確認は、ボタンの下に出す
+  const late = statusHtml.match(/<span class="pill late">[^<]*<\/span>/)?.[0] ?? ""; // 期限超過の札は、「状態」の見出しの横に出す
+  const waiting = t.status === "Waiting" ? `${field("", "待ち先", f("party"))}<div class="te-qrow">${field("", "回答予定日", f("expected"))}<span class="te-qb">${QUICK_EXPECTED.map((n) => `<button type="button" class="btn te-q" data-qexp="${n}" data-id="${id}"${lock ? lockAttr(lock) : t.waitingOn?.party ? "" : " disabled"}>${n} 日後</button>`).join("")}</span></div>` : "";
+  const due = `<div class="te-qrow">${field("", "期限", f("due"))}<span class="te-qb">${QUICK_DUE.map(([k, l]) => `<button type="button" class="btn te-q" data-qdue="${k}" data-id="${id}"${lockAttr(lock)}>${l}</button>`).join("")}</span></div>`;
+  return `<div class="te-st"><span>状態${late ? " " + late : ""}</span><div class="te-stg">${stBtns}</div>${ask}</div>
+    ${waiting}
+    ${field("", "開始", f("start"))}
+    ${due}
+    ${spanHtml(data, t)}
+    <div class="te-row">${field("", "プロジェクト", f("projectId"))}${field("", "繰り返し", f("repeat"))}<label class="chk">${f("important")}重要</label></div>`;
+}
+
+/**
+ * スケジュール画面の編集欄（#mtgslot に出す）。対象のタスクが無ければ空。見出しに ID は出さない（スケジュールは件名だけで表す）。
+ * 左に本文（件名・メモ・チェックリスト・前のタスク）、右に属性。入力は、その場で保存する。HTML の順は、狭い画面（1 列）の順（件名・属性・メモ・チェックリスト・前のタスク）で、2 列は CSS の grid-area で並べる
+ * @param edit { id, askDel }  askDel が真なら削除の確認を出す
  */
 export function renderTaskEditPanel(data, edit, statusHtml) {
   const t = data.tasks.find((x) => x.id === edit.id);
   if (!t) return "";
   const id = esc(t.id);
-  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、読み取り専用（説明を出し、削除は disabled）
-  const { fields, repeatField, wide } = taskRowFieldsHtml(data, t, { full: edit.full, statusHtml });
-  const del = edit.askDel ? `<span class="ask">このタスクを削除します。<button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tedit-delno>やめる</button></span>` : `<button class="btn danger" data-tedit-del="${id}"${lockAttr(lock)}>削除</button>`;
-  // 詳細の項目は、軽い欄のあとの別の入れ物（全幅の行）に出す。軽い欄とボタンの行は、詳細の開閉で位置も大きさも変わらない
-  const detail = edit.full ? `
-    <div class="tedit-detail">${repeatField}<div class="tp-a">${del}</div>${wide}</div>` : "";
+  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、読み取り専用（説明を出し、削除・かんたん入力のボタンも disabled）
+  const f = (name) => taskFieldHtml(data, t, name, { ids: false });
+  const del = edit.askDel
+    ? `<span class="ask">このタスクと、予定の枠・実績を削除します</span><button type="button" class="btn danger" data-delyes="${id}">削除する</button><button type="button" class="btn" data-tedit-delno>やめる</button>`
+    : `<button type="button" class="btn danger" data-tedit-del="${id}"${lockAttr(lock)}>🗑 タスクを削除</button>`;
   return `<div class="mtgform tedit" role="group" aria-label="${id} を編集" data-tedit>
     <span class="tp-h"><span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span></span>${lockNoteHtml(lock)}
-    ${fields}
-    <div class="tp-a"><button class="btn" data-tedit-full aria-expanded="${edit.full}">${edit.full ? "詳細を閉じる" : "詳細を開く"}</button><button class="btn" data-goto="${id}">リストで開く</button><button class="btn" data-tedit-close>閉じる</button></div>${detail}
+    <div class="te-grid">
+      <label class="te-title"><span>件名</span>${f("title")}</label>
+      <div class="te-attr">${attrHtml(data, t, statusHtml)}</div>
+      <label class="te-memo"><span>メモ</span>${f("memo")}</label>
+      <div class="te-ck">${checklistEditorHtml(t, { lock })}</div>
+      <div class="te-pre"><span>前のタスク</span>${predEditHtml(data, t, { ids: false })}</div>
+    </div>
+    <div class="te-foot"><div class="danger-zone">${del}</div><div class="te-right"><div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button><button class="btn" data-tedit-close>閉じる</button></div><span class="note">入力は、その場で保存されます</span></div></div>
   </div>`;
 }

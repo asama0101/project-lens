@@ -413,12 +413,24 @@ test("theme.css: ガントは、リストと同じく、プロジェクトごと
   ]) assert.ok(css.includes(rule), rule);
 });
 
-test("theme.css: スケジュールの編集欄の詳細は、全幅の別の入れ物（.tedit-detail）で折り返す。開閉のボタンは長い方の文字の幅を最小にし、欄のスクロールバーの分の幅を常に取る（詳細の開閉で軽い欄が動かない）", () => {
-  for (const rule of [
-    "#view .tedit .tedit-detail{flex-basis:100%;display:flex;flex-wrap:wrap;",
-    "#view .tedit [data-tedit-full]{min-width:calc(6em + 26px)}",
-    "#view #mtgslot:not(:empty){scrollbar-gutter:stable}",
-  ]) assert.ok(css.includes(rule), rule);
+test("theme.css: タスクの編集欄（案 B）は、左に本文・右に属性の 2 列（grid の areas）。900px 以下は 1 列で、件名・属性・メモ・チェックリスト・前のタスクの順。「詳細」の入れ物の規則は持たない", () => {
+  assert.ok(!css.includes("tedit-detail") && !css.includes("data-tedit-full"));
+  assert.ok(css.includes("#view #mtgslot:not(:empty){scrollbar-gutter:stable}"));
+  assert.match(css, /#view \.tedit \.te-grid\{[^}]*display:grid;[^}]*grid-template-areas:"title attr" "memo attr" "ck attr" "pre attr"/);
+  const m = css.match(/@media ?\(max-width:900px\)\{#view \.tedit \.te-grid\.te-grid\{[^}]*grid-template-areas:"title" "attr" "memo" "ck" "pre"/);
+  assert.ok(m, "900px 以下の 1 列");
+  for (const [cls, area] of [["te-title", "title"], ["te-attr", "attr"], ["te-memo", "memo"], ["te-ck", "ck"], ["te-pre", "pre"]]) assert.ok(css.includes(`#view .tedit .${cls}{`) && css.includes(`grid-area:${area}`), cls);
+  assert.ok(!/\.danger-zone\{[^}]*\}[^]*\.danger-zone\{/.test(css), ".danger-zone を二重に定義しない");
+});
+
+test("app.js（案 B）: S.taskEdit は { id, askDel }。data-tedit-full の処理は無い。期限・回答予定日・状態のボタンは、既存の保存（change → onChange）と changeStatus を使う。クリックで編集欄を閉じない", () => {
+  assert.ok(!src.includes("data-tedit-full") && !/full: ?(true|false|!S\.taskEdit)/.test(src.replace(/\/\/.*$/gm, "")), "full は無い");
+  assert.ok(src.includes("quickDates(clock().date)[qd.dataset.qdue]"), "期限は quickDates(clock().date)");
+  assert.ok(src.includes("addDays(clock().date, +qe.dataset.qexp)"), "N 日後の基準は clock().date");
+  assert.match(src, /dispatchEvent\(new Event\("change", \{ bubbles: true \}\)\)/, "欄の change を流す（打ったときと同じ保存）");
+  assert.ok(src.includes('const qs = q("[data-qst]");') && src.includes("changeStatus(qs.dataset.id, qs.dataset.qst)"), "状態のボタンは changeStatus");
+  const outside = src.match(/&& !q\("(\[data-dragsess\][^"]*)"\)\) \{ clearSel\(\); cleared = true; \}/)?.[1] ?? "";
+  for (const k of ["[data-qdue]", "[data-qexp]", "[data-qst]"]) assert.ok(outside.includes(k), `欄外の判定に ${k}`);
 });
 
 // ---- 固定表示（ガント）: 日付軸の複製（.gstrip）----
@@ -694,10 +706,10 @@ test("theme.css: カレンダーの高さは固定（日・週とも 1 時間 88
   assert.ok(css.includes("#view .cal .blk.short .tm{display:inline;margin-right:4px}"));
 });
 
-test("app.js: 作業枠を押して選ぶと（selectSession）、そのタスクの編集欄を開く。選び直すと切り替わり（詳細の開閉は引き継ぐ）、外すと閉じる。「閉じる」は選択も外す", () => {
+test("app.js: 作業枠を押して選ぶと（selectSession）、そのタスクの編集欄を開く。選び直すと切り替わり、外すと閉じる。「閉じる」は選択も外す", () => {
   assert.ok(!src.includes("data-tedit-open") && !src.includes("teditOpen"), "「タスクを編集」のボタンは持たない");
   const fn = src.slice(src.indexOf("const selectSession = "), src.indexOf("const selectSession = ") + 400);
-  assert.ok(fn.includes("Object.assign(S, sessionSelection(S.data, id, S.taskEdit))"), fn); // 規則は views.test.js の sessionSelection
+  assert.ok(fn.includes("Object.assign(S, sessionSelection(S.data, id))"), fn); // 規則は views.test.js の sessionSelection
   assert.match(src, /if \(sb && !q\("\[data-rz\]"\)\) \{ const id = sb\.dataset\.dragsess \?\? sb\.dataset\.actbar \?\? sb\.dataset\.ghost; selectSession\(S\.selSess === id \? null : id\);/);
   assert.match(src, /if \(q\("\[data-tedit-close\]"\)\) \{ clearSel\(\); render\(\); return; \}/);
 });
@@ -965,7 +977,7 @@ test("右の列: 完了（data-tdopen。data-tdmodeopen で今日の分か完了
 });
 
 test("右の列: 編集（data-tdedit）は、スケジュールと同じ編集欄を S.taskEdit で開く。同じ行でもう一度押すと閉じ、完了・今日へ・催促の入力欄は閉じる", () => {
-  assert.match(src, /const tde = q\("\[data-tdedit\]"\);[^\n]*\s*if \(tde\) \{[^\n]*S\.taskEdit = same \? null : \{ id, full: false, askDel: false \}; S\.tdEditCol = same \? null : col; S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; S\.tdPlan = null; S\.tdChase = null; S\.rtOpen = null; render\(\); return; \}/);
+  assert.match(src, /const tde = q\("\[data-tdedit\]"\);[^\n]*\s*if \(tde\) \{[^\n]*S\.taskEdit = same \? null : \{ id, askDel: false \}; S\.tdEditCol = same \? null : col; S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; S\.tdPlan = null; S\.tdChase = null; S\.rtOpen = null; render\(\); return; \}/);
   assert.ok(src.includes('if (S.taskEdit && (S.screen !== "schedule" ||'), "スケジュール画面（右の列の行）では、編集欄を開いたままにする");
 });
 
