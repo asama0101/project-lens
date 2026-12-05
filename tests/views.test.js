@@ -202,6 +202,53 @@ test("ガント: 完了を隠す中でも、グループの見出しが残る", 
   assert.ok(html.includes('data-ag="Y"') && !html.includes('data-gedit="AC-0002"'));
 });
 
+// 見出しの「⠿」（data-mvsec）の値を読む。値は { pid, kind, group, subgroup } の JSON を属性用にエスケープしたもの
+const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const secHandles = (html) => [...html.matchAll(/data-mvsec="([^"]+)"/g)].map((m) => JSON.parse(unesc(m[1])));
+
+test("見出しの並び替え: ガント・リストの見出し行に「⠿」（data-mvsec）が 1 つずつ出る。大項目の最初の行は group、ほかは subgroup。「大項目なし」には出ない。タスクの ⠿（data-mvh）の数は変わらない", () => {
+  const d = load();
+  const proj = d.tasks.filter((t) => t.projectId === "AA");
+  const want = [
+    { pid: "AA", kind: "group", group: "設計", subgroup: "要件整理" },
+    { pid: "AA", kind: "group", group: "調達", subgroup: "機器選定" },
+    { pid: "AA", kind: "group", group: "構築", subgroup: "検証環境" },
+    { pid: "AA", kind: "subgroup", group: "構築", subgroup: "切替準備" },
+  ];
+  for (const view of ["gantt", "list"]) {
+    const html = renderProjects(d, TODAY, { filter: "AA", view, window: "m6" });
+    assert.deepEqual(secHandles(html), want, view);
+    assert.equal(count(html, /data-mvh="/g), proj.length, `${view}: タスクの ⠿ はタスクの数のまま`);
+    assert.match(html, /<span class="mv" draggable="true" data-mvsec="[^"]+"[^>]*>⠿<\/span>/, view);
+  }
+});
+
+test("見出しの並び替え: 名前の特殊文字はエスケープして入れ、読み戻すと同じ名前になる", () => {
+  const g = 'A"<b>\'&|';
+  const d = setC(load(), [["AC-0001", g, "a"]]);
+  const html = gantt(d, ["AC"]);
+  assert.ok(!html.includes(g));
+  assert.deepEqual(secHandles(html)[0], { pid: "AC", kind: "group", group: g, subgroup: "a" });
+});
+
+test("見出しの並び替え: プロジェクトなしの見出しには「⠿」を出さない", () => {
+  const d = load();
+  assert.equal(count(gantt(d, [null]), /data-mvsec=/g), 0, "ガント");
+  assert.equal(count(renderProjects(d, TODAY, { filter: "none", view: "list" }), /data-mvsec=/g), 0, "リスト");
+});
+
+test("見出しの並び替え: ガントの完了を隠す中、隠れた行があるプロジェクトには「⠿」を出さない（隠れた行がなければ出す）", () => {
+  const d = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Done"], ["AC-0003", "X", "c"]]);
+  assert.equal(count(gantt(d, ["AC"], { hideDone: true }), /data-mvsec=/g), 0, "隠れた行あり");
+  assert.equal(count(gantt(d, ["AC"]), /data-mvsec=/g), 3, "隠していなければ出る");
+  const e = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b"], ["AC-0003", "X", "c"]]);
+  assert.ok(!e.tasks.some((t) => t.projectId === "AC" && t.status === "Done"));
+  assert.equal(count(gantt(e, ["AC"], { hideDone: true }), /data-mvsec=/g), 3, "隠れた行がなければ出る");
+  // ほかのプロジェクトの隠れた行は関係しない（AA は Done があるので出ない、AC は出る）
+  const both = gantt(e, ["AA", "AC"], { hideDone: true });
+  assert.deepEqual([...new Set(secHandles(both).map((h) => h.pid))], ["AC"]);
+});
+
 test("ガント: addAt のある見出しに名前入力が出る。大項目名の特殊文字は escape される", () => {
   const g = 'A"<b>|';
   const d = setC(load(), [["AC-0001", g, "a"]]);
@@ -2914,6 +2961,7 @@ test("renderProjects: 絞り込み（q・status）中は、リストもガント
     assert.ok(f.includes(rowId[view]("AA-0003")), `${view}: 当たる行`);
     for (const id of ["AA-0001", "AA-0004", "AA-0007"]) assert.ok(!f.includes(rowId[view](id)), `${view}: ${id} は出ない`);
     assert.ok(!f.includes("data-mvh=") && !f.includes("data-mvgrp="), `${view}: 絞り込み中は ⠿ と並べ替えの落とし先を出さない`);
+    assert.ok(all.includes("data-mvsec=") && !f.includes("data-mvsec="), `${view}: 見出しの ⠿ も、絞り込み中は出さない`);
     assert.ok(grpCount[view](f) < grpCount[view](all), `${view}: 0 件のグループ見出しは隠す`);
     const done = base({ status: "Done" });
     assert.ok(done.includes(rowId[view]("AA-0001")) && done.includes(rowId[view]("AA-0002")) && !done.includes(rowId[view]("AA-0003")), `${view}: 状態`);

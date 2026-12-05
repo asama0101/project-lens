@@ -1312,6 +1312,14 @@ view.addEventListener("dragstart", (e) => {
     e.dataTransfer.effectAllowed = "move";
     return;
   }
+  const ms = e.target.closest("[data-mvsec]");
+  if (ms) { // 見出しの並び替え（大項目・中項目。同じプロジェクトの中だけ）。値は { pid, kind, group, subgroup }
+    drag = { kind: "secorder", unit: JSON.parse(ms.dataset.mvsec) };
+    e.dataTransfer.setDragImage(ms.closest("tr,.g-label"), 12, 12);
+    e.dataTransfer.setData("text/plain", drag.unit.group);
+    e.dataTransfer.effectAllowed = "move";
+    return;
+  }
   const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mg = e.target.closest("[data-dragmtg]"), mv = e.target.closest("[data-mvh]");
   drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mg ? { kind: "mtg", id: mg.dataset.dragmtg } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
   if (!drag) return;
@@ -1319,14 +1327,16 @@ view.addEventListener("dragstart", (e) => {
   e.dataTransfer.setData("text/plain", drag.id);
   e.dataTransfer.effectAllowed = "move";
 });
-/** タスクの並べ替え（リスト・ガントの「⠿」）。落とす位置の行を読み、判断は dnd.js。落とせない・動かないときは null */
+/** タスク・見出しの並べ替え（リスト・ガントの「⠿」。drag.kind が "order" か "secorder"）。落とす位置の行を読み、判断は dnd.js。落とせない・動かないときは null */
 function planOrder(e) {
   const row = e.target.closest?.("tr, .g-row");
   if (!row) return null;
   const info = (r) => { const s = r.matches("tr") ? r : r.querySelector(":scope > .g-label"); return s ? { id: s.dataset.mvrow, pid: s.dataset.mvgrp, g: s.dataset.mvg ?? "", sg: s.dataset.mvsg ?? "" } : {}; };
   const sibs = [...row.parentNode.children].filter((r) => r.matches("tr, .g-row"));
   const box = row.getBoundingClientRect();
-  const plan = planOrderAt(S.data, drag.id, sibs.map(info), sibs.indexOf(row), e.clientY < box.top + box.height / 2);
+  const rows = sibs.map(info), i = sibs.indexOf(row), upper = e.clientY < box.top + box.height / 2;
+  if (drag.kind === "secorder") { const plan = planSectionOrderAt(S.data, drag.unit, rows, i, upper); return plan && { ...plan, pos: upper ? "before" : "after", row }; }
+  const plan = planOrderAt(S.data, drag.id, rows, i, upper);
   return plan && { ...plan, row };
 }
 /** チェックリストの項目の落とし先。落とす行を読み、判断は dnd.js。動かない・落とせないときは null */
@@ -1364,7 +1374,7 @@ view.addEventListener("dragover", (e) => {
     p.row.classList.add(p.pos === "before" ? "drop-before" : "drop-after");
     return;
   }
-  if (drag?.kind === "order") {
+  if (drag?.kind === "order" || drag?.kind === "secorder") {
     const p = planOrder(e);
     clearOrderLine();
     if (!p) return;
@@ -1406,6 +1416,14 @@ view.addEventListener("drop", (e) => {
     clearOrderLine();
     drag = null;
     if (p) apply((d) => moveTask(d, id, { beforeId: p.beforeId, group: p.group, subgroup: p.subgroup }), "並べ替えました");
+    return;
+  }
+  if (drag?.kind === "secorder") {
+    e.preventDefault();
+    const p = planOrder(e), unit = drag.unit;
+    clearOrderLine();
+    drag = null;
+    if (p) apply((d) => moveSection(d, unit.pid, unit, { beforeGroup: p.beforeGroup, beforeSubgroup: p.beforeSubgroup }), "並べ替えました");
     return;
   }
   const dz = e.target.closest(".dz");

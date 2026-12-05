@@ -3,10 +3,10 @@ import { addDays, diffDays } from "../../core/dates.js";
 import { ganttRows, ganttLayout, timeTicks, projectProgress, projectFlags, taskFlags, lateInfo } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
 import { restDayChecker } from "../../core/holidays.js";
-import { groupSections, filterTasks } from "../../core/groups.js";
+import { groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
 import { isImportantMark, PROJECT_STATUS } from "../../core/schema.js";
-import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml } from "../common.js";
+import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml } from "../common.js";
 
 /** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
 const statusPick = (p) =>
@@ -64,7 +64,7 @@ export function isClosedProject(data, p) {
 
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
- * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）
+ * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了を隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
@@ -182,18 +182,21 @@ export function renderGantt(data, projectIds, today, opts = {}) {
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
     // 見出しは完了を隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    const heading = (sec) => {
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了を隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
+    const secLocked = none || opts.filtering || base.some((r) => !shown(r));
+    const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
       const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
       const ctl = none || opts.filtering ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
-      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
+      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
     };
     const secs = groupSections(base.map((r) => ({ ...taskOf(r), row: r })), { ensureNone: !none && !opts.filtering });
+    const kinds = sectionKinds(secs);
     // 絞り込み中は、該当する行が 0 件のグループの見出しを出さない。プロジェクトに 1 件も無ければ、見出しだけ残して「該当なし」を出す
     const rows = secs
-      .map((sec) => { const body = sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec)}${body}`; }).join("")
+      .map((sec, i) => { const body = sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec, kinds[i])}${body}`; }).join("")
       || (opts.filtering ? `<div class="g-row"><div class="g-label muted">該当なし</div><div class="g-lane" ${laneStyle}></div></div>` : "");
 
     const headRow = `<div class="g-row g-head"><div class="g-label"></div><div class="g-lane g-axis ${dayScale ? "day" : ""}" ${laneStyle}>${dayScale ? "" : `<span class="todaytag" style="left:${x(today)}">今日</span>`}${axis}</div></div>`;

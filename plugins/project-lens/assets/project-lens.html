@@ -2126,7 +2126,7 @@ return { hours, projectHours, workload, todayTotals, periodRange };
 })();
 
 /* src/core/groups.js */
-const { groupLabels, groupSections, filterTasks } = (() => {
+const { groupLabels, groupSections, sectionKinds, filterTasks } = (() => {
 // 大項目（group）・中項目（subgroup）の扱い（純関数）。階層の集計はせず、見出しに使う文字列として持つ。
 
 const DEFAULT_LABELS = { group: "大項目", subgroup: "中項目" };
@@ -2159,6 +2159,12 @@ function groupSections(tasks, { ensureNone = false } = {}) {
   return out;
 }
 
+/** 各組の見出しの「⠿」の種類。大項目の最初の組は "group"、ほかは "subgroup"、大項目が空の組は null。secs: groupSections の出力 */
+function sectionKinds(secs) {
+  const seen = new Set();
+  return secs.map((s) => (!s.group ? null : seen.has(s.group) ? "subgroup" : (seen.add(s.group), "group")));
+}
+
 /**
  * タスクの文字・状態での絞り込み（純関数。順序は保つ）。q は件名・待ち先（waitingOn.party）に含まれる文字（大文字小文字を区別せず、前後の空白を除く。
  * タスク ID は見ない）。status は状態の完全一致。どちらも空なら全件（同じ配列）
@@ -2170,7 +2176,7 @@ function filterTasks(tasks, { q = "", status = "" } = {}) {
   return tasks.filter((t) => (!status || t.status === status) && (!needle || has(t.title) || has(t.waitingOn?.party)));
 }
 
-return { groupLabels, groupSections, filterTasks };
+return { groupLabels, groupSections, sectionKinds, filterTasks };
 })();
 
 /* src/core/inbox.js */
@@ -2840,13 +2846,19 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, S
 })();
 
 /* src/ui/common.js */
-const { esc, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, secHandleHtml, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 
 
 
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** 見出し行の「⠿」（ガント・リスト）。kind は sectionKinds の値（"group" は大項目ごと、"subgroup" はその中項目だけ動かす）。値は { pid, kind, group, subgroup } の JSON */
+const secHandleHtml = (pid, kind, sec) => {
+  const what = kind === "group" ? sec.group : `${sec.group} ▸ ${sec.subgroup}`;
+  return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
+};
 
 /** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
 const PROJECT_STATUS_CLASS = { 計画中: "plan", 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
@@ -2919,7 +2931,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
+return { esc, secHandleHtml, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/deps.js */
@@ -4166,7 +4178,7 @@ function isClosedProject(data, p) {
 
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
- * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）
+ * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了を隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
@@ -4284,18 +4296,21 @@ function renderGantt(data, projectIds, today, opts = {}) {
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
     // 見出しは完了を隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    const heading = (sec) => {
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了を隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
+    const secLocked = none || opts.filtering || base.some((r) => !shown(r));
+    const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
       const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
       const ctl = none || opts.filtering ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
-      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
+      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
     };
     const secs = groupSections(base.map((r) => ({ ...taskOf(r), row: r })), { ensureNone: !none && !opts.filtering });
+    const kinds = sectionKinds(secs);
     // 絞り込み中は、該当する行が 0 件のグループの見出しを出さない。プロジェクトに 1 件も無ければ、見出しだけ残して「該当なし」を出す
     const rows = secs
-      .map((sec) => { const body = sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec)}${body}`; }).join("")
+      .map((sec, i) => { const body = sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec, kinds[i])}${body}`; }).join("")
       || (opts.filtering ? `<div class="g-row"><div class="g-label muted">該当なし</div><div class="g-lane" ${laneStyle}></div></div>` : "");
 
     const headRow = `<div class="g-row g-head"><div class="g-label"></div><div class="g-lane g-axis ${dayScale ? "day" : ""}" ${laneStyle}>${dayScale ? "" : `<span class="todaytag" style="left:${x(today)}">今日</span>`}${axis}</div></div>`;
@@ -4914,9 +4929,10 @@ function renderList(data, p, today, opts) {
   };
   // (大項目, 中項目) ごとに見出し行を入れて並べる。「＋」はそのグループへ追加する入口なので、0 件でも「（なし）」を出す
   const secs = groupSections(tasks, { ensureNone: !none && !opts.filtering }); // 絞り込み中は、0 件のグループ見出しを出さない
-  const rows = secs.map((sec) => {
+  const kinds = sectionKinds(secs); // 見出しの ⠿（大項目なし・プロジェクトなし・絞り込み中は出さない）
+  const rows = secs.map((sec, i) => {
     const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
-    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${none || opts.filtering ? "" : ` <button class="plus" data-addat="${esc(p.id)}" data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}" aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${sec.tasks.map(rowOf).join("")}`;
+    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${none || opts.filtering || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${none || opts.filtering ? "" : ` <button class="plus" data-addat="${esc(p.id)}" data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}" aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${sec.tasks.map(rowOf).join("")}`;
   }).join("");
 
   const projTaskIds = new Set(allTasks.map((t) => t.id));
@@ -5593,7 +5609,7 @@ return { BOARD_COLS, renderBoard };
 })();
 
 /* src/ui/dnd.js */
-const { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionKinds, planCkOrderAt, planStatusAt } = (() => {
+const { asEdit, planDropAt, planOrderAt, planSectionOrderAt, planCkOrderAt, planStatusAt } = (() => {
 // ドラッグ&ドロップの「どこへ落とすと何が起きるか」の判断。DOM には触れない（落とし先の読み取りは app.js）。データは変えない。
 
 
@@ -5678,12 +5694,6 @@ function planSectionOrderAt(data, unit, rows, i, upper) {
   return moveSection(data, pid, unit, plan) === data ? null : plan;
 }
 
-/** 各組の取っ手の種類。大項目の最初の組は "group"、ほかは "subgroup"、大項目が空の組は null。secs: groupSections の出力 */
-function sectionKinds(secs) {
-  const seen = new Set();
-  return secs.map((s) => (!s.group ? null : seen.has(s.group) ? "subgroup" : (seen.add(s.group), "group")));
-}
-
 /**
  * チェックリストの項目の落とし先。ckIds: 同じタスクの項目 ID を上から順に並べたもの、i: 落とした項目の位置、upper: 上半分か。
  * 上半分ならその前、下半分なら次の項目の前（なければ末尾）。動かない・落とせないときは null
@@ -5700,7 +5710,7 @@ function planStatusAt(data, id, col) {
   return t && BOARD_COLS.includes(col) && t.status !== col ? col : null;
 }
 
-return { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionKinds, planCkOrderAt, planStatusAt };
+return { asEdit, planDropAt, planOrderAt, planSectionOrderAt, planCkOrderAt, planStatusAt };
 })();
 
 /* src/ui/sticky.js */
@@ -7144,6 +7154,14 @@ view.addEventListener("dragstart", (e) => {
     e.dataTransfer.effectAllowed = "move";
     return;
   }
+  const ms = e.target.closest("[data-mvsec]");
+  if (ms) { // 見出しの並び替え（大項目・中項目。同じプロジェクトの中だけ）。値は { pid, kind, group, subgroup }
+    drag = { kind: "secorder", unit: JSON.parse(ms.dataset.mvsec) };
+    e.dataTransfer.setDragImage(ms.closest("tr,.g-label"), 12, 12);
+    e.dataTransfer.setData("text/plain", drag.unit.group);
+    e.dataTransfer.effectAllowed = "move";
+    return;
+  }
   const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mg = e.target.closest("[data-dragmtg]"), mv = e.target.closest("[data-mvh]");
   drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mg ? { kind: "mtg", id: mg.dataset.dragmtg } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
   if (!drag) return;
@@ -7151,14 +7169,16 @@ view.addEventListener("dragstart", (e) => {
   e.dataTransfer.setData("text/plain", drag.id);
   e.dataTransfer.effectAllowed = "move";
 });
-/** タスクの並べ替え（リスト・ガントの「⠿」）。落とす位置の行を読み、判断は dnd.js。落とせない・動かないときは null */
+/** タスク・見出しの並べ替え（リスト・ガントの「⠿」。drag.kind が "order" か "secorder"）。落とす位置の行を読み、判断は dnd.js。落とせない・動かないときは null */
 function planOrder(e) {
   const row = e.target.closest?.("tr, .g-row");
   if (!row) return null;
   const info = (r) => { const s = r.matches("tr") ? r : r.querySelector(":scope > .g-label"); return s ? { id: s.dataset.mvrow, pid: s.dataset.mvgrp, g: s.dataset.mvg ?? "", sg: s.dataset.mvsg ?? "" } : {}; };
   const sibs = [...row.parentNode.children].filter((r) => r.matches("tr, .g-row"));
   const box = row.getBoundingClientRect();
-  const plan = planOrderAt(S.data, drag.id, sibs.map(info), sibs.indexOf(row), e.clientY < box.top + box.height / 2);
+  const rows = sibs.map(info), i = sibs.indexOf(row), upper = e.clientY < box.top + box.height / 2;
+  if (drag.kind === "secorder") { const plan = planSectionOrderAt(S.data, drag.unit, rows, i, upper); return plan && { ...plan, pos: upper ? "before" : "after", row }; }
+  const plan = planOrderAt(S.data, drag.id, rows, i, upper);
   return plan && { ...plan, row };
 }
 /** チェックリストの項目の落とし先。落とす行を読み、判断は dnd.js。動かない・落とせないときは null */
@@ -7196,7 +7216,7 @@ view.addEventListener("dragover", (e) => {
     p.row.classList.add(p.pos === "before" ? "drop-before" : "drop-after");
     return;
   }
-  if (drag?.kind === "order") {
+  if (drag?.kind === "order" || drag?.kind === "secorder") {
     const p = planOrder(e);
     clearOrderLine();
     if (!p) return;
@@ -7238,6 +7258,14 @@ view.addEventListener("drop", (e) => {
     clearOrderLine();
     drag = null;
     if (p) apply((d) => moveTask(d, id, { beforeId: p.beforeId, group: p.group, subgroup: p.subgroup }), "並べ替えました");
+    return;
+  }
+  if (drag?.kind === "secorder") {
+    e.preventDefault();
+    const p = planOrder(e), unit = drag.unit;
+    clearOrderLine();
+    drag = null;
+    if (p) apply((d) => moveSection(d, unit.pid, unit, { beforeGroup: p.beforeGroup, beforeSubgroup: p.beforeSubgroup }), "並べ替えました");
     return;
   }
   const dz = e.target.closest(".dz");

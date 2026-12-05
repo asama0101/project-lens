@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { groupSections } from "../plugins/project-lens/src/core/groups.js";
-import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionKinds } from "../plugins/project-lens/src/ui/dnd.js";
+import { groupSections, sectionKinds } from "../plugins/project-lens/src/core/groups.js";
+import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt } from "../plugins/project-lens/src/ui/dnd.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-11-24", time: "10:15" };

@@ -1515,3 +1515,18 @@ test("app.js: ガントのマイルストーン追加は、名前が空・日付
   assert.match(src, /const mo = q\("\[data-msgopen\]"\);\s*if \(mo\) \{ S\.addAt = null;/, "マイルストーン追加を開くとき、タスク追加を閉じる");
   assert.ok(src.includes("msAdd: S.msAdd"), "renderGantt へ渡す");
 });
+
+test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読んで kind \"secorder\"（unit は値の JSON。pid を含む）。dragover・drop は planOrder の同じ行の読み取りで planSectionOrderAt を呼び、drop は moveSection(d, unit.pid, unit, …) を apply する", () => {
+  const body = (ev) => { const i = src.indexOf(`view.addEventListener("${ev}"`); return src.slice(i, src.indexOf("\n});", i) + 4); };
+  const ds = body("dragstart");
+  assert.match(ds, /const ms = e\.target\.closest\("\[data-mvsec\]"\);/);
+  assert.match(ds, /drag = \{ kind: "secorder", unit: JSON\.parse\(ms\.dataset\.mvsec\) \};/);
+  assert.match(ds, /e\.dataTransfer\.setDragImage\(ms\.closest\("tr,\.g-label"\), 12, 12\);/);
+  assert.match(ds, /mv \? \{ kind: "order", id: mv\.dataset\.mvh \}/, "タスクの ⠿ はそのまま");
+  const po = src.slice(src.indexOf("function planOrder(e)"), src.indexOf("function planCkOrder("));
+  assert.ok(po.includes("s.dataset.mvrow") && po.includes("planOrderAt(S.data, drag.id, rows, i, upper)"), po);
+  assert.match(po, /if \(drag\.kind === "secorder"\) \{ const plan = planSectionOrderAt\(S\.data, drag\.unit, rows, i, upper\);/);
+  assert.match(body("dragover"), /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{/);
+  const dr = body("drop");
+  assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
+});

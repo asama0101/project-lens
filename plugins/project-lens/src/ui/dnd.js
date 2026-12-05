@@ -82,12 +82,6 @@ export function planSectionOrderAt(data, unit, rows, i, upper) {
   return moveSection(data, pid, unit, plan) === data ? null : plan;
 }
 
-/** 各組の取っ手の種類。大項目の最初の組は "group"、ほかは "subgroup"、大項目が空の組は null。secs: groupSections の出力 */
-export function sectionKinds(secs) {
-  const seen = new Set();
-  return secs.map((s) => (!s.group ? null : seen.has(s.group) ? "subgroup" : (seen.add(s.group), "group")));
-}
-
 /**
  * チェックリストの項目の落とし先。ckIds: 同じタスクの項目 ID を上から順に並べたもの、i: 落とした項目の位置、upper: 上半分か。
  * 上半分ならその前、下半分なら次の項目の前（なければ末尾）。動かない・落とせないときは null
