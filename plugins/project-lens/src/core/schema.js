@@ -5,7 +5,9 @@ import { isRepeat } from "./repeat.js";
 export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
 export const PROJECT_STATUS = ["進行中", "保留", "完了", "中止"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
-export const LEGACY_PROJECT_STATUS = { 計画中: "進行中" };
+export const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
+/** 廃止したタスクの状態と、読み込みで置き換える状態（LEGACY_PROJECT_STATUS と同じ扱い） */
+export const LEGACY_TASK_STATUS = { Cancelled: "Done" };
 export const CAUSES = ["ベンダー", "社内", "自分", "その他"];
 export const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
@@ -166,7 +168,7 @@ export function validate(data, now = nowLocal()) {
   };
 
   for (const t of data.tasks) {
-    if (!TASK_STATUS.includes(t.status)) err(`タスク ${t.id}: 不明な状態 "${t.status}"`);
+    if (!TASK_STATUS.includes(t.status) && !Object.hasOwn(LEGACY_TASK_STATUS, t.status)) err(`タスク ${t.id}: 不明な状態 "${t.status}"`);
     if (t.projectId !== null && !projectIds.has(t.projectId)) err(`タスク ${t.id}: 不明な projectId "${t.projectId}"`);
     if (!isDate(t.due)) err(`タスク ${t.id}: 期限の形式が不正です (${t.due})`);
     else if (Math.abs(diffDays(t.due, now.date)) > FAR_DAYS) warn(`タスク ${t.id}: 期限 ${t.due} が今日から 10 年以上離れています（年の打ち間違いではありませんか。ガントが極端に広くなります）`);

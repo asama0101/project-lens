@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays, toMin, toHHMM, weekday } from "../plugins/project-lens/src/core/dates.js";
-import { validate, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS } from "../plugins/project-lens/src/core/schema.js";
+import { validate, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "../plugins/project-lens/src/core/schema.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-10-20", time: "12:00" };
@@ -504,7 +504,8 @@ test("validate: 廃止した project.type が残っていても、エラーも�
 
 test("PROJECT_STATUS: 進行中・保留・完了・中止の 4 つ（計画中は廃止し、進行中に統合）", () => {
   assert.deepEqual(PROJECT_STATUS, ["進行中", "保留", "完了", "中止"]);
-  assert.deepEqual(LEGACY_PROJECT_STATUS, { 計画中: "進行中" });
+  assert.deepEqual(LEGACY_PROJECT_STATUS, { 計画中: "進行中", 中止: "完了" });
+  assert.deepEqual(LEGACY_TASK_STATUS, { Cancelled: "Done" });
 });
 
 test("validate: 廃止した状態「計画中」が残っていても、エラーも注意も増えない（読み込みで進行中にする）", () => {
@@ -516,6 +517,19 @@ test("validate: 廃止した状態「計画中」が残っていても、エラ�
   assert.deepEqual(after.errors, before.errors);
   assert.deepEqual(after.warnings, before.warnings);
   d.projects[0].status = "toString";
+  assert.ok(v(d).errors.some((m) => m.includes('不明な状態 "toString"')), "旧値の表のキー以外は、これまでどおりエラー");
+});
+
+test("validate: 旧い状態「中止」のプロジェクト・「Cancelled」のタスクが残っていても、エラーも注意も増えない", () => {
+  const base = JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
+  const d = structuredClone(base);
+  const before = v(d);
+  d.projects[0].status = "中止";
+  d.tasks[0].status = "Cancelled";
+  const after = v(d);
+  assert.deepEqual(after.errors, before.errors);
+  assert.deepEqual(after.warnings, before.warnings);
+  d.tasks[0].status = "toString";
   assert.ok(v(d).errors.some((m) => m.includes('不明な状態 "toString"')), "旧値の表のキー以外は、これまでどおりエラー");
 });
 

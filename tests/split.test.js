@@ -25,6 +25,23 @@ test("mergeData: 廃止した状態「計画中」のプロジェクトは、進
   assert.equal(splitData(d).shared.projects[0].status, "進行中", "次の保存で進行中を書く");
 });
 
+test("mergeData: 旧い「中止」のプロジェクトは「完了」、「Cancelled」のタスクは「Done」として読む（入力は変えない。ほかの行・doneAt・checklist・枠はそのまま）", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[0].status = "中止";
+  shared.tasks[0].status = "Cancelled";
+  const copy = structuredClone(shared);
+  const orig = mergeData(structuredClone(splitData(sample()).shared), splitData(sample()).personal);
+  const d = mergeData(shared, personal);
+  assert.deepEqual(shared, copy);
+  assert.equal(d.projects[0].status, "完了");
+  assert.equal(d.tasks[0].status, "Done");
+  assert.deepEqual(d.projects.slice(1), orig.projects.slice(1));
+  assert.deepEqual(d.tasks.slice(1), orig.tasks.slice(1));
+  const { status: _a, ...t0 } = d.tasks[0];
+  const { status: _b, ...o0 } = orig.tasks[0];
+  assert.deepEqual(t0, o0, "status 以外（doneAt・checklist・sessions）は変えない");
+});
+
 test("dataFromTexts: 計画中のプロジェクトを含むファイルも、進行中として開く", () => {
   const { shared, personal } = splitData(sample());
   shared.projects[1].status = "計画中";

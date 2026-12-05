@@ -1,6 +1,6 @@
 // 1 つのデータ（メモリ上の形）と、共有ファイル（data.json）・個人ファイル（personal.json）の間の変換。純関数。
 // 入力は変えず、新しいオブジェクトを返す。
-import { LEGACY_PROJECT_STATUS } from "./schema.js";
+import { LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "./schema.js";
 
 export const PERSONAL_SETTINGS = ["holidays", "workdays", "selfEmails", "selfNames"];
 
@@ -22,7 +22,7 @@ export function splitData(data) {
   return { shared, personal };
 }
 
-/** 2 つのファイルを 1 つのデータへ戻す。共有に無い taskId の枠は orphanSessions に入れる。廃止したプロジェクトの状態（計画中）は今の状態にする（次の保存で書き換わる） */
+/** 2 つのファイルを 1 つのデータへ戻す。共有に無い taskId の枠は orphanSessions に入れる。廃止したプロジェクトの状態（計画中・中止）とタスクの状態（Cancelled）は今の状態にする（次の保存で書き換わる） */
 export function mergeData(shared, personal) {
   const ids = new Set(shared.tasks.map((t) => t.id));
   // 個人ファイルに残っている、廃止した ToDo（personal.todos）と、その ToDo の枠は捨てる（orphanSessions にも入れない）。保存し直すと消える
@@ -39,7 +39,7 @@ export function mergeData(shared, personal) {
   return {
     ...shared,
     projects: shared.projects.map((p) => (Object.hasOwn(LEGACY_PROJECT_STATUS, p?.status) ? { ...p, status: LEGACY_PROJECT_STATUS[p.status] } : p)),
-    tasks: shared.tasks.map((t) => ({ ...t, sessions: byTask.get(t.id) ?? [] })),
+    tasks: shared.tasks.map((t) => ({ ...t, ...(Object.hasOwn(LEGACY_TASK_STATUS, t?.status) ? { status: LEGACY_TASK_STATUS[t.status] } : {}), sessions: byTask.get(t.id) ?? [] })),
     reviews: personal.reviews ?? {},
     events: events ?? [],
     settings: { ...(shared.settings ?? {}), ...(personal.settings ?? {}) },

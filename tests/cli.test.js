@@ -154,6 +154,18 @@ test("readData: 廃止した状態「計画中」のプロジェクトは、進�
   assert.equal(readData(p).projects[0].status, "進行中");
 });
 
+test("readData: 旧い「中止」のプロジェクトは「完了」、「Cancelled」のタスクは「Done」として読む", () => {
+  const d = twoFiles();
+  const p = join(d, "data.json");
+  const shared = JSON.parse(readFileSync(p, "utf8"));
+  shared.projects[0].status = "中止";
+  shared.tasks[0].status = "Cancelled";
+  writeFileSync(p, json(shared));
+  const data = readData(p);
+  assert.equal(data.projects[0].status, "完了");
+  assert.equal(data.tasks[0].status, "Done");
+});
+
 test("readData: 個人ファイルが無ければ、共有だけ読めて events は空", () => {
   const d = twoFiles();
   rmSync(join(d, "personal.json"));
