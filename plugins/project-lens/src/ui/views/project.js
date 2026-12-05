@@ -5,7 +5,7 @@ import { TASK_STATUS, PROJECT_STATUS, PROJECT_TYPE, isImportantMark } from "../.
 import { esc, fmtMD, flagPills, NO_PROJECT, dateInputHtml, suggestWaitHtml } from "../common.js";
 import { groupLabels, groupSections, filterTasks } from "../../core/groups.js";
 import { renderGantt } from "./gantt.js";
-import { renderSide, renderSideToggle, todayTaskIds, doneAskHtml } from "./prio.js";
+import { doneAskHtml } from "./prio.js";
 import { renderTaskPop, predEditHtml, startInputHtml, taskFieldHtml } from "./taskpop.js";
 import { checklistEditorHtml } from "./checklist.js";
 import { checklistCount } from "../../core/checklist.js";
@@ -121,10 +121,9 @@ function renderList(data, p, today, opts) {
  * @param opts.view    "gantt" | "list"
  * @param opts.window  ガントの表示期間
  * @param opts.tpop    ガントの編集の窓({ id, x, y })。なければ出さない
- * @param opts.showPrio  この週のタスク候補を出すか(既定は出す)
  */
 export function renderProjects(data, today, opts = {}) {
-  const { view = "gantt", hideDone = false, showPrio = true } = opts;
+  const { view = "gantt", hideDone = false } = opts;
   const addBtn = `<button class="btn" data-addproject>＋ プロジェクトを追加</button>`;
   const hasNone = data.tasks.some((t) => t.projectId == null);
   if (!data.projects.length && !hasNone) {
@@ -138,14 +137,13 @@ export function renderProjects(data, today, opts = {}) {
   const pick = `<label class="pfilter">プロジェクト <select class="in sm" data-projectpick aria-label="プロジェクト名で絞り込み"><option value="all"${filter === "all" ? " selected" : ""}>すべて</option>${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === filter ? " selected" : ""}>${esc(p.name)}</option>`).join("")}${hasNone ? `<option value="none"${filter === "none" ? " selected" : ""}>${NO_PROJECT.name}</option>` : ""}</select></label>`;
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
-  const todayIds = showPrio ? new Set(todayTaskIds(data, today)) : new Set();
   const body = view === "gantt"
     ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, filtering, q: opts.q, status: opts.status })}</section>`
-    : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, todayIds, filtering })).join("")}</div>`;
+    : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
-  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds }, taskFlags(pt, today, data.settings).includes("overdue"))) : "";
+  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, taskFlags(pt, today, data.settings).includes("overdue"))) : "";
   // チップはプロジェクトの数だけ並ぶので、1 行に収めて横にスクロールする(折り返すと、固定の行が高くなり、表が見えなくなる)。プロジェクト名のプルダウンと追加ボタンは、スクロールの外
   return `<div class="toolbar ptool"><div class="chips-row" role="group" aria-label="プロジェクトで絞り込み">${chips}</div>
     <div class="ptool-end">${find}${pick}${addBtn}</div></div>
-    <div class="cols${showPrio ? "" : " one"}">${body}${renderSideToggle(showPrio)}${showPrio ? renderSide(data, today, { pendingDone: opts.pendingDone, now: opts.now, candidatesOpen: opts.candidatesOpen }) : ""}</div>${pop}`;
+    ${body}${pop}`;
 }

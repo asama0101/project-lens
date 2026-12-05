@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, assignLevels, layoutMilestones } from "../plugins/project-lens/src/ui/views/gantt.js";
-import { renderPrio, renderSide, renderTodayTasks, todayTaskIds, doneAskHtml, actAskHtml, actAskTask } from "../plugins/project-lens/src/ui/views/prio.js";
+import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml } from "../plugins/project-lens/src/ui/common.js";
@@ -55,7 +55,6 @@ test("renderProjects(gantt/all): 全プロジェクト名・進捗率・遅延�
   const ticks = (html.match(/data-tick="[^"]+"/g) ?? []);
   const perSection = ticks.length / 3;
   assert.equal(perSection, Math.floor(perSection), "各ガントの目盛りは同数");
-  assert.ok(html.includes('id="h-rk"'), "既定で右の列（この週のタスク候補）が開いている");
 });
 
 test("renderProjects: 進捗率の値（Cancelled を除く Done の割合）", () => {
@@ -119,11 +118,11 @@ test("renderProjects(list): pendingWait のとき、待ち先の入力（data-wa
   assert.equal(count(html, /data-waitparty=/g), 1);
 });
 
-test("renderProjects(list): pendingDone・pendingWait が無いとき、askrow は出ない。今日のタスクの行の pendingDone も、リストには出さない", () => {
+test("renderProjects(list): pendingDone・pendingWait が無いとき、askrow は出ない。今日のタスクの行の pendingDone も、リストの行に出す（右の列が無いので）", () => {
   assert.ok(!listAA(load(), {}).includes("askrow"));
   const { d } = withToday();
   const html = renderProjects(d, TODAY, { filter: "all", view: "list", pendingDone: { id: "AA-0005", status: "Done", n: 1, future: ["S3"] } });
-  assert.ok(!html.includes("askrow"), "今日のタスクの行（右の列）に出すので、リストには出さない");
+  assert.equal(count(html, /data-doneok="AA-0005"/g), 1, "右の列が無いので、リストの行に出す");
 });
 
 test("renderProjects(list): 見出しの列数と、グループの行・チェックリストの展開行の colspan がそろう", () => {
@@ -709,13 +708,10 @@ test("リスト: 「重要」のチェックボックスとメモを編集でき
 });
 
 // ---- 表示スイッチ（Task 12） ----
-test("renderProjects/renderSchedule: showPrio:false で『この週のタスク候補』が出ず、cols に one が付く", () => {
+test("renderSchedule: showPrio:false で『この週のタスク候補』が出ず、cols に one が付く", () => {
   const d = load();
-  const p = renderProjects(d, TODAY, { filter: "all", view: "gantt", window: "m6", showPrio: false });
-  assert.ok(!p.includes('id="h-rk"') && p.includes('class="cols one"'), "パネル（見出し h-rk）が出ない。取っ手の名前には「この週のタスク候補」が入る");
   const s = sched(d, { showPrio: false });
-  assert.ok(!s.includes('id="h-rk"') && s.includes('class="cols one"'));
-  assert.ok(renderProjects(d, TODAY, { filter: "all", view: "gantt", window: "m6" }).includes('id="h-rk"'), "既定で開いている");
+  assert.ok(!s.includes('id="h-rk"') && s.includes('class="cols one"'), "パネル（見出し h-rk）が出ない。取っ手の名前には「この週のタスク候補」が入る");
   assert.ok(sched(d).includes('id="h-rk"'), "既定で開いている");
 });
 
@@ -778,8 +774,7 @@ test("ガント: 編集画面の凡例は上端（固定の帯）にある", () 
   assert.equal(count(top, /class="legend"/g), 1);
 });
 
-test("この週のタスク候補のパネルは、固定表示のための prio クラスを持つ（プロジェクト画面・スケジュール画面）", () => {
-  assert.ok(renderProjects(load(), TODAY, { filter: "all", view: "list" }).includes('<section class="panel prio"'));
+test("この週のタスク候補のパネルは、固定表示のための prio クラスを持つ（スケジュール画面）", () => {
   assert.match(sched(load()), /<section class="panel prio[ "]/, "スケジュールの右の列（完全版）の候補も prio");
 });
 
@@ -810,13 +805,11 @@ test("ガント: 全プロジェクトが隠れても、「完了を隠す」の
   assert.deepEqual(sections(html), []);
 });
 
-test("この週のタスク候補: どのプロジェクトのタスクかを、項目の先頭の見出しで示す（ガント・リスト・プロジェクト画面。スケジュール画面は renderSideFull の行）", () => {
+test("この週のタスク候補: どのプロジェクトのタスクかを、項目の先頭の見出しで示す（スケジュール画面の renderSideFull の行）", () => {
   const d = load();
-  for (const html of [renderPrio(d, TODAY), renderSideFull(d, TODAY, { week: TD_WEEK, now: TD_NOW })]) {
-    assert.ok(count(html, /<span class="pj">/g) >= 1);
-    assert.ok([...html.matchAll(/<span class="pj">([^<]*)<\/span>/g)].every((m) => [...Object.values(NAMES), "プロジェクトなし"].includes(m[1])));
-  }
-  assert.ok(!renderPrio(d, TODAY).includes(" ・ "), "説明文に重複して出さない");
+  const html = renderSideFull(d, TODAY, { week: TD_WEEK, now: TD_NOW });
+  assert.ok(count(html, /<span class="pj">/g) >= 1);
+  assert.ok([...html.matchAll(/<span class="pj">([^<]*)<\/span>/g)].every((m) => [...Object.values(NAMES), "プロジェクトなし"].includes(m[1])));
 });
 
 test("利用者入力（group 名）はエスケープされる", () => {
@@ -1077,59 +1070,56 @@ const withToday = () => {
   done.sessions = [...(done.sessions ?? []), { id: "S11", date: TODAY, start: "09:30", end: "10:00", kind: "actual" }];
   return { d, done };
 };
-/** renderPrio（見るだけの候補）の行を、件名からタスクの ID に戻して並べる（行に ID の属性は無い。sample.json の件名は重複しない） */
-const prioRows = (html, d) => [...html.matchAll(/<li[^>]*>[\s\S]*?<\/li>/g)].map((m) => ({ id: d.tasks.find((t) => m[0].includes(`${t.title} <span class="pill`))?.id, html: m[0] }));
-const items = (html) => [...html.matchAll(/<li[^>]*data-today="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => ({ id: m[1], html: m[2] }));
+/** スケジュールの右の列（完全版）の、今日のタスクの行を [{ id, html }] で返す */
+const items = (html) => [...tdTodayCol(html).matchAll(/<li[^>]*data-tdrow="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => ({ id: m[1], html: m[2] }));
 
-test("todayTaskIds・renderTodayTasks: 今日に枠があるタスクだけを、最初の枠の開始順に出す。Done は薄く、ボタン無しで末尾。枠が無ければ空", () => {
+test("todayTaskIds・スケジュールの右の列の今日のタスク: 今日に枠があるタスクだけを、最初の枠の開始順に出す。Done は薄く、ボタン無しで末尾。枠が無ければ空", () => {
   const { d, done } = withToday();
   assert.deepEqual(todayTaskIds(d, TODAY).sort(), ["AA-0005", "AA-0007", "AB-0002", done.id].sort()); // AB-0002 は、サンプルが持つ今日の枠（登録済みのデモ）
-  const html = renderTodayTasks(d, TODAY);
+  const html = sched(d, { now: NOW });
   assert.deepEqual(items(html).map((x) => x.id), ["AA-0005", "AA-0007", "AB-0002", done.id], "Done は末尾（開始は一番早くても）");
   const [a5, a7, , dn] = items(html);
   assert.ok(a5.html.includes("In Progress") && a5.html.includes("11:00–12:00"), "状態と今日の枠の時間");
   assert.ok(a7.html.includes("14:00–15:00"), "To Do も");
-  assert.ok(!html.includes("data-setstatus") && !html.includes("着手</button>") && !html.includes("完了</button>") && !html.includes("data-rec-"), "着手・完了・開始・終了のボタンは無い");
-  assert.ok(dn.html.includes("09:30–10:00") && html.includes('class="closed"'), "Done は薄い");
+  assert.ok(dn.html.includes("09:30–10:00") && /class="td-row[^"]*closed/.test(tdTodayCol(html)), "Done は薄い");
   const bare = load(); // サンプルの今日の枠（AB-0002 の登録済みのデモ）を外す
   bare.tasks.find((t) => t.id === "AB-0002").sessions = bare.tasks.find((t) => t.id === "AB-0002").sessions.filter((x) => x.date !== TODAY);
-  assert.equal(renderTodayTasks(bare, TODAY), "", "今日の枠が無ければ出さない");
+  assert.deepEqual(items(sched(bare, { now: NOW })), [], "今日の枠が無ければ行は出ない");
   assert.deepEqual(todayTaskIds(bare, TODAY), []);
 });
 
-test("renderTodayTasks: スケジュール画面では、終わっていない行がドラッグできる（同じタスクをもう 1 つ置ける）。Done・ガント・リストでは付けない", () => {
+test("スケジュール画面の右の列では、終わっていない今日の行がドラッグできる（同じタスクをもう 1 つ置ける）。Done には付けない。ガント・リストには付けない", () => {
   const { d, done } = withToday();
   const li = (html, id) => html.match(new RegExp(`<li[^>]*data-(?:today|tdrow)="${id}"[^>]*>`))[0]; // スケジュールの右の列（完全版）の今日の行は data-tdrow
   const s = sched(d, { now: NOW });
   for (const id of ["AA-0005", "AA-0007"]) assert.ok(li(s, id).includes('draggable="true"') && li(s, id).includes(`data-dragtask="${id}"`), id);
   assert.ok(!li(s, done.id).includes("draggable") && !li(s, done.id).includes("data-dragtask"), "Done は付けない");
-  assert.ok(!renderTodayTasks(d, TODAY, { now: NOW }).includes("data-dragtask"), "見るだけの版（ガント・リスト）は付けない。sched の分岐は無い");
   const g = renderProjects(d, TODAY, { filter: "all", view: "list", now: NOW });
-  assert.ok(!g.includes("data-today") || !/<li[^>]*data-today[^>]*data-dragtask/.test(g), "リスト・ガントの右の列は付けない");
+  assert.ok(!g.includes("data-dragtask"), "リスト・ガントには付けない");
   assert.ok(s.includes("今日のタスクの行からも"), "注記");
 });
 
-test("renderTodayTasks: 「実績にする」のボタン（data-session-actual）は付けない（実績はスケジュールで入れる）。スケジュール・プロジェクトの右の列も同じ", () => {
+test("「実績にする」のボタン（data-session-actual）は付けない（実績はスケジュールで入れる）。スケジュールの右の列・リストとも", () => {
   const { d } = withToday();
   d.tasks.find((t) => t.id === "AA-0007").sessions.push({ id: "S13", date: TODAY, start: "08:00", end: "09:00", kind: "planned" }, { id: "S14", date: TODAY, start: "16:00", end: "17:00", kind: "actual" });
-  for (const html of [renderTodayTasks(d, TODAY, { now: NOW }), sched(d, { now: NOW }), renderProjects(d, TODAY, { filter: "all", view: "list", now: NOW })]) {
-    const side = html.slice(html.indexOf('class="panel todaytasks'));
-    assert.ok(side.includes("08:00–09:00") && !side.includes("data-session-actual") && !side.includes("実績にする"), side);
-  }
+  const side = tdTodayCol(sched(d, { now: NOW }));
+  assert.ok(side.includes("08:00–09:00") && !side.includes("data-session-actual") && !side.includes("実績にする"), side);
+  const list = renderProjects(d, TODAY, { filter: "all", view: "list", now: NOW });
+  assert.ok(!list.includes("data-session-actual") && !list.includes("実績にする"));
 });
 
-test("renderTodayTasks: 過ぎた予定の枠は、重なる実績があれば「予定」の札（未確認にしない）", () => {
+test("スケジュールの右の列の今日の行: 過ぎた予定の枠は、重なる実績があれば「予定」の札（未確認にしない）", () => {
   const { d } = withToday();
   d.tasks.find((t) => t.id === "AA-0007").sessions.push({ id: "S13", date: TODAY, start: "08:00", end: "09:00", kind: "planned" });
   d.tasks.find((t) => t.id === "AA-0004").sessions = [{ id: "S15", date: TODAY, start: "08:00", end: "09:00", kind: "actual" }];
-  const row = items(renderTodayTasks(d, TODAY, { now: NOW })).find((x) => x.id === "AA-0007").html;
+  const row = items(sched(d, { now: NOW })).find((x) => x.id === "AA-0007").html;
   assert.ok(row.includes('<span class="ktag plan">予定</span>08:00–09:00'), row);
 });
 
-test("renderTodayTasks: 枠の時間の前に、予定・実績・未確認（過ぎた予定）の札を付ける（文字で出す。色はカレンダーの凡例と同じ class）", () => {
+test("スケジュールの右の列の今日の行: 枠の時間の前に、予定・実績・未確認（過ぎた予定）の札を付ける（文字で出す。色はカレンダーの凡例と同じ class）", () => {
   const { d, done } = withToday();
   d.tasks.find((t) => t.id === "AA-0007").sessions.push({ id: "S13", date: TODAY, start: "08:00", end: "09:00", kind: "planned" }, { id: "S14", date: TODAY, start: "15:30", end: "16:00", kind: "actual" });
-  const html = renderTodayTasks(d, TODAY, { now: NOW });
+  const html = sched(d, { now: NOW });
   const row = items(html).find((x) => x.id === "AA-0007").html;
   assert.ok(row.includes('<span class="ktag unconf">未確認</span>08:00–09:00'), row);
   assert.ok(row.includes('<span class="ktag plan">予定</span>14:00–15:00'), row);
@@ -1137,54 +1127,16 @@ test("renderTodayTasks: 枠の時間の前に、予定・実績・未確認（�
   assert.ok(items(html).find((x) => x.id === done.id).html.includes('<span class="ktag act">実績</span>09:30–10:00'));
 });
 
-test("renderTodayTasks: 複数の枠は時間を並べる。pendingDone の行にだけ確認（data-doneok / data-doneno）を出す", () => {
+test("スケジュールの右の列の今日の行: 複数の枠は時間を並べる。pendingDone の行にだけ確認（data-doneok / data-doneno）を出す", () => {
   const { d } = withToday();
   d.tasks.find((t) => t.id === "AA-0005").sessions.push({ id: "S12", date: TODAY, start: "16:00", end: "17:00", kind: "planned" });
-  const html = renderTodayTasks(d, TODAY, { pendingDone: { id: "AA-0005", status: "Done", n: 1, future: ["S3"] } });
+  const html = sched(d, { pendingDone: { id: "AA-0005", status: "Done", n: 1, future: ["S3"] } });
   assert.ok(items(html)[0].html.includes("11:00–12:00") && items(html)[0].html.includes("16:00–17:00"));
   assert.ok(items(html)[0].html.includes('data-doneok="AA-0005"') && items(html)[0].html.includes("未来の予定の枠 1 件"));
   assert.equal(count(html, /data-doneok=/g), 1);
 });
 
-test("renderPrio（この週のタスク候補）: 今週の候補（未完了）を、優先順位の順に出す。今日のタスクに入ったタスクは出さない。全件を出す（件数の上限なし）。行に状態の pill があり、ボタンは無い", async () => {
-  const { rankTasks } = await import("../plugins/project-lens/src/core/schedule.js");
-  const { weekTasks, mondayOf } = await import("../plugins/project-lens/src/core/week.js");
-  const { d } = withToday();
-  const base = rankTasks(d, TODAY).map((r) => r.taskId);
-  const cand = new Set(weekTasks(d, mondayOf(TODAY), TODAY).filter((r) => r.group !== "done").map((r) => r.task.id));
-  const inToday = new Set(todayTaskIds(d, TODAY));
-  assert.ok(base.some((id) => inToday.has(id)), "検査: 優先に並ぶタスクが今日のタスクに入っている");
-  const full = renderPrio(d, TODAY);
-  const ids = prioRows(full, d).map((r) => r.id);
-  assert.deepEqual(ids, base.filter((id) => cand.has(id) && !inToday.has(id)));
-  assert.ok(!full.includes("data-setstatus") && full.includes('class="pill'), "ボタン無し・状態 pill");
-  assert.ok(!full.includes("data-dragtask") && !full.includes("draggable") && !full.includes("ドラッグして配置します"), "見るだけ（ドラッグ・その注記は、スケジュールの renderSideFull）");
-  const all = load();
-  for (const t of all.tasks) t.sessions = [{ id: "S" + t.id, date: TODAY, start: "09:00", end: "09:15", kind: "planned" }];
-  assert.ok(renderPrio(all, TODAY).includes("この週のタスクはありません") && !renderPrio(all, TODAY).includes("<ol"));
-});
-
-test("renderPrio（この週のタスク候補）: 期限が来週以降で今週に予定の枠も無いタスクは、点数があっても出さない。今週が期限なら出る。見る週は今日のある週", () => {
-  const d = load();
-  const base = d.tasks.find((t) => t.status !== "Done" && t.status !== "Cancelled");
-  const mk = (id, due) => ({ ...base, id, title: id, due, start: undefined, predecessors: [], sessions: [], status: "To Do", checklist: [] });
-  d.tasks = [mk("ZZ-0001", addDays(TODAY, 21)), mk("ZZ-0002", addDays(TODAY, 2))];
-  const html = renderPrio(d, TODAY);
-  assert.ok(html.includes("ZZ-0002") && !html.includes("ZZ-0001"), html);
-  assert.ok(html.includes(">この週のタスク候補</h2>") && !html.includes("今日の優先"));
-});
-
-test("renderPrio: weekStart を渡すと、その週の候補を出す。期限が来週のタスクは、来週を渡したときだけ出る", async () => {
-  const { mondayOf } = await import("../plugins/project-lens/src/core/week.js");
-  const d = load();
-  const base = d.tasks.find((t) => t.status !== "Done" && t.status !== "Cancelled");
-  d.tasks = [{ ...base, id: "ZZ-0001", title: "ZZ-0001", due: addDays(TODAY, 21), start: undefined, predecessors: [], sessions: [], status: "To Do", checklist: [] }];
-  const nextWeek = mondayOf(addDays(TODAY, 21));
-  assert.ok(!renderPrio(d, TODAY).includes("ZZ-0001"), "省略は今週");
-  assert.ok(renderPrio(d, TODAY, { weekStart: nextWeek }).includes("ZZ-0001"));
-});
-
-test("renderSchedule: 来週を表示すると、右の列に週の見出しの行が出る。今週では出ない。ガント・リストの右の列は今週のまま", () => {
+test("renderSchedule: 来週を表示すると、右の列に週の見出しの行が出る。今週では出ない。リストには出ない", () => {
   const d = load();
   const next = sched(d, { view: "week", date: addDays(TODAY, 7) });
   assert.ok(next.includes("10/26〜11/1 の週") && next.includes(">この週のタスク候補</h2>"), next);
@@ -1194,17 +1146,17 @@ test("renderSchedule: 来週を表示すると、右の列に週の見出しの�
   assert.ok(!renderProjects(d, TODAY, { filter: "all", view: "list" }).includes("の週</p>"));
 });
 
-test("今日のタスクは、スケジュール・プロジェクトの両方の右パネルに出る（showPrio:false なら出ない）。pendingDone の確認はパネル内で、カレンダー側には出ない", () => {
+test("今日のタスクは、スケジュールの右パネルに出る（showPrio:false なら出ない）。pendingDone の確認はパネル内で、カレンダー側には出ない。リストには右パネルが無く、確認は行に出る", () => {
   const { d } = withToday();
   const pd = { id: "AA-0005", status: "Done", n: 1, future: ["S3"] };
-  for (const html of [sched(d, { pendingDone: pd }), renderProjects(d, TODAY, { filter: "all", view: "list", pendingDone: pd })]) {
-    assert.ok(html.includes('id="h-td"') && /data-(?:today|tdrow)="AA-0005"/.test(html)); // スケジュールの右の列（完全版）の今日の行は data-tdrow
-    assert.ok(html.indexOf('id="h-td"') < html.indexOf('id="h-rk"'), "優先の上（取っ手の名前にも文字が入るので、見出しの id で見る）");
-  }
-  assert.equal(count(sched(d, { pendingDone: pd }), /data-doneok=/g), 1);
+  const html = sched(d, { pendingDone: pd });
+  assert.ok(html.includes('id="h-td"') && /data-tdrow="AA-0005"/.test(html));
+  assert.ok(html.indexOf('id="h-td"') < html.indexOf('id="h-rk"'), "優先の上（取っ手の名前にも文字が入るので、見出しの id で見る）");
+  assert.equal(count(html, /data-doneok=/g), 1);
   assert.ok(!sched(d, { showPrio: false }).includes('id="h-td"'));
-  assert.ok(!renderProjects(d, TODAY, { filter: "all", view: "list", showPrio: false }).includes('id="h-td"'));
-  // 今日のタスクに居ないタスク（リストの select から押した）の確認は、リストの行に出る
+  // リストには右パネルが無い。今日のタスクのタスクでも、確認は行に 1 つ出る
+  assert.equal(count(renderProjects(d, TODAY, { filter: "all", view: "list", pendingDone: pd }), /data-doneok="AA-0005"/g), 1);
+  // 今日のタスクに居ないタスク（リストの select から押した）の確認も、リストの行に出る
   const other = renderProjects(d, TODAY, { filter: "all", view: "list", pendingDone: { id: "AA-0001", status: "Done", n: 1, future: ["S3"] } });
   assert.equal(count(other, /data-doneok="AA-0001"/g), 1);
 });
@@ -1314,15 +1266,13 @@ test("受信箱の提案カード: 登録の表に「営業日」の列（無い
   assert.match(html, /<button class="btn primary" data-ib-approve=/);
 });
 
-test("renderTodayTasks: 枠の時刻はエスケープする", () => {
-  const { d } = withToday();
-  d.tasks.find((t) => t.id === "AA-0007").sessions[0].start = "<b>x</b>";
-  assert.ok(!renderTodayTasks(d, TODAY).includes("<b>x</b>"));
+test("slotHtml: 枠の時刻はエスケープする", () => {
+  assert.ok(!slotHtml({ start: "<b>x</b>", end: "10:00", kind: "planned" }, NOW, []).includes("<b>x</b>"));
 });
 
 test("今日のタスクのパネルは、ヘッダーの日付ラベル用のクラス today を使わない（文字色・大きさが変わるため）", () => {
   const { d } = withToday();
-  assert.doesNotMatch(renderTodayTasks(d, TODAY), /class="panel today"/);
+  assert.doesNotMatch(sched(d, { now: NOW }), /class="panel today"/);
 });
 
 test("renderSchedule: 休みの日（土日・手動の休み・日本の祝日）は weekend 扱いで、日付の見出しに「—」。営業日の指定の日は休みでない。空き時間の表示はない", () => {
@@ -1528,21 +1478,16 @@ test("renderGantt: 開始が期限と同じ日のタスクと、前のタスク�
   }
 });
 
-test("renderProjects・renderSchedule: showPrio が true でも false でも data-pref=\"prio\" の取っ手が 1 つ出る。aria-expanded は開閉に合わせ、閉じると「この週のタスク候補」は出ない", () => {
+test("renderSchedule: showPrio が true でも false でも data-pref=\"prio\" の取っ手が 1 つ出る。aria-expanded は開閉に合わせ、閉じると「この週のタスク候補」は出ない", () => {
   const d = load();
-  const views = {
-    projects: (showPrio) => renderProjects(d, TODAY, { filter: "all", view: "gantt", window: "m6", showPrio }),
-    schedule: (showPrio) => renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, showPrio }),
-  };
-  for (const [name, render] of Object.entries(views)) {
-    const open = render(true), shut = render(false);
-    assert.equal(count(open, /data-pref="prio"/g), 1, `${name}: 開いているとき`);
-    assert.equal(count(shut, /data-pref="prio"/g), 1, `${name}: 閉じているとき`);
-    assert.match(open, /data-pref="prio"[^>]*aria-expanded="true"/, name);
-    assert.match(shut, /data-pref="prio"[^>]*aria-expanded="false"/, name);
-    assert.ok(open.includes("この週のタスク候補</"), `${name}: 開いているとき見出しが出る（ガント・リストは、見出しが開け閉めのボタン）`);
-    assert.ok(!shut.includes("この週のタスク候補</"), `${name}: 閉じると見出しが出ない`);
-  }
+  const render = (showPrio) => renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, showPrio });
+  const open = render(true), shut = render(false);
+  assert.equal(count(open, /data-pref="prio"/g), 1, "開いているとき");
+  assert.equal(count(shut, /data-pref="prio"/g), 1, "閉じているとき");
+  assert.match(open, /data-pref="prio"[^>]*aria-expanded="true"/);
+  assert.match(shut, /data-pref="prio"[^>]*aria-expanded="false"/);
+  assert.ok(open.includes("この週のタスク候補</"), "開いているとき見出しが出る");
+  assert.ok(!shut.includes("この週のタスク候補</"), "閉じると見出しが出ない");
 });
 
 test("renderGantt: 先行タスクのあるバーに data-pre（空白区切り）が付く。先行のないバーには付かない", () => {
@@ -1790,19 +1735,6 @@ test("checkMeterHtml: 項目なしは空。あれば割合の幅と M/N。remain
   assert.ok(a.includes("width:40%") && a.includes(">2/5<") && a.includes('class="ck-n mono"'));
   assert.ok(checkMeterHtml(ckTask(5, 2), { remain: true }).includes("2/5（残り 3 件）"));
   assert.ok(checkMeterHtml(ckTask(4, 4)).includes('class="ck-n mono all"'));
-});
-
-test("renderTodayTasks: チェックリストのあるタスクの行に M/N（残り K 件）。ないタスクの行には出ない", () => {
-  const { d } = withToday();
-  const [a5, a7] = items(renderTodayTasks(d, TODAY));
-  assert.ok(a5.html.includes("2/4（残り 2 件）") && a5.html.includes("ck-meter"));
-  assert.ok(!a7.html.includes("ck-meter"));
-});
-
-test("renderPrio: チェックリストのあるタスクの行に M/N（残り K 件）。ないタスクの行には出ない", () => {
-  const html = renderPrio(load(), TODAY);
-  assert.ok(html.includes("2/4（残り 2 件）"));
-  assert.equal(count(html, /ck-meter/g), 1, "チェックリストのあるタスク（AA-0005）だけ");
 });
 
 // ---- ガントのチェックリスト表示 ----
@@ -2083,13 +2015,14 @@ test("プロジェクトなしのタスクがなければ、区切りも選択�
   assert.ok(!noneChip(html) && !noneOpt(html) && html.includes('data-row="AA-0001"'));
 });
 
-test("この週のタスク候補・今日のタスク: プロジェクトなしのタスクは、プロジェクト名の欄に「プロジェクトなし」と出る", () => {
+test("スケジュールの右の列（候補・今日のタスク）: プロジェクトなしのタスクは、プロジェクト名の欄に「プロジェクトなし」と出る", () => {
   const d = load();
   assert.ok(rankTasks(d, TODAY).some((r) => r.taskId === "ZZ-0001"), "ZZ-0001 が順位にある");
-  const prio = renderPrio(d, TODAY);
-  assert.ok(/<span class="pj">プロジェクトなし<\/span><span class="t">[^<]*/.test(prio));
-  const today = renderTodayTasks(d, "2026-10-19");
-  assert.ok(today.includes('data-today="ZZ-0001"') && /<span class="pj">プロジェクトなし<\/span>/.test(today));
+  const side = renderSideFull(d, TODAY, { week: TD_WEEK, now: TD_NOW });
+  assert.ok(/<span class="pj">プロジェクトなし<\/span>/.test(tdList(side)), "候補");
+  const day = "2026-10-19";
+  const today = tdTodayCol(renderSideFull(d, day, { week: day, now: { date: day, time: "10:00" } }));
+  assert.ok(today.includes('data-tdrow="ZZ-0001"') && /<span class="pj">プロジェクトなし<\/span>/.test(today));
 });
 
 test("renderTaskPop: プロジェクトの選択欄に、プロジェクトなしと全プロジェクトが並び、現在値が選択済み", () => {
@@ -2101,24 +2034,6 @@ test("renderTaskPop: プロジェクトの選択欄に、プロジェクトな�
   for (const p of d.projects) assert.ok(h.includes(`<option value="${p.id}" ${p.id === "AA" ? "selected" : ""}>${p.name}</option>`));
   const x = renderTaskPop(d, { id: "ZZ-0001", x: 10, y: 10 }, "");
   assert.ok(x.includes('<option value="" selected>プロジェクトなし</option>'));
-});
-
-test("重要バッジ: この週のタスク候補は理由の欄に impbadge を 1 つ（重要度の文字は出さない）。今日のタスクは未完了の重要だけ、状態 pill の後に出す", () => {
-  const d = load();
-  const a = d.tasks.find((x) => x.id === "AA-0003"); a.important = true;
-  const row = { html: prioRows(renderPrio(d, TODAY), d).filter((r) => r.id === "AA-0003").map((r) => r.html).join("") };
-  assert.ok(row.html, "AA-0003 がこの週のタスク候補にある");
-  assert.equal(count(row.html, /impbadge/g), 1);
-  assert.ok(/<span class="why">[^]*<span class="impbadge">重要<\/span>/.test(row.html), "why の中");
-  assert.ok(!row.html.includes("重要度"));
-  const { d: d2, done } = withToday();
-  delete d2.tasks.find((x) => x.id === "AA-0007").important;
-  d2.tasks.find((x) => x.id === "AA-0005").important = true;
-  done.important = true;
-  const rows = items(renderTodayTasks(d2, TODAY));
-  assert.ok(/<span class="t">[^]*class="pill[^]*<\/span> ?<span class="impbadge">重要<\/span>/.test(rows.find((x) => x.id === "AA-0005").html), "pill の後");
-  assert.ok(!rows.find((x) => x.id === done.id).html.includes("impbadge"), "Done には無い");
-  assert.ok(!rows.find((x) => x.id === "AA-0007").html.includes("impbadge"), "重要でなければ無い");
 });
 
 test("renderCalendar: 重要で未完了のタスクの枠に imp、期限の行の件名に impt。Done には付けない", () => {
@@ -2271,7 +2186,6 @@ test("orphanSessions の枠は、カレンダー・優先度・稼働に描か�
   d.orphanSessions = [{ id: "SX1", taskId: "ZZ9", date: TODAY, start: "13:00", end: "14:00", kind: "planned" }];
   assert.equal(renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW }), renderSchedule(base, TODAY, { view: "day", date: TODAY, now: NOW }));
   assert.ok(!renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW }).includes("SX1"));
-  assert.equal(renderPrio(d, TODAY, { now: NOW }), renderPrio(base, TODAY, { now: NOW }));
   assert.equal(renderWorkload(d, TODAY, { now: NOW }), renderWorkload(base, TODAY, { now: NOW }));
 });
 
@@ -2483,10 +2397,10 @@ test("renderSchedule: サマリーの実績の時間が、actual.date の日で�
   assert.equal(plans(d, S8_DAY), plans(without, S8_DAY), "過ぎた予定は予定の件数に入らない（今のまま）");
 });
 
-test("今日のタスクの札: actual を持つ枠は「実績」の札と実績の時刻と、予定の時刻", () => {
+test("スケジュールの右の列の今日の行: actual を持つ枠は「実績」の札と実績の時刻と、予定の時刻", () => {
   const d = load();
   Object.assign(s8(d), { date: TODAY, actual: { date: TODAY, start: "09:10", end: "10:10" } });
-  const row = items(renderTodayTasks(d, TODAY, { now: NOW })).find((x) => x.id === "AC-0001").html;
+  const row = items(sched(d, { now: NOW })).find((x) => x.id === "AC-0001").html;
   assert.ok(row.includes('<span class="ktag act">実績</span>09:10–10:10<small class="muted">予定 09:00–10:00</small>'), row);
 });
 
@@ -2641,16 +2555,10 @@ test("右の列: 左の行の、実績のある枠に「実績を外す」（dat
   assert.ok(!tdTodayRow(tdHtml(tdData()), "AA-0002").includes("data-tdactclear"), "実績が無ければ出ない");
 });
 
-test("遅れの札: 期限超過・回答予定日の超過は、右の列（見るだけの候補・スケジュールの右の列の行）に札と帯（li.late）、ガントの期限に「▲ N 日超過」、リストの期限・待ち先の欄に注記。遅れが無い行には出ない", () => {
+test("遅れの札: 期限超過・回答予定日の超過は、スケジュールの右の列の行に札と帯（li.late）、ガントの期限に「▲ N 日超過」、リストの期限・待ち先の欄に注記。遅れが無い行には出ない", () => {
   const d = tdData();
   const t = d.tasks.find((x) => x.id === "AA-0002");
   t.status = "Waiting"; t.waitingOn = { party: "ベンダーX", since: "2026-10-01", expected: "2026-10-15" };
-  const side = renderPrio(d, TODAY); // AA-0001 は期限を 5 日過ぎている（AA-0002 は今日のタスクに入るので、右の列の候補には出ない）
-  assert.ok(side.includes('class="latebadge">期限超過 5日') && side.includes("（5 日超過）"), "期限超過の札と、期限の日数");
-  const pr = (id) => prioRows(side, d).find((r) => r.id === id)?.html ?? "";
-  assert.ok(pr("AA-0001").startsWith('<li class="late">'), "帯（li.late）");
-  assert.ok(!side.includes("期限超過 5日。") && !side.includes("回答予定日を過ぎています"), "札にした理由は、文章から除く");
-  assert.ok(pr("AA-0003").startsWith("<li>"), "遅れの無い行に帯は付かない");
   const html = tdHtml(d);
   assert.ok(tdTodayRow(html, "AA-0002").includes('class="latebadge">回答予定を 5 日超過'));
   assert.ok(!tdRow(html, "AA-0003").includes("latebadge") && !tdRow(html, "AA-0003").includes('td-row late'), "遅れの無い行");
@@ -2941,10 +2849,10 @@ test("完了の保存: 予定の枠があるタスクを初期値のまま保存
   assert.throws(() => completeTask(d, "AA-0002", completeInput({ ...dr, end: "" }), now), /すべて入れるか、すべて空に/);
 });
 
-test("撤去: prio.js は renderTodayTodos を export しない。右の列（見るだけの版・スケジュールの完全版）に「今日の ToDo」「ToDo」が出ない", () => {
+test("撤去: prio.js は renderTodayTodos を export しない。右の列（スケジュールの完全版）に「今日の ToDo」「ToDo」が出ない", () => {
   assert.equal(prioModule.renderTodayTodos, undefined);
   const d = load();
-  for (const html of [renderSide(d, TODAY, { now: NOW }), sched(d, { now: NOW }), renderSideFull(tdData(), TODAY, { week: TD_WEEK, now: TD_NOW, urgentDraft: { date: TODAY, start: "10:30", title: "", projectId: "", minutes: 30 } })]) {
+  for (const html of [sched(d, { now: NOW }), renderSideFull(tdData(), TODAY, { week: TD_WEEK, now: TD_NOW, urgentDraft: { date: TODAY, start: "10:30", title: "", projectId: "", minutes: 30 } })]) {
     assert.ok(!html.includes("ToDo") && !html.includes("todaytodos"));
   }
 });
@@ -3390,9 +3298,20 @@ test("predEditHtml: 前のタスクは、選ぶ欄が上、選んだ札が下（
   assert.ok(!none.includes('<div class="chips">'), "札が無ければ、札の入れ物は出さない");
 });
 
-test("見るだけの右の列（この週のタスク候補）に「今日へ」は出ない。スケジュールの右の列の候補の「今日へ」は残る", () => {
+test("ガント・リスト・プロジェクト画面に右の列はない（今日のタスク・期限超過・候補・取っ手・開け閉めの印）。どの絞り込み・設定でも出ない", () => {
   const { d } = withToday();
-  assert.ok(!renderPrio(d, TODAY).includes("今日へ") && !renderSide(d, TODAY, { candidatesOpen: true }).includes("data-prioplan"));
+  d.tasks.find((t) => t.id === "AB-0002").due = "2026-10-15"; // 期限超過の行を 1 つ作る
+  for (const [view, filter] of [["gantt", "all"], ["list", "all"], ["gantt", "AA"]]) {
+    for (const extra of [{}, { showPrio: true, candidatesOpen: true }, { showPrio: false }]) {
+      const html = renderProjects(d, TODAY, { filter, view, window: "m6", now: NOW, ...extra });
+      for (const s of ['class="side', 'class="cols', "data-pref", "data-candopen", "data-overdue", "data-today=", "この週のタスク候補", "side-toggle"]) assert.ok(!html.includes(s), `${s}: ${view}/${filter}/${JSON.stringify(extra)}`);
+    }
+  }
+});
+
+test("リストに「今日へ」（data-prioplan）は出ない。スケジュールの右の列の候補の「今日へ」は残る", () => {
+  const { d } = withToday();
+  assert.ok(!renderProjects(d, TODAY, { filter: "all", view: "list", now: NOW }).includes("data-prioplan"));
   assert.ok(tdRow(tdHtml(tdData()), "AA-0001").includes("data-tdplan="), "スケジュールの右の列の候補");
 });
 
@@ -3485,34 +3404,6 @@ test("renderSideFull: 今日の枠のあるタスクが無いとき、今日の�
   assert.ok(today.includes("今日の枠のあるタスクはありません") && today.includes("data-tddrop"), today);
 });
 
-test("renderSide（ガント・リスト・プロジェクト）: 今日のタスクと期限超過を出し、完了・「今日へ」・催促・ドラッグは出さない。候補は畳んである（candidatesOpen で開く）", () => {
-  const d = fullData();
-  const html = renderSide(d, TODAY, { now: TD_NOW });
-  assert.ok(html.includes('data-today="AA-0002"'), "今日のタスク");
-  const od = html.match(/<section class="panel overdue"[^]*?<\/section>/)?.[0] ?? "";
-  assert.ok(od.includes("data-overdue") && od.includes("期限超過（1 件）") && od.includes("超過のタスク") && od.includes("5 日超過"), od);
-  for (const s of ["data-tdopen", "data-tdplan", "data-tdrag", "data-tddrop", "data-chasedone", "data-dragtask", ">今日へ</button>", "data-rtopen"]) assert.ok(!html.includes(s), s);
-  assert.ok(html.includes('data-candopen aria-expanded="false"') && html.includes('id="h-rk"') && !html.includes('<ol class="rank">'), "畳んである");
-  const open = renderSide(d, TODAY, { now: TD_NOW, candidatesOpen: true });
-  assert.ok(open.includes('data-candopen aria-expanded="true"') && open.includes('<ol class="rank">') && open.includes("AA-0003") === false && open.includes("期限のタスク"), "開くと候補の一覧");
-  assert.ok(!renderProjects(load(), TODAY, { filter: "all", view: "list", now: NOW }).includes('<ol class="rank">'), "リストの既定は畳む");
-  assert.ok(renderProjects(load(), TODAY, { filter: "all", view: "list", now: NOW, candidatesOpen: true }).includes('<ol class="rank">'));
-});
-
-test("ガント・リスト・プロジェクト画面の右の列: 完了の入力・「今日へ」・催促・時刻を直す・ドラッグは出ない（候補を開いても）。今日のタスクと期限超過は出る", () => {
-  const { d } = withToday();
-  d.tasks.find((t) => t.id === "AB-0002").due = "2026-10-15"; // 期限超過の行を 1 つ作る
-  for (const [view, filter] of [["gantt", "all"], ["list", "all"], ["gantt", "AA"]]) {
-    for (const candidatesOpen of [false, true]) {
-      const html = renderProjects(d, TODAY, { filter, view, window: "m6", now: NOW, candidatesOpen }), side = html.slice(html.indexOf('<div class="side">'));
-      const at = `${view}/${filter}/${candidatesOpen}`;
-      assert.ok(html.includes('<div class="side">') && !html.includes('<div class="side full">'), at);
-      assert.ok(side.includes('data-today="AA-0005"') && side.includes("data-overdue"), `今日のタスクと期限超過: ${at}`);
-      for (const s of ["data-tdopen", "data-tdsave", "今日の分を完了", "data-tdplan", ">今日へ</button>", "data-tdrag", "data-tddrop", "data-chasedone", "data-rtopen", "data-dragtask", "data-tdweek"]) assert.ok(!side.includes(s), `${s}: ${at}`);
-    }
-  }
-});
-
 test("renderSchedule: 右の列は完全版（side に S.tdOpen などを渡す）。日表示の下に「今日の合計」", () => {
   const d = fullData();
   const html = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW, side: { week: TD_WEEK, plan: { key: "AA-0001", start: "10:30", minutes: 60 } } });
@@ -3535,13 +3426,12 @@ import { submitProjectSuggestion } from "../plugins/project-lens/src/core/inbox.
 const WAIT = "候補の提案を待っています";
 const rowHtml = (html, attr, id) => { const i = html.indexOf(`${attr}="${id}"`); return i < 0 ? "" : html.slice(i, html.indexOf("</li>", i) > 0 ? html.indexOf("</li>", i) : html.indexOf("</tr>", i)); };
 
-test("候補の待ち表示: プロジェクトなしで追加したタスクの依頼が終わっていない間、右の列（今日のタスク・候補）とリストの行に「候補の提案を待っています」を出す。依頼が無い・終わったら出さない", () => {
+test("候補の待ち表示: プロジェクトなしで追加したタスクの依頼が終わっていない間、スケジュールの右の列とリストの行に「候補の提案を待っています」を出す。依頼が無い・終わったら出さない", () => {
   const d0 = load();
   d0.tasks.find((t) => t.id === "ZZ-0001").sessions.push({ id: "S90", date: TODAY, start: "13:00", end: "14:00" });
   const d = submitProjectSuggestion(d0, "ZZ-0001", T0);
   const list = renderProjects(d, TODAY, { filter: "none", view: "list", now: NOW });
   assert.ok(rowHtml(list, "data-row", "ZZ-0001").includes(WAIT), "リスト");
-  assert.ok(rowHtml(renderTodayTasks(d, TODAY, { now: NOW }), "data-today", "ZZ-0001").includes(WAIT), "今日のタスク（見るだけ）");
   assert.ok(renderSideFull(d, TODAY, { week: TD_WEEK, now: TD_NOW }).includes(WAIT), "スケジュールの右の列");
   for (const x of [d0, { ...d, inbox: { ...d.inbox, requests: d.inbox.requests.map((r) => ({ ...r, status: "failed" })) } }]) {
     assert.ok(!renderProjects(x, TODAY, { filter: "none", view: "list", now: NOW }).includes(WAIT));

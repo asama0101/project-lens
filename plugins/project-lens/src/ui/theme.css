@@ -76,21 +76,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:12px}
 .legend span{display:inline-flex;gap:6px;align-items:center}
 /* 優先リスト */
-.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.rank li{padding:10px 0;border-bottom:1px solid var(--line-soft);display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 8px}
-.rank li:last-child{border-bottom:0}
-.rank .n{font-family:var(--f-mono);color:var(--muted);font-size:12px;padding-top:2px;grid-row:1/3}
-.rank .pj{grid-column:2;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.02em;overflow-wrap:anywhere}
-.rank .pj:empty{display:none}
-.rank .t{font-weight:700;line-height:1.4;overflow-wrap:anywhere}
-.rank .why{grid-column:2;color:var(--muted);font-size:12px;line-height:1.5}
-.rank [data-prioplan]{grid-column:2;justify-self:start}
-.rank .act{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--warn-soft);color:var(--warn);margin-right:6px}
-.rank li[data-dragtask]{cursor:grab;border-radius:6px}
-.rank .t .pill{vertical-align:1px}
-.rank.tl li{grid-template-columns:minmax(0,1fr)}
-.rank.tl .pj,.rank.tl .why,.rank.tl .ask{grid-column:1}
-.rank li.closed{opacity:.55}
 .blk .stt{font-size:11px;opacity:.85;margin-left:4px}
 /* テーブル */
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
@@ -202,7 +187,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);background:var(--accent-soft);border-radius:5px;font-size:12px;padding:2px 6px;color:var(--accent);pointer-events:none;z-index:5}
 #dragtip{position:fixed;z-index:15;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px;font-size:12px;font-family:var(--f-mono);pointer-events:none;white-space:nowrap}
 .ghost.ng{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
-.rank li[draggable=true]{cursor:grab}
 .blk.task[draggable=true]{cursor:grab}
 label{font-size:13px}
 .pg{padding:6px 0 14px;border-bottom:1px solid var(--line)}.pg:first-child{padding-top:0}.pg:last-of-type{border-bottom:0}
@@ -572,8 +556,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .ck-n{font-size:11px;font-weight:400;color:var(--muted)}
 #view .ck-n.all{color:var(--ok)}
 #view .ck-meter:has(.ck-n.all) .ck-bar i{background:var(--ok)}
-#view .rank .ck-meter{grid-column:2}
-#view .rank.tl .ck-meter{grid-column:1}
 #view .g-label .ck-meter{grid-column:2/-1}
 #view .g-label[data-mvrow] .ck-meter{grid-column:3/-1} /* 画面のガントは 4 列（⠿・ID・名前・×）。名前の下に置く */
 /* ガントのバー: 済みの割合だけ濃く塗る（.gck）。残りは同じ色の薄い色。つまみ（.gh）は塗りより前に描くので、位置は変わらない */
@@ -608,8 +590,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tbl tr.imp td:first-child{box-shadow:inset 5px 0 0 var(--imp)}
 #view .tbl tr.imp{background:var(--imp-soft)}
 
-/* この週のタスク候補・今日のタスクの「重要」バッジ */
-#view .impbadge{display:inline-block;background:var(--imp);color:var(--surface);font-size:12px;font-weight:700;line-height:1.4;border-radius:999px;padding:2px 9px;margin-left:4px;white-space:nowrap}
 
 /* スケジュールの重要の印: 枠も期限の行も、紫の太字の件名だけ（線は付けない） */
 #view .blk.imp .ttl{color:var(--imp);font-weight:700}
@@ -643,9 +623,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .cal.wk .week>.dueoff{grid-column:2 / -1;padding:2px 6px;font-size:12px;color:var(--muted)}
 #view .cal.wk .duetg{font:inherit;font-size:11px;color:var(--muted);background:none;border:0;padding:4px 0;cursor:pointer;white-space:nowrap}
 #view .cal.wk .duetg:hover{color:var(--ink)}
-/* 今日のタスクの枠の時間。枠ごとに、札と時間を並べ、折り返す */
-#view .rank.tl .tss{display:flex;flex-wrap:wrap;gap:4px 12px}
-#view .rank.tl .ts{display:inline-flex;align-items:center;gap:6px}
 /* 今日のタスクの枠の札（予定・実績・未確認）。色はカレンダーの凡例（.sw.plan・.sw.act・.sw.unconf）と同じ */
 #view .ktag{display:inline-block;font-family:var(--f-body);font-size:11px;font-weight:700;line-height:1.4;border-radius:4px;padding:0 6px;margin-right:4px;color:var(--ink);white-space:nowrap}
 #view .ktag.plan{background:var(--accent-soft);border:1px solid var(--accent)}
@@ -681,7 +658,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
 #view .duelate{color:var(--bad);font-weight:700}
-#view .rank li.late,#view .tdlist>li.late{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface));padding-left:8px}
+#view .tdlist>li.late{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface));padding-left:8px}
 #view .tdlist>li.late.part{background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
 #view .g-due.lt{color:var(--bad);font-weight:700;font-size:12px}
 #view .latenote{display:block;color:var(--bad);font-weight:700;font-size:11px;white-space:nowrap}
@@ -699,8 +676,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.regd .td-title{color:var(--muted)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
-/* 右の列（ガント・リスト・プロジェクト）の「この週のタスク候補」の開け閉め（見出しのボタン）と、スケジュールのカレンダーの下の「今日の合計」 */
-#view .foldbtn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+/* スケジュールのカレンダーの下の「今日の合計」 */
 #view .todaysum{margin-top:12px}
 #view .todaysum h3{margin:0 0 6px;font-size:14px}
 #view .side.full .retime .in{width:96px}

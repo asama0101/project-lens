@@ -261,9 +261,9 @@ test("画面の文言: 「プロジェクト」タブはないので、稼働・
   assert.doesNotMatch(gt, /リスト表示で追加/);
 });
 
-test("app.js: 右の列を開け閉めすると、ガントの幅が変わるので、横スクロールを今日の位置へ戻す（resetScroll）", () => {
+test("app.js: 右の列はスケジュールにだけあるので、開け閉め（togglePref）で横スクロールを戻さない（scrollToMorning でページが跳ぶため）", () => {
   const f = src.slice(src.indexOf("function togglePref"), src.indexOf("function togglePref") + 500);
-  assert.match(f, /key === "showPrio"[^\n]*S\.resetScroll = true/);
+  assert.ok(!f.includes("resetScroll"), f);
 });
 
 test("app.js: 設定タブの節の開閉は、toggle イベント（バブリングしないのでキャプチャ）で S.settingsClosed に記録して保存する。開閉では描き直さない", () => {
@@ -543,11 +543,6 @@ test("theme.css: 空き時間のボタン（button.free）と凡例の空き時�
   assert.ok(!css.includes("button.free") && !css.includes(".sw.free"));
 });
 
-test("theme.css: 重要のバッジは 12px の太字、角の丸い帯（pill）", () => {
-  const r = css.slice(css.indexOf("#view .impbadge{"), css.indexOf("}", css.indexOf("#view .impbadge{")));
-  for (const s of ["font-size:12px", "font-weight:700", "border-radius:999px", "padding:2px 9px"]) assert.ok(r.includes(s), s);
-});
-
 test("app.js: ヘッダーの「＋ 追加」の「タスク追加」は、clearSel() で選択を外し、スケジュール画面へ移り、開始日を決め、期限は空で、件名にフォーカスする", () => {
   assert.ok(src.includes("data-urgent-open") && src.includes(">タスク追加</button>"));
   const body = src.slice(src.indexOf("function openUrgent()"), src.indexOf('$("filebar").addEventListener("click"'));
@@ -763,11 +758,6 @@ test("app.js: スケジュールの描き直しでは、カレンダー（#calsl
   const r = fnSource("render");
   assert.match(r, /const calTop = S\.screen === "schedule" \? view\.querySelector\("#calslot"\)\?\.getBoundingClientRect\(\)\.top : null;/);
   assert.match(r, /if \(calTop != null && !reset && S\.screen === "schedule"\)/);
-});
-
-test("app.js: 右の列の開け閉めで今日の位置へ戻すのは、ガントのときだけ（スケジュールでは scrollToMorning で跳ばない）", () => {
-  const fn = src.slice(src.indexOf("function togglePref(key)"), src.indexOf("function togglePref(key)") + 400);
-  assert.match(fn, /if \(key === "showPrio" && S\.screen === "gantt"\) S\.resetScroll = true;/);
 });
 
 test("app.js: Delete・Backspace は、編集欄・入力欄（[data-tedit]・.mtgform・.actform）の中のボタンにフォーカスがあるときは枠を消さない", () => {
@@ -1193,7 +1183,7 @@ test("右の列: S.tdChase は clearSel・週の移動・render() の検証（�
 
 test("theme.css: 「重要」は紫（--imp・--imp-soft）で、期限超過の赤（--bad）と区別する。3 つのテーマ定義すべてに変数がある。重要の印に --bad を使わない", () => {
   assert.equal((css.match(/--imp:#[0-9A-Fa-f]{6}; --imp-soft:#[0-9A-Fa-f]{6};/g) ?? []).length, 3, "ライト・ダーク（自動）・ダーク（指定）");
-  for (const sel of [".g-label.imp-high::before", ".g-label.imp-high{", ".g-row:has(>.g-label.imp-high)", ".imp-key.hi", "#view .tbl tr.imp", "#view .impbadge", "#view .blk.imp .ttl", "#view .impt"]) {
+  for (const sel of [".g-label.imp-high::before", ".g-label.imp-high{", ".g-row:has(>.g-label.imp-high)", ".imp-key.hi", "#view .tbl tr.imp", "#view .blk.imp .ttl", "#view .impt"]) {
     const line = css.split("\n").find((l) => l.includes(sel));
     assert.ok(line && /var\(--imp(-soft)?\)/.test(line) && !line.includes("var(--bad"), `${sel}: ${line}`);
   }
@@ -1281,11 +1271,12 @@ test("app.js: 実績の開始時刻（data-ac=start）を変えると、形式�
 });
 
 
-test("右の列（完全版）: scheduleOpts は右の列の状態（S.todoWeek・S.tdOpen・S.tdPlan・S.tdChase など）と S.rtOpen を side で渡す。リスト・ガントには S.candOpen を渡す", () => {
+test("右の列（完全版）: scheduleOpts は右の列の状態（S.todoWeek・S.tdOpen・S.tdPlan・S.tdChase など）と S.rtOpen を side で渡す。ガント・リストには右の列の設定を渡さない", () => {
   assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, mode: S\.tdMode, plan: S\.tdPlan, chase: S\.tdChase, editCol: S\.tdEditCol, retime: S\.rtOpen \}/);
   const body = src.slice(src.indexOf("function renderBody()"), src.indexOf("function placeTaskPop"));
-  assert.ok(body.includes("candidatesOpen: S.candOpen"), body);
-  assert.match(src, /rtOpen: null, candOpen: false/);
+  assert.ok(!body.includes("candidatesOpen") && !body.includes("showPrio"), "ガント・リストに右の列の設定は渡さない");
+  assert.match(src, /rtOpen: null, ckBase: null/);
+  assert.ok(!src.includes("candOpen") && !src.includes("data-candopen"));
 });
 
 test("右の列（完全版）: 「時刻を直す」（data-rtopen）は S.rtOpen を開け閉めし、ほかの入力欄を閉じる。保存の成功で閉じる。開いている枠が無くなる・スケジュール以外では閉じる", () => {
@@ -1298,10 +1289,6 @@ test("右の列（完全版）: 「時刻を直す」（data-rtopen）は S.rtOp
   assert.match(src, /if \(S\.rtOpen && \(S\.screen !== "schedule" \|\| !allSessions\(S\.data\)\.some\(\(s\) => s\.id === S\.rtOpen\)\)\) S\.rtOpen = null;/);
   assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.rtOpen = null;/);
   for (const name of ["openPlan", "openChase"]) assert.ok(fnSource(name).includes("S.rtOpen = null;"), name);
-});
-
-test("右の列（見るだけ）: 候補の開け閉め（data-candopen）は S.candOpen を切り替える", () => {
-  assert.match(src, /if \(q\("\[data-candopen\]"\)\) \{ S\.candOpen = !S\.candOpen; render\(\); return; \}/);
 });
 
 test("完了の入力欄の開始時刻（data-tf=start）を変えると、形式を検査してから followEndTime で終了の欄も動かす", () => {
