@@ -5,7 +5,6 @@ import { updateMeeting } from "../core/schedule.js";
 import { groupSections } from "../core/groups.js";
 import { moveTask, moveSection, moveChecklistItem, moveProjectTo } from "./edit.js";
 import { snapStart } from "./views/schedule.js";
-import { BOARD_COLS } from "./views/board.js";
 import { fmtMD, hm } from "./common.js";
 
 /** 試しに当てた結果が元と同じか。投げたとき（完了したプロジェクトなど）も「動かない」として true（落とし先にしない） */
@@ -120,8 +119,3 @@ export function planProjOrderAt(data, pid, ids, i, upper) {
   return { beforeId, pos: upper ? "before" : "after" };
 }
 
-/** ボードのカードの落とし先。col: 落とした列の状態。ボードの列で、いまと違う状態ならその状態、動かない・落とせないときは null */
-export function planStatusAt(data, id, col) {
-  const t = data.tasks.find((x) => x.id === id);
-  return t && BOARD_COLS.includes(col) && t.status !== col ? col : null;
-}

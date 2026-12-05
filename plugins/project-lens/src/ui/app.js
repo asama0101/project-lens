@@ -67,7 +67,6 @@ function renderBody() {
     return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
-  if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock() });
   return renderSchedule(S.data, today, scheduleOpts());
 }
@@ -1333,8 +1332,6 @@ function showTip(text, x, y) {
 function hideTip() { document.getElementById("dragtip")?.remove(); }
 
 view.addEventListener("dragstart", (e) => {
-  const bc = e.target.closest("[data-bcard]"); // ボードのカード → 別の状態の列（data-bcol）へ落として、状態を変える
-  if (bc) { drag = { kind: "board", id: bc.dataset.bcard }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "move"; return; }
   const tr = e.target.closest("[data-tdrag]"); // 右の列の候補の行 → 「今日のタスク」（data-tddrop）へ落として「今日へ」。カレンダーへ落として配置もできる（kind task）
   if (tr) { drag = { kind: "task", id: tr.dataset.tdrag, today: true }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "copyMove"; return; }
   const ckm = e.target.closest("[data-ckmv]");
@@ -1407,15 +1404,7 @@ function planProjOrder(e) {
 }
 const clearOrderLine = () => view.querySelectorAll(".drop-before,.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
 const clearTdDrop = () => view.querySelector("[data-tddrop].drop")?.classList.remove("drop");
-const clearBoardDrop = () => view.querySelector("[data-bcol].drop")?.classList.remove("drop");
 view.addEventListener("dragover", (e) => {
-  if (drag?.kind === "board") { // 落とせる列（いまと違う状態）の上にいる間だけ強調する。判断は dnd.js
-    const col = e.target.closest("[data-bcol]");
-    if (!col?.classList.contains("drop")) clearBoardDrop();
-    if (!planStatusAt(S.data, drag.id, col?.dataset.bcol)) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = "move"; col.classList.add("drop");
-    return;
-  }
   if (drag?.today) { // 「今日のタスク」（data-tddrop）の上で落とせる。上にいる間だけ強調する。外では、カレンダーの判定へ進む
     const z = e.target.closest("[data-tddrop]");
     view.querySelector("[data-tddrop]")?.classList.toggle("drop", !!z);
@@ -1457,13 +1446,6 @@ view.addEventListener("dragover", (e) => {
   if (p.error) hideTip(); else showTip(`${hm(p.st)}–${hm(p.end)}`, e.clientX, e.clientY);
 });
 view.addEventListener("drop", (e) => {
-  if (drag?.kind === "board") { // 状態の変更は、状態の欄と同じ changeStatus（Done の警告・待ち先の入力・予定の枠の解除・定例の次回・Waiting から出すと待ち先を外す）
-    e.preventDefault();
-    const id = drag.id, col = e.target.closest("[data-bcol]");
-    drag = null; clearBoardDrop();
-    const st = planStatusAt(S.data, id, col?.dataset.bcol); if (st) changeStatus(id, st);
-    return;
-  }
   if (drag?.today && e.target.closest("[data-tddrop]")) { e.preventDefault(); const id = drag.id; clearTdDrop(); drag = null; openPlan(id); return; }
   if (drag?.kind === "ckorder") {
     e.preventDefault();
@@ -1507,7 +1489,7 @@ view.addEventListener("drop", (e) => {
   if (p.error) { toast(p.error); return; }
   apply((d) => p.next(d), `${p.msg}${p.warning ? `(${p.warning})` : ""}`);
 });
-view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); clearBoardDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
+view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
 
 /* ---------- 枠・手入力の会議の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {

@@ -735,14 +735,3 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .bulk .in{background:var(--surface)}
 #view .tbl.edit td.bksel{width:2em}
 
-/* ボード（カンバン）: 状態の 4 つの列。狭い画面では横にスクロールする */
-#view .board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto;margin-top:8px}
-#view .colb{background:var(--line-soft);border-radius:10px;padding:8px;min-height:300px}
-#view .colb.drop{outline:3px dashed var(--accent);outline-offset:-3px}
-#view .colb h3{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
-#view .colb .cnt{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
-#view .kc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:grab}
-#view .kc .t{font-weight:700;overflow-wrap:anywhere}
-#view .kc .m{font-size:12px;color:var(--muted)}
-#view .kc .pill.kimp{color:var(--imp);border-color:var(--imp)}
-#view .colb .ask{margin:-4px 0 8px}

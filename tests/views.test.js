@@ -4050,7 +4050,7 @@ test("renderGantt: バーの塗り（gck）と hideDone は、Done だけを対�
   t.status = "Done";
   assert.ok(!grow(gantt(d, ["AA"]), "AA-0005").includes("gck"), "Done の塗りは出ない");
   assert.ok(!gantt(d, ["AA"], { hideDone: true }).includes('data-gt="AA-0005"'), "Done は隠れる");
-  for (const f of ["ui/views/gantt.js", "ui/common.js", "ui/views/prio.js", "ui/views/schedule.js", "ui/views/todo.js", "ui/views/board.js", "ui/app.js", "ui/theme.css"]) {
+  for (const f of ["ui/views/gantt.js", "ui/common.js", "ui/views/prio.js", "ui/views/schedule.js", "ui/views/todo.js", "ui/app.js", "ui/theme.css"]) {
     assert.ok(!/Cancelled|s-cancel|b-cancel/.test(readFileSync(new URL(`../plugins/project-lens/src/${f}`, import.meta.url), "utf8")), f);
   }
 });
