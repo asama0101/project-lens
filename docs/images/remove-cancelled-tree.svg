@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 712" width="352" height="712" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="44" fill="#212121">Q1 タスクの「中止」の代わり（やめた…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="112" fill="#212121">Q2 プロジェクトの完了の自動提案の条…</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="180" fill="#212121">Q3 ボタン・文言の名前（完了・中止を…</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="248" fill="#212121">Q4 読み取り専用の文言と通知の言い方</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q5 inbox・CLI・WBS・Ex…</text>
+<text x="24" y="324" fill="#212121">取り込まない。その行を除いて、あ…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="384" fill="#212121">Q6 旧い値（Cancelled・中止…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="452" fill="#212121">Q7 色（完了・中止の見た目）の整理</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="520" fill="#212121">Q8 前のタスクとして Cancell…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q9 旧い値を読み替えたときの利用者へ…</text>
+<text x="24" y="596" fill="#212121">知らせない（「計画中」と同じ）</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q10 完了の確認の「行き先」の仕組みを…</text>
+<text x="24" y="664" fill="#212121">「中止」を返す分岐だけを削る。戻…</text>
+</svg>
