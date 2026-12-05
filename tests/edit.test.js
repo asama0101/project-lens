@@ -770,8 +770,8 @@ test("completeTask: 状態の選択が優先される（実績を入れても To
   assert.deepEqual([task(r.data, "AA-0004").status, r.statusChanged, task(r.data, "AA-0004").sessions.length], ["To Do", false, 1]);
 });
 
-test("completeTask: Done・Cancelled で未来の予定の枠を解除する（released）。実績のある枠は残る", () => {
-  for (const status of ["Done", "Cancelled"]) {
+test("completeTask: Done で未来の予定の枠を解除する（released）。実績のある枠は残る", () => {
+  for (const status of ["Done"]) {
     let d = plan(load(), "AA-0004", { id: "S90", date: TODAY, start: "09:00", end: "10:00" });
     d = plan(d, "AA-0004", { id: "S91", date: "2026-10-22", start: "09:00", end: "10:00" });
     d = plan(d, "AA-0004", { id: "S92", date: "2026-10-23", start: "09:00", end: "10:00" });
@@ -779,6 +779,17 @@ test("completeTask: Done・Cancelled で未来の予定の枠を解除する（r
     assert.equal(r.released, 2);
     assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["S90"]);
   }
+});
+
+test("completeTask: Cancelled は選べない。エラー文は To Do・In Progress・Done から選ぶ形", () => {
+  for (const status of ["Cancelled", "Waiting", "x"]) assert.throws(() => completeTask(load(), "AA-0004", { status }, NOW), /状態は、To Do・In Progress・Done から選んでください/, status);
+});
+
+test("applyStatus・bulkUpdate: Done で未来の予定の枠を解除する", () => {
+  const d = plan(load(), "AA-0004", { id: "S90", date: "2026-10-22", start: "09:00", end: "10:00" });
+  assert.deepEqual(task(applyStatus(d, "AA-0004", "Done", { future: ["S90"] }, TODAY), "AA-0004").sessions.map((s) => s.id), []);
+  const r = bulkUpdate(d, ["AA-0004"], { kind: "status", status: "Done" }, at("10:15"));
+  assert.ok(!task(r.data, "AA-0004").sessions.some((s) => s.id === "S90"));
 });
 
 test("completeTask: 定例の Done で次回のタスクが 1 件できる（spawned）", () => {
@@ -797,7 +808,7 @@ test("completeTask: Done は、未完了の項目が残れば Error（データ�
   assert.equal(JSON.stringify(d), before);
   const checked = editMod.updateChecklistItem(d, "AA-0004", "c1", { done: true });
   assert.deepEqual(task(completeTask(checked, "AA-0004", { status: "Done" }, NOW).data, "AA-0004").checklist.map((c) => c.done), [true, true]);
-  for (const status of ["Cancelled", "In Progress", "To Do"]) assert.equal(task(completeTask(d, "AA-0004", { status }, NOW).data, "AA-0004").status, status);
+  for (const status of ["In Progress", "To Do"]) assert.equal(task(completeTask(d, "AA-0004", { status }, NOW).data, "AA-0004").status, status);
   const n = load();
   task(n, "AA-0004").checklist = [];
   assert.equal(task(completeTask(n, "AA-0004", { status: "Done" }, NOW).data, "AA-0004").status, "Done");
@@ -1080,9 +1091,9 @@ test("閉じたプロジェクト: タスクを直す関数は、lockReason の�
     deleteTask: (x, id) => deleteTask(x, id),
     recordActual: (x, id) => recordActual(x, id, SLOT, NOW20),
     completeToday: (x, id) => editMod.completeToday(x, id, SLOT, NOW20),
-    completeTask: (x, id) => completeTask(x, id, { status: "Cancelled" }, NOW20),
+    completeTask: (x, id) => completeTask(x, id, { status: "To Do" }, NOW20),
     completeTaskWithActual: (x, id) => completeTask(x, id, { actual: SLOT, status: "In Progress" }, NOW20),
-    applyStatus: (x, id) => applyStatus(x, id, "Cancelled", {}, TODAY),
+    applyStatus: (x, id) => applyStatus(x, id, "To Do", {}, TODAY),
   };
   for (const [name, op] of Object.entries(ops)) {
     refused(d, () => op(d, "AB-0002"), LOCK());
@@ -1133,9 +1144,9 @@ test("閉じたプロジェクト: moveToProject は、元・先のどちらが�
 
 test("閉じたプロジェクト: bulkUpdate は、閉じたプロジェクトのタスクを理由つきで skipped に入れ、残りを続ける", () => {
   const d = closedData();
-  const r = bulkUpdate(d, ["AB-0002", "AA-0004"], { kind: "status", status: "Cancelled" }, NOW20);
+  const r = bulkUpdate(d, ["AB-0002", "AA-0004"], { kind: "status", status: "To Do" }, NOW20);
   assert.deepEqual(r.skipped, [{ id: "AB-0002", reason: LOCK() }]);
-  assert.equal(task(r.data, "AA-0004").status, "Cancelled");
+  assert.equal(task(r.data, "AA-0004").status, "To Do");
   assert.equal(task(r.data, "AB-0002").status, "In Progress");
   const m = bulkUpdate(d, ["ZZ-0001", "AC-0003"], { kind: "project", projectId: "AB" }, NOW20);
   assert.deepEqual(m.skipped.map((s) => s.id), ["ZZ-0001", "AC-0003"]);

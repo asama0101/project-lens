@@ -1016,7 +1016,7 @@ const { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS, 
 
 
 
-const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
+const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done"];
 const PROJECT_STATUS = ["進行中", "保留", "完了", "中止"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
 const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
@@ -1031,10 +1031,10 @@ const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "
 /** 新しい依頼（提案・承認）で受ける操作。OP_KINDS は、保存済みの proposal.ops の検証用に残す */
 const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 
-/** 終わったタスク（Done・Cancelled）か */
-const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
+/** 終わったタスク（Done）か */
+const isClosed = (t) => t.status === "Done";
 
-/** 閉じたプロジェクト（完了・中止）か。タスクの終わり（isClosed: Done・Cancelled）とは別物 */
+/** 閉じたプロジェクト（完了・中止）か。タスクの終わり（isClosed: Done）とは別物 */
 const isProjectClosed = (p) => p?.status === "完了" || p?.status === "中止";
 
 /** タスクが、閉じたプロジェクトに属していて編集できないか */
@@ -1456,14 +1456,14 @@ function timeTicks(range, scale) {
 }
 
 function projectProgress(data, projectId) {
-  const ts = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Cancelled");
+  const ts = data.tasks.filter((t) => t.projectId === projectId);
   const done = ts.filter((t) => t.status === "Done").length;
   return { done, total: ts.length, rate: ts.length ? done / ts.length : 0 };
 }
 
 function taskFlags(task, today, settings) {
   const flags = [];
-  const open = task.status !== "Done" && task.status !== "Cancelled";
+  const open = task.status !== "Done";
   if (open && task.due < today) flags.push("overdue");
   const long = settings?.waitingLongDays ?? 7;
   if (task.status === "Waiting" && task.waitingOn && isDate(task.waitingOn.since) && diffDays(today, task.waitingOn.since) >= long) flags.push("waiting-long");
@@ -1664,7 +1664,7 @@ return { LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, 
 const { mondayOf, weekTasks, rangeTasks, progressByProject, todayTasks, chaseTasks } = (() => {
 // 週のタスクの一覧と見返しの計算。保存せず、タスクと枠から、その場で求める純関数。
 // 週は weekStart（月曜）〜 weekStart + 6 日（日曜）。日付は文字列のまま比べる。
-// - Cancelled は、どの週にも出さない。1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
+// - 1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
 // - overdue: 未完了で、期限が today より前。
 // - scheduled: 未完了で、期限超過でなく、週の日付の予定の枠か実績の区間がある（期限は週より後でもよい）。
 // - due: 未完了で、期限超過でも scheduled でもなく、期限が週の終わり以前。
@@ -1695,7 +1695,6 @@ function rangeTasks(data, range, today) {
   const spans = actualSpans(data);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled") continue;
     const planned = (task.sessions ?? []).filter((s) => s.kind === "planned" && inRange(s.date));
     const actuals = spans.filter((a) => a.taskId === task.id && inRange(a.date));
     const touched = planned.length > 0 || actuals.length > 0;
@@ -1737,7 +1736,7 @@ function progressByProject(rows) {
 const shownStart = (s, today) => (s.actual?.date === today ? s.actual.start : s.start);
 
 /**
- * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク（Cancelled を除く）。
+ * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク。
  * slots は今日の枠: 今日の予定の枠は予定の時刻と actual（別の日の実績でも付ける）。
  * 実績だけの枠と、予定の枠が別の日にあって actual だけが今日のものは、kind "actual" で実績の時刻。
  * slots の並びと、タスクの並びの鍵は、今日に見せる時刻（actual が今日なら actual の開始、ほかは枠の開始）の昇順。
@@ -1748,7 +1747,7 @@ function todayTasks(data, today) {
   const spans = actualSpans(data).filter((a) => a.date === today);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled" || isTaskInactive(data, task)) continue;
+    if (isTaskInactive(data, task)) continue;
     const slots = [];
     for (const s of task.sessions ?? []) {
       if (s.kind === "planned" && s.date === today) slots.push({ id: s.id, date: today, start: s.start, end: s.end, kind: "planned", actual: s.actual });
@@ -1998,7 +1997,7 @@ function openDownstream(tasks, id) {
 }
 
 /**
- * 優先順位（右の列とスケジュールの候補の並び順）。対象は Done/Cancelled 以外。前のタスクが未完了（data.tasks にあって完了していない）のものも含め、理由の先頭に「前のタスク待ち」を入れる（点数は変えない）。
+ * 優先順位（右の列とスケジュールの候補の並び順）。対象は Done 以外。前のタスクが未完了（data.tasks にあって完了していない）のものも含め、理由の先頭に「前のタスク待ち」を入れる（点数は変えない）。
  * 点数 = 期限超過 100 + 期限点 × 倍率 + 重要(important: true で 12)
  *   期限点 = 残り 30 日以内なら (30−残り日数)×1.5（超過した分も加算）、それより先は 0
  *   倍率   = 1 + min(未チェックの項目数, 10)/10（Waiting は 1）
@@ -3584,7 +3583,7 @@ function addTaskFull(data, { title, projectId, start, due }) {
 
 /**
  * 実績の枠を保存する（addActual。ほかの実績の枠と重なる・開始が今より後・タスクが無いは Error）。
- * タスクが To Do・Waiting なら In Progress にする（updateTask の規則で、Waiting の待ち先は外れる。Done・Cancelled は変えない）。statusChanged・from（元の状態）を返す。
+ * タスクが To Do・Waiting なら In Progress にする（updateTask の規則で、Waiting の待ち先は外れる。Done は変えない）。statusChanged・from（元の状態）を返す。
  */
 function recordActual(data, taskId, slot, now) {
   const r = addActual(data, taskId, slot, now);
@@ -3621,7 +3620,7 @@ function confirmSlotsAsPlanned(data, ids, now) {
   return { data: d, count };
 }
 
-const COMPLETE_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
+const COMPLETE_STATUSES = ["To Do", "In Progress", "Done"];
 
 /** その日の実績を書く。その日の、実績のない予定の枠があれば、最初の枠の実績にする。なければ、実績の枠を足す */
 function recordDayActual(d, task, slot, now) {
@@ -3644,14 +3643,14 @@ function completeToday(data, taskId, actual, now) {
 
 /**
  * タスクの完了を、実績・状態・チェックでまとめて保存する。失敗は Error（純関数なので、入力のデータは変わらない）。
- * actual: { date, start, end }（3 つとも空・undefined なら実績なし）。status は To Do／In Progress／Done／Cancelled（選んだ状態が優先で、実績による In Progress への自動変更は上書きする）。
- * Done は、未完了のチェック項目が残っていれば Error（チェックするか、削除してから）。Done・Cancelled は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
+ * actual: { date, start, end }（3 つとも空・undefined なら実績なし）。status は To Do／In Progress／Done（選んだ状態が優先で、実績による In Progress への自動変更は上書きする）。
+ * Done は、未完了のチェック項目が残っていれば Error（チェックするか、削除してから）。Done は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
  */
 function completeTask(data, taskId, { actual, status }, now) {
   const orig = data.tasks.find((t) => t.id === taskId);
   if (!orig) throw new Error(`タスク ${taskId} がありません`);
   refuse(lockReason(data, orig));
-  if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done・Cancelled から選んでください");
+  if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done から選んでください");
   const slot = { date: actual?.date ?? "", start: actual?.start ?? "", end: actual?.end ?? "" };
   const filled = Object.values(slot).filter(Boolean).length;
   if (filled !== 0 && filled !== 3) throw new Error("実績の日付と開始・終了の時刻は、すべて入れるか、すべて空にしてください");
@@ -3660,7 +3659,7 @@ function completeTask(data, taskId, { actual, status }, now) {
   d = updateTask(d, taskId, { status }, now.date);
   if (status === "Done" && (d.tasks.find((t) => t.id === taskId).checklist ?? []).some((c) => !c.done)) throw new Error("未完了の項目があります。チェックするか、削除してください");
   let released = 0;
-  if (status === "Done" || status === "Cancelled") {
+  if (status === "Done") {
     const ids = futurePlanned(d, taskId, now);
     released = ids.length;
     for (const id of ids) d = removeSession(d, id);
@@ -3687,7 +3686,7 @@ function bulkOne(d, t, op, now) {
   if (op.kind === "status") {
     if (op.status === "Done" && (t.checklist ?? []).some((c) => !c.done)) return "未完了のチェックがあります";
     if (op.status === "Waiting" && !t.waitingOn?.party) return "待ち先がありません（1 件ずつ、待ち先を入れてください）";
-    const future = op.status === "Done" || op.status === "Cancelled" ? futurePlanned(d, t.id, now) : [];
+    const future = op.status === "Done" ? futurePlanned(d, t.id, now) : [];
     return applyStatus(d, t.id, op.status, { future }, now.date);
   }
   if (op.kind === "dueShift") return t.due ? updateTask(d, t.id, { due: addDays(t.due, op.days) }, now.date) : "期限が空です";
@@ -3852,19 +3851,19 @@ return { predecessorCandidates, updateTask, markChased, addChecklistItem, update
 
 /* src/ui/donecheck.js */
 const { planDone, lastCheckAsk, projectCloseTo, projectCloseAsks } = (() => {
-// タスクを Done・Cancelled にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）と、プロジェクトの完了・中止の確認（queueClose）が使う。
+// タスクを Done にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）と、プロジェクトの完了・中止の確認（queueClose）が使う。
 
 
 
 
 /**
- * open: Done にするとき、未チェックの項目の文言（Cancelled など他の状態では空）
- * future: Done・Cancelled にすると解除される、未来の予定枠の ID
+ * open: Done にするとき、未チェックの項目の文言（他の状態では空）
+ * future: Done にすると解除される、未来の予定枠の ID
  */
 function planDone(data, id, status, now) {
   const t = data.tasks.find((x) => x.id === id);
   const open = status === "Done" ? checklistOf(t).filter((c) => !c.done).map((c) => c.text) : [];
-  const future = status === "Done" || status === "Cancelled" ? futurePlanned(data, id, now) : [];
+  const future = status === "Done" ? futurePlanned(data, id, now) : [];
   return { open, future };
 }
 
@@ -3874,11 +3873,11 @@ const lastCheckAsk = (before, after, kept) =>
 
 const CLOSE_ASK_STATUS = ["進行中", "保留"];
 
-/** プロジェクトの完了・中止の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done・Cancelled なら、Done が 1 件でもあれば「完了」、なければ「中止」。対象でなければ null（確認を捨てる判定にも使う） */
+/** プロジェクトの完了・中止の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done なら「完了」。対象でなければ null（確認を捨てる判定にも使う） */
 function projectCloseTo(data, pid) {
   const p = data.projects.find((x) => x.id === pid), ts = data.tasks.filter((t) => t.projectId === pid);
   if (!p || !CLOSE_ASK_STATUS.includes(p.status) || !ts.length || ts.some((t) => !isClosed(t))) return null;
-  return ts.some((t) => t.status === "Done") ? "完了" : "中止";
+  return "完了";
 }
 
 /** 画面でタスクの状態を変えたとき（before → after）、未完了が 1 件以上から 0 件になったプロジェクトの確認。並びは data.projects の順。

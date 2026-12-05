@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays, toMin, toHHMM, weekday } from "../plugins/project-lens/src/core/dates.js";
-import { validate, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "../plugins/project-lens/src/core/schema.js";
+import { validate, TASK_STATUS, isClosed, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "../plugins/project-lens/src/core/schema.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-10-20", time: "12:00" };
@@ -25,10 +25,14 @@ test("重要: important: true は error なし。false・文字列は error。�
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.warnings, v(load()).warnings);
 });
+test("TASK_STATUS は 4 値。isClosed は Done だけ true", () => {
+  assert.deepEqual(TASK_STATUS, ["To Do", "In Progress", "Waiting", "Done"]);
+  for (const status of TASK_STATUS) assert.equal(isClosed({ status }), status === "Done", status);
+  assert.equal(isClosed({ status: "Cancelled" }), false, "Cancelled は読み込みで Done にするので、isClosed では扱わない");
+});
 test("isImportantMark: 重要で、終わっていないときだけ true", () => {
   assert.equal(isImportantMark({ important: true, status: "To Do" }), true);
   assert.equal(isImportantMark({ important: true, status: "Done" }), false);
-  assert.equal(isImportantMark({ important: true, status: "Cancelled" }), false);
   assert.equal(isImportantMark({ status: "To Do" }), false);
 });
 

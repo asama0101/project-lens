@@ -10,8 +10,8 @@ test("planDone: Done にするとき、未チェックの項目の文言と、�
   assert.deepEqual(planDone(load(), "AA-0005", "Done", NOW), { open: ["作業時間を見積もる", "レビューを受ける"], future: ["S3"] });
 });
 
-test("planDone: Cancelled は未来の予定枠だけ。他の状態へは何も返さない", () => {
-  assert.deepEqual(planDone(load(), "AA-0005", "Cancelled", NOW), { open: [], future: ["S3"] });
+test("planDone: Done 以外の状態へは何も返さない", () => {
+  assert.deepEqual(planDone(load(), "AA-0005", "Cancelled", NOW), { open: [], future: [] });
   assert.deepEqual(planDone(load(), "AA-0005", "In Progress", NOW), { open: [], future: [] });
   assert.deepEqual(planDone(load(), "AA-0005", "Waiting", NOW), { open: [], future: [] });
 });
@@ -27,10 +27,9 @@ test("lastCheckAsk: 最後の未チェックにチェックを入れて 0 件に
   assert.equal(lastCheckAsk(ckTask([true, false]), ckTask([true, true]), new Set()), true);
 });
 
-test("lastCheckAsk: 未チェックが残る・Done・Cancelled・項目 0 件・チェックを外す変更は偽", () => {
+test("lastCheckAsk: 未チェックが残る・Done・項目 0 件・チェックを外す変更は偽", () => {
   assert.equal(lastCheckAsk(ckTask([false, false]), ckTask([true, false]), new Set()), false, "未チェックが残る");
   assert.equal(lastCheckAsk(ckTask([true, false], { status: "Done" }), ckTask([true, true], { status: "Done" }), new Set()), false, "Done");
-  assert.equal(lastCheckAsk(ckTask([true, false], { status: "Cancelled" }), ckTask([true, true], { status: "Cancelled" }), new Set()), false, "Cancelled");
   assert.equal(lastCheckAsk(ckTask([]), ckTask([]), new Set()), false, "項目 0 件");
   assert.equal(lastCheckAsk({ id: "T1", status: "Todo" }, { id: "T1", status: "Todo" }, new Set()), false, "checklist なし");
   assert.equal(lastCheckAsk(ckTask([true, true]), ckTask([true, false]), new Set()), false, "チェックを外す");
@@ -47,10 +46,9 @@ test("lastCheckAsk: 「続ける」を選んだタスク（kept にある）は�
 const withStatus = (d, st, ps = {}) => ({ ...d, tasks: d.tasks.map((t) => (st[t.id] ? { ...t, status: st[t.id] } : t)), projects: d.projects.map((p) => (ps[p.id] ? { ...p, status: ps[p.id] } : p)) });
 const AC_LAST = { "AC-0001": "Done", "AC-0002": "Done" }; // AC は AC-0003（To Do）だけが未完了
 
-test("projectCloseAsks: 未完了が 1 件から 0 件になった進行中のプロジェクトは、Done があれば「完了」を聞く", () => {
+test("projectCloseAsks: 未完了が 1 件から 0 件になった進行中のプロジェクトは、「完了」を聞く", () => {
   const before = withStatus(load(), AC_LAST);
   assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Done" })), [{ projectId: "AC", to: "完了" }]);
-  assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Cancelled" })), [{ projectId: "AC", to: "完了" }], "Cancelled で終わっても、Done が 1 件あれば完了");
 });
 
 test("projectCloseAsks: プロジェクトの状態を「完了」から進行中へ戻す（タスクは変わらない）では、確認を出さない", () => {
@@ -74,9 +72,10 @@ test("projectCloseAsks: 進行中・保留は聞く。完了・中止のプロ�
   }
 });
 
-test("projectCloseAsks: 全部 Cancelled（Done が 1 件もない）は「中止」を聞く", () => {
-  const before = withStatus(load(), { "AC-0001": "Cancelled", "AC-0002": "Cancelled" });
-  assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Cancelled" })), [{ projectId: "AC", to: "中止" }]);
+test("projectCloseTo: 全タスクが Done なら「完了」。Done でないタスクが 1 件でもあれば null", () => {
+  const all = withStatus(load(), { "AC-0001": "Done", "AC-0002": "Done", "AC-0003": "Done" });
+  assert.equal(projectCloseTo(all, "AC"), "完了");
+  for (const s of ["To Do", "In Progress", "Waiting"]) assert.equal(projectCloseTo(withStatus(all, { "AC-0003": s }), "AC"), null, s);
 });
 
 test("projectCloseAsks: 定例タスクの Done で次回のタスクが作られ、未完了が 0 にならないときは出さない", () => {
@@ -89,7 +88,7 @@ test("projectCloseAsks: 定例タスクの Done で次回のタスクが作ら�
 test("projectCloseAsks: 一括で 2 つのプロジェクトが同時に 0 件になると 2 件。並びは data.projects の順（タスクの並びではない）", () => {
   const ab = { "AB-0001": "Done", "AB-0002": "Done", "AB-0003": "Done", "AB-0005": "Done" }; // AB は AB-0004 だけが未完了
   const before = withStatus(load(), { ...AC_LAST, ...ab });
-  const after = withStatus(before, { "AC-0003": "Done", "AB-0004": "Cancelled" });
+  const after = withStatus(before, { "AC-0003": "Done", "AB-0004": "Done" });
   assert.deepEqual(after.projects.map((p) => p.id).slice(0, 3), ["AA", "AB", "AC"]);
   assert.deepEqual(projectCloseAsks(before, after), [{ projectId: "AB", to: "完了" }, { projectId: "AC", to: "完了" }]);
   const rev = { ...after, projects: [...after.projects].reverse() };

@@ -1,6 +1,6 @@
 // 週のタスクの一覧と見返しの計算。保存せず、タスクと枠から、その場で求める純関数。
 // 週は weekStart（月曜）〜 weekStart + 6 日（日曜）。日付は文字列のまま比べる。
-// - Cancelled は、どの週にも出さない。1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
+// - 1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
 // - overdue: 未完了で、期限が today より前。
 // - scheduled: 未完了で、期限超過でなく、週の日付の予定の枠か実績の区間がある（期限は週より後でもよい）。
 // - due: 未完了で、期限超過でも scheduled でもなく、期限が週の終わり以前。
@@ -31,7 +31,6 @@ export function rangeTasks(data, range, today) {
   const spans = actualSpans(data);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled") continue;
     const planned = (task.sessions ?? []).filter((s) => s.kind === "planned" && inRange(s.date));
     const actuals = spans.filter((a) => a.taskId === task.id && inRange(a.date));
     const touched = planned.length > 0 || actuals.length > 0;
@@ -73,7 +72,7 @@ export function progressByProject(rows) {
 const shownStart = (s, today) => (s.actual?.date === today ? s.actual.start : s.start);
 
 /**
- * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク（Cancelled を除く）。
+ * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク。
  * slots は今日の枠: 今日の予定の枠は予定の時刻と actual（別の日の実績でも付ける）。
  * 実績だけの枠と、予定の枠が別の日にあって actual だけが今日のものは、kind "actual" で実績の時刻。
  * slots の並びと、タスクの並びの鍵は、今日に見せる時刻（actual が今日なら actual の開始、ほかは枠の開始）の昇順。
@@ -84,7 +83,7 @@ export function todayTasks(data, today) {
   const spans = actualSpans(data).filter((a) => a.date === today);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled" || isTaskInactive(data, task)) continue;
+    if (isTaskInactive(data, task)) continue;
     const slots = [];
     for (const s of task.sessions ?? []) {
       if (s.kind === "planned" && s.date === today) slots.push({ id: s.id, date: today, start: s.start, end: s.end, kind: "planned", actual: s.actual });

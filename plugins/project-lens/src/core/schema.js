@@ -2,7 +2,7 @@
 import { isDate, isTime, toMin, nowLocal, diffDays } from "./dates.js";
 import { isRepeat } from "./repeat.js";
 
-export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
+export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done"];
 export const PROJECT_STATUS = ["進行中", "保留", "完了", "中止"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
 export const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
@@ -17,10 +17,10 @@ export const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProj
 /** 新しい依頼（提案・承認）で受ける操作。OP_KINDS は、保存済みの proposal.ops の検証用に残す */
 export const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 
-/** 終わったタスク（Done・Cancelled）か */
-export const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
+/** 終わったタスク（Done）か */
+export const isClosed = (t) => t.status === "Done";
 
-/** 閉じたプロジェクト（完了・中止）か。タスクの終わり（isClosed: Done・Cancelled）とは別物 */
+/** 閉じたプロジェクト（完了・中止）か。タスクの終わり（isClosed: Done）とは別物 */
 export const isProjectClosed = (p) => p?.status === "完了" || p?.status === "中止";
 
 /** タスクが、閉じたプロジェクトに属していて編集できないか */

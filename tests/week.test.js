@@ -37,9 +37,15 @@ test("Done で doneAt が週の中、または週の中に枠か実績の区間�
 test("Done で、どちらも週の外のものは出ない", () => {
   assert.equal(groupOf(mk([task("A", { status: "Done", doneAt: "2026-11-01", sessions: [plan("S1", "2026-11-02", "10:00", "11:00")] })]), "A"), undefined);
 });
-test("Cancelled は、期限超過でも枠があっても、どの週にも出ない", () => {
-  const d = mk([task("A", { status: "Cancelled", due: "2026-11-01", sessions: [plan("S1", "2026-11-25", "10:00", "11:00")] })]);
+test("Done で doneAt が無い（旧 Cancelled を読み替えた形）は、週の中に枠か実績があるときだけ done の組に出る", () => {
+  const d = mk([
+    task("A", { status: "Done", doneAt: null, due: "2026-11-01" }),
+    task("B", { status: "Done", doneAt: null, due: "2026-11-01", sessions: [plan("S1", "2026-11-25", "10:00", "11:00")] }),
+    task("C", { status: "Done", doneAt: null, due: "2026-11-01", sessions: [act("S2", "2026-11-25", "10:00", "11:00")] }),
+  ]);
   assert.equal(groupOf(d, "A"), undefined);
+  assert.equal(groupOf(d, "B"), "done");
+  assert.equal(groupOf(d, "C"), "done");
 });
 test("境界: 期限が週の日曜は出る・次の月曜は（枠が無ければ）出ない", () => {
   const d = mk([task("A", { due: "2026-11-29" }), task("B", { due: "2026-11-30" })]);
@@ -123,10 +129,10 @@ test("todayTasks: 今日に予定の枠のあるタスクが出る。今日に�
   ]);
   assert.deepEqual(todayIds(d).sort(), ["A", "B", "C"]);
 });
-test("todayTasks: Cancelled は出ない。Done は末尾", () => {
+test("todayTasks: Done で doneAt が無いタスクは、今日の枠か実績があるときだけ出る。Done は末尾", () => {
   const d = mk([
     task("A", { status: "Done", sessions: [plan("S1", TODAY, "08:00", "09:00")] }),
-    task("B", { status: "Cancelled", sessions: [plan("S2", TODAY, "08:00", "09:00")] }),
+    task("B", { status: "Done", doneAt: null }),
     task("C", { sessions: [plan("S3", TODAY, "15:00", "16:00")] }),
     task("D", { status: "In Progress", sessions: [plan("S4", TODAY, "10:00", "11:00")] }),
     task("E", { sessions: [plan("S5", TODAY, "10:00", "10:30")] }),
@@ -221,11 +227,11 @@ test("rangeTasks: 期限超過は、範囲によらず今日基準", () => {
   const rows = rangeTasks(d, { start: "2026-12-01", end: "2026-12-31" }, TODAY);
   assert.deepEqual(rows.map((r) => [r.task.id, r.group]), [["A", "overdue"]]);
 });
-test("rangeTasks: Done は doneAt が範囲にあるものだけ。Cancelled は入らない", () => {
+test("rangeTasks: Done は doneAt が範囲にあるものだけ（doneAt が無い Done も入らない）", () => {
   const d = mk([
     task("A", { status: "Done", doneAt: "2026-11-10" }),
     task("B", { status: "Done", doneAt: "2026-10-31" }),
-    task("C", { status: "Cancelled", due: "2026-11-05" }),
+    task("C", { status: "Done", doneAt: null, due: "2026-11-05" }),
   ]);
   assert.deepEqual(ids(rangeTasks(d, { start: "2026-11-01", end: "2026-11-30" }, TODAY)), ["A"]);
 });

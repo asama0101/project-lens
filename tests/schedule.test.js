@@ -83,8 +83,8 @@ test("rankTasks: Waiting は chase で待ち先名を含み、理由は日本語
   assert.ok(rankTasks(rankData(), "2026-10-20")[1].reasons.includes("重要"));
 });
 
-test("rankTasks: Done／Cancelled は含まれない。前のタスクが未完了のタスクも含まれ、理由の先頭に「前のタスク待ち」が入る", () => {
-  const d = { ...base(), tasks: [T("AA-0001", "2026-10-25", { status: "Done" }), T("AA-0002", "2026-10-25", { predecessors: ["AA-0001"] }), T("AA-0003", "2026-10-25", { predecessors: ["AA-0002"] }), T("AA-0004", "2026-10-25", { status: "Cancelled" })] };
+test("rankTasks: Done は含まれない。前のタスクが未完了のタスクも含まれ、理由の先頭に「前のタスク待ち」が入る", () => {
+  const d = { ...base(), tasks: [T("AA-0001", "2026-10-25", { status: "Done" }), T("AA-0002", "2026-10-25", { predecessors: ["AA-0001"] }), T("AA-0003", "2026-10-25", { predecessors: ["AA-0002"] })] };
   const r = rankTasks(d, "2026-10-20");
   assert.deepEqual(r.map((x) => x.taskId), ["AA-0002", "AA-0003"]);
   assert.ok(!r[0].reasons.includes("前のタスク待ち"), "前のタスクが完了なら出ない");

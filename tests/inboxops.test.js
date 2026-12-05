@@ -196,7 +196,7 @@ test("planOps(addTask businessDays): 前のタスクの期限 + 営業日。前�
   assert.equal(addRows(alone)[0].due, "2026-11-04");
 });
 
-test("planOps(addTask businessDays): 前のタスクがすべて Done・Cancelled なら今日 + 営業日（期限が過去にならない）", () => {
+test("planOps(addTask businessDays): 前のタスクがすべて Done なら今日 + 営業日（期限が過去にならない）", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0004").status = "Done";
   const p = planOps(d, [addOp("t1", { businessDays: 7, predecessors: ["AA-0004"] })], { today: TODAY });

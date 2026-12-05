@@ -98,14 +98,14 @@ export function timeTicks(range, scale) {
 }
 
 export function projectProgress(data, projectId) {
-  const ts = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Cancelled");
+  const ts = data.tasks.filter((t) => t.projectId === projectId);
   const done = ts.filter((t) => t.status === "Done").length;
   return { done, total: ts.length, rate: ts.length ? done / ts.length : 0 };
 }
 
 export function taskFlags(task, today, settings) {
   const flags = [];
-  const open = task.status !== "Done" && task.status !== "Cancelled";
+  const open = task.status !== "Done";
   if (open && task.due < today) flags.push("overdue");
   const long = settings?.waitingLongDays ?? 7;
   if (task.status === "Waiting" && task.waitingOn && isDate(task.waitingOn.since) && diffDays(today, task.waitingOn.since) >= long) flags.push("waiting-long");

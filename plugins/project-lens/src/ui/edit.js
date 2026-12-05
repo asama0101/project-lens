@@ -467,7 +467,7 @@ export function addTaskFull(data, { title, projectId, start, due }) {
 
 /**
  * 実績の枠を保存する（addActual。ほかの実績の枠と重なる・開始が今より後・タスクが無いは Error）。
- * タスクが To Do・Waiting なら In Progress にする（updateTask の規則で、Waiting の待ち先は外れる。Done・Cancelled は変えない）。statusChanged・from（元の状態）を返す。
+ * タスクが To Do・Waiting なら In Progress にする（updateTask の規則で、Waiting の待ち先は外れる。Done は変えない）。statusChanged・from（元の状態）を返す。
  */
 export function recordActual(data, taskId, slot, now) {
   const r = addActual(data, taskId, slot, now);
@@ -504,7 +504,7 @@ export function confirmSlotsAsPlanned(data, ids, now) {
   return { data: d, count };
 }
 
-const COMPLETE_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
+const COMPLETE_STATUSES = ["To Do", "In Progress", "Done"];
 
 /** その日の実績を書く。その日の、実績のない予定の枠があれば、最初の枠の実績にする。なければ、実績の枠を足す */
 function recordDayActual(d, task, slot, now) {
@@ -527,14 +527,14 @@ export function completeToday(data, taskId, actual, now) {
 
 /**
  * タスクの完了を、実績・状態・チェックでまとめて保存する。失敗は Error（純関数なので、入力のデータは変わらない）。
- * actual: { date, start, end }（3 つとも空・undefined なら実績なし）。status は To Do／In Progress／Done／Cancelled（選んだ状態が優先で、実績による In Progress への自動変更は上書きする）。
- * Done は、未完了のチェック項目が残っていれば Error（チェックするか、削除してから）。Done・Cancelled は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
+ * actual: { date, start, end }（3 つとも空・undefined なら実績なし）。status は To Do／In Progress／Done（選んだ状態が優先で、実績による In Progress への自動変更は上書きする）。
+ * Done は、未完了のチェック項目が残っていれば Error（チェックするか、削除してから）。Done は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
  */
 export function completeTask(data, taskId, { actual, status }, now) {
   const orig = data.tasks.find((t) => t.id === taskId);
   if (!orig) throw new Error(`タスク ${taskId} がありません`);
   refuse(lockReason(data, orig));
-  if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done・Cancelled から選んでください");
+  if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done から選んでください");
   const slot = { date: actual?.date ?? "", start: actual?.start ?? "", end: actual?.end ?? "" };
   const filled = Object.values(slot).filter(Boolean).length;
   if (filled !== 0 && filled !== 3) throw new Error("実績の日付と開始・終了の時刻は、すべて入れるか、すべて空にしてください");
@@ -543,7 +543,7 @@ export function completeTask(data, taskId, { actual, status }, now) {
   d = updateTask(d, taskId, { status }, now.date);
   if (status === "Done" && (d.tasks.find((t) => t.id === taskId).checklist ?? []).some((c) => !c.done)) throw new Error("未完了の項目があります。チェックするか、削除してください");
   let released = 0;
-  if (status === "Done" || status === "Cancelled") {
+  if (status === "Done") {
     const ids = futurePlanned(d, taskId, now);
     released = ids.length;
     for (const id of ids) d = removeSession(d, id);
@@ -570,7 +570,7 @@ function bulkOne(d, t, op, now) {
   if (op.kind === "status") {
     if (op.status === "Done" && (t.checklist ?? []).some((c) => !c.done)) return "未完了のチェックがあります";
     if (op.status === "Waiting" && !t.waitingOn?.party) return "待ち先がありません（1 件ずつ、待ち先を入れてください）";
-    const future = op.status === "Done" || op.status === "Cancelled" ? futurePlanned(d, t.id, now) : [];
+    const future = op.status === "Done" ? futurePlanned(d, t.id, now) : [];
     return applyStatus(d, t.id, op.status, { future }, now.date);
   }
   if (op.kind === "dueShift") return t.due ? updateTask(d, t.id, { due: addDays(t.due, op.days) }, now.date) : "期限が空です";
