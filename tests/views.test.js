@@ -12,7 +12,7 @@ import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checkl
 import { renderTaskPop, renderTaskEditPanel, predEditHtml } from "../plugins/project-lens/src/ui/views/taskpop.js";
 import { renderInboxBar, ibExamples } from "../plugins/project-lens/src/ui/views/inboxpanel.js";
 import { ruleMeetingCounts } from "../plugins/project-lens/src/core/rules.js";
-import { renderSchedule, renderCalendar, actualFormTask, selectionKey, sessionSelection, revealSelection, snapStart, calendarGeometry, urgentInput } from "../plugins/project-lens/src/ui/views/schedule.js";
+import { renderSchedule, bulkActTargets, renderCalendar, actualFormTask, selectionKey, sessionSelection, revealSelection, snapStart, calendarGeometry, urgentInput } from "../plugins/project-lens/src/ui/views/schedule.js";
 import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
@@ -386,6 +386,19 @@ test("renderCalendar(week): 期限の行の重要のタスクの件名に impt �
   t.important = true;
   const html = renderCalendar(d, TODAY, { view: "week", date: TODAY, now: NOW });
   assert.ok(html.includes(`<span class="impt">${t.title}</span>`));
+});
+
+test("まとめて予定どおりにする: 完了・中止したプロジェクトの過ぎた未確認の枠は、対象にも未確認の札にも入れない。開いているプロジェクトの枠は入れる", () => {
+  const d = load();
+  const slot = { id: "S9", date: TODAY, start: "08:00", end: "09:00", kind: "planned" };
+  d.tasks.find((t) => t.id === "AA-0005").sessions.push(slot);
+  assert.deepEqual(bulkActTargets(d, NOW).targets.map((x) => x.id), ["S9"], "開いているプロジェクトの枠は対象");
+  assert.ok(sched(d).includes("未確認 1件"));
+  d.projects.find((p) => p.id === "AA").status = "完了";
+  const r = bulkActTargets(d, NOW);
+  assert.deepEqual(r.targets, [], "閉じたプロジェクトの枠は対象外");
+  assert.ok(!sched(d).includes("data-bulkact"), "ボタンも出さない");
+  assert.ok(!sched(d).includes("未確認 1件"), "札にも数えない");
 });
 
 test("renderSchedule: 『実績にする』のボタン（data-confirm・data-confirmmtg・data-confirmall）は、未確認があっても出さない／選択がなければ『枠を削除』は無効", () => {

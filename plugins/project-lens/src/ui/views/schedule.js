@@ -220,13 +220,13 @@ const delAsk = (s, askId) => s && (s.actual || s.kind === "actual") && askId ===
   ? `<div class="ask" role="alert"><span class="note">実績 ${s.kind === "actual" ? toMin(s.end) - toMin(s.start) : toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
 
 /**
- * 今日の未確認の作業枠のうち、まとめて予定どおりの実績にできるもの（targets。開始の順。完了していないタスクの枠）と、完了済みで対象外の枠の数（excluded）。
+ * 今日の未確認の作業枠のうち、まとめて予定どおりの実績にできるもの（targets。開始の順。完了していないタスクの枠で、完了・中止したプロジェクトのタスクの枠を除く）と、完了済み・完了・中止したプロジェクトのタスクで対象外の枠の数（excluded）。
  * 会議・過去の日は含めない。確認の一覧と、app.js の実行の両方が使う
  */
 export function bulkActTargets(data, now) {
   const actuals = actualSlots(data), owner = new Map(data.tasks.map((t) => [t.id, t]));
   const unconf = allSessions(data).filter((s) => s.date === now.date && sessionKind(s, now, actuals) === "unconfirmed");
-  const open = unconf.filter((s) => !isClosed(owner.get(s.taskId))).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const open = unconf.filter((s) => !isClosed(owner.get(s.taskId)) && !isTaskLocked(data, s)).sort((a, b) => toMin(a.start) - toMin(b.start));
   return { targets: open.map((s) => ({ id: s.id, title: s.title, start: s.start, end: s.end, status: owner.get(s.taskId).status })), excluded: unconf.length - open.length };
 }
 
@@ -237,7 +237,7 @@ const bulkActAsk = (data, now, open) => {
   if (!targets.length) return "";
   const n = targets.length, note = (t) => `<span class="note" style="display:block">${t}</span>`;
   const state = targets.some((x) => x.status === "To Do" || x.status === "Waiting") ? note("To Do・Waiting のタスクは In Progress になります（Waiting は待ち先の記録も外れます）") : "";
-  return `<div class="ask" role="alert" style="max-width:none">${note(`今日の未確認の作業枠 ${n} 件を、予定どおりの実績にします`)}<ul style="margin:4px 0;padding-left:1.4em">${targets.map((x) => `<li class="mono">${x.start}–${x.end} ${esc(x.title)}</li>`).join("")}</ul>${state}${excluded ? note(`対象外 ${excluded} 件（完了したタスクの枠）`) : ""}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn primary" data-bulkactok>${n} 件を予定どおりの実績にする</button><button class="btn" data-bulkactno>やめる</button></div></div>`;
+  return `<div class="ask" role="alert" style="max-width:none">${note(`今日の未確認の作業枠 ${n} 件を、予定どおりの実績にします`)}<ul style="margin:4px 0;padding-left:1.4em">${targets.map((x) => `<li class="mono">${x.start}–${x.end} ${esc(x.title)}</li>`).join("")}</ul>${state}${excluded ? note(`対象外 ${excluded} 件（完了したタスク・完了・中止したプロジェクトのタスクの枠）`) : ""}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn primary" data-bulkactok>${n} 件を予定どおりの実績にする</button><button class="btn" data-bulkactno>やめる</button></div></div>`;
 };
 
 /**
@@ -323,7 +323,7 @@ export function renderSchedule(data, today, opts) {
   const kinds = inView.map((s) => sessionKind(s, now, actuals)); // 実績を持つ枠は actual なので、予定・未確認の件数に入らない
   const hours = actuals.filter((a) => days.includes(a.date)).reduce((a, s) => a + toMin(s.end) - toMin(s.start), 0) / 60;
   const planned = kinds.filter((k) => k === "planned").length;
-  const unconfS = kinds.filter((k) => k === "unconfirmed").length;
+  const unconfS = kinds.filter((k, i) => k === "unconfirmed" && !isTaskLocked(data, inView[i])).length; // 完了・中止したプロジェクトのタスクの枠は数えない
   const unconfM = (data.events ?? []).filter((m) => days.includes(m.date) && meetingKind(m, now) === "unconfirmed").length;
   const unconf = unconfS + unconfM;
   const bulkBtn = days.includes(now.date) && bulkActTargets(data, now).targets.length ? `<button class="btn" data-bulkact title="今日の未確認の作業枠を、予定どおりの時刻で、まとめて実績にします（先に一覧を確認します）">まとめて予定どおりにする</button>` : "";
