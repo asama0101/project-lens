@@ -1487,3 +1487,19 @@ test("プロジェクトの完了・中止の確認: data-pcok は先頭を外�
   assert.ok(i > 0 && a.includes("S.pendingClose.shift()") && a.includes("updateProject(d, pid, { status: to })"), a);
   assert.match(src, /if \(q\("\[data-pcno\]"\)\) \{ S\.pendingClose\.shift\(\); render\(\); return; \}/);
 });
+
+test("プロジェクトの完了・中止の確認: queueClose は積んだとき S.closeNew を立て、render の最後（スケジュールの位置の調整より後）でページの先頭へ戻す。開き直しで下ろす", () => {
+  const q = fnSource("queueClose");
+  assert.ok(q.indexOf("S.closeNew = true;") > q.indexOf("if (!asks.length) return false;"), "積んだときだけ: " + q);
+  const r = fnSource("render"), i = r.indexOf("if (S.closeNew) { S.closeNew = false; window.scrollTo(0, 0); }");
+  assert.ok(i > 0, r);
+  assert.ok(i > r.indexOf("scrollToMorning()") && i > r.indexOf("window.scrollBy(0, nt - calTop)") && i > r.indexOf("window.scrollTo(0, prevY)") && i > r.indexOf("scrollIntoView("), "描き直しの最後");
+  assert.ok(fnSource("loaded").includes("S.closeNew = false;"));
+  assert.match(src, /closeNew: false/);
+});
+
+test("プロジェクトの完了・中止の確認: data-pcok は、押した時点の行き先が、出した確認（先頭の to）と違えば、当てずに描き直す", () => {
+  const i = src.indexOf('const pco = q("[data-pcok]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
+  assert.ok(a.includes("if (to && S.pendingClose[0]?.to !== to) { render(); return; }"), a);
+  assert.ok(a.indexOf("S.pendingClose[0]?.to !== to") < a.indexOf("S.pendingClose.shift()") && a.indexOf("S.pendingClose.shift()") < a.indexOf("updateProject("), "比べてから外して当てる");
+});

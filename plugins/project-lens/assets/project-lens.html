@@ -5763,7 +5763,7 @@ const S = {
   data: null, openError: "",
   startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], // pendingClose: プロジェクトの完了・中止の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
+  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了・中止の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
@@ -5926,6 +5926,7 @@ function render() {
     S.hlId = null;
     if (row) { row.classList.add("hl"); row.scrollIntoView({ block: "center" }); setTimeout(() => row.classList.remove("hl"), 2200); }
   }
+  if (S.closeNew) { S.closeNew = false; window.scrollTo(0, 0); } // プロジェクトの完了・中止の確認を積んだら、画面の先頭に出した確認が見えるよう、ページの先頭へ戻す（描き直しの最後。スケジュールの位置の調整より後）
 }
 
 /** 描き直しの前後でフォーカスを保つための、入力欄を特定するセレクタ */
@@ -6080,7 +6081,7 @@ function loaded(data) {
   S.data = data;
   S.tpop = null;
   S.checkOpen = new Set();
-  S.pendingClose = [];
+  S.pendingClose = []; S.closeNew = false;
   S.ckKept = new Set(); // 最後のチェックの確認で「続ける」を選んだタスク（画面の中だけ。保存しない）
   sync.reset();
   S.ruleError = "";
@@ -6429,7 +6430,7 @@ view.addEventListener("click", (e) => {
   if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
   const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
   const pco = q("[data-pcok]"); // プロジェクトの完了・中止の確認の「完了にする」「中止にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
-  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), `プロジェクト ${name} を${to}にしました`); else render(); return; }
+  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), `プロジェクト ${name} を${to}にしました`); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
   if (q("[data-pcno]")) { S.pendingClose.shift(); render(); return; } // 「続ける」: そのプロジェクトのタスクの状態が変わって、また未完了が 0 件になるまで出ない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
   const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
@@ -6768,6 +6769,7 @@ function queueClose(before) {
   const asks = projectCloseAsks(before, S.data);
   if (!asks.length) return false;
   S.pendingClose = [...S.pendingClose.filter((x) => !asks.some((a) => a.projectId === x.projectId)), ...asks];
+  S.closeNew = true; // 次の描き直しの最後に、画面の先頭（確認の位置）へ戻す
   return true;
 }
 
