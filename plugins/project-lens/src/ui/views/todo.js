@@ -146,17 +146,24 @@ function row(data, r, ctx, why = []) {
   const still = !open && !planOpen && !editing && !rtSlot; // 入力欄を開いた行は、欄の文字を選べるよう動かさない
   const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「今日のタスク」へドラッグして「今日へ」。カレンダーへも
   const mode = open ? ctx.mode : null;
-  const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は完了」（保存する値は持たない）
+  const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は記録済み」（保存する値は持たない）
   const future = !!r.slots && ctx.day > ctx.today, off = future ? ` disabled title="${FUTURE_REASON}"` : "";
   const openBtn = (m, label, cls = "") => `<button class="btn${cls}" data-tdopen="${id}" data-tdcol="${ctx.col}" data-tdmodeopen="${m}" aria-expanded="${open && mode === m}"${off}>${label}</button>`;
   const late = lateInfoOf(data, t, ctx.today);
   const dayLabel = dayLabelOf(ctx);
   const todayBtn = r.slots && !done && !isClosed(t) ? openBtn("today", `${dayLabel}の分を完了`, todayDone ? "" : " primary") : "";
   const rtBtn = (s) => `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の時刻を直す">時刻を直す</button>`;
+  const unplanBtn = (s) => { // 実績のない予定の枠だけ「外す」（枠だけ消す。タスクは候補へ戻る）。実績のある枠は、先に「実績を外す」
+    if (s.kind !== "planned") return "";
+    if (s.actual) return `<span class="note tdunplanwhy">先に実績を消してください</span>`;
+    const id = esc(s.id);
+    if (ctx.askUnplan === s.id) return `<span class="danger-zone tdunplanask"><span class="note ask">${esc(`${s.start}–${s.end}`)} の枠を外します。タスクは、候補へ戻ります</span><button class="btn danger" data-tdunplanok="${id}">外す</button><button class="btn" data-tdunplanno>やめる</button></span>`;
+    return `<button class="btn tdactclear" data-tdunplan="${id}" aria-label="${esc(s.start)} の枠を外す">外す</button>`;
+  };
   return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}"${drag} data-tdrow="${id}">
-    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は完了</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}${ctx.plain ? "" : `<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button>`}</div>
+    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は記録済み</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}${ctx.plain ? "" : `<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button>`}</div>
     ${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
-    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す"${off}>実績を外す</button>` : "") + rtBtn(s)).join("")}</div>` : ""}
+    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す"${off}>実績を外す</button>` : "") + unplanBtn(s) + rtBtn(s)).join("")}</div>` : ""}
     ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }, { askDel: ctx.askDel === rtSlot.id, lock: lockReason(data, t) }) : ""}${r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
@@ -184,9 +191,9 @@ export const completeInput = (dr) => ({ actual: dr.start || dr.end ? { date: dr.
  * 登録済みの組は短い行（regdRow）にする。opts.plain（週表示）なら、登録済みの組に分けず、候補の行はドラッグだけの簡素な行にする
  */
 function todoParts(data, today, opts) {
-  const { plain = false, week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done", retime = null, askDel = null } = opts;
+  const { plain = false, week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, mode = "done", retime = null, askDel = null, askUnplan = null } = opts;
   const weekEnd = addDays(week, 6);
-  const base = { plain, today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, retime, askDel, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  const base = { plain, today, open, openCol: col, draft, mode, plan, now, actuals: actualSlots(data), edit, editCol, retime, askDel, askUnplan, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
   const day = opts.day ?? today; // 見ている日（省略は今日）
   const ctx = { ...base, col: "week", day: today >= week && today <= weekEnd ? today : week, viewDay: day };
   const dayCtx = { ...base, col: "today", day, viewDay: day };

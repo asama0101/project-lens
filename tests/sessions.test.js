@@ -91,6 +91,18 @@ test("removeSession と、枠の操作でタスクの状態は変わらない", 
   assert.equal(JSON.stringify(x.tasks.map((t) => [t.id, t.status, t.doneAt])), before);
 });
 
+test("removeSession: タスクの最後の枠を外しても、タスクは残り、状態・実績・ほかのタスクは変わらない", () => {
+  const d = load();
+  const t = d.tasks.find((x) => x.sessions.some((s) => s.kind === "planned" && !s.actual));
+  let x = d;
+  for (const s of t.sessions.map((y) => y.id)) x = removeSession(x, s);
+  const u = x.tasks.find((y) => y.id === t.id);
+  assert.deepEqual(u.sessions, []);
+  assert.equal(u.status, t.status);
+  assert.equal(u.doneAt, t.doneAt);
+  assert.equal(x.tasks.length, d.tasks.length);
+});
+
 test("futurePlanned", () => {
   const d = load();
   const t = task(d, "AA-0005");

@@ -2623,17 +2623,17 @@ test("右の列: 完了の入力欄の切り替え。mode が today なら状態
   assert.ok(d.includes('data-tf="status"') && d.includes('data-tdmode="done" aria-pressed="true"'));
 });
 
-test("右の列: 左の行（今日の枠あり）に「今日の分を完了」。右の行・完了した行には出ない。今日の実績がある行は「今日の分は完了」の印と薄い背景", () => {
+test("右の列: 左の行（今日の枠あり）に「今日の分を完了」。右の行・完了した行には出ない。今日の実績がある行は「今日の分は記録済み」の印と薄い背景", () => {
   const html = tdHtml(tdData());
   const l = tdTodayRow(html, "AA-0002");
   assert.ok(l.includes('data-tdmodeopen="today"') && l.includes("今日の分を完了"), l);
   assert.ok(!tdRow(html, "AA-0002").includes('data-tdmodeopen="today"'), "右の列には出ない");
-  assert.ok(!l.includes("今日の分は完了"), "実績が無ければ印は無い");
+  assert.ok(!l.includes("今日の分は記録済み"), "実績が無ければ印は無い");
   const d = tdData();
   d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", kind: "actual", date: TODAY, start: "08:00", end: "09:00" });
   const done = tdTodayRow(tdHtml(d), "AA-0002");
-  assert.ok(done.includes("今日の分は完了") && done.includes('class="td-row part"'), done);
-  assert.ok(!tdRow(tdHtml(d), "AA-0002").includes("今日の分は完了"), "右の列には出ない");
+  assert.ok(done.includes("今日の分は記録済み") && !done.includes("今日の分は" + "完了") && done.includes('class="td-row part"'), done);
+  assert.ok(!tdRow(tdHtml(d), "AA-0002").includes("今日の分は記録済み"), "右の列には出ない");
 });
 
 test("右の列: 左の行の、実績のある枠に「実績を外す」（data-tdactclear）。実績の無い枠・右の列の行には出ない", () => {
@@ -4283,6 +4283,48 @@ test("renderSideFull: 過去・今日の日は、完了・この日の分を完�
     for (const a of ["data-tdopen", `data-tdactclear="${clr}"`]) assert.ok(r.includes(a) && !new RegExp(`<button[^>]*${a}[^>]*disabled`).test(r), `${day}: ${a}`);
     assert.ok(!r.includes("tdwhy") && !r.includes("disabled"), day);
   }
+});
+
+// ---- 今日のタスクの行の「外す」（予定の枠だけを外す）----
+test("今日の行: 実績のない予定の枠に「外す」（data-tdunplan）。実績を持つ枠には出さず、「実績を外す」と「先に実績を消してください」を出す", () => {
+  const html = tdHtml(tdData()), r = tdTodayRow(html, "AA-0002");
+  assert.equal(count(r, /data-tdunplan="/g), 1, r);
+  assert.ok(/<button[^>]*data-tdunplan="S2"[^>]*>外す<\/button>/.test(r) && !/<button[^>]*data-tdunplan="S2"[^>]*disabled/.test(r), r);
+  assert.ok(!r.includes("先に実績を消してください"));
+  assert.ok(!tdRow(html, "AA-0002").includes("data-tdunplan"), "右の列には出ない");
+  const d = tdData();
+  d.tasks.find((t) => t.id === "AA-0002").sessions.find((s) => s.id === "S2").actual = { date: TODAY, start: "15:00", end: "15:30" };
+  const a = tdTodayRow(tdHtml(d), "AA-0002");
+  assert.ok(!a.includes("data-tdunplan") && a.includes('data-tdactclear="S2"') && a.includes("先に実績を消してください"), a);
+  assert.ok(a.includes("今日の分は記録済み") && !a.includes("今日の分は" + "完了"), a);
+});
+
+test("今日の行: 過ぎた予定で実績のない枠（未確認）にも「外す」が出る。未来の日でも、時刻を直すと同じく押せる", () => {
+  const d = tdData();
+  d.tasks.find((t) => t.id === "AA-0002").sessions.find((s) => s.id === "S2").start = "08:00", d.tasks.find((t) => t.id === "AA-0002").sessions.find((s) => s.id === "S2").end = "09:00";
+  const r = tdTodayRow(tdHtml(d), "AA-0002");
+  assert.ok(r.includes("未確認") && r.includes('data-tdunplan="S2"'), r);
+  const f = tdData();
+  f.tasks.find((t) => t.id === "AA-0002").sessions.find((s) => s.id === "S1").date = "2026-10-21";
+  const fr = tdTodayRow(tdHtml(f, { day: "2026-10-21" }), "AA-0002");
+  assert.ok(/<button[^>]*data-tdunplan="S1"[^>]*>/.test(fr) && !/<button[^>]*data-tdunplan="S1"[^>]*disabled/.test(fr), fr);
+});
+
+test("今日の行: opts.askUnplan がその枠なら、確認の文と「外す」（data-tdunplanok）「やめる」（data-tdunplanno）を出す。別の枠の id では出さない", () => {
+  const r = tdTodayRow(tdHtml(tdData(), { askUnplan: "S2" }), "AA-0002");
+  assert.ok(r.includes("15:00–16:00 の枠を外します。タスクは、候補へ戻ります"), r);
+  assert.ok(/<button[^>]*class="btn danger"[^>]*data-tdunplanok="S2"[^>]*>外す<\/button>/.test(r) && /<button[^>]*data-tdunplanno[^>]*>やめる<\/button>/.test(r), r);
+  assert.ok(!/data-tdunplan="S2"/.test(r), "確認の間は、元の「外す」を出さない");
+  assert.ok(!tdTodayRow(tdHtml(tdData(), { askUnplan: "S99" }), "AA-0002").includes("data-tdunplanok"));
+  assert.ok(!tdTodayRow(tdHtml(tdData()), "AA-0002").includes("data-tdunplanok"));
+});
+
+test("今日の行: 閉じたプロジェクトのタスクは、今日のタスクの行そのものが出ない（isTaskInactive）ので、「外す」も確認も出ない", () => {
+  const d = tdData();
+  d.projects[0].status = "完了";
+  const html = tdHtml(d, { askUnplan: "S2" });
+  assert.equal(tdTodayRow(html, "AA-0002"), "");
+  assert.ok(!html.includes("data-tdunplan"), "どの行にも出ない");
 });
 
 // ---- 入力欄の作り替え（時刻の部品。タスク 3）----

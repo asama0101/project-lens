@@ -1310,7 +1310,7 @@ test("app.js: 実績の開始時刻（data-ac=start）の change では、終了
 
 
 test("右の列（完全版）: scheduleOpts は右の列の状態（S.todoWeek・S.tdOpen・S.tdPlan・S.tdChase など）と S.rtOpen を side で渡す。ガント・リストには右の列の設定を渡さない", () => {
-  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, mode: S\.tdMode, plan: S\.tdPlan, chase: S\.tdChase, editCol: S\.tdEditCol, retime: S\.rtOpen, askDel: S\.askDelSess \}/);
+  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, mode: S\.tdMode, plan: S\.tdPlan, chase: S\.tdChase, editCol: S\.tdEditCol, retime: S\.rtOpen, askDel: S\.askDelSess, askUnplan: S.askUnplan \}/);
   const body = src.slice(src.indexOf("function renderBody()"), src.indexOf("function placeTaskPop"));
   assert.ok(!body.includes("candidatesOpen") && !body.includes("showPrio"), "ガント・リストに右の列の設定は渡さない");
   assert.match(src, /rtOpen: null, ckBase: null/);
@@ -1712,4 +1712,22 @@ test("app.js: 「この日へ」と「この日のタスク」へのドロップ
   assert.ok(a.includes("planDefault(clock(), S.sdate)"), a);
   assert.ok(src.includes("addSession(d, id, { date: S.sdate, start, end })"));
   assert.match(src, /if \(drag\?\.today && e\.target\.closest\("\[data-tddrop\]"\)\) \{ e\.preventDefault\(\); const id = drag\.id; clearTdDrop\(\); drag = null; openPlan\(id\); return; \}/);
+});
+
+test("右の列: 「外す」（data-tdunplan）は S.askUnplan を立て、確認の「外す」は removeSession だけを apply に通す。やめるは S.askUnplan を戻す", () => {
+  assert.match(src, /askUnplan: null/);
+  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.askUnplan = null;/);
+  assert.match(src, /S\.askUnplan && \(S\.screen !== "schedule"/);
+  assert.ok(src.includes("askUnplan: S.askUnplan"), "右の列へ渡す");
+  const a = src.indexOf('const tup = q("[data-tdunplan]")'), i = src.indexOf('const tuo = q("[data-tdunplanok]")');
+  assert.ok(a >= 0 && i > a, "ハンドラ");
+  const ask = src.slice(a, i), ok = src.slice(i, i + 900);
+  assert.match(ask, /S\.askUnplan = tup\.dataset\.tdunplan/);
+  assert.match(ok, /S\.askUnplan === /);
+  assert.match(ok, /removeSession\(d, s\.id\)/);
+  assert.ok(!/clearActual|setStatus|status/.test(ok), ok);
+  assert.match(ok, /の枠を外しました/);
+  assert.match(src, /q\("\[data-tdunplanno\]"\)\) \{ S\.askUnplan = null;/);
+  const line = src.split("\n").find((l) => l.includes("[data-askclearno]"));
+  assert.ok(line && line.includes("[data-tdunplan],[data-tdunplanok],[data-tdunplanno]"), "外側クリックで閉じない");
 });
