@@ -1,7 +1,7 @@
 // WBS（Excel など）の取り込み。エージェントが読み取って正規化した行（WbsRow）を、プロジェクトのタスクと照合する。
 // plan は data を変えない。apply の結果の検証は、書き込む側（tools/cli.js の save）が行う（Node 専用。ブラウザには入れない）。
 import { isDate } from "../core/dates.js";
-import { TASK_STATUS, isProjectClosed } from "../core/schema.js";
+import { TASK_STATUS, LEGACY_TASK_STATUS, isProjectClosed } from "../core/schema.js";
 import { addTask, updateTask } from "../ui/edit.js";
 
 const s = (v) => String(v ?? "").trim();
@@ -28,6 +28,7 @@ function rowProblem(r) {
   if (s(r.due) && !isDate(s(r.due))) return "期限の形式が不正です（YYYY-MM-DD）";
   if (s(r.start) && !isDate(s(r.start))) return "開始日の形式が不正です（YYYY-MM-DD）";
   if (s(r.status)) {
+    if (Object.hasOwn(LEGACY_TASK_STATUS, r.status)) return "中止・キャンセルの行は取り込みません（状態を廃止したため）";
     if (!TASK_STATUS.includes(r.status)) return `不明な状態です: ${r.status}`;
     if (r.status === "Waiting") return "Waiting は待ち先が必要なため、WBS からは設定できません";
   }
