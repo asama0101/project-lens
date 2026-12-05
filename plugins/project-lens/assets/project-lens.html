@@ -1001,7 +1001,7 @@ return { isRepeat, nextRepeatDue };
 })();
 
 /* src/core/schema.js */
-const { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isImportantMark, validate } = (() => {
+const { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, lockReason, lockReasonOfProject, isImportantMark, validate } = (() => {
 // data.json の検証。errors は保存してはいけない不整合、warnings は保存を止めない注意。
 
 
@@ -1019,6 +1019,26 @@ const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 
 /** 終わったタスク（Done・Cancelled）か */
 const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
+
+/** 閉じたプロジェクト（完了・中止）か。タスクの終わり（isClosed: Done・Cancelled）とは別物 */
+const isProjectClosed = (p) => p?.status === "完了" || p?.status === "中止";
+
+/** タスクが、閉じたプロジェクトに属していて編集できないか */
+const isTaskLocked = (data, t) => {
+  if (t.projectId == null) return false;
+  return isProjectClosed(data.projects.find((p) => p.id === t.projectId));
+};
+
+/** 閉じたプロジェクトのタスクを編集しようとしたときの拒否の理由。開いていれば null */
+const lockReason = (data, t) => {
+  if (!isTaskLocked(data, t)) return null;
+  const p = data.projects.find((x) => x.id === t.projectId);
+  return `${p.status === "完了" ? "完了" : "中止"}したプロジェクトのタスクは編集できません。状態を戻すと編集できます`;
+};
+
+/** 閉じたプロジェクト自体の項目を編集しようとしたときの拒否の理由。開いていれば null */
+const lockReasonOfProject = (p) =>
+  isProjectClosed(p) ? `${p.status === "完了" ? "完了" : "中止"}したプロジェクトは編集できません。状態を戻すと編集できます` : null;
 
 /** 重要の印を出すタスクか（重要で、終わっていない） */
 const isImportantMark = (t) => t.important === true && !isClosed(t);
@@ -1274,7 +1294,7 @@ function validate(data, now = nowLocal()) {
   return { errors, warnings };
 }
 
-return { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isImportantMark, validate };
+return { TASK_STATUS, PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, lockReason, lockReasonOfProject, isImportantMark, validate };
 })();
 
 /* src/core/checklist.js */

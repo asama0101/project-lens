@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays, toMin, toHHMM, weekday } from "../plugins/project-lens/src/core/dates.js";
-import { validate, isImportantMark, OP_KINDS, PROPOSE_OPS } from "../plugins/project-lens/src/core/schema.js";
+import { validate, isImportantMark, isProjectClosed, isTaskLocked, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS } from "../plugins/project-lens/src/core/schema.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-10-20", time: "12:00" };
@@ -500,4 +500,30 @@ test("validate: 廃止した project.type が残っていても、エラーも�
   const after = v(d);
   assert.deepEqual(after.errors, before.errors);
   assert.deepEqual(after.warnings, before.warnings);
+});
+
+test("閉じたプロジェクト: 完了・中止だけが閉じている", () => {
+  for (const status of ["計画中", "進行中", "保留"]) assert.equal(isProjectClosed({ status }), false, status);
+  for (const status of ["完了", "中止"]) assert.equal(isProjectClosed({ status }), true, status);
+  assert.equal(isProjectClosed(null), false);
+  assert.equal(isProjectClosed(undefined), false);
+});
+
+test("閉じたプロジェクト: タスクのロックと拒否の理由", () => {
+  const data = { projects: [{ id: "A", status: "完了" }, { id: "B", status: "中止" }, { id: "C", status: "進行中" }] };
+  assert.equal(isTaskLocked(data, { projectId: "A" }), true);
+  assert.equal(isTaskLocked(data, { projectId: "C" }), false);
+  assert.equal(isTaskLocked(data, { projectId: null }), false);
+  assert.equal(isTaskLocked(data, { projectId: "Z" }), false);
+  assert.equal(lockReason(data, { projectId: "A" }), "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます");
+  assert.equal(lockReason(data, { projectId: "B" }), "中止したプロジェクトのタスクは編集できません。状態を戻すと編集できます");
+  assert.equal(lockReason(data, { projectId: "C" }), null);
+  assert.equal(lockReason(data, { projectId: null }), null);
+});
+
+test("閉じたプロジェクト: プロジェクト自体の拒否の理由", () => {
+  assert.equal(lockReasonOfProject({ status: "完了" }), "完了したプロジェクトは編集できません。状態を戻すと編集できます");
+  assert.equal(lockReasonOfProject({ status: "中止" }), "中止したプロジェクトは編集できません。状態を戻すと編集できます");
+  assert.equal(lockReasonOfProject({ status: "進行中" }), null);
+  assert.equal(lockReasonOfProject(null), null);
 });
