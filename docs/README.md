@@ -21,5 +21,6 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
+| （なし。完了した計画は `plans/archive/`） | |
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。

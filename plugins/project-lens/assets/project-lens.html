@@ -5258,9 +5258,9 @@ const retimeForm = (s) => {
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
 const planDefault = (now, day = now.date) => ({ start: day === now.date ? urgentDefaultStart(now) : "08:00", minutes: 60 });
 
-/** 見ている日の呼び名（文言用）: 今日なら「今日」、それ以外は「この日」 */
 /** 見ている日が未来のとき、完了・実績を外すを押せなくする理由（閉じたプロジェクトの読み取り専用と同じ作法: disabled・title・行の注記） */
 const FUTURE_REASON = "まだ始まっていない日です";
+/** 見ている日の呼び名（文言用）: 今日なら「今日」、それ以外は「この日」 */
 const dayLabelOf = (ctx) => (ctx.viewDay === ctx.today ? "今日" : "この日");
 
 /** 「今日へ」「この日へ」の入力欄（見ている日の予定の枠を足す）。値は plan（{ key, start, minutes }） */

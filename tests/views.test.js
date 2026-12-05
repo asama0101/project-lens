@@ -4221,7 +4221,7 @@ test("renderSideFull: 保留・完了のプロジェクトのタスクは、見�
 /* ---------- 見ている日が過去・今日・未来のときの操作 ---------- */
 const FUTURE_WHY = "まだ始まっていない日です";
 
-test("renderSideFull: 未来の日は「この日の分を完了」「完了」「実績を外す」が押せず、理由が添わる。時刻を直す・編集・この日へ・催促は押せる", () => {
+test("renderSideFull: 未来の日は「この日の分を完了」「完了」「実績を外す」が押せず、理由が添う。時刻を直す・編集・この日へ・催促は押せる", () => {
   const d = chData();
   d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", date: D21, start: "08:00", end: "08:30", kind: "actual" });
   const html = tdHtml(d, { day: D21 }), r = tdTodayRow(html, "AA-0002");
