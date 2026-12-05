@@ -228,7 +228,7 @@ test("addProject / deleteProject", () => {
   const d = load();
   const a = addProject(d, { name: "新規" }, TODAY);
   const p = a.projects[a.projects.length - 1];
-  assert.deepEqual([p.id, p.status, p.start], ["AD", "計画中", TODAY]);
+  assert.deepEqual([p.id, p.status, p.start], ["AD", "進行中", TODAY]);
   ok(a);
   const del = deleteProject(d, "AC");
   assert.ok(!del.projects.some((x) => x.id === "AC") && !del.tasks.some((t) => t.projectId === "AC"));

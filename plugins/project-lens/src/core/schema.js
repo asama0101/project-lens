@@ -3,7 +3,9 @@ import { isDate, isTime, toMin, nowLocal, diffDays } from "./dates.js";
 import { isRepeat } from "./repeat.js";
 
 export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
-export const PROJECT_STATUS = ["計画中", "進行中", "保留", "完了", "中止"];
+export const PROJECT_STATUS = ["進行中", "保留", "完了", "中止"];
+/** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
+export const LEGACY_PROJECT_STATUS = { 計画中: "進行中" };
 export const CAUSES = ["ベンダー", "社内", "自分", "その他"];
 export const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
@@ -25,7 +27,7 @@ export const isTaskLocked = (data, t) => {
   return isProjectClosed(data.projects?.find((p) => p.id === t.projectId));
 };
 
-/** タスクが、進行中でないプロジェクト（計画中・保留・完了・中止）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
+/** タスクが、進行中でないプロジェクト（保留・完了・中止）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
 export const isTaskInactive = (data, t) => {
   if (t.projectId == null) return false;
   const p = data.projects?.find((x) => x.id === t.projectId);
@@ -126,7 +128,7 @@ export function validate(data, now = nowLocal()) {
   const taskIds = new Set(data.tasks.map((t) => t.id));
 
   for (const p of data.projects) {
-    if (!PROJECT_STATUS.includes(p.status)) err(`プロジェクト ${p.id}: 不明な状態 "${p.status}"`);
+    if (!PROJECT_STATUS.includes(p.status) && !Object.hasOwn(LEGACY_PROJECT_STATUS, p.status)) err(`プロジェクト ${p.id}: 不明な状態 "${p.status}"`);
     if (!isDate(p.start)) err(`プロジェクト ${p.id}: 開始日の形式が不正です (${p.start})`);
     if (!isDate(p.due)) err(`プロジェクト ${p.id}: 期限の形式が不正です (${p.due})`);
     else if (Math.abs(diffDays(p.due, now.date)) > FAR_DAYS) warn(`プロジェクト ${p.id}: 期限 ${p.due} が今日から 10 年以上離れています（年の打ち間違いではありませんか。ガントが極端に広くなります）`);

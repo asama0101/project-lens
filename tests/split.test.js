@@ -14,6 +14,24 @@ test("(a) sample を分けて結合すると元に戻る（入力は変えない
   assert.deepEqual(mergeData(shared, personal), d);
 });
 
+test("mergeData: 廃止した状態「計画中」のプロジェクトは、進行中として読む（入力は変えない。ほかのプロジェクトはそのまま）", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[0].status = "計画中";
+  const copy = structuredClone(shared);
+  const d = mergeData(shared, personal);
+  assert.deepEqual(shared, copy);
+  assert.equal(d.projects[0].status, "進行中");
+  assert.deepEqual(d.projects.slice(1), shared.projects.slice(1));
+  assert.equal(splitData(d).shared.projects[0].status, "進行中", "次の保存で進行中を書く");
+});
+
+test("dataFromTexts: 計画中のプロジェクトを含むファイルも、進行中として開く", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[1].status = "計画中";
+  const d = dataFromTexts([JSON.stringify(shared), JSON.stringify(personal)]);
+  assert.equal(d.projects[1].status, "進行中");
+});
+
 test("(b) shared のタスクに sessions が無い。personal の枠は taskId を持つ", () => {
   const { shared, personal } = splitData(sample());
   assert.ok(shared.tasks.every((t) => !("sessions" in t)));

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays, toMin, toHHMM, weekday } from "../plugins/project-lens/src/core/dates.js";
-import { validate, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS } from "../plugins/project-lens/src/core/schema.js";
+import { validate, isImportantMark, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS } from "../plugins/project-lens/src/core/schema.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-10-20", time: "12:00" };
@@ -502,8 +502,25 @@ test("validate: 廃止した project.type が残っていても、エラーも�
   assert.deepEqual(after.warnings, before.warnings);
 });
 
+test("PROJECT_STATUS: 進行中・保留・完了・中止の 4 つ（計画中は廃止し、進行中に統合）", () => {
+  assert.deepEqual(PROJECT_STATUS, ["進行中", "保留", "完了", "中止"]);
+  assert.deepEqual(LEGACY_PROJECT_STATUS, { 計画中: "進行中" });
+});
+
+test("validate: 廃止した状態「計画中」が残っていても、エラーも注意も増えない（読み込みで進行中にする）", () => {
+  const base = JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
+  const d = structuredClone(base);
+  const before = v(d);
+  d.projects[0].status = "計画中";
+  const after = v(d);
+  assert.deepEqual(after.errors, before.errors);
+  assert.deepEqual(after.warnings, before.warnings);
+  d.projects[0].status = "toString";
+  assert.ok(v(d).errors.some((m) => m.includes('不明な状態 "toString"')), "旧値の表のキー以外は、これまでどおりエラー");
+});
+
 test("閉じたプロジェクト: 完了・中止だけが閉じている", () => {
-  for (const status of ["計画中", "進行中", "保留"]) assert.equal(isProjectClosed({ status }), false, status);
+  for (const status of ["進行中", "保留"]) assert.equal(isProjectClosed({ status }), false, status);
   for (const status of ["完了", "中止"]) assert.equal(isProjectClosed({ status }), true, status);
   assert.equal(isProjectClosed(null), false);
   assert.equal(isProjectClosed(undefined), false);
@@ -529,10 +546,10 @@ test("閉じたプロジェクト: プロジェクト自体の拒否の理由", 
 });
 
 test("isTaskInactive: プロジェクトがあって、状態が進行中でないタスクだけ true。プロジェクトなし・不明は false", () => {
-  const data = { projects: [{ id: "A", status: "計画中" }, { id: "B", status: "保留" }, { id: "C", status: "進行中" }, { id: "D", status: "完了" }, { id: "E", status: "中止" }] };
-  for (const id of ["A", "B", "D", "E"]) assert.equal(isTaskInactive(data, { projectId: id }), true, id);
+  const data = { projects: [{ id: "B", status: "保留" }, { id: "C", status: "進行中" }, { id: "D", status: "完了" }, { id: "E", status: "中止" }] };
+  for (const id of ["B", "D", "E"]) assert.equal(isTaskInactive(data, { projectId: id }), true, id);
   assert.equal(isTaskInactive(data, { projectId: "C" }), false);
   assert.equal(isTaskInactive(data, { projectId: null }), false);
   assert.equal(isTaskInactive(data, { projectId: "Z" }), false);
-  assert.equal(isTaskLocked(data, { projectId: "A" }), false, "計画中は編集できる（isTaskLocked は完了・中止だけ）");
+  assert.equal(isTaskLocked(data, { projectId: "B" }), false, "保留は編集できる（isTaskLocked は完了・中止だけ）");
 });

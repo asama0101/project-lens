@@ -63,8 +63,8 @@ test("projectCloseAsks: 2 件から 1 件（未完了が残る）は出さない
   assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0002": "Done" })), []);
 });
 
-test("projectCloseAsks: 計画中・保留は聞く。完了・中止のプロジェクトは聞かない", () => {
-  for (const ps of ["計画中", "保留"]) {
+test("projectCloseAsks: 進行中・保留は聞く。完了・中止のプロジェクトは聞かない", () => {
+  for (const ps of ["進行中", "保留"]) {
     const before = withStatus(load(), AC_LAST, { AC: ps });
     assert.equal(projectCloseAsks(before, withStatus(before, { "AC-0003": "Done" })).length, 1, ps);
   }

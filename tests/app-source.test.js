@@ -1561,12 +1561,13 @@ test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読ん�
   assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
 });
 
-test("theme.css: プロジェクトの状態の色。15 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
-  for (const s of ["plan", "prog", "hold", "done", "stop"]) for (const k of ["c", "bg", "bar"]) {
+test("theme.css: プロジェクトの状態の色。12 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
+  for (const s of ["prog", "hold", "done", "stop"]) for (const k of ["c", "bg", "bar"]) {
     assert.equal(css.split(`--pj-${s}-${k}:`).length - 1, 3, `--pj-${s}-${k}`);
   }
-  for (const s of ["plan", "prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbadge.pb-${s}{color:var(--pj-${s}-c);border-color:var(--pj-${s}-c);background:var(--pj-${s}-bg)`), s);
-  for (const s of ["plan", "prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbsel:has(.pb-${s})::after{color:var(--pj-${s}-c)}`), `▾ ${s}`);
+  assert.ok(!css.includes("--pj-plan") && !css.includes("pb-plan"), "廃止した計画中（plan）の色は持たない");
+  for (const s of ["prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbadge.pb-${s}{color:var(--pj-${s}-c);border-color:var(--pj-${s}-c);background:var(--pj-${s}-bg)`), s);
+  for (const s of ["prog", "hold", "done", "stop"]) assert.ok(css.includes(`.pbsel:has(.pb-${s})::after{color:var(--pj-${s}-c)}`), `▾ ${s}`);
   for (const [st, s] of [["保留", "hold"], ["完了", "done"], ["中止", "stop"]]) {
     assert.ok(css.includes(`#view section.pg[data-pst="${st}"] .pg-head`) && css.includes(`#view section.panel[data-pst="${st}"] > .pstick`), `見出しの背景 ${st}`);
     assert.ok(css.includes(`--pj-${s}-bg`));

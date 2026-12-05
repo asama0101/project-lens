@@ -340,8 +340,8 @@ test("rankTasks: 完了・中止したプロジェクトのタスクは出さな
   assert.deepEqual(rankTasks(d, "2026-10-20").map((r) => r.taskId).sort(), ["3", "4"]);
 });
 
-test("rankTasks: 進行中でないプロジェクト（計画中・保留）のタスクも出さない。進行中・プロジェクトなし・不明なプロジェクトは出す", () => {
+test("rankTasks: 進行中でないプロジェクト（保留）のタスクも出さない。進行中・プロジェクトなし・不明なプロジェクトは出す", () => {
   const t = (id, projectId) => ({ id, projectId, status: "To Do", due: "2026-10-19", predecessors: [] });
-  const d = { ...base(), projects: [{ id: "A", status: "計画中" }, { id: "B", status: "保留" }, { id: "C", status: "進行中" }], tasks: [t("1", "A"), t("2", "B"), t("3", "C"), t("4", null), t("5", "ZZ")] };
+  const d = { ...base(), projects: [{ id: "B", status: "保留" }, { id: "C", status: "進行中" }], tasks: [t("2", "B"), t("3", "C"), t("4", null), t("5", "ZZ")] };
   assert.deepEqual(rankTasks(d, "2026-10-20").map((r) => r.taskId).sort(), ["3", "4", "5"]);
 });

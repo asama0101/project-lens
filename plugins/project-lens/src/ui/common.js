@@ -28,7 +28,7 @@ export const projectChoices = (data, cur) => {
 };
 
 /** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
-export const PROJECT_STATUS_CLASS = { 計画中: "plan", 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
+export const PROJECT_STATUS_CLASS = { 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
 
 /** プロジェクトの状態のバッジ。未知の状態は空文字 */
 export const projectBadgeHtml = (status) => PROJECT_STATUS_CLASS[status] ? `<span class="pbadge pb-${PROJECT_STATUS_CLASS[status]}">${esc(status)}</span>` : "";

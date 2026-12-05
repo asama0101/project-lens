@@ -705,7 +705,7 @@ export const addWorkday = (data, { date, note }) => withSetting(data, "workdays"
 export const removeWorkday = (data, date) => withSetting(data, "workdays", removeByDate(data.settings?.workdays, date));
 
 export function addProject(data, { name }, today = nowLocal().date) {
-  const p = { id: nextProjectId(data), name, status: "計画中", start: today, due: addDays(today, 30), milestones: [] };
+  const p = { id: nextProjectId(data), name, status: "進行中", start: today, due: addDays(today, 30), milestones: [] };
   return { ...data, projects: [...data.projects, p] };
 }
 

@@ -339,8 +339,8 @@ for (const status of ["完了", "中止"]) {
   });
 }
 
-// ---- 進行中でないプロジェクト（計画中・保留）のタスクも、今日・週・催促に出さない ----
-for (const status of ["計画中", "保留"]) {
+// ---- 進行中でないプロジェクト（保留）のタスクも、今日・週・催促に出さない ----
+for (const status of ["保留"]) {
   test(`${status}のプロジェクトのタスクは、todayTasks・weekTasks・chaseTasks に出ない。rangeTasks は行を残し planned が 0（actual はそのまま）。進行中・プロジェクトなし・不明なプロジェクトは出る`, () => {
     const slots = [plan("S1", "2026-11-25", "10:00", "11:00"), act("S2", "2026-11-25", "13:00", "13:30")];
     const wo = { party: "x", since: "2026-11-01", expected: "2026-11-10" };

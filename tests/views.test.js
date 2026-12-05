@@ -3650,7 +3650,7 @@ test("actualForm: 「実績を追加」の入力欄（actAdd・タスクの選�
 
 // ---- 状態バッジ・中止の扱い・期間の文字 ----
 test("projectBadgeHtml: 状態ごとのクラス。未知の状態は空", () => {
-  assert.deepEqual(PROJECT_STATUS_CLASS, { 計画中: "plan", 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" });
+  assert.deepEqual(PROJECT_STATUS_CLASS, { 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" });
   assert.equal(projectBadgeHtml("保留"), '<span class="pbadge pb-hold">保留</span>');
   assert.equal(projectBadgeHtml("謎"), "");
 });
@@ -3662,7 +3662,7 @@ test("chipProjects: 完了・中止は出さない。選択中なら出す", () 
   assert.deepEqual(chipProjects(d, "all").map((p) => p.id), [c]);
   assert.deepEqual(chipProjects(d, a).map((p) => p.id), [a, c]);
   assert.deepEqual(chipProjects(d, b).map((p) => p.id), [b, c]);
-  d.projects[0].status = "計画中"; d.projects[1].status = "進行中";
+  d.projects[0].status = "進行中"; d.projects[1].status = "進行中";
   assert.equal(chipProjects(d, "all").length, 3);
 });
 
@@ -3688,8 +3688,8 @@ test("タブ: 状態のバッジは付けず名前だけ。完了・中止は外
 
 test("プルダウン: 各プロジェクトの選択肢に「名前（状態）」。すべて・プロジェクトなしには付かない。selected は現在の絞り込み", () => {
   const d = load();
-  const sts = ["計画中", "進行中", "保留", "完了", "中止"];
-  while (d.projects.length < 5) d.projects.push({ ...d.projects[0], id: `Z${d.projects.length}`, name: `追加${d.projects.length}` });
+  const sts = ["進行中", "保留", "完了", "中止"];
+  while (d.projects.length < 4) d.projects.push({ ...d.projects[0], id: `Z${d.projects.length}`, name: `追加${d.projects.length}` });
   d.projects.forEach((p, i) => { p.status = sts[i]; });
   d.projects[0].name = "A<&>";
   const html = renderProjects(d, TODAY, { view: "gantt", filter: d.projects[1].id });
@@ -3726,19 +3726,19 @@ test("projectCloseAskHtml: 「プロジェクト X を『完了』にします�
   assert.ok(c.includes("プロジェクト X を『中止』にしますか？") && c.includes(">中止にする<"), c);
 });
 
-test("renderGantt: プロジェクトの見出しの状態は、バッジの形の選択（data-pf=\"status\"・pbadge pb-*・5 つの状態）。プロジェクトなしには出さない", () => {
+test("renderGantt: プロジェクトの見出しの状態は、バッジの形の選択（data-pf=\"status\"・pbadge pb-*・4 つの状態）。プロジェクトなしには出さない", () => {
   const html = gantt(load(), ["AA", null]);
   const sel = /<span class="pbsel"><select class="pbadge pb-prog" data-pf="status" data-pid="AA"[^>]*>([\s\S]*?)<\/select><\/span>/.exec(html);
   assert.ok(sel, html.slice(0, 3000));
-  assert.deepEqual([...sel[1].matchAll(/<option( selected)?>([^<]*)<\/option>/g)].map((m) => (m[1] ? "*" : "") + m[2]), ["計画中", "*進行中", "保留", "完了", "中止"]);
+  assert.deepEqual([...sel[1].matchAll(/<option( selected)?>([^<]*)<\/option>/g)].map((m) => (m[1] ? "*" : "") + m[2]), ["*進行中", "保留", "完了", "中止"]);
   assert.ok(html.includes('data-filter="none"'), "プロジェクトなしの見出しは出ている");
   assert.equal(count(html, /data-pf="status"/g), 1, "プロジェクトなしの見出しには付けない");
   const hold = gantt({ ...load(), projects: load().projects.map((p) => (p.id === "AA" ? { ...p, status: "保留" } : p)) }, ["AA"]);
   assert.match(hold, /<select class="pbadge pb-hold" data-pf="status" data-pid="AA"/);
 });
 
-test("状態の色: ガントの section.pg・リストの section.panel に data-pst（5 状態）。プロジェクトなしには付けない。class は変えない", () => {
-  for (const st of ["計画中", "進行中", "保留", "完了", "中止"]) {
+test("状態の色: ガントの section.pg・リストの section.panel に data-pst（4 状態）。プロジェクトなしには付けない。class は変えない", () => {
+  for (const st of ["進行中", "保留", "完了", "中止"]) {
     const d = load(); d.projects.find((p) => p.id === "AA").status = st;
     const g = gantt(d, ["AA", null]);
     assert.ok(g.includes(`<section class="pg" aria-label="${NAMES.AA}" data-pst="${st}">`), st);
@@ -3975,8 +3975,8 @@ test("付け替えの選択肢（リストの行・窓・編集欄・一括操�
 });
 
 const dueCells = (html) => (html.match(/<div class="duecell">.*?(?=<div class="duecell">|<div class="hrs">)/gs) ?? []).join(""); // 期限の行の各日のセルだけ（枠の件名と区別する）
-test("renderCalendar(week): 期限の行に、計画中・保留のプロジェクトのタスクは出さない（進行中は出す）", () => {
-  for (const status of ["計画中", "保留"]) {
+test("renderCalendar(week): 期限の行に、保留のプロジェクトのタスクは出さない（進行中は出す）", () => {
+  for (const status of ["保留"]) {
     const d = load();
     d.projects.find((p) => p.id === "AB").status = status; // AB-0002（期限 2026-10-23）は表示中の週
     const html = renderCalendar(d, TODAY, { view: "week", date: TODAY, now: NOW });

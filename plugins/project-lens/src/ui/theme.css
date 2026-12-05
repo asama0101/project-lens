@@ -6,7 +6,7 @@ body{margin:0}
   --accent:#0B6E8A; --accent-soft:#DCEEF4; --pre:#C2670A; --next:#2E7D32;
   --ok:#2E7D5B; --warn:#B26B00; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --imp:#6D3FC9; --imp-soft:#EFE8FB;
   --todo:#8794A8; --meeting:#EBE4F7; --meeting-ink:#43346F; --meeting-edge:#7B5CC4; --free:#E9F4EC; --on-accent:#FFFFFF;
-  --pj-plan-c:#5A6678; --pj-plan-bg:#EEF1F5; --pj-plan-bar:#AEB8C7; --pj-prog-c:#0B6E8A; --pj-prog-bg:#DCEEF4; --pj-prog-bar:#5FA9BF; --pj-hold-c:#2A62A8; --pj-hold-bg:#E1ECFA; --pj-hold-bar:#A9C8EE;
+  --pj-prog-c:#0B6E8A; --pj-prog-bg:#DCEEF4; --pj-prog-bar:#5FA9BF; --pj-hold-c:#2A62A8; --pj-hold-bg:#E1ECFA; --pj-hold-bar:#A9C8EE;
   --pj-done-c:#2E7D5B; --pj-done-bg:#E1F3EA; --pj-done-bar:#8CCBAB; --pj-stop-c:#6B7280; --pj-stop-bg:#ECEDEF; --pj-stop-bar:#C2C6CE;
   --f-body:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif; --f-mono:ui-monospace,Consolas,monospace;
 }
@@ -15,14 +15,14 @@ body{margin:0}
   --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
   --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
   --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520;
-  --pj-plan-c:#B4BFCF; --pj-plan-bg:#222E42; --pj-plan-bar:#5B6A82; --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
   --pj-done-c:#5CC08F; --pj-done-bg:#14301F; --pj-done-bar:#3F8F67; --pj-stop-c:#A3AEBE; --pj-stop-bg:#262E3B; --pj-stop-bar:#566174; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
   --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
   --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
   --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520;
-  --pj-plan-c:#B4BFCF; --pj-plan-bg:#222E42; --pj-plan-bar:#5B6A82; --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
   --pj-done-c:#5CC08F; --pj-done-bg:#14301F; --pj-done-bar:#3F8F67; --pj-stop-c:#A3AEBE; --pj-stop-bg:#262E3B; --pj-stop-bar:#566174; color-scheme:dark}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
@@ -82,12 +82,10 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .pbsel select.pbadge{appearance:none;-webkit-appearance:none;margin-left:0;padding-right:16px;font-family:inherit;cursor:pointer}
 .pbsel::after{content:"▾";position:absolute;right:5px;font-size:10px;pointer-events:none}
 /* プロジェクトの状態の色（--pj-*）。色だけに頼らず、バッジの文字で状態を示す。保留・完了・中止は太字 */
-.pbadge.pb-plan{color:var(--pj-plan-c);border-color:var(--pj-plan-c);background:var(--pj-plan-bg)}
 .pbadge.pb-prog{color:var(--pj-prog-c);border-color:var(--pj-prog-c);background:var(--pj-prog-bg)}
 .pbadge.pb-hold{color:var(--pj-hold-c);border-color:var(--pj-hold-c);background:var(--pj-hold-bg);font-weight:600}
 .pbadge.pb-done{color:var(--pj-done-c);border-color:var(--pj-done-c);background:var(--pj-done-bg);font-weight:600}
 .pbadge.pb-stop{color:var(--pj-stop-c);border-color:var(--pj-stop-c);background:var(--pj-stop-bg);font-weight:600}
-.pbsel:has(.pb-plan)::after{color:var(--pj-plan-c)}
 .pbsel:has(.pb-prog)::after{color:var(--pj-prog-c)}
 .pbsel:has(.pb-hold)::after{color:var(--pj-hold-c)}
 .pbsel:has(.pb-done)::after{color:var(--pj-done-c)}
