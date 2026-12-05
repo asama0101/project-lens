@@ -1676,6 +1676,13 @@ test("theme.css: 日表示の 1 日の列は週表示と同じ式。900px 以下
   assert.doesNotMatch(css, /@media\(max-width:860px\)\{[^}]*\.(cols|sday|dgrid|dayright)/);
 });
 
+test("theme.css: 日表示の操作の行（.stop）は、週表示のパネルと同じ幅。900px 以下は全幅", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)}"));
+  const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
+  assert.ok(m.includes(".sday .stop{width:auto}"));
+});
+
 test("app.js: 日付の移動（← → 今日・日付ボタン）は moveSdate を通り、右の領域の入力欄を閉じる", () => {
   const i = src.indexOf("function moveSdate(date)"), a = src.slice(i, src.indexOf("\n}", i));
   assert.ok(i > 0, "moveSdate");
