@@ -22,6 +22,9 @@ const view = $("view");
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
 const taskTitle = (id) => S.data.tasks.find((t) => t.id === id)?.title ?? id;
 
+/** プロジェクトを完了・中止にしたときの通知。「すべて」から消えるので、戻し方を書く（選択中なら消えないが、同じ文言） */
+const closedMsg = (name, to) => `「${name}」を${to}にしました。見るには「完了・中止を表示」を押すか、プロジェクトの選択で ${name} を選んでください`;
+
 /** ms: 表示時間（省略は 3.2 秒）。長い通知（一括操作の除外の報告）は、読み切れる長さを渡す */
 function toast(msg, ms = 3200) {
   const t = $("toast");
@@ -60,7 +63,7 @@ function renderBody() {
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
     if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
@@ -137,7 +140,7 @@ function render() {
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
   const reset = S.resetScroll;
-  if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了を隠すなど)、位置は保つ
+  if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了・中止したタスクを隠すなど)、位置は保つ
   else bars.forEach((c) => { c.scrollLeft = prevLeft; });
   S.resetScroll = false;
   // チップの行(横スクロール)は、描き直しても位置を保つ。選択中のチップが見えなければ、行の中だけを動かす(scrollIntoView はページの縦も動かすので使わない)
@@ -645,6 +648,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-tclear]")) { S.tq = ""; S.tstatus = ""; render(); return; }
   const bkb = q("[data-bk]"); if (bkb) { bulkRun(bkb.dataset.bk); return; }
   if (q("[data-hidedone]")) { S.prefs = { ...S.prefs, hideDone: !S.prefs.hideDone }; savePrefs(S.prefs); render(); return; }
+  if (q("[data-showclosed]")) { S.prefs = { ...S.prefs, showClosed: !S.prefs.showClosed }; savePrefs(S.prefs); render(); return; }
   if (q("[data-gotoday]")) { scrollToday(true); return; }
   const f = q("[data-filter]"); if (f) { S.filter = f.dataset.filter; S.resetScroll = true; render(); return; }
   const o = q("[data-open]"); if (o) { S.filter = o.dataset.open; S.screen = "list"; S.resetScroll = true; render(); return; }
@@ -692,7 +696,7 @@ view.addEventListener("click", (e) => {
   if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
   const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
   const pco = q("[data-pcok]"); // プロジェクトの完了・中止の確認の「完了にする」「中止にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
-  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), `プロジェクト ${name} を${to}にしました`); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
+  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), closedMsg(name, to)); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
   if (q("[data-pcno]")) { S.pendingClose.shift(); render(); return; } // 「続ける」: そのプロジェクトのタスクの状態が変わって、また未完了が 0 件になるまで出ない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
   const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
@@ -1229,8 +1233,9 @@ function onChange(el) {
   if (el.dataset.rpj !== undefined) { const kw = el.dataset.rpj, pid = el.value; ruleApply((d) => setProjectRule(d, kw, pid), "プロジェクトを変更しました", { inPlace: true }); return; }
   if (el.dataset.projectpick !== undefined) { S.filter = el.value; S.resetScroll = true; render(); return; }
   if (el.dataset.pf) {
-    const k = el.dataset.pf, pid = el.dataset.pid;
-    apply((d) => updateProject(d, pid, { [k]: el.value }), "プロジェクトを更新しました");
+    const k = el.dataset.pf, pid = el.dataset.pid, p = S.data.projects.find((x) => x.id === pid);
+    const closing = k === "status" && p && !isProjectClosed(p) && isProjectClosed({ status: el.value }); // 閉じた状態へ変えたときだけ、戻し方を知らせる（閉じたものどうし・戻すときは出さない）
+    apply((d) => updateProject(d, pid, { [k]: el.value }), closing ? closedMsg(p.name, el.value) : "プロジェクトを更新しました");
     return;
   }
   if (el.dataset.mf) {

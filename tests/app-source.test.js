@@ -233,7 +233,21 @@ test("app.js: S.pview は廃止し、S.screen の初期値は保存したタブ�
   assert.match(src, /S\.screen = "list"/);
 });
 
-test("app.js: 「完了を隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
+test("app.js: 「完了・中止を表示」（data-showclosed）は S.prefs.showClosed を反転して savePrefs し、描画へ渡す", () => {
+  assert.match(src, /q\("\[data-showclosed\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, showClosed: !S\.prefs\.showClosed \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
+  assert.match(src, /showClosed: S\.prefs\.showClosed/);
+});
+
+test("app.js: プロジェクトを完了・中止にしたとき（確認の pcok・見出しの data-pf=status）、戻し方を書いた通知を 1 回出す", () => {
+  assert.ok(src.includes("を${to}にしました。見るには「完了・中止を表示」を押すか、プロジェクトの選択で ${name} を選んでください"), "文言（完了・中止は to で切り替える）");
+  const pco = src.slice(src.indexOf('const pco = q("[data-pcok]")'), src.indexOf('const pco = q("[data-pcok]")') + 700);
+  assert.match(pco, /closedMsg\(name, to\)/, "pcok は通知の文言を使う");
+  const pf = src.slice(src.indexOf("if (el.dataset.pf) {"), src.indexOf("if (el.dataset.pf) {") + 500);
+  assert.match(pf, /closedMsg\(/, "見出しの状態の選択も通知の文言を使う");
+  assert.match(pf, /isProjectClosed/, "閉じた状態へ変えたときだけ");
+});
+
+test("app.js: 「完了・中止したタスクを隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
   assert.match(src, /q\("\[data-hidedone\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, hideDone: !S\.prefs\.hideDone \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
   assert.match(src, /hideDone: S\.prefs\.hideDone/, "描画へ渡す値は、保存する好みから");
   assert.doesNotMatch(src, /S\.hideDone/, "保存しない二重の状態を持たない");

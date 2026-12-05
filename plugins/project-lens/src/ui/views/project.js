@@ -1,10 +1,10 @@
 // プロジェクト画面: 絞り込み × ガント／リスト、右に「今日のタスク」「この週のタスク候補」
 import { projectProgress, projectFlags, lateInfoOf } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
-import { TASK_STATUS, PROJECT_STATUS, isImportantMark } from "../../core/schema.js";
+import { TASK_STATUS, PROJECT_STATUS, isImportantMark, isProjectClosed } from "../../core/schema.js";
 import { esc, fmtMD, overText, flagPills, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandleHtml } from "../common.js";
 import { groupLabels, groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
-import { renderGantt } from "./gantt.js";
+import { renderGantt, CLOSED_HIDDEN } from "./gantt.js";
 import { doneAskHtml } from "./prio.js";
 import { renderTaskPop, predEditHtml, startInputHtml, taskFieldHtml } from "./taskpop.js";
 import { checklistEditorHtml } from "./checklist.js";
@@ -124,6 +124,7 @@ export const chipProjects = (data, filter) => data.projects.filter((p) => (p.sta
  * @param opts.view    "gantt" | "list"
  * @param opts.window  ガントの表示期間
  * @param opts.tpop    ガントの編集の窓({ id, x, y })。なければ出さない
+ * @param opts.showClosed  「すべて」に完了・中止のプロジェクトを出す（1 つを選んでいるときは、閉じていても出す）
  */
 export function renderProjects(data, today, opts = {}) {
   const { view = "gantt", hideDone = false } = opts;
@@ -133,7 +134,7 @@ export function renderProjects(data, today, opts = {}) {
     return `<div class="toolbar"><div></div>${addBtn}</div><section class="panel"><p class="muted" style="margin:0">プロジェクトがありません。「＋ プロジェクトを追加」から追加してください。</p></section>`;
   }
   const filter = opts.filter && (data.projects.some((p) => p.id === opts.filter) || (opts.filter === "none" && hasNone)) ? opts.filter : "all";
-  const ids = filter === "all" ? [...data.projects.map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
+  const ids = filter === "all" ? [...data.projects.filter((p) => opts.showClosed || !isProjectClosed(p)).map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
   // チップは、状態が「完了」「中止」のプロジェクトを出さない(選択中のあいだだけ出す)。完了・中止のものも、プルダウンから選べる。名前だけ（状態はプルダウンに出す）
   const chips = [["all", "すべて"], ...chipProjects(data, filter).map((p) => [p.id, p.name]), ...(hasNone ? [["none", NO_PROJECT.name]] : [])]
     .map(([k, l]) => `<button class="chip-btn" data-filter="${esc(k)}" aria-pressed="${filter === k}">${esc(l)}</button>`).join("");
@@ -142,11 +143,12 @@ export function renderProjects(data, today, opts = {}) {
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
   const body = view === "gantt"
     ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status })}</section>`
+    : !ids.length ? `<section class="panel"><p class="muted" style="margin:0">${CLOSED_HIDDEN}</p></section>`
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, lateInfoOf(data, pt, today).overdue > 0)) : "";
   // チップはプロジェクトの数だけ並ぶので、1 行に収めて横にスクロールする(折り返すと、固定の行が高くなり、表が見えなくなる)。プロジェクト名のプルダウンと追加ボタンは、スクロールの外
   return `<div class="toolbar ptool"><div class="chips-row" role="group" aria-label="プロジェクトで絞り込み">${chips}</div>
-    <div class="ptool-end">${find}${pick}${addBtn}</div></div>
+    <div class="ptool-end"><button class="chip-btn" data-showclosed aria-pressed="${!!opts.showClosed}">完了・中止を表示</button>${find}${pick}${addBtn}</div></div>
     ${body}${pop}`;
 }

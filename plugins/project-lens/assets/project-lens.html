@@ -2843,11 +2843,11 @@ return { createSync };
 
 /* src/ui/prefs.js */
 const { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, STARTUPS, loadStartup, saveStartup, loadInboxDraft, saveInboxDraft, SETTINGS_FOLDS, loadSettingsClosed, saveSettingsClosed } = (() => {
-// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了を出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
+// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了・中止したタスクを出す／隠す・完了・中止したプロジェクトを出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
 const KEY = "project-lens.prefs";
-const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true, hideDone: false };
+const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true, hideDone: false, showClosed: false };
 
 /** localStorage。サイトのデータが止められているなど、使えないときは null */
 const browserStorage = () => {
@@ -4214,7 +4214,7 @@ return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAsk
 })();
 
 /* src/ui/views/gantt.js */
-const { assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, isClosedProject, renderGantt } = (() => {
+const { CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, renderGantt } = (() => {
 // ガントチャート。位置と幅はすべて範囲全体に対する % で表し、画面幅に追従させる。
 
 
@@ -4229,13 +4229,16 @@ const { assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, isClosedPro
 const statusPick = (p) =>
   `<span class="pbsel"><select class="pbadge pb-${PROJECT_STATUS_CLASS[p.status] ?? ""}" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態" title="プロジェクトの状態を選びます">${PROJECT_STATUS.map((o) => `<option${o === p.status ? " selected" : ""}>${o}</option>`).join("")}</select></span>`;
 
+/** 「すべて」で、完了・中止したプロジェクトが全部隠れたときの案内（ガント・リストで共用） */
+const CLOSED_HIDDEN = "完了・中止したプロジェクトを隠しています。『完了・中止を表示』を押すと、また出ます。";
+
 const GANTT_WINDOWS = [["m1", "1か月"], ["m3", "3か月"], ["m6", "6か月"], ["y1", "1年"], ["all", "全期間"]];
 
 const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="position:static;display:inline-block;width:22px;height:10px"></i>To Do</span><span><i class="gbar b-prog" style="position:static;display:inline-block;width:22px;height:10px"></i>In Progress</span><span><i class="gbar b-wait" style="position:static;display:inline-block;width:22px;height:10px"></i>Waiting</span><span><i class="gbar b-done" style="position:static;display:inline-block;width:22px;height:10px"></i>Done</span><span><i class="gbar gsum" style="position:static;display:inline-block;width:22px;height:8px"></i>プロジェクト全体</span><span><i class="ms" style="position:static;display:inline-block;transform:rotate(45deg);width:9px;height:9px"></i>マイルストーン</span><span><i class="imp-key hi"></i>重要（行を薄い紫で塗る）</span><span>開始日は、未入力なら前のタスクの期限から</span></div>`;
 
 function tools(win, hideDone) {
   const seg = GANTT_WINDOWS.map(([k, l]) => `<button data-gwin="${k}" aria-pressed="${win === k}">${l}</button>`).join("");
-  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了を隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button></div>`;
+  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了・中止したタスクを隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button></div>`;
 }
 
 /**
@@ -4304,28 +4307,20 @@ function layoutWaitLabels(gbodies) {
   plans.forEach(({ lane }, i) => { lane.style.height = `${heights[i]}px`; });
 }
 
-/** 完了・中止したプロジェクトか（状態が「完了」「中止」、またはタスクが 1 件以上あって全部 Done） */
-function isClosedProject(data, p) {
-  const ts = data.tasks.filter((t) => t.projectId === p.id);
-  return p.status === "完了" || p.status === "中止" || (ts.length > 0 && ts.every((t) => t.status === "Done"));
-}
-
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
- * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない
- * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了を隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
+ * @param opts.hideDone  Done と Cancelled の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
+ * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了・中止したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
  * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
  */
 function renderGantt(data, projectIds, today, opts = {}) {
   const { window: win = "m6", hideDone = false, askDel = null, addAt = null, msAdd = null } = opts;
-  const all = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
-  // 完了を隠すは、複数のプロジェクトを出しているとき、完了・中止したプロジェクトも隠す。1 つを選んでいるときは隠さない
-  const ps = hideDone && all.length > 1 ? all.filter((p) => !isClosedProject(data, p)) : all;
+  const ps = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
   // 編集画面は、道具と凡例を上端の固定の帯に置く（タスクが多くても、スクロール中に色の意味を見失わない）
   const top = `<div class="gtop">${tools(win, hideDone)}${legend()}</div>`;
-  if (!ps.length) return `${top}<p class="muted">完了・中止したプロジェクトを隠しています。「完了を隠す」を押すと、また出ます。</p>`;
+  if (!ps.length) return `${top}<p class="muted">${CLOSED_HIDDEN}</p>`;
 
   const geo = new Map(ps.map((p) => [p.id, ganttRows(data, p.id)]));
   const starts = [...geo.values()].map((g) => g.range.start);
@@ -4389,7 +4384,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
     const sumRow = none ? "" : `<div class="g-row g-sumrow"><div class="g-label"><span class="id"></span><span class="muted">プロジェクト全体</span></div><div class="g-lane" ${laneStyle}><i class="gbar gsum"${sumAttr} style="left:${x(p.start)};width:${sumW}%;min-width:4px" title="${fmtMD(p.start)}〜${fmtMD(p.due)}(両端のドラッグで開始・期限を変更)"><u style="width:${pct}%"></u>${sumHandles}</i><span class="g-due mono" style="left:${x(addDays(p.due, 1))}">${fmtMD(p.due)}</span></div></div>`;
 
     const taskOf = (r) => data.tasks.find((o) => o.id === r.taskId);
-    const shown = (r) => !(hideDone && taskOf(r).status === "Done") && (!opts.filtering || filterTasks([taskOf(r)], { q: opts.q, status: opts.status }).length > 0);
+    const shown = (r) => !(hideDone && isClosed(taskOf(r))) && (!opts.filtering || filterTasks([taskOf(r)], { q: opts.q, status: opts.status }).length > 0);
     const rowHtml = (r) => {
       const t = data.tasks.find((o) => o.id === r.taskId);
       const late = lateInfoOf(data, t, today).overdue > 0;
@@ -4430,9 +4425,9 @@ function renderGantt(data, projectIds, today, opts = {}) {
       return `<div class="g-row">${lab}<div class="g-lane" ${laneStyle}>${bar}<span class="g-due mono${lateInfoOf(data, t, today).overdue ? " lt" : ""}" style="left:${x(addDays(r.end, 1))}">${fmtMD(t.due)}${lateInfoOf(data, t, today).overdue ? ` ▲ ${lateInfoOf(data, t, today).overdue} 日超過` : ""}</span>${wait}</div></div>`;
     };
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
-    // 見出しは完了を隠していても残す（そのグループへ追加できるように）
+    // 見出しは完了・中止したタスクを隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了を隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了・中止したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
     const secLocked = none || opts.filtering || base.some((r) => !shown(r));
     const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
@@ -4460,7 +4455,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
   return `${top}<div class="gprojects">${sections}</div>`;
 }
 
-return { assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, isClosedProject, renderGantt };
+return { CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, renderGantt };
 })();
 
 /* src/ui/views/workload.js */
@@ -5106,6 +5101,7 @@ const chipProjects = (data, filter) => data.projects.filter((p) => (p.status !==
  * @param opts.view    "gantt" | "list"
  * @param opts.window  ガントの表示期間
  * @param opts.tpop    ガントの編集の窓({ id, x, y })。なければ出さない
+ * @param opts.showClosed  「すべて」に完了・中止のプロジェクトを出す（1 つを選んでいるときは、閉じていても出す）
  */
 function renderProjects(data, today, opts = {}) {
   const { view = "gantt", hideDone = false } = opts;
@@ -5115,7 +5111,7 @@ function renderProjects(data, today, opts = {}) {
     return `<div class="toolbar"><div></div>${addBtn}</div><section class="panel"><p class="muted" style="margin:0">プロジェクトがありません。「＋ プロジェクトを追加」から追加してください。</p></section>`;
   }
   const filter = opts.filter && (data.projects.some((p) => p.id === opts.filter) || (opts.filter === "none" && hasNone)) ? opts.filter : "all";
-  const ids = filter === "all" ? [...data.projects.map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
+  const ids = filter === "all" ? [...data.projects.filter((p) => opts.showClosed || !isProjectClosed(p)).map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
   // チップは、状態が「完了」「中止」のプロジェクトを出さない(選択中のあいだだけ出す)。完了・中止のものも、プルダウンから選べる。名前だけ（状態はプルダウンに出す）
   const chips = [["all", "すべて"], ...chipProjects(data, filter).map((p) => [p.id, p.name]), ...(hasNone ? [["none", NO_PROJECT.name]] : [])]
     .map(([k, l]) => `<button class="chip-btn" data-filter="${esc(k)}" aria-pressed="${filter === k}">${esc(l)}</button>`).join("");
@@ -5124,12 +5120,13 @@ function renderProjects(data, today, opts = {}) {
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
   const body = view === "gantt"
     ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status })}</section>`
+    : !ids.length ? `<section class="panel"><p class="muted" style="margin:0">${CLOSED_HIDDEN}</p></section>`
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, lateInfoOf(data, pt, today).overdue > 0)) : "";
   // チップはプロジェクトの数だけ並ぶので、1 行に収めて横にスクロールする(折り返すと、固定の行が高くなり、表が見えなくなる)。プロジェクト名のプルダウンと追加ボタンは、スクロールの外
   return `<div class="toolbar ptool"><div class="chips-row" role="group" aria-label="プロジェクトで絞り込み">${chips}</div>
-    <div class="ptool-end">${find}${pick}${addBtn}</div></div>
+    <div class="ptool-end"><button class="chip-btn" data-showclosed aria-pressed="${!!opts.showClosed}">完了・中止を表示</button>${find}${pick}${addBtn}</div></div>
     ${body}${pop}`;
 }
 
@@ -6015,6 +6012,9 @@ const view = $("view");
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
 const taskTitle = (id) => S.data.tasks.find((t) => t.id === id)?.title ?? id;
 
+/** プロジェクトを完了・中止にしたときの通知。「すべて」から消えるので、戻し方を書く（選択中なら消えないが、同じ文言） */
+const closedMsg = (name, to) => `「${name}」を${to}にしました。見るには「完了・中止を表示」を押すか、プロジェクトの選択で ${name} を選んでください`;
+
 /** ms: 表示時間（省略は 3.2 秒）。長い通知（一括操作の除外の報告）は、読み切れる長さを渡す */
 function toast(msg, ms = 3200) {
   const t = $("toast");
@@ -6053,7 +6053,7 @@ function renderBody() {
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
     if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "board") return renderBoard(S.data, { pendingWait: S.pendingWait, pendingDone: S.pendingDone });
@@ -6130,7 +6130,7 @@ function render() {
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
   const reset = S.resetScroll;
-  if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了を隠すなど)、位置は保つ
+  if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了・中止したタスクを隠すなど)、位置は保つ
   else bars.forEach((c) => { c.scrollLeft = prevLeft; });
   S.resetScroll = false;
   // チップの行(横スクロール)は、描き直しても位置を保つ。選択中のチップが見えなければ、行の中だけを動かす(scrollIntoView はページの縦も動かすので使わない)
@@ -6638,6 +6638,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-tclear]")) { S.tq = ""; S.tstatus = ""; render(); return; }
   const bkb = q("[data-bk]"); if (bkb) { bulkRun(bkb.dataset.bk); return; }
   if (q("[data-hidedone]")) { S.prefs = { ...S.prefs, hideDone: !S.prefs.hideDone }; savePrefs(S.prefs); render(); return; }
+  if (q("[data-showclosed]")) { S.prefs = { ...S.prefs, showClosed: !S.prefs.showClosed }; savePrefs(S.prefs); render(); return; }
   if (q("[data-gotoday]")) { scrollToday(true); return; }
   const f = q("[data-filter]"); if (f) { S.filter = f.dataset.filter; S.resetScroll = true; render(); return; }
   const o = q("[data-open]"); if (o) { S.filter = o.dataset.open; S.screen = "list"; S.resetScroll = true; render(); return; }
@@ -6685,7 +6686,7 @@ view.addEventListener("click", (e) => {
   if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
   const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
   const pco = q("[data-pcok]"); // プロジェクトの完了・中止の確認の「完了にする」「中止にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
-  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), `プロジェクト ${name} を${to}にしました`); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
+  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; if (to && S.pendingClose[0]?.to !== to) { render(); return; } S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), closedMsg(name, to)); else render(); return; } // 描いたあとにデータが変わり（読み直し）、行き先が出した文言と違えば、当てずに描き直す
   if (q("[data-pcno]")) { S.pendingClose.shift(); render(); return; } // 「続ける」: そのプロジェクトのタスクの状態が変わって、また未完了が 0 件になるまで出ない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
   const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
@@ -7222,8 +7223,9 @@ function onChange(el) {
   if (el.dataset.rpj !== undefined) { const kw = el.dataset.rpj, pid = el.value; ruleApply((d) => setProjectRule(d, kw, pid), "プロジェクトを変更しました", { inPlace: true }); return; }
   if (el.dataset.projectpick !== undefined) { S.filter = el.value; S.resetScroll = true; render(); return; }
   if (el.dataset.pf) {
-    const k = el.dataset.pf, pid = el.dataset.pid;
-    apply((d) => updateProject(d, pid, { [k]: el.value }), "プロジェクトを更新しました");
+    const k = el.dataset.pf, pid = el.dataset.pid, p = S.data.projects.find((x) => x.id === pid);
+    const closing = k === "status" && p && !isProjectClosed(p) && isProjectClosed({ status: el.value }); // 閉じた状態へ変えたときだけ、戻し方を知らせる（閉じたものどうし・戻すときは出さない）
+    apply((d) => updateProject(d, pid, { [k]: el.value }), closing ? closedMsg(p.name, el.value) : "プロジェクトを更新しました");
     return;
   }
   if (el.dataset.mf) {

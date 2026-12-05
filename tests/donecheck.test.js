@@ -53,6 +53,11 @@ test("projectCloseAsks: 未完了が 1 件から 0 件になった進行中の�
   assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Cancelled" })), [{ projectId: "AC", to: "完了" }], "Cancelled で終わっても、Done が 1 件あれば完了");
 });
 
+test("projectCloseAsks: プロジェクトの状態を「完了」から進行中へ戻す（タスクは変わらない）では、確認を出さない", () => {
+  const closed = withStatus(load(), { ...AC_LAST, "AC-0003": "Done" }, { AC: "完了" });
+  assert.deepEqual(projectCloseAsks(closed, withStatus(closed, {}, { AC: "進行中" })), []);
+});
+
 test("projectCloseAsks: 2 件から 1 件（未完了が残る）は出さない", () => {
   const before = withStatus(load(), { "AC-0001": "Done" });
   assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0002": "Done" })), []);

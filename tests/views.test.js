@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects, chipProjects } from "../plugins/project-lens/src/ui/views/project.js";
-import { renderGantt, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, isClosedProject } from "../plugins/project-lens/src/ui/views/gantt.js";
+import { renderGantt, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
@@ -196,7 +196,7 @@ test("ガント: 保存順が X/a, Y/b, X/c でも、X の2件が続けて並ぶ
   assert.deepEqual(gotoOrder(gantt(d, ["AC"])), ["AC-0001", "AC-0003", "AC-0002"]);
 });
 
-test("ガント: 完了を隠す中でも、グループの見出しが残る", () => {
+test("ガント: 完了・中止したタスクを隠す中でも、グループの見出しが残る", () => {
   const d = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Done"], ["AC-0003", "X", "c"]]);
   const html = gantt(d, ["AC"], { hideDone: true });
   assert.ok(html.includes('data-ag="Y"') && !html.includes('data-gedit="AC-0002"'));
@@ -237,18 +237,18 @@ test("見出しの並び替え: プロジェクトなしの見出しには「⠿
   assert.equal(count(renderProjects(d, TODAY, { filter: "none", view: "list" }), /data-mvsec=/g), 0, "リスト");
 });
 
-test("見出しの並び替え: ガントの完了を隠す中、隠れた行があるプロジェクトには「⠿」を出さない（隠れた行がなければ出す）", () => {
+test("見出しの並び替え: ガントの完了・中止したタスクを隠す中、隠れた行があるプロジェクトには「⠿」を出さない（隠れた行がなければ出す）", () => {
   const d = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Done"], ["AC-0003", "X", "c"]]);
   assert.equal(count(gantt(d, ["AC"], { hideDone: true }), /data-mvsec=/g), 0, "隠れた行あり");
   assert.equal(count(gantt(d, ["AC"]), /data-mvsec=/g), 3, "隠していなければ出る");
   const e = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b"], ["AC-0003", "X", "c"]]);
   assert.ok(!e.tasks.some((t) => t.projectId === "AC" && t.status === "Done"));
   assert.equal(count(gantt(e, ["AC"], { hideDone: true }), /data-mvsec=/g), 3, "隠れた行がなければ出る");
-  // Cancelled の行は完了を隠しても隠れないので、⠿ は出る（隠すのは Done だけ）
+  // Cancelled の行も隠れるので、⠿ は出ない
   const c = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Cancelled"], ["AC-0003", "X", "c"]]);
   const ch = gantt(c, ["AC"], { hideDone: true });
-  assert.ok(ch.includes('data-gedit="AC-0002"'), "Cancelled の行は出ている");
-  assert.equal(count(ch, /data-mvsec=/g), 3, "Cancelled だけなら出る");
+  assert.ok(!ch.includes('data-gedit="AC-0002"'), "Cancelled の行は隠れる");
+  assert.equal(count(ch, /data-mvsec=/g), 0, "Cancelled の隠れた行でも出ない");
   // ほかのプロジェクトの隠れた行は関係しない（AA は Done があるので出ない、AC は出る）
   const both = gantt(e, ["AA", "AC"], { hideDone: true });
   assert.deepEqual([...new Set(secHandles(both).map((h) => h.pid))], ["AC"]);
@@ -268,13 +268,16 @@ test("ガント: 大項目が空で中項目だけあるタスクは「（なし
   assert.deepEqual(gotoOrder(gantt(d, ["AC"])), ["AC-0001", "AC-0002", "AC-0003"]);
 });
 
-test("renderGantt: 完了を隠すと Done の行だけが減る（進捗は変わらない）", () => {
+test("renderGantt: 完了・中止したタスクを隠すと Done と Cancelled の行だけが減る（進捗は変わらない）。ボタンの表示名", () => {
   const d = longData();
+  d.tasks.find((t) => t.id === "AA-0007").status = "Cancelled";
   const all = gantt(d, ["AA"]);
   const hid = gantt(d, ["AA"], { hideDone: true });
-  const done = d.tasks.filter((t) => t.projectId === "AA" && t.status === "Done").length;
+  assert.ok(!hid.includes('data-gt="AA-0007"'), "Cancelled の行も隠れる");
+  assert.match(hid, /<button class="chip-btn" data-hidedone aria-pressed="true">完了・中止したタスクを隠す<\/button>/);
+  const done = d.tasks.filter((t) => t.projectId === "AA" && (t.status === "Done" || t.status === "Cancelled")).length;
   assert.equal(count(all, /data-gt="/g) - count(hid, /data-gt="/g), done);
-  assert.ok(hid.includes("2/7 Done"));
+  assert.ok(hid.includes("2/6 Done"), "進捗は隠す前と同じ（Cancelled は分母に入らない）");
 });
 
 test("renderProjects: filter に指定したプロジェクトだけが出る", () => {
@@ -788,24 +791,46 @@ test("プロジェクト画面のフィルタ行は、固定表示のための p
 const sections = (html) => [...html.matchAll(/<section class="pg" aria-label="([^"]*)"/g)].map((m) => m[1]);
 const NAMES = { AA: "本社コアSW更改", AB: "拠点B 回線増設", AC: "VPN 断続切断の対処" };
 
-test("ガント: 完了を隠すと、状態が「完了」のプロジェクトと、タスクが全部 Done のプロジェクトも隠れる", () => {
+const listNames = (html) => [...html.matchAll(/<section class="panel" aria-label="([^"]*)"/g)].map((m) => m[1]);
+const shownNames = (html, view) => (view === "gantt" ? sections(html) : listNames(html)).filter((n) => n !== "プロジェクトなし");
+
+test("renderProjects: すべてでは、showClosed が false なら完了・中止のプロジェクトを出さない。true なら出す（ガント・リスト）", () => {
   const d = load();
   d.projects.find((p) => p.id === "AB").status = "完了";
-  for (const t of d.tasks.filter((x) => x.projectId === "AC")) t.status = "Done";
-  assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"])), [NAMES.AA, NAMES.AB, NAMES.AC], "隠さないときは全部");
-  assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"], { hideDone: true })), [NAMES.AA]);
+  d.projects.find((p) => p.id === "AC").status = "中止";
+  for (const view of ["gantt", "list"]) {
+    assert.deepEqual(shownNames(renderProjects(d, TODAY, { filter: "all", view, window: "m6" }), view), [NAMES.AA], `${view}: 既定は隠す`);
+    assert.deepEqual(shownNames(renderProjects(d, TODAY, { filter: "all", view, window: "m6", showClosed: true }), view), [NAMES.AA, NAMES.AB, NAMES.AC], `${view}: 表示`);
+  }
 });
 
-test("ガント: 1 つのプロジェクトを選んでいるときは、完了していても完了を隠すで消さない", () => {
+test("renderProjects: 閉じたプロジェクトを選ぶと、showClosed が false でも出る", () => {
   const d = load(); d.projects.find((p) => p.id === "AB").status = "完了";
-  assert.deepEqual(sections(gantt(d, ["AB"], { hideDone: true })), [NAMES.AB]);
+  for (const view of ["gantt", "list"]) assert.deepEqual(shownNames(renderProjects(d, TODAY, { filter: "AB", view, window: "m6" }), view), [NAMES.AB], view);
 });
 
-test("ガント: 全プロジェクトが隠れても、「完了を隠す」の切り替えは残り、理由を出す", () => {
+test("renderProjects: 全タスクが Done でも、状態が進行中のプロジェクトは隠れない（完了・中止したタスクを隠すでも）", () => {
+  const d = load();
+  for (const t of d.tasks.filter((x) => x.projectId === "AC")) t.status = "Done";
+  for (const view of ["gantt", "list"]) assert.ok(shownNames(renderProjects(d, TODAY, { filter: "all", view, window: "m6", hideDone: true }), view).includes(NAMES.AC), view);
+});
+
+test("renderProjects: 全プロジェクトが閉じて隠れたとき、ガント・リストの両方に案内と「完了・中止を表示」のボタンを出す", () => {
   const d = load(); for (const p of d.projects) p.status = "完了";
-  const html = gantt(d, ["AA", "AB", "AC"], { hideDone: true });
-  assert.ok(html.includes("data-hidedone") && html.includes("完了・中止したプロジェクトを隠しています"));
-  assert.deepEqual(sections(html), []);
+  d.tasks = d.tasks.filter((t) => t.projectId != null); // プロジェクトなしの群があると、全部は隠れない
+  for (const view of ["gantt", "list"]) {
+    const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
+    assert.ok(html.includes("完了・中止したプロジェクトを隠しています。『完了・中止を表示』を押すと、また出ます。"), view);
+    assert.match(html, /<button class="chip-btn" data-showclosed aria-pressed="false">完了・中止を表示<\/button>/, view);
+    assert.deepEqual(shownNames(html, view), [], view);
+  }
+});
+
+test("renderProjects: 「完了・中止を表示」のボタンは、ガント・リストの両方に出て、aria-pressed は showClosed", () => {
+  for (const view of ["gantt", "list"]) {
+    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6" }), /data-showclosed aria-pressed="false">完了・中止を表示</, view);
+    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6", showClosed: true }), /data-showclosed aria-pressed="true">完了・中止を表示</, view);
+  }
 });
 
 test("この週のタスク候補: どのプロジェクトのタスクかを、項目の先頭の見出しで示す（スケジュール画面の renderSideFull の行）", () => {
@@ -3618,22 +3643,9 @@ test("chipProjects: 完了・中止は出さない。選択中なら出す", () 
   assert.equal(chipProjects(d, "all").length, 3);
 });
 
-test("isClosedProject: 完了・中止・全部 Done は閉じている。全部 Cancelled の進行中は閉じていない", () => {
-  const d = load();
-  const P = (id) => d.projects.find((p) => p.id === id);
-  assert.equal(isClosedProject(d, P("AA")), false);
-  P("AA").status = "中止"; assert.equal(isClosedProject(d, P("AA")), true);
-  P("AA").status = "完了"; assert.equal(isClosedProject(d, P("AA")), true);
-  for (const t of d.tasks.filter((x) => x.projectId === "AC")) t.status = "Done";
-  assert.equal(isClosedProject(d, P("AC")), true);
-  for (const t of d.tasks.filter((x) => x.projectId === "AC")) t.status = "Cancelled";
-  assert.equal(isClosedProject(d, P("AC")), false);
-});
-
-test("ガント: 完了を隠すと、状態が「中止」のプロジェクトも隠れる。1 つだけなら隠れない", () => {
+test("ガント: 「完了・中止したタスクを隠す」は、プロジェクトを隠さない（プロジェクトの表示は showClosed が決める）", () => {
   const d = load(); d.projects.find((p) => p.id === "AB").status = "中止";
-  assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"], { hideDone: true })), [NAMES.AA, NAMES.AC]);
-  assert.deepEqual(sections(gantt(d, ["AB"], { hideDone: true })), [NAMES.AB]);
+  assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"], { hideDone: true })), [NAMES.AA, NAMES.AB, NAMES.AC]);
 });
 
 test("タブ: 状態のバッジは付けず名前だけ。完了・中止は外れ、選択中は残る。属性の順は変わらない", () => {
@@ -3669,9 +3681,10 @@ test("プルダウン: 各プロジェクトの選択肢に「名前（状態）
   assert.equal(opts.find((x) => x[0] === "none")[2], "プロジェクトなし");
 });
 
-test("リスト: すべてには、完了・中止のプロジェクトも含まれる", () => {
+test("リスト: すべてには、完了・中止のプロジェクトを、showClosed のときだけ含める", () => {
   const d = load(); d.projects.find((p) => p.id === "AB").status = "中止";
-  assert.ok(renderProjects(d, TODAY, { view: "list" }).includes('data-row="AB-0001"'));
+  assert.ok(!renderProjects(d, TODAY, { view: "list" }).includes('data-row="AB-0001"'));
+  assert.ok(renderProjects(d, TODAY, { view: "list", showClosed: true }).includes('data-row="AB-0001"'));
 });
 
 test("ガントの期間の span に proj-term。theme.css は 14px", () => {
@@ -3708,7 +3721,7 @@ test("状態の色: ガントの section.pg・リストの section.panel に dat
     assert.ok(g.includes(`<section class="pg" aria-label="${NAMES.AA}" data-pst="${st}">`), st);
     assert.deepEqual(sections(g), [NAMES.AA, "プロジェクトなし"], st);
     assert.equal(count(g, /data-pst=/g), 1, `${st}: プロジェクトなしには付けない`);
-    const l = renderProjects(d, TODAY, { view: "list", filter: "all" });
+    const l = renderProjects(d, TODAY, { view: "list", filter: "all", showClosed: true }); // 完了・中止も出す
     assert.ok(l.includes(`<section class="panel" aria-label="${NAMES.AA}" data-pst="${st}">`), st);
     assert.ok(l.includes('<section class="panel" aria-label="プロジェクトなし">'), `${st}: リストのプロジェクトなし`);
     assert.equal(count(l, /data-pst=/g), 3, `${st}: 3 プロジェクトだけ`);

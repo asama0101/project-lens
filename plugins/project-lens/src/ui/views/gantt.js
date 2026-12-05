@@ -5,12 +5,15 @@ import { projectHours } from "../../core/workload.js";
 import { restDayChecker } from "../../core/holidays.js";
 import { groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
-import { isImportantMark, PROJECT_STATUS } from "../../core/schema.js";
+import { isImportantMark, isClosed, PROJECT_STATUS } from "../../core/schema.js";
 import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml } from "../common.js";
 
 /** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
 const statusPick = (p) =>
   `<span class="pbsel"><select class="pbadge pb-${PROJECT_STATUS_CLASS[p.status] ?? ""}" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態" title="プロジェクトの状態を選びます">${PROJECT_STATUS.map((o) => `<option${o === p.status ? " selected" : ""}>${o}</option>`).join("")}</select></span>`;
+
+/** 「すべて」で、完了・中止したプロジェクトが全部隠れたときの案内（ガント・リストで共用） */
+export const CLOSED_HIDDEN = "完了・中止したプロジェクトを隠しています。『完了・中止を表示』を押すと、また出ます。";
 
 const GANTT_WINDOWS = [["m1", "1か月"], ["m3", "3か月"], ["m6", "6か月"], ["y1", "1年"], ["all", "全期間"]];
 
@@ -18,7 +21,7 @@ const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="po
 
 function tools(win, hideDone) {
   const seg = GANTT_WINDOWS.map(([k, l]) => `<button data-gwin="${k}" aria-pressed="${win === k}">${l}</button>`).join("");
-  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了を隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button></div>`;
+  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了・中止したタスクを隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button></div>`;
 }
 
 /**
@@ -87,28 +90,20 @@ export function layoutWaitLabels(gbodies) {
   plans.forEach(({ lane }, i) => { lane.style.height = `${heights[i]}px`; });
 }
 
-/** 完了・中止したプロジェクトか（状態が「完了」「中止」、またはタスクが 1 件以上あって全部 Done） */
-export function isClosedProject(data, p) {
-  const ts = data.tasks.filter((t) => t.projectId === p.id);
-  return p.status === "完了" || p.status === "中止" || (ts.length > 0 && ts.every((t) => t.status === "Done"));
-}
-
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
- * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない
- * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了を隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
+ * @param opts.hideDone  Done と Cancelled の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
+ * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了・中止したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
  * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
  */
 export function renderGantt(data, projectIds, today, opts = {}) {
   const { window: win = "m6", hideDone = false, askDel = null, addAt = null, msAdd = null } = opts;
-  const all = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
-  // 完了を隠すは、複数のプロジェクトを出しているとき、完了・中止したプロジェクトも隠す。1 つを選んでいるときは隠さない
-  const ps = hideDone && all.length > 1 ? all.filter((p) => !isClosedProject(data, p)) : all;
+  const ps = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
   // 編集画面は、道具と凡例を上端の固定の帯に置く（タスクが多くても、スクロール中に色の意味を見失わない）
   const top = `<div class="gtop">${tools(win, hideDone)}${legend()}</div>`;
-  if (!ps.length) return `${top}<p class="muted">完了・中止したプロジェクトを隠しています。「完了を隠す」を押すと、また出ます。</p>`;
+  if (!ps.length) return `${top}<p class="muted">${CLOSED_HIDDEN}</p>`;
 
   const geo = new Map(ps.map((p) => [p.id, ganttRows(data, p.id)]));
   const starts = [...geo.values()].map((g) => g.range.start);
@@ -172,7 +167,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
     const sumRow = none ? "" : `<div class="g-row g-sumrow"><div class="g-label"><span class="id"></span><span class="muted">プロジェクト全体</span></div><div class="g-lane" ${laneStyle}><i class="gbar gsum"${sumAttr} style="left:${x(p.start)};width:${sumW}%;min-width:4px" title="${fmtMD(p.start)}〜${fmtMD(p.due)}(両端のドラッグで開始・期限を変更)"><u style="width:${pct}%"></u>${sumHandles}</i><span class="g-due mono" style="left:${x(addDays(p.due, 1))}">${fmtMD(p.due)}</span></div></div>`;
 
     const taskOf = (r) => data.tasks.find((o) => o.id === r.taskId);
-    const shown = (r) => !(hideDone && taskOf(r).status === "Done") && (!opts.filtering || filterTasks([taskOf(r)], { q: opts.q, status: opts.status }).length > 0);
+    const shown = (r) => !(hideDone && isClosed(taskOf(r))) && (!opts.filtering || filterTasks([taskOf(r)], { q: opts.q, status: opts.status }).length > 0);
     const rowHtml = (r) => {
       const t = data.tasks.find((o) => o.id === r.taskId);
       const late = lateInfoOf(data, t, today).overdue > 0;
@@ -213,9 +208,9 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       return `<div class="g-row">${lab}<div class="g-lane" ${laneStyle}>${bar}<span class="g-due mono${lateInfoOf(data, t, today).overdue ? " lt" : ""}" style="left:${x(addDays(r.end, 1))}">${fmtMD(t.due)}${lateInfoOf(data, t, today).overdue ? ` ▲ ${lateInfoOf(data, t, today).overdue} 日超過` : ""}</span>${wait}</div></div>`;
     };
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
-    // 見出しは完了を隠していても残す（そのグループへ追加できるように）
+    // 見出しは完了・中止したタスクを隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了を隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了・中止したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
     const secLocked = none || opts.filtering || base.some((r) => !shown(r));
     const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
