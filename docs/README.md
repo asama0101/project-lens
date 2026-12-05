@@ -21,5 +21,6 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
+| plans/daily-tab.md | スケジュールタブの日表示の作り替え・会議の手動追加の廃止の実装計画 |
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。
