@@ -7,6 +7,7 @@
 | spec/actual-checklist-done.md | 実績の入力とチェックリスト・Done の連動 |
 | spec/todo-tab-merge.md | スケジュール画面への集約・タスク追加・プロジェクト候補の自動提案・ボードと一括操作 |
 | spec/gantt-project-improvements.md | ガント・リストの改善 11 項目（完了・Done の確認、待ちの超過日数、見出しの並び替え、プロジェクト種別の廃止、状態の色など） |
+| spec/closed-projects-readonly.md | 完了・中止したプロジェクトの読み取り専用化（「すべて」から外す・タスクの編集禁止・今日と週の候補から外す） |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |
