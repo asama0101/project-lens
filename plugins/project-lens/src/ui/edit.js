@@ -335,6 +335,17 @@ export function moveSection(data, projectId, unit, { beforeGroup = null, beforeS
   return putBack(data, projectId, order);
 }
 
+/** プロジェクトの並び（data.projects の順）で、1 つ上（delta -1）・1 つ下（+1）へ動かす。両端では変えない。完了・中止のプロジェクトも動かす（項目もタスクも変えないため） */
+export function moveProjectOrder(data, projectId, delta) {
+  const i = data.projects.findIndex((p) => p.id === projectId);
+  if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
+  const j = i + delta;
+  if (j < 0 || j >= data.projects.length) return data;
+  const projects = [...data.projects];
+  [projects[i], projects[j]] = [projects[j], projects[i]];
+  return { ...data, projects };
+}
+
 /**
  * タスクを別のプロジェクト（null はプロジェクトなし）へ付け替える。ID は変えない。大項目・中項目は外し、タスクの配列の末尾へ移す。
  * 前のタスク・次のタスクがあると、日程のつながりが切れるので付け替えない。

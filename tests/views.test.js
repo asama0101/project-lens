@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
-import { renderProjects, chipProjects, statusCellHtml } from "../plugins/project-lens/src/ui/views/project.js";
+import { renderProjects, chipProjects, statusCellHtml, renderProjSort } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
@@ -3983,4 +3983,32 @@ test("renderCalendar(week): 期限の行に、計画中・保留のプロジェ�
     assert.ok(!dueCells(html).includes("ルータ設定の作成"), status);
   }
   assert.ok(dueCells(renderCalendar(load(), TODAY, { view: "week", date: TODAY, now: NOW })).includes("ルータ設定の作成"));
+});
+
+test("renderProjects: プルダウンの隣に「並べ替え」のボタン（data-projsort）を、ガントとリストの両方に出す。窓（opts.projSort）は開いているときだけ出す", () => {
+  const d = load();
+  for (const view of ["gantt", "list"]) {
+    const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
+    const end = html.slice(html.indexOf('<div class="ptool-end">'));
+    assert.match(end, /data-projectpick[\s\S]*?<\/label><button class="chip-btn" data-projsort/, `${view}: プルダウンのすぐ後ろ`);
+    assert.ok(!html.includes("data-projsortpop"), `${view}: 閉じているときは窓を出さない`);
+    assert.ok(renderProjects(d, TODAY, { filter: "all", view, window: "m6", projSort: true }).includes("data-projsortpop"), `${view}: 開いているときは窓を出す`);
+  }
+});
+
+test("renderProjSort: 全プロジェクト（完了・中止も）を data.projects の順に「名前（状態）」で並べ、先頭の ↑ と末尾の ↓ は押せない", () => {
+  const d = load();
+  d.projects[1].status = "中止";
+  d.projects.reverse(); // AC, AB, AA
+  const html = renderProjSort(d);
+  const rows = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((r) => /<span[^>]*>([^<]*)<\/span>/.exec(r)[1]), d.projects.map((p) => `${p.name}（${p.status}）`));
+  assert.match(rows[0], /<button[^>]*data-projmv="AC:-1"[^>]*disabled/, "先頭の ↑ は押せない");
+  assert.doesNotMatch(rows[0], /data-projmv="AC:1"[^>]*disabled/);
+  assert.match(rows[2], /<button[^>]*data-projmv="AA:1"[^>]*disabled/, "末尾の ↓ は押せない");
+  assert.doesNotMatch(rows[1], /disabled/, "中ほどは両方押せる");
+  assert.ok(html.includes("data-projsortclose"), "閉じるボタン");
+  const one = renderProjSort({ ...d, projects: [d.projects[0]] });
+  assert.equal(count(one, /disabled/g), 2, "1 件なら両方押せない");
 });

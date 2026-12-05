@@ -153,7 +153,17 @@ export function renderProjects(data, today, opts = {}) {
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) })) : "";
   // チップはプロジェクトの数だけ並ぶので、1 行に収めて横にスクロールする(折り返すと、固定の行が高くなり、表が見えなくなる)。プロジェクト名のプルダウンと追加ボタンは、スクロールの外
+  const sortBtn = `<button class="chip-btn" data-projsort aria-pressed="${!!opts.projSort}" title="プロジェクトの並び順を変えます">並べ替え</button>`;
   return `<div class="toolbar ptool"><div class="chips-row" role="group" aria-label="プロジェクトで絞り込み">${chips}</div>
-    <div class="ptool-end"><button class="chip-btn" data-showclosed aria-pressed="${!!opts.showClosed}">完了・中止を表示</button>${find}${pick}${addBtn}</div></div>
-    ${body}${pop}`;
+    <div class="ptool-end"><button class="chip-btn" data-showclosed aria-pressed="${!!opts.showClosed}">完了・中止を表示</button>${find}${pick}${sortBtn}${addBtn}</div></div>
+    ${body}${pop}${opts.projSort ? renderProjSort(data) : ""}`;
+}
+
+/** プロジェクトの並べ替えの窓。全プロジェクト（完了・中止も）を data.projects の順に出し、行ごとに ↑（data-projmv="id:-1"）・↓（"id:1"）。両端は押せない */
+export function renderProjSort(data) {
+  const n = data.projects.length;
+  const rows = data.projects.map((p, i) => `<li class="psort-r"><span>${esc(p.name)}（${esc(p.status)}）</span><button class="btn" data-projmv="${esc(p.id)}:-1" aria-label="${esc(p.name)} を上へ"${i === 0 ? " disabled" : ""}>↑</button><button class="btn" data-projmv="${esc(p.id)}:1" aria-label="${esc(p.name)} を下へ"${i === n - 1 ? " disabled" : ""}>↓</button></li>`).join("");
+  return `<div class="tpop psort" role="dialog" aria-label="プロジェクトの並べ替え" data-projsortpop>
+    <div class="tp-h"><b>プロジェクトの並べ替え</b><span class="muted">押すたびに保存します</span><button class="btn" data-projsortclose>閉じる</button></div>
+    <ol class="psort-l">${rows}</ol></div>`;
 }

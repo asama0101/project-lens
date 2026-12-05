@@ -1610,3 +1610,12 @@ test("app.js: カレンダーの枠のドラッグ・下端のつまみは、完
   const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz],[data-rzm]")'), src.indexOf("blk.draggable = false"));
   assert.match(rz, /sessLocked\(h\.dataset\.rz\)/);
 });
+
+test("app.js: 「並べ替え」（data-projsort）で窓を開閉し、↑↓（data-projmv）は moveProjectOrder を apply する（窓は開いたまま）。閉じる・Escape・画面の移動で閉じる", () => {
+  assert.match(src, /q\("\[data-projsort\]"\)\) \{ S\.projSort = !S\.projSort; render\(\); return; \}/);
+  assert.match(src, /q\("\[data-projsortclose\]"\)\) \{ S\.projSort = false; render\(\); return; \}/);
+  assert.match(src, /const pm = q\("\[data-projmv\]"\);\s*if \(pm\) \{ const \[pid, dl\] = pm\.dataset\.projmv\.split\(":"\); apply\(\(d\) => moveProjectOrder\(d, pid, Number\(dl\)\)\); return; \}/);
+  assert.match(src, /e\.key === "Escape" && S\.projSort\) \{ S\.projSort = false; render\(\); return; \}/);
+  assert.match(src, /projSort: S\.projSort/, "renderProjects へ渡す");
+  assert.match(src, /S\.screen !== "gantt" && S\.screen !== "list"\) S\.projSort = false/, "ガント・リスト以外では閉じる");
+});

@@ -9,7 +9,7 @@ import {
   updateTask, updateProject, addMilestone, updateMilestone, deleteMilestone, moveTaskDates, moveProjectDates, moveMilestone,
   addTaskQuick, predecessorCandidates, addTask, deleteTask, addProject, deleteProject,
   addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask, moveSection,
-  nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased,
+  nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased, moveProjectOrder,
 } from "../plugins/project-lens/src/ui/edit.js";
 
 import { addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, recordActual, recordSlotActual } from "../plugins/project-lens/src/ui/edit.js";
@@ -1188,4 +1188,31 @@ test("閉じたプロジェクト: 中止のときは、文言が「中止した
   const d = closedData("中止");
   refused(d, () => updateTask(d, "AB-0002", { memo: "x" }, TODAY), LOCK("中止"));
   refused(d, () => updateProject(d, "AB", { name: "x" }), PLOCK("中止"));
+});
+
+// ---- moveProjectOrder: プロジェクトの並べ替え ----
+test("moveProjectOrder: 1 つ上・1 つ下へ動かす。両端では変えない。タスクは変えない", () => {
+  const d = load();
+  const ids = (x) => x.projects.map((p) => p.id);
+  assert.deepEqual(ids(d), ["AA", "AB", "AC"]);
+  assert.deepEqual(ids(moveProjectOrder(d, "AB", -1)), ["AB", "AA", "AC"]);
+  assert.deepEqual(ids(moveProjectOrder(d, "AB", 1)), ["AA", "AC", "AB"]);
+  assert.equal(moveProjectOrder(d, "AA", -1), d, "先頭の上は変えない");
+  assert.equal(moveProjectOrder(d, "AC", 1), d, "末尾の下は変えない");
+  const n = moveProjectOrder(d, "AA", 1);
+  assert.deepEqual(n.tasks, d.tasks, "タスクは変えない");
+  assert.deepEqual(n.projects.find((p) => p.id === "AA"), d.projects[0], "プロジェクトの中身は変えない");
+  assert.deepEqual(ids(d), ["AA", "AB", "AC"], "元のデータは変えない");
+  ok(n);
+});
+
+test("moveProjectOrder: 完了・中止のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
+  for (const st of ["完了", "中止"]) {
+    const d = load();
+    d.projects[1].status = st;
+    const n = moveProjectOrder(d, "AB", -1);
+    assert.deepEqual(n.projects.map((p) => p.id), ["AB", "AA", "AC"], st);
+    assert.deepEqual(n.tasks, d.tasks, `${st}: タスクは変えない`);
+  }
+  assert.throws(() => moveProjectOrder(load(), "ZZ", 1), /プロジェクト ZZ がありません/);
 });

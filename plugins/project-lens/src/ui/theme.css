@@ -490,6 +490,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tpop .tp-f .in{width:100%;box-sizing:border-box;min-width:0}
 .tpop .tp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .tpop .tp-a{display:flex;gap:8px;justify-content:space-between}
+.tpop.psort{right:16px;top:200px;width:360px} /* プロジェクトの並べ替えの窓（右上に固定。絞り込み行の「並べ替え」のボタンを隠さない高さ） */
+.psort .psort-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.psort .psort-r{display:flex;align-items:center;gap:6px;font-size:13px}
+.psort .psort-r span{flex:1;min-width:0;overflow-wrap:anywhere}
+.psort .psort-r .btn{padding:2px 9px}
+.psort .psort-r .btn:disabled{opacity:.4;cursor:default}
 
 /* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
