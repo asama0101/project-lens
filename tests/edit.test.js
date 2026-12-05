@@ -1275,3 +1275,16 @@ test("completeToday: 過去の日の実績は、その日の日付で入る。�
   assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["P1", "P2", "P3", "P4"]);
   assert.equal(task(r.data, "AA-0004").status, "In Progress");
 });
+
+test("completeToday: To Do・Waiting は In Progress になる（Waiting の待ち先は外れる）。In Progress はそのまま。予定の枠が無くても実績の枠を足す", () => {
+  const slot = { date: "2026-10-20", start: "08:00", end: "09:00" }, now = { date: "2026-10-20", time: "10:20" };
+  for (const [from, extra] of [["To Do", {}], ["Waiting", { waitingOn: { party: "取引先", since: "2026-10-10", expected: "2026-10-25" } }], ["In Progress", {}]]) {
+    const d = load();
+    Object.assign(task(d, "AA-0004"), { status: from, checklist: [{ id: "c1", text: "a", done: true }, { id: "c2", text: "b", done: false }], sessions: [], ...extra });
+    const r = editMod.completeToday(d, "AA-0004", slot, now), t = task(r.data, "AA-0004");
+    assert.equal(t.status, "In Progress", from);
+    assert.ok(!t.waitingOn, `${from}: 待ち先は外れる`);
+    assert.ok(t.sessions.some((s) => s.kind === "actual" && s.start === "08:00" && s.end === "09:00"), from);
+    assert.equal(task(d, "AA-0004").status, from, "入力は変えない");
+  }
+});

@@ -970,10 +970,10 @@ test("右の列: 状態（S.todoWeek・S.tdOpen・S.tdDraft）。描き直しで
   assert.match(src, /function moveTodoWeek\(week\) \{[^}]*S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null;/);
 });
 
-test("右の列: 完了（data-tdopen。data-tdmodeopen で今日の分か完了）は開閉し、切り替え（data-tdmode）は入力を残す。キャンセル（data-tdcancel）は閉じる", () => {
-  assert.match(src, /const tdo = q\("\[data-tdopen\]"\);\s*if \(tdo\) \{ const id = tdo\.dataset\.tdopen, col = tdo\.dataset\.tdcol, m = tdo\.dataset\.tdmodeopen, same = S\.tdOpen === id && S\.tdCol === col && S\.tdMode === m; S\.tdOpen = same \? null : id; S\.tdCol = same \? null : col; S\.tdMode = m; S\.tdDraft = null;/); // 押した列（S.tdCol）の行にだけ開く。同じ列の同じ行の同じボタンで閉じる
-  assert.match(src, /const tdm = q\("\[data-tdmode\]"\);[^\n]*\s*if \(tdm\) \{ S\.tdDraft = tdFormDraft\(tdm\.closest\("\.tdform"\), S\.tdOpen\); S\.tdMode = tdm\.dataset\.tdmode; render\(\); return; \}/);
-  assert.match(src, /q\("\[data-tdcancel\]"\)\) \{ S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; render\(\); return; \}/);
+test("右の列: 完了（data-tdopen）は 1 つのボタンで開閉し、確認（S.askDoneForm）を外す。今日の分と完了の切り替え（旧名）は無い。キャンセル（data-tdcancel）は閉じる", () => {
+  assert.match(src, /const tdo = q\("\[data-tdopen\]"\);\s*if \(tdo\) \{ const id = tdo\.dataset\.tdopen, col = tdo\.dataset\.tdcol, same = S\.tdOpen === id && S\.tdCol === col; S\.tdOpen = same \? null : id; S\.tdCol = same \? null : col; S\.askDoneForm = null; S\.tdDraft = null;/); // 押した列（S.tdCol）の行にだけ開く。同じ列の同じ行で閉じる
+  for (const old of ["td" + "Mode", "data-td" + "mode", "td" + "modeopen"]) assert.ok(!src.includes(old), old);
+  assert.match(src, /q\("\[data-tdcancel\]"\)\) \{ S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; S\.askDoneForm = null; render\(\); return; \}/);
 });
 
 test("右の列: 編集（data-tdedit）は、スケジュールと同じ編集欄を S.taskEdit で開く。同じ行でもう一度押すと閉じ、完了・今日へ・催促の入力欄は閉じる", () => {
@@ -986,19 +986,39 @@ test("右の列: 「実績を外す」（data-tdactclear）は、予定の枠な
   assert.ok(i > 0 && a.includes('s.kind !== "planned"') && a.includes("removeSession(d, s.id)") && a.includes("clearActual(d, s.id)") && a.includes("の実績を外しました"), a);
 });
 
-test("右の列: 今日の分の保存は、実績だけを completeToday で書き、成功で閉じて通知する", () => {
-  const i = src.indexOf('if (S.tdMode === "today")'), a = src.slice(i, i + 500);
-  assert.ok(i > 0 && a.includes("completeToday(d, id, completeInput(draft).actual, now).data") && a.includes("S.tdOpen = null;") && a.includes("今日の分を記録しました"), a);
+test("右の列: 保存（data-tdsave）は、チェックリストが残っていれば今日の分（completeToday。確認なし）、全部済みなら確認（S.askDoneForm）を出す。どちらも、先に下書きへ写し、時刻の部品のエラーで止める", () => {
+  const i = src.indexOf('const tds = q("[data-tdsave]")'), a = src.slice(i, src.indexOf('const tdk = q("[data-tddoneok]")', i));
+  assert.ok(i > 0, "ハンドラ");
+  assert.ok(a.includes('form = tds.closest(".tdform")') && a.includes("readTdForm(form, id)"), "下書きへ写して、部品を読む");
+  assert.ok(a.includes("if (error) { showTfError(form, error); return; }"), "部品のエラーは赤い文");
+  const part = a.slice(a.indexOf("if (!allChecked(t))"), a.indexOf("try {"));
+  assert.ok(part.includes("actualGate(t, S.ckBase)") && part.indexOf("actualGate(") < part.indexOf("completeToday("), part);
+  assert.ok(part.includes("completeToday(d, id, completeInput(draft).actual, now).data") && part.includes("S.tdOpen = null;") && part.includes("の分を記録しました"), part);
+  assert.ok(!part.includes("askDone(") && !part.includes("askDoneForm"), "今日の分は確認を出さない");
+  const done = a.slice(a.indexOf("try {"));
+  assert.ok(done.includes("try { completeTask(S.data, id, completeInput(draft), now); } catch (e) { showTfError(form, e.message); return; }"), "確認の前に、保存の検査を試す（純関数）");
+  assert.ok(done.includes("S.askDoneForm = { id }; render();"), done);
+  assert.ok(!done.includes("actualGate("), "Done には actualGate を掛けない");
+  assert.match(src, /function tdFormDraft\(form, key\) \{[^]*?return \{ key, date: f\("date"\), start: f\("start"\), end: f\("end"\) \};/);
 });
 
-test("右の列: 保存（data-tdsave）は、欄の値を先に S.tdDraft へ写してから completeTask を apply に通す。成功で閉じて、状態・解除・次回を通知する", () => {
-  const i = src.indexOf('const tds = q("[data-tdsave]")'), a = src.slice(i, i + 1600);
+test("右の列: 確認の「Done にする」（data-tddoneok）は completeTask を本実行し、成功で閉じて通知する。「やめる」（data-tddoneno）は確認だけ閉じる", () => {
+  const i = src.indexOf('const tdk = q("[data-tddoneok]")'), a = src.slice(i, src.indexOf('if (q("[data-tdcancel]"))', i));
   assert.ok(i > 0, "ハンドラ");
-  assert.ok(a.indexOf("S.tdDraft = tdFormDraft(") >= 0 && a.indexOf("S.tdDraft = tdFormDraft(") < a.indexOf("completeTask(d, id"), "下書きが先");
-  assert.match(src, /function tdFormDraft\(form, key\) \{[^]*?return \{ key, date: f\("date"\), start: f\("start"\), end: f\("end"\), status: f\("status"\) \};/);
-  assert.match(a, /apply\(\(d\) => \{ r = completeTask\(d, id, completeInput\(draft\), now\); return r\.data; \}, null, \{ quiet: true \}\)/); // 入力の変換は views.test.js の completeInput
-  assert.match(a, /S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; render\(\);/);
-  for (const s of ["にしました", "未来の予定の枠 ${r.released} 件を解除しました", "次回（期限"]) assert.ok(a.includes(s), s);
+  assert.ok(a.includes("S.askDoneForm = null;") && a.indexOf("readTdForm(") < a.indexOf("completeTask(d, id"), a);
+  assert.match(a, /apply\(\(d\) => \{ r = completeTask\(d, id, completeInput\(draft\), now\); return r\.data; \}, null, \{ quiet: true \}\)/);
+  assert.match(a, /S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; queueClose\(before\); render\(\);/);
+  for (const s of ["を Done にしました", "未来の予定の枠 ${r.released} 件を解除しました", "次回（期限"]) assert.ok(a.includes(s), s);
+  assert.match(a, /if \(q\("\[data-tddoneno\]"\)\) \{ S\.askDoneForm = null; render\(\); return; \}/);
+});
+
+test("右の列: 確認の状態（S.askDoneForm）は S の初期値が null。clearSel・日付の移動で外し、描き直しで、開いた入力欄のタスクが Done にできなくなったら外す", () => {
+  assert.match(src, /askDoneForm: null/);
+  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.askDoneForm = null;/);
+  assert.ok(fnSource("moveSdate").includes("S.askDoneForm = null;"), "日付の移動");
+  const r = fnSource("render");
+  assert.ok(r.includes("S.askDoneForm.id !== S.tdOpen") && r.includes("!allChecked(adt)") && r.includes("isClosed(adt)"), r);
+  assert.ok(r.indexOf("S.askDoneForm = null") > r.indexOf("if (S.tdOpen && (!S.data?.tasks.some"), "入力欄を閉じたあとで判定");
 });
 
 test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけの保護は画面によらない", () => {
@@ -1202,7 +1222,7 @@ test("右の列: 催促（data-chasedone・data-chaseedit）は S.tdChase を開
   assert.match(src, /const tdo = q\("\[data-tdopen\]"\);\s*if \(tdo\) \{[^\n]*S\.tdPlan = null; S\.tdChase = null;/);
   const j = src.indexOf("function openPlan(id)"); assert.ok(src.slice(j, src.indexOf("\n}", j)).includes("S.tdChase = null;"), "今日へ");
   const k = src.indexOf("function openUrgent()"); assert.ok(src.slice(k, src.indexOf("\n}", k)).includes("clearSel();"), "突発は clearSel で外す");
-  assert.match(src, /side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, mode: S\.tdMode, plan: S\.tdPlan, chase: S\.tdChase,/, "右の列に渡す");
+  assert.match(src, /side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, askDoneForm: S\.askDoneForm, plan: S\.tdPlan, chase: S\.tdChase,/, "右の列に渡す");
 });
 
 test("右の列: 催促の保存（data-chasesave）は、先に S.tdChase へ写してから apply する。待ち先が空なら throw。成功のときだけ外す", () => {
@@ -1238,7 +1258,7 @@ test("app.js: render() の先頭で、入力欄のタスクが変わったとき
   const r = fnSource("render"), f = fnSource("syncCkBase");
   assert.ok(r.includes("syncCkBase();") && r.indexOf("syncCkBase();") < r.indexOf("view.innerHTML = "), "描く前に決める");
   assert.ok(f.includes("actualFormTask(S.data, { selSess: S.selSess, draft: S.actDraft"), "スケジュールの入力欄のタスク");
-  assert.ok(f.includes("S.data.tasks.find((t) => t.id === S.tdOpen)") && !f.includes("tdMode"), "右の列の完了の入力欄は、開いているタスク（モードを見ない）");
+  assert.ok(f.includes("S.data.tasks.find((t) => t.id === S.tdOpen)"), "右の列の完了の入力欄は、開いているタスク");
   assert.match(f, /\(ft\?\.id \?\? null\) !== \(S\.ckBase\?\.id \?\? null\)/);
   assert.match(f, /S\.ckBase = ft \? \{ id: ft\.id, \.\.\.checkBase\(ft\) \} : null/);
 });
@@ -1257,14 +1277,6 @@ test("app.js: 予定の枠の実績の保存は、初回（更新でない）の
   assert.ok(slotPath.indexOf("actualGate(") < slotPath.indexOf("if (apply("), "apply の前");
   assert.match(slotPath, /if \(why\) \{ toast\(why\); return; \}/);
   assert.match(slotPath, /if \(!had\) askDone\(r\.taskId\);\s*clearSel\(\); render\(\);/);
-});
-
-test("app.js: 「今日の分を完了」の保存は actualGate を apply の前に通し、成功で askDone する。「タスクを完了」は通さない", () => {
-  const i = src.indexOf('S.tdMode === "today"'), j = src.indexOf("let r;", i);
-  const today = src.slice(i, j);
-  assert.ok(today.includes("actualGate(") && today.indexOf("actualGate(") < today.indexOf("completeToday("), today);
-  assert.ok(today.includes("askDone(id)"), today);
-  assert.ok(!src.slice(j, src.indexOf("data-tdcancel", j)).includes("actualGate("), "タスクを完了では通さない");
 });
 
 test("app.js: askDone は、完了していないタスクが allChecked のときだけ S.actAsk を立てる", () => {
@@ -1300,17 +1312,17 @@ test("app.js: 枠の時刻を保存（data-retimesave）は、形を検査して
   assert.ok(src.includes(".mtgform,.actform,.retime,"), "選択を外さない対象");
 });
 
-test("app.js: 実績の開始時刻（data-ac=start）の change では、終了を動かさない（時刻の部品が、入力のたびに開始・長さ・終了を連動させる。ここで動かすと二重にずれる）。完了の欄（data-tf）には、いまの followEndTime が残る", () => {
+test("app.js: 実績の開始時刻（data-ac=start）・完了の欄（data-tf=start）の change では、終了を動かさない（時刻の部品が、入力のたびに開始・長さ・終了を連動させる。ここで動かすと二重にずれる）", () => {
   const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 4000);
   assert.ok(!onChange.includes('el.dataset.ac === "start"'), "実績の欄の開始→終了の連動は、部品に任せる");
-  assert.ok(onChange.includes('el.dataset.tf === "start"') && onChange.includes("followEndTime(old, endEl.value, el.value)"), "完了の欄は、いまのまま");
+  assert.ok(!onChange.includes('el.dataset.tf === "start"') && !onChange.includes("followEndTime("), "完了の欄の開始→終了の連動も、部品に任せる");
   const i = onChange.indexOf("S.actDraft = {");
   assert.ok(i > 0 && onChange.slice(i - 400, i).includes("[data-actsave]"), "下書きへ写す");
 });
 
 
 test("右の列（完全版）: scheduleOpts は右の列の状態（S.todoWeek・S.tdOpen・S.tdPlan・S.tdChase など）と S.rtOpen を side で渡す。ガント・リストには右の列の設定を渡さない", () => {
-  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, mode: S\.tdMode, plan: S\.tdPlan, chase: S\.tdChase, editCol: S\.tdEditCol, retime: S\.rtOpen, askDel: S\.askDelSess, askUnplan: S.askUnplan \}/);
+  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, open: S\.tdOpen, col: S\.tdCol, draft: S\.tdDraft, askDoneForm: S\.askDoneForm, plan: S\.tdPlan, chase: S\.tdChase, editCol: S\.tdEditCol, retime: S\.rtOpen, askDel: S\.askDelSess, askUnplan: S.askUnplan \}/);
   const body = src.slice(src.indexOf("function renderBody()"), src.indexOf("function placeTaskPop"));
   assert.ok(!body.includes("candidatesOpen") && !body.includes("showPrio"), "ガント・リストに右の列の設定は渡さない");
   assert.match(src, /rtOpen: null, ckBase: null/);
@@ -1329,12 +1341,12 @@ test("右の列（完全版）: 「時刻を直す」（data-rtopen）は S.rtOp
   for (const name of ["openPlan", "openChase"]) assert.ok(fnSource(name).includes("S.rtOpen = null;"), name);
 });
 
-test("完了の入力欄の開始時刻（data-tf=start）を変えると、形式を検査してから followEndTime で終了の欄も動かす", () => {
-  const onChange = fnSource("onChange");
-  const i = onChange.indexOf('el.dataset.tf === "start"');
-  assert.ok(i > 0, "開始時刻の分岐");
-  const b = onChange.slice(i, onChange.indexOf("S.tdDraft = tdFormDraft(", i));
-  assert.ok(b.includes('querySelector(\'[data-tf="end"]\')') && b.includes("isTime(old) && isTime(el.value) && isTime(endEl.value)") && b.includes("followEndTime(old, endEl.value, el.value)"), b);
+test("完了の入力欄: 時刻の入力（input・change）のたびに、結果の 1 行（data-tdout）を completeOutcome で書き直す", () => {
+  const u = fnSource("updateTdOutcome");
+  assert.ok(u.includes('readTimeField(form, "tf")') && u.includes("completeOutcome(t,") && u.includes("[data-tdout]"), u);
+  const onChange = fnSource("onChange"), b = onChange.slice(onChange.indexOf("if (el.dataset.tf !== undefined)"), onChange.indexOf("if (el.dataset.tp !== undefined)"));
+  assert.ok(b.includes("updateTdOutcome(form)"), b);
+  assert.ok(src.indexOf("installTimeFields(document);") < src.indexOf('document.addEventListener("input", (e) => { const form = e.target.closest?.(".tdform")'), "部品の連動のあと");
 });
 
 test("右の列（完全版）: 候補の行（data-tdrag と data-dragtask の両方）は、今日のタスク（data-tddrop）へ落とすと openPlan、カレンダーへ落とすと配置（kind task）", () => {
@@ -1479,7 +1491,7 @@ test("最後のチェックの Done の確認: onChange の ckdone の分岐で�
   const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
   assert.ok(i > 0, "ckdone の分岐");
   assert.ok(b.includes("lastCheckAsk(") && b.includes("S.ckKept"), b);
-  assert.ok(b.includes('S.screen === "schedule" && actualFormTask(') && b.includes('S.tdMode === "today"'), "実績フォーム・今日の分を完了では出さない: " + b);
+  assert.ok(b.includes('S.screen === "schedule" && actualFormTask(') && b.includes('el.closest(".tdform")'), "実績フォーム・完了の入力欄（.tdform の中のチェック）では出さない: " + b);
   assert.ok(b.includes('stage: "last"') && b.includes('planDone(S.data, tid, "Done", '), b);
   assert.ok(b.includes("S.ckKept.delete(tid)"), "外したら「続ける」の記録を消す");
   assert.ok(!b.includes("S.ckBase"), "S.ckBase は右の列の完了欄でも立つので、実績フォームの判定に使わない");
@@ -1506,8 +1518,8 @@ test("最後のチェックの Done の確認: data-lastok は予定の枠があ
 test("プロジェクトの完了の確認: 状態を変える 3 つの経路（setStatus・右の列の完了 data-tdsave・一括の状態）で、変更前の S.data を控え、apply が成功したら queueClose(before) で積む", () => {
   const ss = fnSource("setStatus");
   assert.ok(ss.includes("const before = S.data;") && /if \(apply\(/.test(ss) && ss.includes("queueClose(before)"), ss);
-  const i = src.indexOf('const tds = q("[data-tdsave]")'), td = src.slice(i, src.indexOf('if (q("[data-tdcancel]"))', i));
-  assert.ok(td.includes("const before = S.data;") && td.includes("completeTask(d, id, completeInput(draft), now)") && td.includes("queueClose(before)"), td);
+  const i = src.indexOf('const tdk = q("[data-tddoneok]")'), td = src.slice(i, src.indexOf('if (q("[data-tdcancel]"))', i));
+  assert.ok(td.includes("before = S.data") && td.includes("completeTask(d, id, completeInput(draft), now)") && td.includes("queueClose(before)"), td);
   assert.ok(td.indexOf("queueClose(before)") > td.indexOf("completeTask(d, id"), "完了の保存のあと");
   assert.ok(!td.slice(0, td.indexOf("completeTask(d, id")).includes("queueClose("), "今日の分（状態を変えない）では積まない");
   const br = fnSource("bulkRun");

@@ -14,7 +14,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, askClearAct: null, // 「実績を消す」の確認を出している枠の id（メモリのみ。askDelSess と同じ作法）。 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）
+  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, tdEditCol: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, askClearAct: null, // askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。「実績を消す」の確認を出している枠の id（メモリのみ。askDelSess と同じ作法）。 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -53,7 +53,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, urgentDraft: S.urgentDraft, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, askClearAct: S.askClearAct, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, mode: S.tdMode, plan: S.tdPlan, chase: S.tdChase, editCol: S.tdEditCol, retime: S.rtOpen, askDel: S.askDelSess, askUnplan: S.askUnplan } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, urgentDraft: S.urgentDraft, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, askClearAct: S.askClearAct, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, askDoneForm: S.askDoneForm, plan: S.tdPlan, chase: S.tdChase, editCol: S.tdEditCol, retime: S.rtOpen, askDel: S.askDelSess, askUnplan: S.askUnplan } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -114,6 +114,8 @@ function render() {
   if (S.askUnplan && (S.screen !== "schedule" || !allSessions(S.data).some((x) => x.id === S.askUnplan && x.kind === "planned" && !x.actual))) S.askUnplan = null; // 「外す」の確認は、その枠が（実績なしの予定として）あるうちだけ。読み直しで消えたら閉じる
   if (S.askDelSess && (S.screen !== "schedule" || (S.askDelSess !== S.selSess && S.askDelSess !== S.rtOpen))) S.askDelSess = null; // 削除の確認は、その枠を選んでいる間だけ（枠の id は S.data.tasks で検証しない）
   if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 読み直しなどでタスクが無くなったら（開いた列が不正でも）、完了の入力欄を閉じる
+  const adt = S.askDoneForm && S.data?.tasks.find((t) => t.id === S.askDoneForm.id);
+  if (S.askDoneForm && (S.askDoneForm.id !== S.tdOpen || !adt || isClosed(adt) || !allChecked(adt))) S.askDoneForm = null; // 「Done にしますか」は、その完了の入力欄が開いていて、まだ Done にできる（未完了・全部済み）うちだけ。チェックを外す・読み直しで変われば閉じる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
   if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「時刻を直す」の欄は、スケジュールの右の列にだけある。枠が無くなったら（削除・読み直し）閉じる
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
@@ -471,7 +473,7 @@ function submitMsAdd(el) {
 }
 
 /* ---------- 選択と削除 ---------- */
-const clearSel = () => { S.selSess = null; S.selMtg = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.askClearAct = null; S.askUnplan = null; S.bulkAct = false; };
+const clearSel = () => { S.selSess = null; S.selMtg = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.askClearAct = null; S.askUnplan = null; S.askDoneForm = null; S.bulkAct = false; };
 /** 作業枠を選ぶ（id が null なら外す）。規則は sessionSelection（編集欄も開く） */
 const selectSession = (id) => { Object.assign(S, sessionSelection(S.data, id)); };
 
@@ -713,39 +715,46 @@ view.addEventListener("click", (e) => {
   if (rto) { const id = rto.dataset.rtopen; S.rtOpen = S.rtOpen === id ? null : id; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : null; render(); return; }
   const tw = q("[data-tdweek]"); if (tw) { moveTodoWeek(addDays(S.todoWeek, 7 * +tw.dataset.tdweek)); return; }
   if (q("[data-tdweek-today]")) { moveTodoWeek(mondayOf(today)); return; }
-  // 完了の入力欄。「今日の分を完了」（data-tdmodeopen="today"）と「完了」（"done"）で開く。同じ行の同じボタンをもう一度押すと閉じる。編集欄は閉じる
+  // 完了の入力欄。行の「完了」で開く。同じ行のボタンをもう一度押すと閉じる。編集欄は閉じる
   const tdo = q("[data-tdopen]");
-  if (tdo) { const id = tdo.dataset.tdopen, col = tdo.dataset.tdcol, m = tdo.dataset.tdmodeopen, same = S.tdOpen === id && S.tdCol === col && S.tdMode === m; S.tdOpen = same ? null : id; S.tdCol = same ? null : col; S.tdMode = m; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.tdOpen ? '[data-tf="start"]' : null; render(); return; }
-  const tdm = q("[data-tdmode]"); // 入力欄の「今日の分を完了」⇔「タスクを完了」の切り替え。入力は残す
-  if (tdm) { S.tdDraft = tdFormDraft(tdm.closest(".tdform"), S.tdOpen); S.tdMode = tdm.dataset.tdmode; render(); return; }
+  if (tdo) { const id = tdo.dataset.tdopen, col = tdo.dataset.tdcol, same = S.tdOpen === id && S.tdCol === col; S.tdOpen = same ? null : id; S.tdCol = same ? null : col; S.askDoneForm = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.tdOpen ? '[data-tf="start"]' : null; render(); return; }
   const tde = q("[data-tdedit]"); // 編集欄（ガント・リスト・スケジュールと同じ）。同じ行をもう一度押すと閉じる。完了・今日へ・催促の入力欄は閉じる
   if (tde) { const id = tde.dataset.tdedit, col = tde.dataset.tdcol, same = S.taskEdit?.id === id && S.tdEditCol === col; S.taskEdit = same ? null : { id, askDel: false }; S.tdEditCol = same ? null : col; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; render(); return; }
   const tdca = q("[data-tdckall]"); // 入力欄の「残りをすべてチェック」。ほかのチェックの操作と同じく、すぐタスクへ保存する
   if (tdca) { apply((d) => checkAllChecklist(d, tdca.dataset.tdckall)); return; }
-  const tds = q("[data-tdsave]"); // 完了の保存。入力欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に下書きへ写す
+  const tds = q("[data-tdsave]"); // 完了の保存。入力欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に下書きへ写す。時刻の部品のエラー（開始あり・終了が空など）は、部品の赤い文で止める
   if (tds) {
-    const id = tds.dataset.tdsave;
-    S.tdDraft = tdFormDraft(tds.closest(".tdform"), id);
-    const draft = S.tdDraft, title = taskTitle(id);
-    if (S.tdMode === "today") { // 今日の分: 実績だけを書く（状態・チェック・予定の枠は変えない）。チェックの条件を満たしていること
-      const why = S.ckBase?.id === id ? actualGate(S.data.tasks.find((x) => x.id === id), S.ckBase) : null;
+    const id = tds.dataset.tdsave, form = tds.closest(".tdform"), t = S.data.tasks.find((x) => x.id === id), title = taskTitle(id);
+    const { draft, error } = readTdForm(form, id);
+    if (error) { showTfError(form, error); return; }
+    if (!allChecked(t)) { // 今日の分を記録: チェックリストが残っている。実績だけを書く（確認なし。状態は実績の規則どおり）。開いてから 1 つ以上チェックしていること
+      const why = S.ckBase?.id === id ? actualGate(t, S.ckBase) : null;
       if (why) { toast(why); return; }
       if (apply((d) => completeToday(d, id, completeInput(draft).actual, now).data, null, { quiet: true })) {
-        askDone(id); S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
+        S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
         toast(S.sdate === today ? `「${title}」の今日の分を記録しました` : `「${title}」の ${fmtMD(S.sdate)} の分を記録しました`);
       }
       return;
     }
+    try { completeTask(S.data, id, completeInput(draft), now); } catch (e) { showTfError(form, e.message); return; } // Done: 保存の検査（形式・今より後・重なり・閉じたプロジェクト）を、確認を出す前に試す（純関数。データは変えない）
+    S.askDoneForm = { id }; render();
+    return;
+  }
+  const tdk = q("[data-tddoneok]"); // 確認の「Done にする」: 入力欄の値を読み直して、completeTask を本実行（実績・状態・枠の解除を 1 回で。全部成功か全部失敗）
+  if (tdk) {
+    const id = tdk.dataset.tddoneok, { draft, error } = readTdForm(tdk.closest(".tdform"), id), title = taskTitle(id), before = S.data;
+    S.askDoneForm = null;
+    if (error) { render(); showTfError(view.querySelector(".tdform"), error); return; }
     let r;
-    const before = S.data;
     if (apply((d) => { r = completeTask(d, id, completeInput(draft), now); return r.data; }, null, { quiet: true })) {
       S.tdOpen = null; S.tdCol = null; S.tdDraft = null; queueClose(before); render();
       const sp = r.spawned ? S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned) : null;
-      toast(`「${title}」を ${draft.status} にしました${r.released ? `。未来の予定の枠 ${r.released} 件を解除しました` : ""}${sp ? `。次回（期限 ${fmtMD(sp.due)}）を作りました` : ""}`);
+      toast(`「${title}」を Done にしました${r.released ? `。未来の予定の枠 ${r.released} 件を解除しました` : ""}${sp ? `。次回（期限 ${fmtMD(sp.due)}）を作りました` : ""}`);
     }
     return;
   }
-  if (q("[data-tdcancel]")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render(); return; }
+  if (q("[data-tddoneno]")) { S.askDoneForm = null; render(); return; }
+  if (q("[data-tdcancel]")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.askDoneForm = null; render(); return; }
   const tdp = q("[data-tdplan]"); // 今日へ（右の列の行）。開閉。完了の入力欄は閉じる
   if (tdp) { const id = tdp.dataset.tdplan; if (S.tdPlan?.key === id) { S.tdPlan = null; S.focusSel = null; render(); } else openPlan(id); return; }
   const tps = q("[data-tdplansave]"); // 今日に入れる（今日の予定の枠を足す）。欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に S.tdPlan へ写す
@@ -906,7 +915,7 @@ view.addEventListener("click", (e) => {
 /** 見ている日（S.sdate）を動かす。右の領域の入力欄（完了・予定・時刻・催促・編集）は閉じる（下書きは残さない） */
 function moveSdate(date) {
   S.sdate = date;
-  S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askUnplan = null;
+  S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askUnplan = null; S.askDoneForm = null;
   if (S.tdEditCol) { S.taskEdit = null; S.tdEditCol = null; }
   render();
 }
@@ -944,10 +953,25 @@ function tdPlanDraft(form, key) {
   return { key, start: f("start"), minutes: parseLength(f("len")) ?? (S.tdPlan?.key === key ? S.tdPlan.minutes : 60) };
 }
 
-/** 完了の入力欄（.tdform）の値 → 下書き（{ key, date, start, end, status }）。チェックは、操作のたびにタスクへ保存するので、持たない */
+/** 完了の入力欄（.tdform）の値 → 下書き（{ key, date, start, end }）。チェックは、操作のたびにタスクへ保存するので、持たない */
 function tdFormDraft(form, key) {
   const f = (k) => form?.querySelector(`[data-tf="${k}"]`)?.value ?? "";
-  return { key, date: f("date"), start: f("start"), end: f("end"), status: f("status") };
+  return { key, date: f("date"), start: f("start"), end: f("end") };
+}
+
+/** 完了の入力欄の保存の読み取り: 下書き（S.tdDraft）へ写し、時刻の部品を読む。draft の時刻は部品がそろえた値（開始が空なら空のまま）。error は部品の入力エラー */
+function readTdForm(form, key) {
+  S.tdDraft = tdFormDraft(form, key);
+  const tf = readTimeField(form, "tf");
+  return { draft: { ...S.tdDraft, start: tf.start, end: tf.end }, error: tf.error };
+}
+
+/** 完了の入力欄の結果の 1 行（data-tdout）を、いまの時刻の入力で書き直す（描き直さない。チェックの操作は、保存して描き直すので、そちらで変わる） */
+function updateTdOutcome(form) {
+  const out = form?.querySelector("[data-tdout]"), id = form?.querySelector("[data-tdsave]")?.dataset.tdsave, t = S.data?.tasks.find((x) => x.id === id);
+  if (!out || !t) return;
+  const tf = readTimeField(form, "tf");
+  out.textContent = completeOutcome(t, !tf.error && tf.start && tf.end ? tf : null, S.sdate === clock().date ? "今日" : "この日");
 }
 
 /** 時刻の部品の入力エラーを、部品の赤い文（tf-err）に出す。保存はしない */
@@ -1229,13 +1253,9 @@ function onChange(el) {
   if (el.dataset.bkv !== undefined) { S.bk[el.dataset.bkv] = el.value; return; } // 帯の入力は、描き直しで消さないよう下書きに残す
   // スケジュールの右の列
   if (el.dataset.tf !== undefined) { // 完了の入力欄の下書き（描き直しても入力を残す）。この欄を開いたままのときだけ
-    const form = el.closest(".tdform"), key = form?.querySelector("[data-tdsave]")?.dataset.tdsave;
-    if (el.dataset.tf === "start") { // 開始時刻を変えたら、終了も同じ規則で動かす（実績の欄と同じ。開始が元の終了より後のとき、期間を保つ）
-      const endEl = form?.querySelector('[data-tf="end"]'), old = el.dataset.prev ?? el.defaultValue;
-      if (endEl && isTime(old) && isTime(el.value) && isTime(endEl.value)) endEl.value = followEndTime(old, endEl.value, el.value);
-      el.dataset.prev = el.value;
-    }
+    const form = el.closest(".tdform"), key = form?.querySelector("[data-tdsave]")?.dataset.tdsave; // 開始・長さ・終了の連動は、時刻の部品がする
     if (key && key === S.tdOpen) S.tdDraft = tdFormDraft(form, key);
+    updateTdOutcome(form); // 長さのボタン・「−」「＋」は change だけを出す
     return;
   }
   if (el.dataset.tp !== undefined) { // 「今日へ」の入力欄も同じ。この欄を開いたままのときだけ
@@ -1282,10 +1302,10 @@ function onChange(el) {
     const before = S.data.tasks.find((t) => t.id === tid);
     if (!apply((d) => updateChecklistItem(d, tid, iid, { done }))) return;
     if (!done) { S.ckKept.delete(tid); return; } // 外したら、「続ける」の記録を消す（最後のチェックを入れ直すと、また確認する）
-    // 最後のチェックを入れたら「Done にしますか？」。実績フォーム（保存後の確認に任せる）と、右の列の「今日の分を完了」（実績の保存後に確認が出る）では出さない
+    // 最後のチェックを入れたら「Done にしますか？」。実績フォーム（保存後の確認に任せる）と、右の列の完了の入力欄（.tdform の中のチェック。結果の 1 行と保存ボタンが「Done にして保存」に変わるだけ）では出さない
     const c = clock(), actualOpen = S.screen === "schedule" && actualFormTask(S.data, { selSess: S.selSess, draft: S.actDraft, today: c.date, now: c })?.id === tid;
-    const todayPart = S.screen === "schedule" && S.tdOpen === tid && S.tdMode === "today";
-    if (!actualOpen && !todayPart && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
+    const inForm = !!el.closest(".tdform"); // apply で描き直したあとも、外れた古い要素の祖先で見分けられる
+    if (!actualOpen && !inForm && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
       const { future } = planDone(S.data, tid, "Done", c);
       S.pendingDone = { id: tid, status: "Done", stage: "last", n: future.length, future, open: [], checkAll: false };
       render();
@@ -1795,5 +1815,6 @@ window.addEventListener("resize", () => {
 });
 
 installTimeFields(document);
+document.addEventListener("input", (e) => { const form = e.target.closest?.(".tdform"); if (form && e.target.closest(".tfield")) updateTdOutcome(form); }); // 完了の入力欄の結果の 1 行を、時刻を打つたびに書き直す（部品の連動のあとに登録する）
 render();
 startup();

@@ -518,11 +518,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdchase .tdlist>li{background:var(--surface);border-color:var(--warn)}
 .tf-cks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex-basis:100%}
 .tf-cks .ckedit{flex:1 1 100%}
-.tdform .seg{display:inline-flex;gap:0;flex-basis:100%}
-.tdform .seg .btn{border-radius:0}
-.tdform .seg .btn:first-child{border-radius:6px 0 0 6px}
-.tdform .seg .btn:last-child{border-radius:0 6px 6px 0}
-.tdform .seg .btn.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+/* 完了の入力欄: 時刻の部品と結果の 1 行は 1 行ずつ。保存とキャンセルは右。「Done にしますか」の確認は、その下の帯 */
+.tdform .tfield{flex-basis:100%}
+.tdform .tdout{flex-basis:100%;margin:0;color:var(--ink)}
+.tdform .tdbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
+.tdform .tdaskdone{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
+.tdform .tdaskdone .note{color:var(--ink);font-weight:700}
 .tdlist>li.part{background:var(--accent-soft)}
 .pill.tdone{background:var(--ok);color:#fff;border-color:transparent;font-weight:700}
 
