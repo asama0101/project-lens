@@ -2167,10 +2167,10 @@ test("ID の表示はガントとリストに残す（スケジュールだけ�
 
 const waitingData = (party = "X") => { const d = load(); const t = d.tasks.find((x) => x.id === "AA-0007"); t.status = "Waiting"; t.waitingOn = { party, since: TODAY }; return d; };
 
-test("タスクの編集欄（案 B）: 「詳細を開く／閉じる」と data-tedit-full は無い。左に本文・右に属性の 2 列で、HTML の順は 件名・属性・メモ・チェックリスト・前のタスク・下の行", () => {
+test("タスクの編集欄（案 B）: 「詳細」の開閉（data-tedit-fu…）は無い。左に本文・右に属性の 2 列で、HTML の順は 件名・属性・メモ・チェックリスト・前のタスク・下の行", () => {
   const html = renderTaskEditPanel(load(), { id: "AA-0007" }, "");
   assert.ok(html.startsWith('<div class="mtgform tedit"'), "入力欄の枠は .mtgform tedit のまま");
-  for (const x of ["詳細を開く", "詳細を閉じる", "data-tedit-full", "tedit-detail"]) assert.ok(!html.includes(x), x);
+  for (const x of ["詳細を", "data-tedit-fu", "tedit-detail"]) assert.ok(!html.includes(x), x);
   const at = (x) => { const i = html.indexOf(x); assert.ok(i >= 0, x); return i; };
   const order = [at('class="te-title"'), at('class="te-attr"'), at('class="te-memo"'), at("data-ckbox="), at('class="te-pre"'), at('class="te-foot"')];
   assert.deepEqual([...order].sort((a, b) => a - b), order, "件名・属性・メモ・チェックリスト・前のタスク・下の行の順");
@@ -2722,7 +2722,7 @@ test("右の列: すべての行に「編集」（data-tdedit）。Done の行�
   assert.ok(!tdRow(e, "AA-0001").includes("data-tedit"), "ほかの行には出ない");
   const l = tdHtml(tdData(), { edit: { id: "AA-0002", full: true, askDel: false }, editCol: "today" });
   assert.ok(tdTodayRow(l, "AA-0002").includes("data-tedit") && !tdRegdRow(l, "AA-0002").includes("data-tedit"), "押した組だけ");
-  assert.ok(tdTodayRow(l, "AA-0002").includes("data-ckadd"), "詳細を開くと、チェックリストも直せる");
+  assert.ok(tdTodayRow(l, "AA-0002").includes("data-ckadd"), "全項目がいつも出て、チェックリストも直せる");
 });
 
 test("右の列: 来週を表示して右の列の編集欄を開いても、期限が今日以降のタスクに「期限超過」は出ない。期限が昨日までのタスクには出る", () => {

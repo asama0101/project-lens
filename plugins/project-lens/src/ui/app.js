@@ -293,7 +293,7 @@ function placeFileInfo() {
   pop.style.top = c.bottom - b.top + 6 + "px";
 }
 
-/** 札の詳細を閉じる。描き直さない（打ちかけの入力を消さないため。外を押した直後の描き直しは、押したものの処理に任せる） */
+/** 札の詳細を隠す。描き直さない（打ちかけの入力を消さないため。外を押した直後の描き直しは、押したものの処理に任せる） */
 function closeFileInfo() {
   if (!S.fileInfo) return;
   S.fileInfo = null;

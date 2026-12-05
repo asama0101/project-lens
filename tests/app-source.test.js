@@ -20,7 +20,7 @@ test("fnSource: focusSelector を、固定の文字数でなく、関数の終�
 });
 
 test("ヘッダーの札の詳細: placeFileInfo が、押した札の真下（左端をそろえ、画面の内側に収める）に置き、幅も決める。描画のあとと resize で呼ぶ", () => {
-  const f = src.slice(src.indexOf("function placeFileInfo("), src.indexOf("/** 札の詳細を閉じる")); // 次の関数の直前の説明コメントまで
+  const f = src.slice(src.indexOf("function placeFileInfo("), src.indexOf("/** 札の詳細を隠す")); // 次の関数の直前の説明コメントまで
   assert.match(f, /Math\.min\(c\.left, vw - 16 - w\)/, "札の左端に合わせ、右へはみ出さない");
   assert.match(f, /Math\.max\(16,/, "左へはみ出さない");
   assert.match(f, /c\.bottom - b\.top/, "札の真下（折り返した 2 行目の札でも）");
@@ -414,7 +414,7 @@ test("theme.css: ガントは、リストと同じく、プロジェクトごと
 });
 
 test("theme.css: タスクの編集欄（案 B）は、左に本文・右に属性の 2 列（grid の areas）。900px 以下は 1 列で、件名・属性・メモ・チェックリスト・前のタスクの順。「詳細」の入れ物の規則は持たない", () => {
-  assert.ok(!css.includes("tedit-detail") && !css.includes("data-tedit-full"));
+  assert.ok(!css.includes("tedit-detail") && !css.includes("data-tedit-fu"));
   assert.ok(css.includes("#view #mtgslot:not(:empty){scrollbar-gutter:stable}"));
   assert.match(css, /#view \.tedit \.te-grid\{[^}]*display:grid;[^}]*grid-template-areas:"title attr" "memo attr" "ck attr" "pre attr"/);
   const m = css.match(/@media ?\(max-width:900px\)\{#view \.tedit \.te-grid\.te-grid\{[^}]*grid-template-areas:"title" "attr" "memo" "ck" "pre"/);
@@ -423,8 +423,8 @@ test("theme.css: タスクの編集欄（案 B）は、左に本文・右に属�
   assert.ok(!/\.danger-zone\{[^}]*\}[^]*\.danger-zone\{/.test(css), ".danger-zone を二重に定義しない");
 });
 
-test("app.js（案 B）: S.taskEdit は { id, askDel }。data-tedit-full の処理は無い。期限・回答予定日・状態のボタンは、既存の保存（change → onChange）と changeStatus を使う。クリックで編集欄を閉じない", () => {
-  assert.ok(!src.includes("data-tedit-full") && !/full: ?(true|false|!S\.taskEdit)/.test(src.replace(/\/\/.*$/gm, "")), "full は無い");
+test("app.js（案 B）: S.taskEdit は { id, askDel }。「詳細」の開閉（data-tedit-fu…）の処理は無い。期限・回答予定日・状態のボタンは、既存の保存（change → onChange）と changeStatus を使う。クリックで編集欄を閉じない", () => {
+  assert.ok(!src.includes("data-tedit-fu") && !/full: ?(true|false|!S\.taskEdit)/.test(src.replace(/\/\/.*$/gm, "")), "full は無い");
   assert.ok(src.includes("quickDates(clock().date)[qd.dataset.qdue]"), "期限は quickDates(clock().date)");
   assert.ok(src.includes("addDays(clock().date, +qe.dataset.qexp)"), "N 日後の基準は clock().date");
   assert.match(src, /dispatchEvent\(new Event\("change", \{ bubbles: true \}\)\)/, "欄の change を流す（打ったときと同じ保存）");
