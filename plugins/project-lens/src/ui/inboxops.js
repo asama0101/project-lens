@@ -6,7 +6,7 @@
 import { diffDays, dueAfter } from "../core/dates.js";
 import { calendarOf, offDayChecker } from "../core/holidays.js";
 import { computeImpact } from "../core/impact.js";
-import { CAUSES, PROPOSE_OPS, isClosed, validate } from "../core/schema.js";
+import { CAUSES, PROPOSE_OPS, isClosed, isProjectClosed, validate } from "../core/schema.js";
 import { getRequest, markApplied, markFailed } from "../core/inbox.js";
 import { addTask, moveToProject, newChecklist, updateTask } from "./edit.js";
 
@@ -16,6 +16,12 @@ const max = (a, b) => (a > b ? a : b);
 function checkOps(ops) {
   if (!Array.isArray(ops) || !ops.length) throw new Error("操作がありません");
   for (const o of ops) if (!PROPOSE_OPS.includes(o?.op)) throw new Error(`この操作は依頼では受けられません: ${o?.op}（画面で行ってください）`);
+}
+
+/** 完了したプロジェクトへの変更は断る（編集の関数でも断るが、依頼には何ができないかを具体的に返す） */
+function refuseClosed(data, projectId, doing) {
+  const p = (data.projects ?? []).find((x) => x.id === projectId);
+  if (isProjectClosed(p)) throw new Error(`プロジェクト ${p.id} は${p.status}しているので、${doing}`);
 }
 
 /** setProject の候補の計画。候補が 1 つのときだけ、データに当てる（複数のときは、それぞれ当てられるかを確かめるだけ） */
@@ -28,9 +34,11 @@ function simulateProject(data, ops) {
   const t = data.tasks.find((x) => x.id === id);
   if (!t) throw new Error(`タスク ${id} がありません`);
   if (isClosed(t)) throw new Error(`タスク ${id} は完了しているので、プロジェクトを付けられません`);
+  if (t.projectId != null) refuseClosed(data, t.projectId, `タスク ${id} を付け替えられません`);
   if (t.projectId != null) throw new Error(`タスク ${id} には、すでにプロジェクトがあります`);
   const results = ops.map((o) => {
     if (o.projectId == null) throw new Error(`setProject（${id}）には projectId が必要です`);
+    refuseClosed(data, o.projectId, `タスク ${id} を付けられません`);
     return moveToProject(data, id, o.projectId); // 不明なプロジェクト・前のタスクや次のタスクがあるタスクは、画面の付け替えと同じく断る
   });
   const w = results.length === 1 ? results[0] : data;
@@ -88,6 +96,7 @@ function simulate(data, ops, today) {
     if (!ref) throw new Error("addTask には ref が必要です");
     if (o.days !== undefined) throw new Error(`addTask（${ref}）には days は使えません。営業日は businessDays で指定してください`);
     const hasDue = o.due !== undefined, hasDays = o.businessDays !== undefined;
+    refuseClosed(data, o.projectId, "タスクを追加できません");
     if (hasDue === hasDays) throw new Error(`addTask（${ref}）には due か businessDays のどちらか一方が必要です`);
   }
   // 期限を動かす操作と同じ依頼に営業日指定の登録があると、前のタスクの期限が動いて営業日が吸収される。2 回に分けてもらう（addTask 自体の誤りを先に知らせる）
@@ -145,6 +154,7 @@ function simulate(data, ops, today) {
     const id = resolve(o.taskId);
     const t = need(id);
     if (isClosed(t)) throw new Error(`タスク ${id} は完了しているので、期限を動かせません`);
+    if (t.projectId != null) refuseClosed(w, t.projectId, `${id} の期限を動かせません`);
     let delta;
     if (Number.isInteger(o.deltaDays)) delta = o.deltaDays;
     else if (typeof o.newDue === "string") delta = diffDays(o.newDue, t.due);

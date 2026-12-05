@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { rankTasks, addMeeting, updateMeeting, deleteMeeting, syncMcpEvents } from "../plugins/project-lens/src/core/schedule.js";
 
 const ev = (start, end, extra = {}) => ({ id: `${start}${end}`, date: "2026-10-20", start, end, title: "会議", source: "manual", skip: false, externalId: null, ...extra });
-const base = (events = []) => ({ settings: { waitingLongDays: 7 }, projects: [{ id: "AA" }], tasks: [], events, changeLog: [] });
+const base = (events = []) => ({ settings: { waitingLongDays: 7 }, projects: [{ id: "AA", status: "進行中" }], tasks: [], events, changeLog: [] });
 
 test("addMeeting: manual を付け、空白の件名は「会議」、終了≦開始は例外、ID は重複しない", () => {
   const a = addMeeting(base([{ id: "m5" }]), { title: "  ", date: "2026-10-20", start: "10:00", end: "11:00" });
@@ -83,8 +83,8 @@ test("rankTasks: Waiting は chase で待ち先名を含み、理由は日本語
   assert.ok(rankTasks(rankData(), "2026-10-20")[1].reasons.includes("重要"));
 });
 
-test("rankTasks: Done／Cancelled は含まれない。前のタスクが未完了のタスクも含まれ、理由の先頭に「前のタスク待ち」が入る", () => {
-  const d = { ...base(), tasks: [T("AA-0001", "2026-10-25", { status: "Done" }), T("AA-0002", "2026-10-25", { predecessors: ["AA-0001"] }), T("AA-0003", "2026-10-25", { predecessors: ["AA-0002"] }), T("AA-0004", "2026-10-25", { status: "Cancelled" })] };
+test("rankTasks: Done は含まれない。前のタスクが未完了のタスクも含まれ、理由の先頭に「前のタスク待ち」が入る", () => {
+  const d = { ...base(), tasks: [T("AA-0001", "2026-10-25", { status: "Done" }), T("AA-0002", "2026-10-25", { predecessors: ["AA-0001"] }), T("AA-0003", "2026-10-25", { predecessors: ["AA-0002"] })] };
   const r = rankTasks(d, "2026-10-20");
   assert.deepEqual(r.map((x) => x.taskId), ["AA-0002", "AA-0003"]);
   assert.ok(!r[0].reasons.includes("前のタスク待ち"), "前のタスクが完了なら出ない");
@@ -171,7 +171,7 @@ test("syncMcpEvents: 消した会議の ID を使い回さず、同じ externalI
 
 test("updateTask 相当: Waiting で待ち先なしでも、他の項目の変更は通る（M11）", async () => {
   const { updateTask } = await import("../plugins/project-lens/src/ui/edit.js");
-  const d = { projects: [{ id: "AA" }], tasks: [{ id: "AA-0001", projectId: "AA", title: "t", due: "2026-10-30", status: "Waiting", waitingOn: null, predecessors: [], sessions: [] }] };
+  const d = { projects: [{ id: "AA", status: "進行中" }], tasks: [{ id: "AA-0001", projectId: "AA", title: "t", due: "2026-10-30", status: "Waiting", waitingOn: null, predecessors: [], sessions: [] }] };
   assert.equal(updateTask(d, "AA-0001", { memo: "x" }, "2026-10-20").tasks[0].memo, "x");
   assert.throws(() => updateTask(d, "AA-0001", { status: "Waiting" }, "2026-10-20"));
 });
@@ -196,7 +196,7 @@ test("meetingKind: skip→skipped / confirmed→actual / 過去→unconfirmed / 
 
 test("updateMeeting: projectId を手動で付けると manual、'' で自動に戻り規則が再適用される。mcp の会議でも projectId と confirmed は変更できる", () => {
   const d = base([ev("09:00", "10:00", { id: "m1", title: "ベンダーX 打合せ", source: "mcp", externalId: "e1" })]);
-  d.projects = [{ id: "AA" }, { id: "AB" }];
+  d.projects = [{ id: "AA", status: "進行中" }, { id: "AB", status: "進行中" }];
   d.settings.projectRules = [{ keyword: "ベンダーX", projectId: "AA" }];
   const a = updateMeeting(d, "m1", { projectId: "AB" });
   assert.deepEqual([a.events[0].projectId, a.events[0].projectBy], ["AB", "manual"]);
@@ -226,7 +226,7 @@ test("syncMcpEvents: 取得後も confirmed と projectId/projectBy が保たれ
 
 // ---- 最終レビューの修正: 規則は、会議を追加・件名を変えたときにも当たる ----
 test("addMeeting: 件名が規則に当たれば、プロジェクトが自動で付く（rule）。手動指定は優先", () => {
-  const d = base([]); d.projects = [{ id: "AA" }, { id: "AB" }];
+  const d = base([]); d.projects = [{ id: "AA", status: "進行中" }, { id: "AB", status: "進行中" }];
   d.settings.projectRules = [{ keyword: "ベンダーX", projectId: "AA" }];
   const m = addMeeting(d, { date: "2026-10-20", start: "10:00", end: "11:00", title: "ベンダーX 定例" }).data.events[0];
   assert.deepEqual([m.projectId, m.projectBy], ["AA", "rule"]);
@@ -236,7 +236,7 @@ test("addMeeting: 件名が規則に当たれば、プロジェクトが自動�
 
 test("updateMeeting: 件名を変えると、規則で付けたプロジェクトが付け直される（手動は変わらない）", () => {
   const d = base([ev("09:00", "10:00", { id: "m1", title: "ベンダーX 打合せ" }), ev("10:00", "11:00", { id: "m2", title: "ベンダーX 別件", projectId: "AB", projectBy: "manual" })]);
-  d.projects = [{ id: "AA" }, { id: "AB" }];
+  d.projects = [{ id: "AA", status: "進行中" }, { id: "AB", status: "進行中" }];
   d.settings.projectRules = [{ keyword: "ベンダーX", projectId: "AA" }];
   const a = updateMeeting(d, "m1", { title: "ベンダーX 打合せ" }); // 規則がまだ付いていない会議に、更新のたびに適用される
   assert.deepEqual([a.events[0].projectId, a.events[0].projectBy], ["AA", "rule"]);
@@ -332,4 +332,16 @@ test("clearMeetingActual: actual が無い確認済みの会議も、confirmed �
   const d = base([ev("09:00", "10:00", { id: "a", confirmed: true })]);
   assert.equal(clearMeetingActual(d, "a").events[0].confirmed, false);
   assert.throws(() => clearMeetingActual(d, "none"), /会議 none がありません/);
+});
+
+test("rankTasks: 完了・中止したプロジェクトのタスクは出さない。進行中・プロジェクトなしは出す", () => {
+  const t = (id, projectId) => ({ id, projectId, status: "To Do", due: "2026-10-19", predecessors: [] });
+  const d = { ...base(), projects: [{ id: "A", status: "完了" }, { id: "B", status: "中止" }, { id: "C", status: "進行中" }], tasks: [t("1", "A"), t("2", "B"), t("3", "C"), t("4", null)] };
+  assert.deepEqual(rankTasks(d, "2026-10-20").map((r) => r.taskId).sort(), ["3", "4"]);
+});
+
+test("rankTasks: 進行中でないプロジェクト（保留）のタスクも出さない。進行中・プロジェクトなし・不明なプロジェクトは出す", () => {
+  const t = (id, projectId) => ({ id, projectId, status: "To Do", due: "2026-10-19", predecessors: [] });
+  const d = { ...base(), projects: [{ id: "B", status: "保留" }, { id: "C", status: "進行中" }], tasks: [t("2", "B"), t("3", "C"), t("4", null), t("5", "ZZ")] };
+  assert.deepEqual(rankTasks(d, "2026-10-20").map((r) => r.taskId).sort(), ["3", "4", "5"]);
 });

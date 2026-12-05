@@ -1,6 +1,6 @@
 // 週のタスクの一覧と見返しの計算。保存せず、タスクと枠から、その場で求める純関数。
 // 週は weekStart（月曜）〜 weekStart + 6 日（日曜）。日付は文字列のまま比べる。
-// - Cancelled は、どの週にも出さない。1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
+// - 1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
 // - overdue: 未完了で、期限が today より前。
 // - scheduled: 未完了で、期限超過でなく、週の日付の予定の枠か実績の区間がある（期限は週より後でもよい）。
 // - due: 未完了で、期限超過でも scheduled でもなく、期限が週の終わり以前。
@@ -9,7 +9,7 @@
 // - planned: 自身の予定の枠（actual を持つ枠も数える）の、週の日付の分。actual: 自身の実績の区間の、週の日付の分。
 // - 並び: 組の順、同じ組の中は期限の昇順（期限なしは最後）、同じなら ID の昇順。
 // 今日のタスク（todayTasks）は、週と別に、today の日付の枠と実績の区間から求める（規則は関数の説明）。
-import { isClosed } from "./schema.js";
+import { isClosed, isTaskInactive } from "./schema.js";
 import { checklistCount } from "./checklist.js";
 import { actualSpans } from "./sessions.js";
 import { addDays, diffDays, isDate, toMin, weekday } from "./dates.js";
@@ -22,7 +22,7 @@ export const mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
 const minutes = (x) => toMin(x.end) - toMin(x.start);
 
 /** 今週の行（task・group・waiting・planned・actual・checked）。組の順・期限・ID の順 */
-export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today);
+export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスクは出さない
 
 /** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準） */
 export function rangeTasks(data, range, today) {
@@ -31,7 +31,6 @@ export function rangeTasks(data, range, today) {
   const spans = actualSpans(data);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled") continue;
     const planned = (task.sessions ?? []).filter((s) => s.kind === "planned" && inRange(s.date));
     const actuals = spans.filter((a) => a.taskId === task.id && inRange(a.date));
     const touched = planned.length > 0 || actuals.length > 0;
@@ -47,7 +46,7 @@ export function rangeTasks(data, range, today) {
       task,
       group,
       waiting: (task.predecessors ?? []).some((id) => byId.has(id) && !isClosed(byId.get(id))),
-      planned: planned.reduce((n, s) => n + minutes(s), 0),
+      planned: isTaskInactive(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 進行中でないプロジェクトの予定は、稼働に数えない
       actual: actuals.reduce((n, a) => n + minutes(a), 0),
       checked: total ? { done, total } : null,
     });
@@ -73,7 +72,7 @@ export function progressByProject(rows) {
 const shownStart = (s, today) => (s.actual?.date === today ? s.actual.start : s.start);
 
 /**
- * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク（Cancelled を除く）。
+ * 今日のタスク の行（task・slots・waiting・planned・actual・checked）。today の日付に、予定の枠か実績の区間があるタスク。
  * slots は今日の枠: 今日の予定の枠は予定の時刻と actual（別の日の実績でも付ける）。
  * 実績だけの枠と、予定の枠が別の日にあって actual だけが今日のものは、kind "actual" で実績の時刻。
  * slots の並びと、タスクの並びの鍵は、今日に見せる時刻（actual が今日なら actual の開始、ほかは枠の開始）の昇順。
@@ -84,7 +83,7 @@ export function todayTasks(data, today) {
   const spans = actualSpans(data).filter((a) => a.date === today);
   const rows = [];
   for (const task of data.tasks) {
-    if (task.status === "Cancelled") continue;
+    if (isTaskInactive(data, task)) continue;
     const slots = [];
     for (const s of task.sessions ?? []) {
       if (s.kind === "planned" && s.date === today) slots.push({ id: s.id, date: today, start: s.start, end: s.end, kind: "planned", actual: s.actual });
@@ -117,7 +116,7 @@ export function chaseTasks(data, today) {
   const rows = [];
   for (const task of data.tasks) {
     const w = task.waitingOn;
-    if (task.status !== "Waiting" || !w) continue;
+    if (task.status !== "Waiting" || !w || isTaskInactive(data, task)) continue;
     const expected = isDate(w.expected) ? w.expected : null; // 不正な日付は、無いものとして扱う
     const since = isDate(w.since) ? w.since : null;
     const lapsedDays = expected && expected < today ? diffDays(today, expected) : null;

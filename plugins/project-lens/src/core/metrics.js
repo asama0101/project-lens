@@ -1,6 +1,6 @@
 // 進捗率・遅延判定・ガント用の算出（純関数）
 import { addDays, diffDays, weekday, isDate } from "./dates.js";
-import { isClosed } from "./schema.js";
+import { isClosed, isTaskLocked } from "./schema.js";
 
 const WINDOW_DAYS = { m1: 31, m3: 92, m6: 183, y1: 365 };
 const MARGIN_DAYS = 7;
@@ -29,6 +29,9 @@ export function lateInfo(task, today) {
     lapsed: task.status === "Waiting" && isDate(exp) && exp < today ? diffDays(today, exp) : 0,
   };
 }
+
+/** lateInfo の画面用。完了したプロジェクトのタスクは、期限超過・回答予定日の超過を 0 にする（印・札・赤を出さない） */
+export const lateInfoOf = (data, task, today) => (isTaskLocked(data, task) ? { overdue: 0, lapsed: 0 } : lateInfo(task, today));
 
 export function ganttRows(data, projectId) {
   const p = data.projects.find((x) => x.id === projectId);
@@ -95,14 +98,14 @@ export function timeTicks(range, scale) {
 }
 
 export function projectProgress(data, projectId) {
-  const ts = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Cancelled");
+  const ts = data.tasks.filter((t) => t.projectId === projectId);
   const done = ts.filter((t) => t.status === "Done").length;
   return { done, total: ts.length, rate: ts.length ? done / ts.length : 0 };
 }
 
 export function taskFlags(task, today, settings) {
   const flags = [];
-  const open = task.status !== "Done" && task.status !== "Cancelled";
+  const open = task.status !== "Done";
   if (open && task.due < today) flags.push("overdue");
   const long = settings?.waitingLongDays ?? 7;
   if (task.status === "Waiting" && task.waitingOn && isDate(task.waitingOn.since) && diffDays(today, task.waitingOn.since) >= long) flags.push("waiting-long");
@@ -111,10 +114,10 @@ export function taskFlags(task, today, settings) {
 
 export function projectFlags(data, projectId, today) {
   const p = data.projects.find((x) => x.id === projectId);
-  const all = data.tasks.filter((t) => t.projectId === projectId).flatMap((t) => taskFlags(t, today, data.settings));
+  const all = data.tasks.filter((t) => t.projectId === projectId && !isTaskLocked(data, t)).flatMap((t) => taskFlags(t, today, data.settings));
   const flags = [];
   if (all.includes("overdue")) flags.push("overdue-tasks");
   if (all.includes("waiting-long")) flags.push("waiting-long");
-  if (p.due < today && !["完了", "中止"].includes(p.status)) flags.push("past-due");
+  if (p.due < today && p.status !== "完了") flags.push("past-due");
   return flags;
 }

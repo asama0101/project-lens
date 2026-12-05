@@ -2,8 +2,39 @@
 import { weekday } from "../core/dates.js";
 import { checklistCount } from "../core/checklist.js";
 import { suggestionWaitingIds } from "../core/inbox.js";
+import { isProjectClosed } from "../core/schema.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** 見出し行の「⠿」（ガント・リスト）。kind は sectionKinds の値（"group" は大項目ごと、"subgroup" はその中項目だけ動かす）。値は { pid, kind, group, subgroup } の JSON */
+export const secHandleHtml = (pid, kind, sec) => {
+  const what = kind === "group" ? sec.group : `${sec.group} ▸ ${sec.subgroup}`;
+  return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
+};
+
+/** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
+export const lockAttr = (why) => (why ? ` disabled title="${esc(why)}"` : "");
+
+/** 完了したプロジェクトの見出しの、常時の説明（why が null なら空） */
+export const lockNoteHtml = (why) => (why ? `<span class="note lock-note">${esc(why)}</span>` : "");
+
+/** タスクの追加・付け替えで選べるプロジェクト（完了したものを除く） */
+export const openProjects = (data) => (data.projects ?? []).filter((p) => !isProjectClosed(p));
+
+/** タスクの「プロジェクト」の選択肢 [[値, 名前]]。現在のプロジェクト（cur）が閉じていれば、そのタスクは読み取り専用なので、現在の値だけ */
+export const projectChoices = (data, cur) => {
+  const c = cur == null ? null : data.projects.find((p) => p.id === cur);
+  return isProjectClosed(c) ? [[c.id, c.name]] : [["", NO_PROJECT.name], ...openProjects(data).map((p) => [p.id, p.name])];
+};
+
+/** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
+export const PROJECT_STATUS_CLASS = { 進行中: "prog", 保留: "hold", 完了: "done" };
+
+/** プロジェクトの状態のバッジ。未知の状態は空文字 */
+export const projectBadgeHtml = (status) => PROJECT_STATUS_CLASS[status] ? `<span class="pbadge pb-${PROJECT_STATUS_CLASS[status]}">${esc(status)}</span>` : "";
+
+/** 遅れの日数の表示。「▲ 3 日超過」 */
+export const overText = (n) => `▲ ${n} 日超過`;
 
 /** 2026-10-20 → 10/20 */
 export const fmtMD = (d) => { const [, m, day] = d.split("-"); return `${+m}/${+day}`; };
@@ -29,14 +60,13 @@ export const STATUS_UI = {
   "In Progress": { dot: "s-prog", bar: "b-prog" },
   Waiting: { dot: "s-wait", bar: "b-wait" },
   Done: { dot: "s-done", bar: "b-done" },
-  Cancelled: { dot: "s-cancel", bar: "b-cancel" },
 };
 
 /** プロジェクトの遅延・リスクのバッジ */
 export function flagPills(data, projectId, today, flags) {
   const out = [];
   if (flags.includes("overdue-tasks")) {
-    const n = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Done" && t.status !== "Cancelled" && t.due < today).length;
+    const n = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Done" && t.due < today).length;
     out.push(`<span class="pill late">期限超過 ${n}件</span>`);
   }
   if (flags.includes("waiting-long")) out.push(`<span class="pill wait">待ち長期化</span>`);

@@ -419,3 +419,48 @@ test("retimeSession: 重なり・休みの日・23:59 超え・終了≦開始�
   assert.throws(() => retimeSession(d, "S8", { date: "2026-10-15", start: "09:00", end: "10:00" }, NOW), /先に「実績を消す」/);
   assert.throws(() => retimeSession(d, "S99", { date: "2026-10-22", start: "09:00", end: "10:00" }, NOW), /S99/);
 });
+
+// ---- 完了・中止したプロジェクトの読み取り専用（枠の拒否） ----
+const LOCK = "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
+/** AB を完了にしたデータ。AB-0002 の S20 に実績を付け、プロジェクトが不明な XX-0001 を足す */
+const closedData = () => {
+  const d = load();
+  sess(d, "S20").actual = { date: "2026-10-20", start: "18:00", end: "19:00" };
+  d.tasks.push({ ...task(d, "ZZ-0001"), id: "XX-0001", projectId: "XX", sessions: [] });
+  d.projects.find((p) => p.id === "AB").status = "完了";
+  return d;
+};
+
+test("閉じたプロジェクト: 枠の関数は、持ち主のタスクが閉じていれば { data（同じ）, error: lockReason } を返す", () => {
+  const d = closedData();
+  const before = JSON.stringify(d);
+  const rs = [
+    addSession(d, "AB-0002", { date: "2026-10-23", start: "09:00", end: "10:00" }),
+    addActual(d, "AB-0002", { date: "2026-10-20", start: "09:00", end: "10:00" }, NOW),
+    setActual(d, "S5", { date: "2026-10-20", start: "09:00", end: "10:00" }, NOW),
+    clearActual(d, "S20"),
+    moveSession(d, "S5", { date: "2026-10-23", start: "09:00" }, NOW),
+    resizeSession(d, "S5", "12:30", NOW),
+  ];
+  for (const r of rs) {
+    assert.equal(r.data, d);
+    assert.equal(r.error, LOCK);
+  }
+  assert.equal(JSON.stringify(d), before);
+});
+
+test("閉じたプロジェクト: retimeSession・removeSession は、既存の形のとおり、lockReason で投げる", () => {
+  const d = closedData();
+  const before = JSON.stringify(d);
+  assert.throws(() => retimeSession(d, "S5", { date: "2026-10-22", start: "10:00", end: "12:30" }, NOW), (e) => e.message === LOCK);
+  assert.throws(() => removeSession(d, "S4"), (e) => e.message === LOCK);
+  assert.equal(JSON.stringify(d), before);
+});
+
+test("閉じたプロジェクト: 進行中・プロジェクトなし・不明なプロジェクトのタスクの枠は、今のまま直せる", () => {
+  const d = closedData();
+  for (const id of ["ZZ-0001", "XX-0001", "AC-0001"]) assert.equal(addSession(d, id, { date: "2026-10-23", start: "09:00", end: "10:00" }).error, undefined, id);
+  assert.equal(moveSession(d, "S3", { date: "2026-10-23", start: "13:00" }, NOW).error, undefined);
+  assert.equal(clearActual(d, "S8").error, undefined);
+  assert.notEqual(removeSession(d, "S6"), d);
+});

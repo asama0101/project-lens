@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { wbsKey, planWbsImport, applyWbsImport, getWbsMapping, setWbsMapping } from "../plugins/project-lens/src/import/wbs.js";
 import { validate } from "../plugins/project-lens/src/core/schema.js";
 
-const empty = () => ({ version: 1, settings: {}, projects: [{ id: "AA", name: "更改", type: "更改", status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] }], tasks: [], events: [], changeLog: [] });
+const empty = () => ({ version: 1, settings: {}, projects: [{ id: "AA", name: "更改", status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] }], tasks: [], events: [], changeLog: [] });
 const rows = () => [
   { group: "設計", subgroup: "要件", title: "要件定義", due: "2026-11-10" },
   { group: "設計", subgroup: "要件", title: "基本設計", due: "2026-11-20", predecessorKeys: ["設計/要件/要件定義"] },
@@ -143,6 +143,33 @@ test("plan: 弾いた行の既存タスクは、「WBS に無い（missing）」
   assert.deepEqual(p.missing, ["AA-0002"], "WBS に書かれていない z だけが missing");
 });
 
+test("plan: Cancelled の行は専用の理由で弾き、既存タスクは missing・update・same に入れず、apply でも変えない", () => {
+  const d = empty();
+  d.tasks.push({ id: "AA-0001", projectId: "AA", title: "a", due: "2026-11-01", status: "To Do", wbsKey: "a", predecessors: [] });
+  const p = planWbsImport(d, "AA", [{ title: "a", due: "2026-12-01", status: "Cancelled" }, { title: "b", due: "2026-11-05", status: "In Progress" }, { title: "c", due: "2026-11-06", status: "Done" }, { title: "e", due: "2026-11-07", status: "To Do" }]);
+  assert.deepEqual(p.rejected, [{ index: 0, key: "a", reason: "中止・キャンセルの行は取り込みません（状態を廃止したため）" }]);
+  assert.deepEqual(p.missing, []);
+  assert.deepEqual(p.update, []);
+  assert.deepEqual(p.same, []);
+  assert.deepEqual(p.add.map((a) => a.key), ["b", "c", "e"]);
+  const after = applyWbsImport(d, "AA", p, { today: TODAY });
+  assert.deepEqual(byKey(after, "a"), d.tasks[0]);
+});
+
+test("plan: Cancelled の行を前のタスクにした行は、弾いた行が既存なら前のタスクを保ち、新規なら警告を出して外す", () => {
+  const d = empty();
+  d.tasks.push({ id: "AA-0001", projectId: "AA", title: "a", due: "2026-11-01", status: "To Do", wbsKey: "a", predecessors: [] });
+  const p = planWbsImport(d, "AA", [
+    { title: "a", status: "Cancelled" },
+    { title: "n", due: "2026-11-02", status: "Cancelled" },
+    { title: "x", due: "2026-11-05", predecessorKeys: ["a", "n"] },
+  ]);
+  assert.equal(p.rejected.length, 2);
+  assert.deepEqual(p.add[0].row.predecessorKeys, ["a"]);
+  assert.equal(p.warnings.length, 1);
+  assert.match(p.warnings[0], /前のタスク "n" が見つかりません/);
+});
+
 test("plan: 開始日が期限より後の行は、前のタスクとして解決せず、その行を前のタスクにした行に警告を出す（黙って消さない）", () => {
   const d = empty();
   const p = planWbsImport(d, "AA", [
@@ -271,7 +298,7 @@ test("planWbsImport: 開始日が期限より後の行は、新規でも更新�
 });
 
 // ---- 前のタスクの循環の検出: 別プロジェクトの同じキー・行の順序 ----
-const proj = (id) => ({ id, name: id, type: "更改", status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] });
+const proj = (id) => ({ id, name: id, status: "進行中", start: "2026-10-01", due: "2027-03-31", milestones: [] });
 const keyed = (id, projectId, key, predecessors = []) => ({ id, projectId, title: key, due: "2026-11-10", start: null, status: "To Do", memo: "", predecessors, waitingOn: null, doneAt: null, checklist: [], sessions: [], wbsKey: key });
 const two = (tasks) => ({ ...empty(), projects: [proj("AA"), proj("AB")], tasks });
 
@@ -297,4 +324,12 @@ test("plan: 行の順序で、結果は変わらない（先の行の判定に�
     assert.deepEqual(p.warnings, [], JSON.stringify(rows));
     assert.equal(p.update.length, 2);
   }
+});
+
+test("planWbsImport: 完了したプロジェクトへの取り込みは、計画を作る前に例外（状態を戻すと取り込める旨つき）", () => {
+  for (const st of ["完了"]) {
+    const d = empty(); d.projects[0].status = st;
+    assert.throws(() => planWbsImport(d, "AA", rows()), new RegExp(`プロジェクト AA は${st}しているので、WBS を取り込めません。状態を戻すと取り込めます`));
+  }
+  assert.doesNotThrow(() => planWbsImport(empty(), "AA", rows()));
 });

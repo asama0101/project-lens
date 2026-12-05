@@ -6,18 +6,24 @@ body{margin:0}
   --accent:#0B6E8A; --accent-soft:#DCEEF4; --pre:#C2670A; --next:#2E7D32;
   --ok:#2E7D5B; --warn:#B26B00; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --imp:#6D3FC9; --imp-soft:#EFE8FB;
   --todo:#8794A8; --meeting:#EBE4F7; --meeting-ink:#43346F; --meeting-edge:#7B5CC4; --free:#E9F4EC; --on-accent:#FFFFFF;
+  --pj-prog-c:#0B6E8A; --pj-prog-bg:#DCEEF4; --pj-prog-bar:#5FA9BF; --pj-hold-c:#2A62A8; --pj-hold-bg:#E1ECFA; --pj-hold-bar:#A9C8EE;
+  --pj-done-c:#2E7D5B; --pj-done-bg:#E1F3EA; --pj-done-bar:#8CCBAB;
   --f-body:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif; --f-mono:ui-monospace,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
   --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
   --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
-  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520; color-scheme:dark}}
+  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
+  --pj-done-c:#5CC08F; --pj-done-bg:#14301F; --pj-done-bar:#3F8F67; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
   --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
   --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
-  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520; color-scheme:dark}
+  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
+  --pj-done-c:#5CC08F; --pj-done-bg:#14301F; --pj-done-bar:#3F8F67; color-scheme:dark}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
 *{box-sizing:border-box}
@@ -61,7 +67,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .s-prog{background:var(--accent)}
 .s-wait{background:var(--warn-soft);border:2px solid var(--warn)}
 .s-done{background:var(--ok);opacity:.55}
-.s-cancel{background:var(--todo);opacity:.4}
 .is-late{box-shadow:0 0 0 3px var(--bad-soft);border-color:var(--bad)!important}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
 .pill.late{background:var(--bad-soft);color:var(--bad);border-color:transparent}
@@ -70,27 +75,24 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 /* 俯瞰タイムライン */
 .proj-name{font-weight:700;line-height:1.35;display:block;background:none;border:0;padding:0;font-family:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
 .proj-name:hover{color:var(--accent)}
+.proj-meta .proj-term{font-size:14px}
+.pbadge{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:400;line-height:1.5;vertical-align:1px}
+.pbsel{position:relative;display:inline-flex;align-items:center} /* ガントの見出しの状態: バッジの形の選択。右の ▾ は選択の上に重ね、押せば選択が開く */
+.pbsel select.pbadge{appearance:none;-webkit-appearance:none;margin-left:0;padding-right:16px;font-family:inherit;cursor:pointer}
+.pbsel::after{content:"▾";position:absolute;right:5px;font-size:10px;pointer-events:none}
+/* プロジェクトの状態の色（--pj-*）。色だけに頼らず、バッジの文字で状態を示す。保留・完了は太字 */
+.pbadge.pb-prog{color:var(--pj-prog-c);border-color:var(--pj-prog-c);background:var(--pj-prog-bg)}
+.pbadge.pb-hold{color:var(--pj-hold-c);border-color:var(--pj-hold-c);background:var(--pj-hold-bg);font-weight:600}
+.pbadge.pb-done{color:var(--pj-done-c);border-color:var(--pj-done-c);background:var(--pj-done-bg);font-weight:600}
+.pbsel:has(.pb-prog)::after{color:var(--pj-prog-c)}
+.pbsel:has(.pb-hold)::after{color:var(--pj-hold-c)}
+.pbsel:has(.pb-done)::after{color:var(--pj-done-c)}
 .proj-meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:12px;color:var(--muted);align-items:center}
 .todayline{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--bad);z-index:2}
 .todaytag{position:absolute;top:-2px;font-size:11px;color:var(--bad);transform:translateX(-50%);background:var(--surface);padding:0 4px;z-index:3}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:12px}
 .legend span{display:inline-flex;gap:6px;align-items:center}
 /* 優先リスト */
-.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.rank li{padding:10px 0;border-bottom:1px solid var(--line-soft);display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 8px}
-.rank li:last-child{border-bottom:0}
-.rank .n{font-family:var(--f-mono);color:var(--muted);font-size:12px;padding-top:2px;grid-row:1/3}
-.rank .pj{grid-column:2;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.02em;overflow-wrap:anywhere}
-.rank .pj:empty{display:none}
-.rank .t{font-weight:700;line-height:1.4;overflow-wrap:anywhere}
-.rank .why{grid-column:2;color:var(--muted);font-size:12px;line-height:1.5}
-.rank [data-prioplan]{grid-column:2;justify-self:start}
-.rank .act{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--warn-soft);color:var(--warn);margin-right:6px}
-.rank li[data-dragtask]{cursor:grab;border-radius:6px}
-.rank .t .pill{vertical-align:1px}
-.rank.tl li{grid-template-columns:minmax(0,1fr)}
-.rank.tl .pj,.rank.tl .why,.rank.tl .ask{grid-column:1}
-.rank li.closed{opacity:.55}
 .blk .stt{font-size:11px;opacity:.85;margin-left:4px}
 /* テーブル */
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
@@ -152,11 +154,11 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .b-prog{background:var(--accent)}
 .b-wait{background:var(--warn-soft);border:2px solid var(--warn)}
 .b-done{background:var(--ok);opacity:.5}
-.b-cancel{background:var(--todo);opacity:.35}
 .g-due{position:absolute;top:10px;margin-left:8px;font-size:11px;color:var(--muted)}
 .g-lane .gwait-mk{position:absolute;top:13.5px;width:9px;height:9px;margin-left:-4.5px;transform:rotate(45deg);background:var(--warn);pointer-events:none;z-index:2}
-.g-lane .gwait-lab{position:absolute;top:9px;line-height:18px;margin-left:50px;max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--warn);pointer-events:none}
+.g-lane .gwait-lab{position:absolute;top:9px;line-height:18px;margin-left:50px;white-space:nowrap;font-size:11px;color:var(--warn);pointer-events:none}
 .g-lane .gwait-lab.left{margin-left:0;margin-right:8px}
+.g-lane .gwait-lab.wrap2{white-space:normal;overflow-wrap:anywhere}
 .g-lane .gwait-mk.late{background:var(--bad)}
 .g-lane .gwait-lab.late{color:var(--bad);font-weight:700}
 .g-lane .mk{position:absolute;top:13px;transform:translateX(-50%)}
@@ -181,7 +183,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .wl h2{margin:16px 0 8px}
 .wl .banner{margin-top:14px}
 .tbl.edit td[data-l="件名"] .in{min-width:13em}
-.tbl.edit td[data-l="状態"] select{min-width:9.5em} /* In Progress・Cancelled が切れない幅（select の矢印の分を含む） */
+.tbl.edit td[data-l="状態"] select{min-width:9.5em} /* In Progress が切れない幅（select の矢印の分を含む） */
 /* リストの確認の行は表の全幅なので、横にスクロールしても見えるよう、中身を表示中の範囲の左端に付け、リストの表の横スクロールの枠の幅に収める */
 #view .twrap > .tscroll{container-type:inline-size}
 .tbl.edit tr.askrow .askwrap{position:sticky;left:0;width:max-content;max-width:min(60em,100cqw - 16px)}
@@ -202,7 +204,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);background:var(--accent-soft);border-radius:5px;font-size:12px;padding:2px 6px;color:var(--accent);pointer-events:none;z-index:5}
 #dragtip{position:fixed;z-index:15;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px;font-size:12px;font-family:var(--f-mono);pointer-events:none;white-space:nowrap}
 .ghost.ng{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
-.rank li[draggable=true]{cursor:grab}
 .blk.task[draggable=true]{cursor:grab}
 label{font-size:13px}
 .pg{padding:6px 0 14px;border-bottom:1px solid var(--line)}.pg:first-child{padding-top:0}.pg:last-of-type{border-bottom:0}
@@ -306,6 +307,9 @@ tr.hl td{transition:background .3s}
 .g-lane .ms-l{position:absolute;transform:translateX(10px);font-size:11px;line-height:1.3;color:var(--ink);white-space:nowrap;pointer-events:none;z-index:3}
 .g-lane .msl{position:absolute;top:0;bottom:0;border-left:1px dashed var(--ink);opacity:.3;pointer-events:none}
 .g-msrow .g-lane{height:44px}
+.g-msrow .g-label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.g-msrow .g-label .id{display:none} /* 「＋ マイルストーン」を 230px の見出しに 1 行で収めるため、ID の列を空けない */
+.g-msrow .g-label .in:not(.din){flex:1 1 100%}
 .gwk{position:absolute;top:0;bottom:0;background:var(--line-soft);opacity:.7;pointer-events:none}
 .g-axis.day{height:34px}
 .g-axis.day span{line-height:1.15;font-size:11px;text-align:center;min-width:0}
@@ -360,6 +364,9 @@ tr.hl td{transition:background .3s}
 /* 実績とずれた予定の影（class pghost。ドラッグの見本の .ghost とは別。押して選べる）: 薄い点線の枠（予定の色）。背景は透明。実績のブロックより先に描き、うしろに出す。ドラッグ・伸縮なし */
 .blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}
 .blk.mtg.pghost{border-color:var(--meeting-edge)}
+/* 完了したプロジェクトのタスクの枠（class locked・影は data-lockghost）: 表示だけ。薄さは、右の列の完了の行（.tdlist>li.closed）と同じ */
+.blk.task.locked{opacity:.55;cursor:default}
+.blk.task.pghost[data-lockghost]{cursor:default}
 /* 会議の実績後: 会議の色の濃いもの。左の実線の縁と ✓ */
 .blk.mtg.act{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
 .sw.mtgact{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
@@ -477,6 +484,15 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tpop .tp-f .in{width:100%;box-sizing:border-box;min-width:0}
 .tpop .tp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .tpop .tp-a{display:flex;gap:8px;justify-content:space-between}
+.tpop.psort{right:16px;top:200px;width:360px} /* プロジェクトの並べ替えの窓（右上に固定。絞り込み行の「並べ替え」のボタンを隠さない高さ） */
+.psort .psort-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.psort .psort-r{display:flex;align-items:center;gap:6px;font-size:13px}
+.psort .psort-r span{flex:1;min-width:0;overflow-wrap:anywhere}
+.psort .psort-r .btn{padding:2px 9px}
+.psort .psort-r .btn:disabled{opacity:.4;cursor:default}
+.psort .psort-r .mv{order:-1;flex:none;margin-right:0} /* ⠿ は名前の後ろに書き、左端に見せる */
+.psort .psort-r.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.psort .psort-r.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
 
 /* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
@@ -532,7 +548,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .gstrip:empty{display:none}
 #view .gstrip .gsl{flex:none;width:var(--lw);background:var(--surface)}
 #view .gstrip .gsv{flex:1 1 auto;min-width:0;overflow:hidden}
-#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 種別〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
+#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 開始〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
 #view .pstick .prow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #view .pstick .phead{margin:6px 0 0}
 #view .pstick h2{margin:0;font-size:17px}
@@ -572,8 +588,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .ck-n{font-size:11px;font-weight:400;color:var(--muted)}
 #view .ck-n.all{color:var(--ok)}
 #view .ck-meter:has(.ck-n.all) .ck-bar i{background:var(--ok)}
-#view .rank .ck-meter{grid-column:2}
-#view .rank.tl .ck-meter{grid-column:1}
 #view .g-label .ck-meter{grid-column:2/-1}
 #view .g-label[data-mvrow] .ck-meter{grid-column:3/-1} /* 画面のガントは 4 列（⠿・ID・名前・×）。名前の下に置く */
 /* ガントのバー: 済みの割合だけ濃く塗る（.gck）。残りは同じ色の薄い色。つまみ（.gh）は塗りより前に描くので、位置は変わらない */
@@ -608,8 +622,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tbl tr.imp td:first-child{box-shadow:inset 5px 0 0 var(--imp)}
 #view .tbl tr.imp{background:var(--imp-soft)}
 
-/* この週のタスク候補・今日のタスクの「重要」バッジ */
-#view .impbadge{display:inline-block;background:var(--imp);color:var(--surface);font-size:12px;font-weight:700;line-height:1.4;border-radius:999px;padding:2px 9px;margin-left:4px;white-space:nowrap}
 
 /* スケジュールの重要の印: 枠も期限の行も、紫の太字の件名だけ（線は付けない） */
 #view .blk.imp .ttl{color:var(--imp);font-weight:700}
@@ -643,9 +655,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .cal.wk .week>.dueoff{grid-column:2 / -1;padding:2px 6px;font-size:12px;color:var(--muted)}
 #view .cal.wk .duetg{font:inherit;font-size:11px;color:var(--muted);background:none;border:0;padding:4px 0;cursor:pointer;white-space:nowrap}
 #view .cal.wk .duetg:hover{color:var(--ink)}
-/* 今日のタスクの枠の時間。枠ごとに、札と時間を並べ、折り返す */
-#view .rank.tl .tss{display:flex;flex-wrap:wrap;gap:4px 12px}
-#view .rank.tl .ts{display:inline-flex;align-items:center;gap:6px}
 /* 今日のタスクの枠の札（予定・実績・未確認）。色はカレンダーの凡例（.sw.plan・.sw.act・.sw.unconf）と同じ */
 #view .ktag{display:inline-block;font-family:var(--f-body);font-size:11px;font-weight:700;line-height:1.4;border-radius:4px;padding:0 6px;margin-right:4px;color:var(--ink);white-space:nowrap}
 #view .ktag.plan{background:var(--accent-soft);border:1px solid var(--accent)}
@@ -681,10 +690,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
 #view .duelate{color:var(--bad);font-weight:700}
-#view .rank li.late,#view .tdlist>li.late{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface));padding-left:8px}
+#view .tdlist>li.late{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface));padding-left:8px}
 #view .tdlist>li.late.part{background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
 #view .g-due.lt{color:var(--bad);font-weight:700;font-size:12px}
 #view .latenote{display:block;color:var(--bad);font-weight:700;font-size:11px;white-space:nowrap}
+#view .td-meta .latenote{display:inline;margin-left:4px}
 #view .g-lane .gwait-lab.afterdue{margin-left:130px} /* 期限の日付が「▲ N 日超過」で長くなる分、待ち先の文字を右へずらす */
 /* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景。重要（紫）と重なるときは、紫の帯の内側に赤の帯を並べる。赤の背景を優先する */
 #view .g-label.late-lab{background:var(--bad-soft)}
@@ -694,13 +704,27 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tbl tr.late{background:var(--bad-soft)}
 #view .tbl tr.late td:first-child{box-shadow:inset 5px 0 0 var(--bad)}
 #view .tbl tr.imp.late td:first-child{box-shadow:inset 5px 0 0 var(--imp),inset 10px 0 0 var(--bad)}
+/* プロジェクトの状態（section の data-pst）: 保留・完了は、見出しの背景を薄い色にする（sticky なので不透明な色）。
+   完了は名前と期間を薄く。合計バーは、保留＝青い斜線の破線の枠、完了＝緑の塗り。
+   配下のタスクの行は薄くする（遅れ・重要の帯も一緒に）。見出し行・マイルストーン行・全体バー行・日付軸は薄くしない */
+#view section.pg[data-pst="保留"] .pgstick,#view section.pg[data-pst="保留"] .pg-head,#view section.panel[data-pst="保留"] > .pstick{background:var(--pj-hold-bg)}
+#view section.pg[data-pst="完了"] .pgstick,#view section.pg[data-pst="完了"] .pg-head,#view section.panel[data-pst="完了"] > .pstick{background:var(--pj-done-bg)}
+#view section.pg[data-pst="完了"] :is(.proj-name,.proj-term){opacity:.65}
+#view section.pg[data-pst="保留"] .gsum{background:repeating-linear-gradient(135deg,var(--pj-hold-bg) 0 4px,var(--pj-hold-bar) 4px 8px);border:1px dashed var(--pj-hold-c)}
+#view section.pg[data-pst="完了"] .gsum{background:var(--pj-done-bar)}
+#view section:is(.pg,.panel):is([data-pst="保留"],[data-pst="完了"]){--pj-dim:.55;--pj-wash:linear-gradient(color-mix(in srgb,var(--surface) calc(100% - var(--pj-dim) * 100%),transparent),color-mix(in srgb,var(--surface) calc(100% - var(--pj-dim) * 100%),transparent))}
+/* ガントの行は、行でなく子に不透明度を掛ける。行に掛けると、sticky のラベルの背景まで透け、ラベルの下の目盛り・今日の線が見える（実測）。
+   ラベルは背景を不透明のまま、背景に --pj-wash（面の色を 1-dim だけ重ねる）を重ね、中身と帯（::before・::after）に不透明度を掛ける */
+#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow),#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label{background-image:var(--pj-wash)}
+#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-lane,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label > :not(.gx),#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::before,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::after{opacity:var(--pj-dim)}
+#view section.panel:is([data-pst="保留"],[data-pst="完了"]) tbody tr[data-row]{opacity:var(--pj-dim)}
+#view section.pg:is([data-pst="保留"],[data-pst="完了"]) > .pgstick,#view section.panel:is([data-pst="保留"],[data-pst="完了"]) > .pstick{margin-inline:-16px;padding-inline:16px;border-radius:9px 9px 0 0} /* 色の付いた見出しは、カードの幅いっぱいに塗る */
 /* 今日のタスクに登録済みの候補: 末尾の組にまとめ、背景を沈ませて、✓ と今日の枠の時刻を出す */
 #view .tdlist>li.regd{background:var(--line-soft)}
 #view .tdlist>li.regd .td-title{color:var(--muted)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
-/* 右の列（ガント・リスト・プロジェクト）の「この週のタスク候補」の開け閉め（見出しのボタン）と、スケジュールのカレンダーの下の「今日の合計」 */
-#view .foldbtn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+/* スケジュールのカレンダーの下の「今日の合計」 */
 #view .todaysum{margin-top:12px}
 #view .todaysum h3{margin:0 0 6px;font-size:14px}
 #view .side.full .retime .in{width:96px}
@@ -711,14 +735,3 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .bulk .in{background:var(--surface)}
 #view .tbl.edit td.bksel{width:2em}
 
-/* ボード（カンバン）: 状態の 4 つの列。狭い画面では横にスクロールする */
-#view .board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto;margin-top:8px}
-#view .colb{background:var(--line-soft);border-radius:10px;padding:8px;min-height:300px}
-#view .colb.drop{outline:3px dashed var(--accent);outline-offset:-3px}
-#view .colb h3{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
-#view .colb .cnt{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
-#view .kc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:grab}
-#view .kc .t{font-weight:700;overflow-wrap:anywhere}
-#view .kc .m{font-size:12px;color:var(--muted)}
-#view .kc .pill.kimp{color:var(--imp);border-color:var(--imp)}
-#view .colb .ask{margin:-4px 0 8px}

@@ -196,7 +196,7 @@ test("planOps(addTask businessDays): 前のタスクの期限 + 営業日。前�
   assert.equal(addRows(alone)[0].due, "2026-11-04");
 });
 
-test("planOps(addTask businessDays): 前のタスクがすべて Done・Cancelled なら今日 + 営業日（期限が過去にならない）", () => {
+test("planOps(addTask businessDays): 前のタスクがすべて Done なら今日 + 営業日（期限が過去にならない）", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0004").status = "Done";
   const p = planOps(d, [addOp("t1", { businessDays: 7, predecessors: ["AA-0004"] })], { today: TODAY });
@@ -310,7 +310,7 @@ test("planOps・applyProposal: addTask・moveDue 以外の操作は、画面で�
 
 test("planOps・applyProposal: 前のタスクの期限に合わせて引き上げられた次のタスクも、変更履歴の taskIds に載る（表に出た期限変更が、履歴に残る）", () => {
   const T = (id, due, preds = []) => ({ id, projectId: "AA", title: id, due, start: null, status: "To Do", memo: "", predecessors: preds, waitingOn: null, doneAt: null, checklist: [], sessions: [] });
-  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", type: "更改", status: "進行中", start: "2026-01-01", due: "2026-12-31", milestones: [] }], tasks: [T("AA-0016", "2026-10-30"), T("AA-0020", "2026-11-05", ["AA-0016"]), T("AA-0021", "2026-11-01", ["AA-0020"])], events: [], changeLog: [] };
+  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", status: "進行中", start: "2026-01-01", due: "2026-12-31", milestones: [] }], tasks: [T("AA-0016", "2026-10-30"), T("AA-0020", "2026-11-05", ["AA-0016"]), T("AA-0021", "2026-11-01", ["AA-0020"])], events: [], changeLog: [] };
   const ops = [{ op: "moveDue", taskId: "AA-0016", deltaDays: 3 }, { op: "moveDue", taskId: "AA-0020", deltaDays: -4 }];
   const plan = planOps(d, ops, { today: "2026-10-20" });
   const shown = plan.sections.find((s) => s.kind === "due").rows.map((r) => r.taskId).sort();
@@ -322,7 +322,7 @@ test("planOps・applyProposal: 前のタスクの期限に合わせて引き上�
 
 test("planOps: プロジェクト期限の超過の警告は、後ろへ動かすときだけ。前倒しは、まだ超えていても出さない", () => {
   const T = (id, due) => ({ id, projectId: "AA", title: id, due, start: null, status: "To Do", memo: "", predecessors: [], waitingOn: null, doneAt: null, checklist: [], sessions: [] });
-  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", type: "更改", status: "進行中", start: "2026-01-01", due: "2026-11-10", milestones: [] }], tasks: [T("AA-0024", "2026-11-20")], events: [], changeLog: [] };
+  const d = { version: 1, settings: { workday: { start: "09:00", end: "18:00" }, projectRules: [] }, projects: [{ id: "AA", name: "A", status: "進行中", start: "2026-01-01", due: "2026-11-10", milestones: [] }], tasks: [T("AA-0024", "2026-11-20")], events: [], changeLog: [] };
   const warn = (delta) => planOps(d, [{ op: "moveDue", taskId: "AA-0024", deltaDays: delta }], { today: "2026-10-20" }).warnings.filter((w) => /を超えます/.test(w));
   assert.deepEqual(warn(-1), [], "前倒し（まだ超えている）");
   assert.equal(warn(1).length, 1, "後ろへ動かす");
@@ -453,4 +453,35 @@ test("approveEdit(setProject): 選んだ候補（choice）を当てて applied�
 test("summarizeSections: プロジェクトの候補の件数", () => {
   assert.equal(summarizeSections([{ kind: "project", rows: [{}, {}] }]), "プロジェクトの候補 2 件");
   assert.equal(summarizeSections([{ kind: "project", rows: [{}] }]), "プロジェクトの付与 1 件");
+});
+
+// ---- 完了・中止したプロジェクトへの依頼は、断る ----
+const closeP = (d, id, status) => { d.projects.find((p) => p.id === id).status = status; return d; };
+
+test("planOps: 完了したプロジェクトへの addTask・そのタスクの moveDue・そこへの／そこからの setProject は、プロジェクトの状態つきの理由で例外。進行中は通る", () => {
+  const add = [{ op: "addTask", ref: "n", projectId: "AA", title: "追加", due: "2026-12-10" }];
+  const mv = [{ op: "moveDue", taskId: "AA-0003", deltaDays: 5 }];
+  assert.doesNotThrow(() => planOps(load(), add, { today: TODAY }));
+  assert.doesNotThrow(() => planOps(load(), mv, { today: TODAY }));
+  for (const [st, word] of [["完了", "完了"]]) {
+    const d = () => closeP(load(), "AA", st);
+    assert.throws(() => planOps(d(), add, { today: TODAY }), new RegExp(`プロジェクト AA は${word}しているので、タスクを追加できません`));
+    assert.throws(() => planOps(d(), mv, { today: TODAY }), new RegExp(`プロジェクト AA は${word}しているので、AA-0003 の期限を動かせません`));
+    assert.throws(() => planOps(closeP(load(), "AB", st), [SP("AB")], { today: TODAY }), new RegExp(`プロジェクト AB は${word}しているので、タスク ZZ-0001 を付けられません`));
+  }
+  // 閉じたプロジェクトから出す（プロジェクトありのタスクへの setProject は、すでに別の理由で断られるが、閉じた理由が先に出る）
+  assert.throws(() => planOps(closeP(load(), "AA", "完了"), [{ op: "setProject", taskId: "AA-0003", projectId: "AB", reason: "r" }], { today: TODAY }), /プロジェクト AA は完了しているので、タスク AA-0003 を付け替えられません/);
+});
+
+test("planOps: 同じ依頼に閉じたプロジェクトが 1 件でもあれば、全体を断る（all-or-nothing）", () => {
+  const d = closeP(load(), "AB", "完了");
+  assert.throws(() => planOps(d, [{ op: "moveDue", taskId: "AA-0003", deltaDays: 5 }, { op: "addTask", ref: "n", projectId: "AB", title: "x", due: "2026-12-10" }], { today: TODAY }), /プロジェクト AB は完了しているので/);
+});
+
+test("approveEdit: 提案のあとにプロジェクトが完了されていたら、適用せず failed にする（既存の stale の扱い。データは変えない）", () => {
+  const d = proposed(load(), [{ op: "moveDue", taskId: "AA-0003", deltaDays: 45 }]);
+  const closed = closeP(structuredClone(d), "AA", "完了");
+  const out = approveEdit(closed, "R1", ARG);
+  assert.equal(getRequest(out, "R1").status, "failed");
+  assert.equal(task(out, "AA-0003").due, "2026-10-16");
 });

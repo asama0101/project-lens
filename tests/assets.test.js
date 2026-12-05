@@ -15,6 +15,12 @@ test("同梱の完成版ダッシュボードがあり、project-lens の目印�
   assert.ok(readFileSync(ASSET, "utf8").includes(MARKER));
 });
 
+test("同梱の完成版に、ボードタブ（タブ・views/board.js・カードのドラッグ）はない", () => {
+  const html = readFileSync(ASSET, "utf8");
+  assert.ok(!MODULES.includes("src/ui/views/board.js"));
+  assert.ok(!/tab-board|renderBoard|data-bcard|data-bcol|planStatusAt/.test(html));
+});
+
 test("同梱の完成版は、いまのソースのビルド結果と完全に一致する", () => {
   const dir = mkdtempSync(join(tmpdir(), "projectlens-asset-"));
   try {

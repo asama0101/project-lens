@@ -28,7 +28,7 @@ test("nextRepeatDue: 毎月は指定の日で、短い月は月末に丸める�
 // AA-0005 に定例の設定・チェックリスト・重要・メモを付けて Done にしたデータ
 function doneRepeating(extra = {}) {
   let d = load();
-  const id = d.tasks.find((t) => t.status !== "Done" && t.status !== "Cancelled").id;
+  const id = d.tasks.find((t) => t.status !== "Done").id;
   d = { ...d, tasks: d.tasks.map((t) => (t.id === id ? {
     ...t, repeat: { ...WEEK }, important: true, memo: "メモ", group: "G", subgroup: "S", predecessors: [], start: "2026-10-01",
     checklist: [{ id: "c3", text: "一つ目", done: true }, { id: "c7", text: "二つ目", done: false }], ...extra,
@@ -53,7 +53,7 @@ test("spawnNextRepeat: Done にした定例タスクの次回を 1 件作り、�
 });
 const nextDueOf = (src) => nextRepeatDue(WEEK, src.due, TODAY);
 
-test("spawnNextRepeat: 二重に作らない。Done でない・Cancelled・定例なしでは何もしない", () => {
+test("spawnNextRepeat: 二重に作らない。Done でない・定例なしでは何もしない", () => {
   const { d, id } = doneRepeating();
   const once = spawnNextRepeat(d, id, TODAY);
   assert.equal(spawnNextRepeat(once, id, TODAY).tasks.length, once.tasks.length);
@@ -61,8 +61,6 @@ test("spawnNextRepeat: 二重に作らない。Done でない・Cancelled・定�
   const again = spawnNextRepeat(updateTask(reopened, id, { status: "Done" }, TODAY), id, TODAY);
   assert.equal(again.tasks.length, once.tasks.length);
   assert.equal(spawnNextRepeat(reopened, id, TODAY).tasks.length, reopened.tasks.length);
-  const canc = updateTask(d, id, { status: "Cancelled" }, TODAY);
-  assert.equal(spawnNextRepeat(canc, id, TODAY).tasks.length, canc.tasks.length);
   const plain = load();
   assert.equal(spawnNextRepeat(plain, plain.tasks[0].id, TODAY).tasks.length, plain.tasks.length);
 });

@@ -14,6 +14,53 @@ test("(a) sample を分けて結合すると元に戻る（入力は変えない
   assert.deepEqual(mergeData(shared, personal), d);
 });
 
+test("mergeData: 廃止した状態「計画中」のプロジェクトは、進行中として読む（入力は変えない。ほかのプロジェクトはそのまま）", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[0].status = "計画中";
+  const copy = structuredClone(shared);
+  const d = mergeData(shared, personal);
+  assert.deepEqual(shared, copy);
+  assert.equal(d.projects[0].status, "進行中");
+  assert.deepEqual(d.projects.slice(1), shared.projects.slice(1));
+  assert.equal(splitData(d).shared.projects[0].status, "進行中", "次の保存で進行中を書く");
+});
+
+test("mergeData: 旧い「中止」のプロジェクトは「完了」、「Cancelled」のタスクは「Done」として読む（入力は変えない。ほかの行・doneAt・checklist・枠はそのまま）", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[0].status = "中止";
+  shared.tasks[0].status = "Cancelled";
+  const copy = structuredClone(shared);
+  const orig = mergeData(structuredClone(splitData(sample()).shared), splitData(sample()).personal);
+  const d = mergeData(shared, personal);
+  assert.deepEqual(shared, copy);
+  assert.equal(d.projects[0].status, "完了");
+  assert.equal(d.tasks[0].status, "Done");
+  assert.deepEqual(d.projects.slice(1), orig.projects.slice(1));
+  assert.deepEqual(d.tasks.slice(1), orig.tasks.slice(1));
+  const { status: _a, ...t0 } = d.tasks[0];
+  const { status: _b, ...o0 } = orig.tasks[0];
+  assert.deepEqual(t0, o0, "status 以外（doneAt・checklist・sessions）は変えない");
+});
+
+test("dataFromTexts: 計画中のプロジェクトを含むファイルも、進行中として開く", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[1].status = "計画中";
+  const d = dataFromTexts([JSON.stringify(shared), JSON.stringify(personal)]);
+  assert.equal(d.projects[1].status, "進行中");
+});
+
+test("dataFromTexts: 中止のプロジェクトと Cancelled のタスクは、完了・Done として開く（入力は変えない）", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[1].status = "中止";
+  shared.tasks[1].status = "Cancelled";
+  const texts = [JSON.stringify(shared), JSON.stringify(personal)];
+  const copy = [...texts];
+  const d = dataFromTexts(texts);
+  assert.equal(d.projects[1].status, "完了");
+  assert.equal(d.tasks[1].status, "Done");
+  assert.deepEqual(texts, copy);
+});
+
 test("(b) shared のタスクに sessions が無い。personal の枠は taskId を持つ", () => {
   const { shared, personal } = splitData(sample());
   assert.ok(shared.tasks.every((t) => !("sessions" in t)));
@@ -189,4 +236,11 @@ test("checkPersonalShape: todos の形は検査しない（配列でなくても
   assert.doesNotThrow(() => checkPersonalShape({ sessions: [], events: [] }));
   assert.doesNotThrow(() => checkPersonalShape({ sessions: [], events: [], todos: [] }));
   assert.doesNotThrow(() => checkPersonalShape({ sessions: [], events: [], todos: {} }));
+});
+
+test("廃止した project.type は、splitData → mergeData で消えない", () => {
+  const d = sample();
+  d.projects[0].type = "legacy-x";
+  const { shared, personal } = splitData(d);
+  assert.equal(mergeData(shared, personal).projects[0].type, "legacy-x");
 });

@@ -13,24 +13,25 @@ test("loadPrefs: 保存が無い／壊れたJSON／getItem が例外を投げる
   assert.deepEqual(loadPrefs(fake({ "project-lens.prefs": "{oops" })), DEFAULT_PREFS);
   assert.deepEqual(loadPrefs(boom), DEFAULT_PREFS);
   assert.deepEqual(loadPrefs(null), DEFAULT_PREFS);
-  assert.deepEqual(DEFAULT_PREFS, { showPrio: true, showSkipped: false, showDue: true, hideDone: false }); // スケジュールの期限の行は、初めは開いている
+  assert.deepEqual(DEFAULT_PREFS, { showPrio: true, showSkipped: false, showDue: true, hideDone: false, showClosed: false }); // 閉じたプロジェクトは、初めは隠す // スケジュールの期限の行は、初めは開いている
 });
 
 test("loadPrefs: 保存された値だけを使い、真偽値以外や未知のキーは無視する", () => {
   const s = fake({ "project-lens.prefs": JSON.stringify({ showPrio: false, showActual: false, other: 1 }) });
-  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: false, showDue: true, hideDone: false });
+  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: false, showDue: true, hideDone: false, showClosed: false });
 });
 
 test("savePrefs→loadPrefs で往復でき、setItem が例外を投げても落ちない", () => {
   const s = fake();
-  savePrefs({ showPrio: false, showSkipped: true, showDue: false, hideDone: true }, s);
-  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: true, showDue: false, hideDone: true });
+  savePrefs({ showPrio: false, showSkipped: true, showDue: false, hideDone: true, showClosed: true }, s);
+  assert.deepEqual(loadPrefs(s), { showPrio: false, showSkipped: true, showDue: false, hideDone: true, showClosed: true });
   assert.doesNotThrow(() => savePrefs({ showPrio: true, showSkipped: false }, boom));
 });
 
 test("loadScreen: 保存が無い・壊れた値・一覧に無い値・storage が使えないときは gantt。一覧にある値は採用する", () => {
-  assert.deepEqual(SCREENS, ["gantt", "list", "schedule", "board", "workload", "settings"]);
+  assert.deepEqual(SCREENS, ["gantt", "list", "schedule", "workload", "settings"]);
   assert.equal(loadScreen(fake()), "gantt");
+  assert.equal(loadScreen(fake({ "project-lens.screen": "board" })), "gantt", "なくしたボードタブの値は、既定の gantt にする");
   assert.equal(loadScreen(fake({ "project-lens.screen": "{oops" })), "gantt");
   assert.equal(loadScreen(fake({ "project-lens.screen": "nope" })), "gantt");
   assert.equal(loadScreen(fake({ "project-lens.screen": "__proto__" })), "gantt");

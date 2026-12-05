@@ -1,7 +1,7 @@
 // 優先順位・会議の操作（純関数、不変更新）
 import { toMin, diffDays, isDate, isTime } from "./dates.js";
 import { assignMeetingProjects } from "./rules.js";
-import { isClosed } from "./schema.js";
+import { isClosed, isTaskInactive } from "./schema.js";
 import { checklistCount } from "./checklist.js";
 
 /** このタスクを（推移的に）前のタスクとする未完了タスクの数。循環でも終了する */
@@ -23,7 +23,7 @@ function openDownstream(tasks, id) {
 }
 
 /**
- * 優先順位（右の列とスケジュールの候補の並び順）。対象は Done/Cancelled 以外。前のタスクが未完了（data.tasks にあって完了していない）のものも含め、理由の先頭に「前のタスク待ち」を入れる（点数は変えない）。
+ * 優先順位（右の列とスケジュールの候補の並び順）。対象は Done 以外。前のタスクが未完了（data.tasks にあって完了していない）のものも含め、理由の先頭に「前のタスク待ち」を入れる（点数は変えない）。
  * 点数 = 期限超過 100 + 期限点 × 倍率 + 重要(important: true で 12)
  *   期限点 = 残り 30 日以内なら (30−残り日数)×1.5（超過した分も加算）、それより先は 0
  *   倍率   = 1 + min(未チェックの項目数, 10)/10（Waiting は 1）
@@ -33,7 +33,7 @@ export function rankTasks(data, today) {
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const out = [];
   for (const t of data.tasks) {
-    if (isClosed(t)) continue;
+    if (isClosed(t) || isTaskInactive(data, t)) continue;
     const left = diffDays(t.due, today);
     const reasons = [];
     let score = 0;

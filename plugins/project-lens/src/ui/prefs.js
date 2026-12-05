@@ -1,8 +1,8 @@
-// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了を出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
+// 画面の表示の好み（この週のタスク候補・スケジュールの参加しない会議・週表示の期限の行・ガントの完了したタスクを出す／隠す・完了したプロジェクトを出す／隠す）。データではないので、ブラウザ（localStorage）に保存する。
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
 const KEY = "project-lens.prefs";
-export const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true, hideDone: false };
+export const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true, hideDone: false, showClosed: false };
 
 /** localStorage。サイトのデータが止められているなど、使えないときは null */
 const browserStorage = () => {
@@ -26,9 +26,9 @@ export function loadPrefs(storage = browserStorage()) {
 
 export const savePrefs = (prefs, storage = browserStorage()) => write(storage, KEY, JSON.stringify(prefs));
 
-// 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo" を含む）は、既定の gantt にする。
+// 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo"・ボードタブの "board" を含む）は、既定の gantt にする。
 const SCREEN_KEY = "project-lens.screen";
-export const SCREENS = ["gantt", "list", "schedule", "board", "workload", "settings"];
+export const SCREENS = ["gantt", "list", "schedule", "workload", "settings"];
 
 export function loadScreen(storage = browserStorage()) {
   try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }

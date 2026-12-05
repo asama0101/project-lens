@@ -5,13 +5,17 @@
 |---|---|
 | spec/external-command-timeout.md | 外部コマンド（Python・pip）のタイムアウト |
 | spec/actual-checklist-done.md | 実績の入力とチェックリスト・Done の連動 |
-| spec/todo-tab-merge.md | スケジュール画面への集約・タスク追加・プロジェクト候補の自動提案・ボードと一括操作 |
+| spec/todo-tab-merge.md | スケジュール画面への集約・タスク追加・プロジェクト候補の自動提案・一括操作 |
+| spec/gantt-project-improvements.md | ガント・リストの改善 11 項目（完了・Done の確認、待ちの超過日数、見出しの並び替え、プロジェクト種別の廃止、状態の色など） |
+| spec/closed-projects-readonly.md | 完了・中止したプロジェクトの読み取り専用化（「すべて」から外す・タスクの編集禁止・今日と週の候補から外す） |
+| spec/remove-cancelled.md | プロジェクトの「中止」とタスクの「Cancelled」の廃止（旧い値は読み込み時に「完了」「Done」として扱う） |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |
 |---|---|
 | adr/0001-setproject-in-requests.md | 依頼の操作に `setProject` を足す |
 | adr/0002-merge-todo-into-schedule.md | ToDo タブをなくし、スケジュール画面の右の列へ集約する |
+| adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |

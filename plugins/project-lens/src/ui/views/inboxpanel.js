@@ -4,7 +4,7 @@
 import { CAUSES } from "../../core/schema.js";
 import { isWatching } from "../../core/inbox.js";
 import { addDays } from "../../core/dates.js";
-import { esc, fmtMD } from "../common.js";
+import { esc, fmtMD, openProjects } from "../common.js";
 
 const STATUS = {
   pending: ["送信済み", "wait"], working: ["処理中", "wait"], question: ["聞き返しがあります", "warn"], proposed: ["提案があります", "ok"],
@@ -109,7 +109,7 @@ function inboxBarHtml(data, ui) {
   if (!ui.open) return `<div class="ib">${head}</div>`;
 
   const projects = data.projects ?? [];
-  const select = `<select class="in" data-ib-project aria-label="対象のプロジェクト"><option value="">すべて</option>${projects.map((p) => `<option value="${esc(p.id)}"${p.id === ui.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`;
+  const select = `<select class="in" data-ib-project aria-label="対象のプロジェクト"><option value="">すべて</option>${openProjects(data).map((p) => `<option value="${esc(p.id)}"${p.id === ui.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`;
   const examples = EXAMPLES.map(([k, l]) => `<button class="ib-ex" data-ib-example="${k}">${l}</button>`).join("");
   const history = [...reqs].reverse().map((r) => {
     const [label, tone] = STATUS[r.status] ?? [r.status, "off"];
