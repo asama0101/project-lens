@@ -92,7 +92,7 @@ export function layoutWaitLabels(gbodies) {
 
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
- * @param opts.hideDone  Done と Cancelled の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
+ * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了・中止したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
@@ -180,7 +180,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       const handles = locked ? "" : `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
       const label = `${esc(t.id)} ${esc(t.title)} ${fmtMD(r.start)}〜${fmtMD(r.end)}`;
       const ck = checklistCount(t);
-      const ckFill = ck.total && t.status !== "Done" && t.status !== "Cancelled" ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
+      const ckFill = ck.total && t.status !== "Done" ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
       // Waiting で待ち先があれば、回答予定日に ◆、バーの横に「待ち: 待ち先 ・ 回答予定日」。回答予定日が今日より前なら赤（超過）。ポイントの行には出さない
       const wo = t.status === "Waiting" && !r.point && t.waitingOn?.party ? t.waitingOn : null;
       const exp = wo?.expected;

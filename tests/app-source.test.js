@@ -166,7 +166,7 @@ test("app.js: 設定タブの入力が不正なときは、描き直さず、入
   assert.match(src, /settingsInputValues\(S\.data\)/);
 });
 
-test("app.js: 状態を Done・Cancelled にしたとき、進行中の枠を残したことを知らせる", () => {
+test("app.js: 状態を Done にしたとき、進行中の枠を残したことを知らせる", () => {
   const fn = fnSource("setStatus");
   assert.match(fn, /runningPlanned\(S\.data, id, clock\(\)\)/);
   assert.ok(fn.includes("進行中の枠") && fn.includes("実績を入れます") && !fn.includes("実績にする"));
@@ -507,7 +507,7 @@ test("theme.css: 幅 860px 以下で、リストのチェックリストの展�
   assert.match(css, /\.tbl\.edit tr\.ck-tr>td\{grid-column:1\/-1;padding-left:0\}/);
 });
 
-test("theme.css: リストの状態の欄は、In Progress・Cancelled が切れない最小幅を持つ。確認の行（.askrow）は、860px 以下でも全幅", () => {
+test("theme.css: リストの状態の欄は、In Progress が切れない最小幅を持つ。確認の行（.askrow）は、860px 以下でも全幅", () => {
   const m = css.match(/\.tbl\.edit td\[data-l="状態"\] select\{min-width:([\d.]+)em\}/);
   assert.ok(m && Number(m[1]) >= 9, m?.[0]);
   const narrow = css.slice(css.search(/@media\(max-width:860px\)\{\r?\n {2}\.tbl\.edit thead/));

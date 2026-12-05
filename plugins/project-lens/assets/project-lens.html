@@ -74,7 +74,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .s-prog{background:var(--accent)}
 .s-wait{background:var(--warn-soft);border:2px solid var(--warn)}
 .s-done{background:var(--ok);opacity:.55}
-.s-cancel{background:var(--todo);opacity:.4}
 .is-late{box-shadow:0 0 0 3px var(--bad-soft);border-color:var(--bad)!important}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
 .pill.late{background:var(--bad-soft);color:var(--bad);border-color:transparent}
@@ -164,7 +163,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .b-prog{background:var(--accent)}
 .b-wait{background:var(--warn-soft);border:2px solid var(--warn)}
 .b-done{background:var(--ok);opacity:.5}
-.b-cancel{background:var(--todo);opacity:.35}
 .g-due{position:absolute;top:10px;margin-left:8px;font-size:11px;color:var(--muted)}
 .g-lane .gwait-mk{position:absolute;top:13.5px;width:9px;height:9px;margin-left:-4.5px;transform:rotate(45deg);background:var(--warn);pointer-events:none;z-index:2}
 .g-lane .gwait-lab{position:absolute;top:9px;line-height:18px;margin-left:50px;white-space:nowrap;font-size:11px;color:var(--warn);pointer-events:none}
@@ -194,7 +192,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .wl h2{margin:16px 0 8px}
 .wl .banner{margin-top:14px}
 .tbl.edit td[data-l="件名"] .in{min-width:13em}
-.tbl.edit td[data-l="状態"] select{min-width:9.5em} /* In Progress・Cancelled が切れない幅（select の矢印の分を含む） */
+.tbl.edit td[data-l="状態"] select{min-width:9.5em} /* In Progress が切れない幅（select の矢印の分を含む） */
 /* リストの確認の行は表の全幅なので、横にスクロールしても見えるよう、中身を表示中の範囲の左端に付け、リストの表の横スクロールの枠の幅に収める */
 #view .twrap > .tscroll{container-type:inline-size}
 .tbl.edit tr.askrow .askwrap{position:sticky;left:0;width:max-content;max-width:min(60em,100cqw - 16px)}
@@ -3001,14 +2999,13 @@ const STATUS_UI = {
   "In Progress": { dot: "s-prog", bar: "b-prog" },
   Waiting: { dot: "s-wait", bar: "b-wait" },
   Done: { dot: "s-done", bar: "b-done" },
-  Cancelled: { dot: "s-cancel", bar: "b-cancel" },
 };
 
 /** プロジェクトの遅延・リスクのバッジ */
 function flagPills(data, projectId, today, flags) {
   const out = [];
   if (flags.includes("overdue-tasks")) {
-    const n = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Done" && t.status !== "Cancelled" && t.due < today).length;
+    const n = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Done" && t.due < today).length;
     out.push(`<span class="pill late">期限超過 ${n}件</span>`);
   }
   if (flags.includes("waiting-long")) out.push(`<span class="pill wait">待ち長期化</span>`);
@@ -4199,7 +4196,7 @@ const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskH
 
 
 
-const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done", Cancelled: "off" };
+const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done" };
 const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">${esc(t.status)}</span>`;
 
 /** 遅れの札（件名の横・下に置く）。期限超過・回答予定日の超過。色だけでなく文字と日数でも伝える。遅れが無ければ空文字 */
@@ -4222,7 +4219,7 @@ function slotHtml(s, now, actuals) {
   return `<span class="ts"><span class="ktag ${cls}">${label}</span>${esc(`${s.start}–${s.end}`)}</span>`;
 }
 
-/** Done・Cancelled にする前の確認（今日のタスクの行・リストの確認の行・ガントの編集の窓とスケジュールの編集欄の状態の欄が使う）。
+/** Done にする前の確認（今日のタスクの行・リストの確認の行・ガントの編集の窓とスケジュールの編集欄の状態の欄が使う）。
  *  stage が "check" なら、未完了のチェック項目の警告（残りをすべてチェックして Done／やめる。不要な項目は削除してから Done にする）。
  *  stage が "last" なら、最後のチェックを入れたときの「Done にしますか？」（Done にする／続ける）。
  *  それ以外（"future"、または stage なし）は、未来の予定の枠を解除する確認 */
@@ -4256,9 +4253,9 @@ function actAskHtml(data, ask, now) {
 
 /** プロジェクトの完了・中止の確認（画面の先頭）。ask: { projectId, to: "完了" | "中止" } */
 const projectCloseAskHtml = (ask, name) =>
-  `<div class="ask" role="alert" style="max-width:none"><b>プロジェクト ${esc(name)} を『${esc(ask.to)}』にしますか？</b> タスクが全部 Done・Cancelled になりました。<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-pcok="${esc(ask.projectId)}">${esc(ask.to)}にする</button><button class="btn" data-pcno>続ける</button></div></div>`;
+  `<div class="ask" role="alert" style="max-width:none"><b>プロジェクト ${esc(name)} を『${esc(ask.to)}』にしますか？</b> タスクが全部 Done になりました。<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-pcok="${esc(ask.projectId)}">${esc(ask.to)}にする</button><button class="btn" data-pcno>続ける</button></div></div>`;
 
-/** 今日の日付に作業枠（予定・実績・未確認）があるタスクを [{ t, slots }] で返す。未完了を最初の枠の開始順に、Done・Cancelled を末尾に */
+/** 今日の日付に作業枠（予定・実績・未確認）があるタスクを [{ t, slots }] で返す。未完了を最初の枠の開始順に、Done を末尾に */
 function todayList(data, today) {
   const rows = data.tasks
     .map((t) => ({ t, slots: (t.sessions ?? []).filter((s) => s.date === today).sort((a, b) => a.start.localeCompare(b.start)) }))
@@ -4371,7 +4368,7 @@ function layoutWaitLabels(gbodies) {
 
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
- * @param opts.hideDone  Done と Cancelled の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
+ * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了・中止したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
  * @param opts.askDel    削除確認を出すタスク ID
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
@@ -4459,7 +4456,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       const handles = locked ? "" : `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
       const label = `${esc(t.id)} ${esc(t.title)} ${fmtMD(r.start)}〜${fmtMD(r.end)}`;
       const ck = checklistCount(t);
-      const ckFill = ck.total && t.status !== "Done" && t.status !== "Cancelled" ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
+      const ckFill = ck.total && t.status !== "Done" ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
       // Waiting で待ち先があれば、回答予定日に ◆、バーの横に「待ち: 待ち先 ・ 回答予定日」。回答予定日が今日より前なら赤（超過）。ポイントの行には出さない
       const wo = t.status === "Waiting" && !r.point && t.waitingOn?.party ? t.waitingOn : null;
       const exp = wo?.expected;
@@ -5238,7 +5235,7 @@ const { urgentDefaultStart, urgentForm, retimeForm, planDefault, completeInput, 
 
 
 /** 完了の入力欄で選べる状態（completeTask と同じ。Waiting は選べない） */
-const FORM_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
+const FORM_STATUSES = ["To Do", "In Progress", "Done"];
 
 /** 「今日へ」の入力欄で選べる長さ（分） */
 const PLAN_MINUTES = [15, 30, 45, 60];
@@ -5321,7 +5318,7 @@ const progress = (r) => (r.checked ? `${r.checked.done}/${r.checked.total}` : "�
 
 /**
  * 完了の入力欄。初期値は、日付が day、時刻がその日のそのタスクの、始まった予定の枠（actual なし）の時刻（なければ空）、状態が Done、チェックがタスクの今の状態。
- * 下書き（key が同じ）があれば、その値（下書きに無い項目は、タスクの状態）。各項目の「×」と末尾の追加の欄は、押すとすぐタスクへ保存する（app.js）。Done・Cancelled で解除される未来の予定の枠があれば、その件数を添える
+ * 下書き（key が同じ）があれば、その値（下書きに無い項目は、タスクの状態）。各項目の「×」と末尾の追加の欄は、押すとすぐタスクへ保存する（app.js）。Done で解除される未来の予定の枠があれば、その件数を添える
  */
 function completeForm(data, t, day, now, draft, mode) {
   const dr = draft?.key === t.id ? draft : null;
@@ -5340,7 +5337,7 @@ function completeForm(data, t, day, now, draft, mode) {
     ${time("start")}${time("end")}
     ${state}
     <div class="tf-cks">${checklistEditorHtml(t)}${today || !(t.checklist ?? []).length ? "" : `<button class="btn" data-tdckall="${esc(t.id)}">残りをすべてチェック</button>`}</div>
-    ${!today && n ? `<span class="note" style="flex-basis:100%;margin:0">Done・Cancelled にすると、未来の予定の枠 ${n} 件を解除します</span>` : ""}
+    ${!today && n ? `<span class="note" style="flex-basis:100%;margin:0">Done にすると、未来の予定の枠 ${n} 件を解除します</span>` : ""}
     <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-tdsave="${esc(t.id)}">保存</button><button class="btn" data-tdcancel>キャンセル</button></div>
   </div>`;
 }
@@ -5560,7 +5557,7 @@ function meetingBlock(data, m, full, g, ctx) {
 const KIND_CLS = { actual: "act", unconfirmed: "unconf", planned: "plan" };
 const KIND_JA = { act: "実績", unconf: "未確認", plan: "予定" };
 /** 日表示の枠に出す、タスクの状態の文字 */
-const STATUS_JA = { "To Do": "未着手", "In Progress": "着手中", Waiting: "待ち", Done: "完了", Cancelled: "中止" };
+const STATUS_JA = { "To Do": "未着手", "In Progress": "着手中", Waiting: "待ち", Done: "完了" };
 
 /** 2 つの枠（同じ日）の時間が重なるか */
 const overlaps = (a, b) => toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
@@ -5736,7 +5733,7 @@ function renderCalendar(data, today, opts) {
     const heads = days.map((d) => `<button class="dh ${d === today ? "t" : ""}" data-day="${d}" aria-label="${fmtMD(d)}の1日表示">${fmtMD(d)}(${wdJa(d)})${isOff(d) ? '<small class="mono">—</small>' : ""}</button>`).join("");
     const nowInWeek = days.includes(ctx.now.date); // 今日が週にあれば、全部の列に同じ高さの線を引き、週の中で今の時刻を見比べられるようにする
     const cols = days.map((d) => `<div class="col dz ${d === today ? "today" : ""} ${isOff(d) ? "weekend" : ""}" data-date="${d}">${dayBlocks(data, d, false, g, ctx)}${nowInWeek ? nowLineHtml(ctx.now.date, g, ctx) : ""}</div>`).join("");
-    const dueByDay = days.map((d) => data.tasks.filter((t) => t.due === d && t.status !== "Done" && t.status !== "Cancelled" && !isTaskInactive(data, t)));
+    const dueByDay = days.map((d) => data.tasks.filter((t) => t.due === d && t.status !== "Done" && !isTaskInactive(data, t)));
     // 期限の行: 日付の見出しのすぐ下に固定する（theme.css）。閉じると、各日のセルの代わりに、週の件数の帯だけを出す
     const dueOpen = opts.showDue !== false;
     const dueToggle = `<div class="duehd"><button class="duetg" data-sdue aria-expanded="${dueOpen}" title="期限の行を${dueOpen ? "閉じます" : "開きます"}">期限 ${dueOpen ? "▾" : "▸"}</button></div>`;
@@ -5800,7 +5797,7 @@ return { snapStart, selectionKey, sessionSelection, revealSelection, weekStartOf
 
 /* src/ui/views/board.js */
 const { BOARD_COLS, renderBoard } = (() => {
-// 「ボード」画面（カンバン）: 状態の 4 つの列（To Do・In Progress・Waiting・Done）にタスクのカードを並べる。Cancelled と、完了・中止したプロジェクトのタスクは出さない。
+// 「ボード」画面（カンバン）: 状態の 4 つの列（To Do・In Progress・Waiting・Done）にタスクのカードを並べる。完了・中止したプロジェクトのタスクは出さない。
 // カードを別の列へドラッグすると状態が変わる（落とし先の判定は dnd.js の planStatusAt、変更は app.js の changeStatus＝状態の欄と同じ）。
 
 
@@ -5826,7 +5823,7 @@ function renderBoard(data, opts = {}) {
     const ts = data.tasks.filter((t) => t.status === st && !isTaskLocked(data, t)); // 完了・中止したプロジェクトのタスクは出さない
     return `<div class="colb" data-bcol="${esc(st)}"><h3>${esc(st)}<span class="cnt">${ts.length}</span></h3>${ts.map((t) => cardHtml(data, t, opts)).join("")}</div>`;
   });
-  return `<section class="panel"><p class="note">カードをドラッグして、状態を変えます。Cancelled のタスクは出しません。</p><div class="board">${cols.join("")}</div></section>`;
+  return `<section class="panel"><p class="note">カードをドラッグして、状態を変えます。</p><div class="board">${cols.join("")}</div></section>`;
 }
 
 return { BOARD_COLS, renderBoard };
@@ -7071,7 +7068,7 @@ function askDone(id) {
 function dropStaleAsk() {
   if (S.actAsk && !(S.data && actAskTask(S.data, S.actAsk))) S.actAsk = null;
   S.pendingClose = S.data ? S.pendingClose.map((a) => ({ ...a, to: projectCloseTo(S.data, a.projectId) })).filter((a) => a.to) : []; // プロジェクトの確認: 状態が変わった・未完了が戻った・消えたら捨てる。行き先は、いまのデータで決め直す
-  if (S.pendingDone?.stage === "last") { // 最後のチェックの確認: チェックを外した・項目を足した（未チェックが 0 件でない）、Done・Cancelled になった、消えたら捨てる
+  if (S.pendingDone?.stage === "last") { // 最後のチェックの確認: チェックを外した・項目を足した（未チェックが 0 件でない）、Done になった、消えたら捨てる
     const t = S.data?.tasks.find((x) => x.id === S.pendingDone.id);
     if (!t || isClosed(t) || !allChecked(t)) S.pendingDone = null;
   }
@@ -7102,13 +7099,13 @@ function changeStatus(id, status) {
   const t = S.data.tasks.find((x) => x.id === id);
   if (status === "Waiting" && !t.waitingOn?.party) { S.pendingWait = id; S.focusSel = `[data-waitparty="${id}"]`; render(); return; }
   const { open, future } = planDone(S.data, id, status, clock());
-  // 未チェックの項目がある（Done のとき）、または未来の予定枠を消す（Done・Cancelled のとき）なら、確認する。先にチェックの警告、次に予定枠
+  // 未チェックの項目がある（Done のとき）、または未来の予定枠を消す（Done のとき）なら、確認する。先にチェックの警告、次に予定枠
   if (open.length || future.length) { S.pendingDone = { id, status, n: future.length, future, open, stage: open.length ? "check" : "future", checkAll: false }; render(); return; }
   setStatus(id, status, []);
 }
 
 function setStatus(id, status, future, checkAll = false) {
-  const kept = status === "Done" || status === "Cancelled" ? runningPlanned(S.data, id, clock()).length : 0; // 完了にしても進行中の枠は残る
+  const kept = status === "Done" ? runningPlanned(S.data, id, clock()).length : 0; // 完了にしても進行中の枠は残る
   const keptMsg = kept ? `。進行中の枠 ${kept} 件は残しました（終わったら、スケジュールで実績を入れます）` : "";
   const n0 = S.data.tasks.length;
   const doneMsg = future.length ? `${taskTitle(id)} の状態を ${status} にしました。未来の予定の枠 ${future.length} 件を解除しました${keptMsg}` : `変更を保存しました${keptMsg}`;

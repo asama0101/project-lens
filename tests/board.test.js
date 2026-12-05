@@ -32,12 +32,10 @@ test("renderBoard: カードはドラッグでき、プロジェクト名（な�
   assert.match(zz.slice(0, 300), /プロジェクトなし/);
 });
 
-test("renderBoard: Cancelled のタスクは、どの列にも出ない", () => {
-  const d = load();
-  d.tasks.find((t) => t.id === "AA-0006").status = "Cancelled";
-  const html = renderBoard(d, {});
-  assert.ok(!html.includes('data-bcard="AA-0006"'));
-  assert.ok(!html.includes('data-bcol="Cancelled"'));
+test("renderBoard: 注記に Cancelled を出さない。列は 4 つだけ", () => {
+  const html = renderBoard(load(), {});
+  assert.ok(html.includes("カードをドラッグして、状態を変えます。") && !html.includes("Cancelled"));
+  assert.equal(Object.keys(columns(html)).length, 4);
 });
 
 test("renderBoard: Waiting へ落としたカード（pendingWait）の下に、状態の欄と同じ待ち先の入力欄が出る", () => {

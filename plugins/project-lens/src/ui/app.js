@@ -977,7 +977,7 @@ function askDone(id) {
 function dropStaleAsk() {
   if (S.actAsk && !(S.data && actAskTask(S.data, S.actAsk))) S.actAsk = null;
   S.pendingClose = S.data ? S.pendingClose.map((a) => ({ ...a, to: projectCloseTo(S.data, a.projectId) })).filter((a) => a.to) : []; // プロジェクトの確認: 状態が変わった・未完了が戻った・消えたら捨てる。行き先は、いまのデータで決め直す
-  if (S.pendingDone?.stage === "last") { // 最後のチェックの確認: チェックを外した・項目を足した（未チェックが 0 件でない）、Done・Cancelled になった、消えたら捨てる
+  if (S.pendingDone?.stage === "last") { // 最後のチェックの確認: チェックを外した・項目を足した（未チェックが 0 件でない）、Done になった、消えたら捨てる
     const t = S.data?.tasks.find((x) => x.id === S.pendingDone.id);
     if (!t || isClosed(t) || !allChecked(t)) S.pendingDone = null;
   }
@@ -1008,13 +1008,13 @@ function changeStatus(id, status) {
   const t = S.data.tasks.find((x) => x.id === id);
   if (status === "Waiting" && !t.waitingOn?.party) { S.pendingWait = id; S.focusSel = `[data-waitparty="${id}"]`; render(); return; }
   const { open, future } = planDone(S.data, id, status, clock());
-  // 未チェックの項目がある（Done のとき）、または未来の予定枠を消す（Done・Cancelled のとき）なら、確認する。先にチェックの警告、次に予定枠
+  // 未チェックの項目がある（Done のとき）、または未来の予定枠を消す（Done のとき）なら、確認する。先にチェックの警告、次に予定枠
   if (open.length || future.length) { S.pendingDone = { id, status, n: future.length, future, open, stage: open.length ? "check" : "future", checkAll: false }; render(); return; }
   setStatus(id, status, []);
 }
 
 function setStatus(id, status, future, checkAll = false) {
-  const kept = status === "Done" || status === "Cancelled" ? runningPlanned(S.data, id, clock()).length : 0; // 完了にしても進行中の枠は残る
+  const kept = status === "Done" ? runningPlanned(S.data, id, clock()).length : 0; // 完了にしても進行中の枠は残る
   const keptMsg = kept ? `。進行中の枠 ${kept} 件は残しました（終わったら、スケジュールで実績を入れます）` : "";
   const n0 = S.data.tasks.length;
   const doneMsg = future.length ? `${taskTitle(id)} の状態を ${status} にしました。未来の予定の枠 ${future.length} 件を解除しました${keptMsg}` : `変更を保存しました${keptMsg}`;

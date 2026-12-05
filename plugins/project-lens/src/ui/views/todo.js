@@ -13,7 +13,7 @@ import { statusCellHtml } from "./project.js";
 import { lateInfoOf } from "../../core/metrics.js";
 
 /** 完了の入力欄で選べる状態（completeTask と同じ。Waiting は選べない） */
-const FORM_STATUSES = ["To Do", "In Progress", "Done", "Cancelled"];
+const FORM_STATUSES = ["To Do", "In Progress", "Done"];
 
 /** 「今日へ」の入力欄で選べる長さ（分） */
 const PLAN_MINUTES = [15, 30, 45, 60];
@@ -96,7 +96,7 @@ const progress = (r) => (r.checked ? `${r.checked.done}/${r.checked.total}` : "�
 
 /**
  * 完了の入力欄。初期値は、日付が day、時刻がその日のそのタスクの、始まった予定の枠（actual なし）の時刻（なければ空）、状態が Done、チェックがタスクの今の状態。
- * 下書き（key が同じ）があれば、その値（下書きに無い項目は、タスクの状態）。各項目の「×」と末尾の追加の欄は、押すとすぐタスクへ保存する（app.js）。Done・Cancelled で解除される未来の予定の枠があれば、その件数を添える
+ * 下書き（key が同じ）があれば、その値（下書きに無い項目は、タスクの状態）。各項目の「×」と末尾の追加の欄は、押すとすぐタスクへ保存する（app.js）。Done で解除される未来の予定の枠があれば、その件数を添える
  */
 function completeForm(data, t, day, now, draft, mode) {
   const dr = draft?.key === t.id ? draft : null;
@@ -115,7 +115,7 @@ function completeForm(data, t, day, now, draft, mode) {
     ${time("start")}${time("end")}
     ${state}
     <div class="tf-cks">${checklistEditorHtml(t)}${today || !(t.checklist ?? []).length ? "" : `<button class="btn" data-tdckall="${esc(t.id)}">残りをすべてチェック</button>`}</div>
-    ${!today && n ? `<span class="note" style="flex-basis:100%;margin:0">Done・Cancelled にすると、未来の予定の枠 ${n} 件を解除します</span>` : ""}
+    ${!today && n ? `<span class="note" style="flex-basis:100%;margin:0">Done にすると、未来の予定の枠 ${n} 件を解除します</span>` : ""}
     <div style="display:flex;gap:6px;align-items:center"><button class="btn primary" data-tdsave="${esc(t.id)}">保存</button><button class="btn" data-tdcancel>キャンセル</button></div>
   </div>`;
 }
