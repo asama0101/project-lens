@@ -2,7 +2,6 @@
 import { addDays, weekday, toMin, toHHMM, isTime } from "./dates.js";
 import { MIN_LEN, LAST_END } from "./sessions.js";
 
-export { MIN_LEN };
 export const LEN_CHIPS = [15, 30, 45, 60, 90, 120];
 
 const MSG = {

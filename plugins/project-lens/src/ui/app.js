@@ -1754,5 +1754,6 @@ window.addEventListener("resize", () => {
   placeFileInfo();
 });
 
+installTimeFields(document);
 render();
 startup();

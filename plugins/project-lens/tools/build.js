@@ -16,6 +16,7 @@ export const MODULES = [
   "src/core/checklist.js",
   "src/core/metrics.js",
   "src/core/sessions.js",
+  "src/core/timefield.js",
   "src/core/week.js",
   "src/core/impact.js",
   "src/core/rules.js",
@@ -45,6 +46,7 @@ export const MODULES = [
   "src/ui/views/schedule.js",
   "src/ui/dnd.js",
   "src/ui/sticky.js",
+  "src/ui/timefield.js",
   "src/ui/app.js",
 ];
 

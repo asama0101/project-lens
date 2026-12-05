@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MIN_LEN, LEN_CHIPS, parseClock, parseLength, stepLength, relink, quickDates } from "../plugins/project-lens/src/core/timefield.js";
+import { MIN_LEN } from "../plugins/project-lens/src/core/sessions.js";
+import { LEN_CHIPS, parseClock, parseLength, stepLength, relink, quickDates } from "../plugins/project-lens/src/core/timefield.js";
 
 test("MIN_LEN・LEN_CHIPS", () => {
   assert.equal(MIN_LEN, 15);
