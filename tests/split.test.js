@@ -49,6 +49,18 @@ test("dataFromTexts: 計画中のプロジェクトを含むファイルも、�
   assert.equal(d.projects[1].status, "進行中");
 });
 
+test("dataFromTexts: 中止のプロジェクトと Cancelled のタスクは、完了・Done として開く（入力は変えない）", () => {
+  const { shared, personal } = splitData(sample());
+  shared.projects[1].status = "中止";
+  shared.tasks[1].status = "Cancelled";
+  const texts = [JSON.stringify(shared), JSON.stringify(personal)];
+  const copy = [...texts];
+  const d = dataFromTexts(texts);
+  assert.equal(d.projects[1].status, "完了");
+  assert.equal(d.tasks[1].status, "Done");
+  assert.deepEqual(texts, copy);
+});
+
 test("(b) shared のタスクに sessions が無い。personal の枠は taskId を持つ", () => {
   const { shared, personal } = splitData(sample());
   assert.ok(shared.tasks.every((t) => !("sessions" in t)));
