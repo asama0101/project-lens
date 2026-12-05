@@ -3302,9 +3302,10 @@ test("needsWrap: 待ちラベルの矩形が、バー・期限の日付の文字
   assert.equal(needsWrap(lab, [{ x: 360, y: 40, w: 50, h: 18 }]), false, "縦にずれている");
 });
 
-test("layoutWaitLabels: 重なる・レーンの端を越える待ちラベルに wrap2 と幅を付け、レーンを行数分高くする。重ならないラベルとレーンは触らない。2 回呼んでも同じで、重ならなくなれば戻す", () => {
+test("layoutWaitLabels: 重なる・レーンの端を越える待ちラベルに wrap2 と幅を付け、レーンを折り返したラベルの実際の高さに合わせる。重ならないラベルとレーンは触らない。2 回呼んでも同じで、重ならなくなれば戻す", () => {
   const cls = (...init) => { const s = new Set(init); return { add: (c) => s.add(c), remove: (c) => s.delete(c), contains: (c) => s.has(c) }; };
-  const el = (x, w, ...c) => ({ offsetLeft: x, offsetTop: 9, offsetWidth: w, offsetHeight: 18, style: {}, classList: cls(...c) });
+  // 偽の要素の高さ: 1 行は 18px、wrap2 を付けると wrapH（既定は 2 行の 36px）
+  const el = (x, w, ...c) => ({ offsetLeft: x, offsetTop: 9, offsetWidth: w, wrapH: 36, get offsetHeight() { return this.classList.contains("wrap2") ? this.wrapH : 18; }, style: {}, classList: cls(...c) });
   const mkLane = (items, offsetWidth = 1000) => { const lane = { offsetWidth, offsetHeight: 36, style: {}, querySelectorAll: () => items }; for (const i of items) i.parentElement = lane; return lane; };
   // 右に置いたラベル: 重ならない／期限の日付（▲ N 日超過）と重なる／レーンの右端を越える
   const okLab = el(350, 150), ok = mkLane([el(100, 200), el(308, 30), okLab]);
@@ -3313,15 +3314,16 @@ test("layoutWaitLabels: 重なる・レーンの端を越える待ちラベル�
   // 左に置いたラベル: レーンの左端を越える（少し・大きく）
   const lLab = el(-60, 150, "left"), lLane = mkLane([el(100, 800), el(908, 30), lLab]);
   const llLab = el(-100, 150, "left"), llLane = mkLane([el(60, 800), el(868, 30), llLab]);
+  llLab.wrapH = 72; // 実際は 4 行（幅 50px なら見積もりは 3 行）。レーンは実際の高さに合わせる: 9 + 72 + 9
   const hidLab = el(0, 0), hid = mkLane([el(0, 0), hidLab], 0); // 隠れている（幅 0）
   const labs = [okLab, dueLab, rLab, lLab, llLab, hidLab];
   const bodies = [{ querySelectorAll: () => labs.slice(0, 3) }, { querySelectorAll: () => labs.slice(3) }];
   const check = () => {
     assert.ok(!okLab.classList.contains("wrap2") && !okLab.style.width && !ok.style.height, "重ならないラベルは今のまま");
-    assert.ok(dueLab.classList.contains("wrap2") && dueLab.style.width === "87px" && dueLane.style.height === "54px", "半分の幅 + 12px で 2 行");
+    assert.ok(dueLab.classList.contains("wrap2") && dueLab.style.width === "87px" && dueLane.style.height === "54px", "半分の幅 + 12px。レーンは 9 + 36 + 9");
     assert.ok(rLab.classList.contains("wrap2") && rLab.style.width === "87px" && rLane.style.height === "54px", "右端を越える");
     assert.ok(lLab.classList.contains("wrap2") && lLab.style.width === "87px" && lLane.style.height === "54px", "左端を越える（右端までの 90px に半分の幅が収まる）");
-    assert.ok(llLab.classList.contains("wrap2") && llLab.style.width === "50px" && llLane.style.height === "72px", "左端までの 50px に収めると 3 行");
+    assert.ok(llLab.classList.contains("wrap2") && llLab.style.width === "50px" && llLane.style.height === "90px", "左端までの 50px に収め、レーンは実際の 4 行の高さ（見積もりの 3 行ではない）");
     assert.ok(!hidLab.classList.contains("wrap2") && hid.style.height === undefined, "隠れているレーンは触らない");
   };
   layoutWaitLabels(bodies);

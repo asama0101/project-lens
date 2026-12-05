@@ -63,7 +63,7 @@ export function needsWrap(label, obstacles) {
 
 /**
  * 描いたあとに、待ちラベル（全文・1 行）を測り、同じレーンの要素と重なるか、レーンの端を越えるときだけ、折り返す（wrap2）。
- * 幅は全文の半分 + 12px（2 行）。端までの空きがそれより狭ければ空きに合わせ、行数分だけレーンを高くする。
+ * 幅は全文の半分 + 12px（2 行）。端までの空きがそれより狭ければ空きに合わせる。レーンの高さは、折り返したラベルの実際の高さに合わせる（下の余白は 1 行のときと同じ）。
  * ウィンドウの幅を変えるたびに呼ばれるので、先に前回の折り返しを外してから測る（幅が広がれば 1 行に戻る）。
  */
 export function layoutWaitLabels(gbodies) {
@@ -79,13 +79,12 @@ export function layoutWaitLabels(gbodies) {
     if (r.x >= 0 && r.x + r.w <= laneW && !needsWrap(r, others)) continue;
     const room = lab.classList.contains("left") ? r.x + r.w : laneW - r.x; // 左に置いたラベルは右端が、右に置いたラベルは左端が動かない
     const width = Math.max(48, Math.min(Math.ceil(r.w / 2) + 12, room));
-    plans.push({ lab, lane, width, height: lane.offsetHeight + (Math.max(2, Math.ceil(r.w / width)) - 1) * 18 }); // 18px は 1 行の高さ（line-height）
+    plans.push({ lab, lane, width, pad: lane.offsetHeight - (r.y + r.h) }); // pad: 1 行のときのラベルの下の余白
   }
-  for (const { lab, lane, width, height } of plans) {
-    lab.classList.add("wrap2");
-    lab.style.width = `${width}px`;
-    lane.style.height = `${height}px`;
-  }
+  for (const { lab, width } of plans) { lab.classList.add("wrap2"); lab.style.width = `${width}px`; }
+  // 折り返した行数は、語の区切りで変わり見積もれないので、書いたあとに実際の高さを測る（測るのはここで 1 回）
+  const heights = plans.map(({ lab, pad }) => lab.offsetTop + lab.offsetHeight + pad);
+  plans.forEach(({ lane }, i) => { lane.style.height = `${heights[i]}px`; });
 }
 
 /** 完了・中止したプロジェクトか（状態が「完了」「中止」、またはタスクが 1 件以上あって全部 Done） */
