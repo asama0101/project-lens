@@ -72,6 +72,9 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .proj-name:hover{color:var(--accent)}
 .proj-meta .proj-term{font-size:14px}
 .pbadge{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:400;line-height:1.5;vertical-align:1px}
+.pbsel{position:relative;display:inline-flex;align-items:center} /* ガントの見出しの状態: バッジの形の選択。右の ▾ は選択の上に重ね、押せば選択が開く */
+.pbsel select.pbadge{appearance:none;-webkit-appearance:none;margin-left:0;padding-right:16px;font-family:inherit;cursor:pointer}
+.pbsel::after{content:"▾";position:absolute;right:5px;font-size:10px;pointer-events:none}
 .proj-meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:12px;color:var(--muted);align-items:center}
 .todayline{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--bad);z-index:2}
 .todaytag{position:absolute;top:-2px;font-size:11px;color:var(--bad);transform:translateX(-50%);background:var(--surface);padding:0 4px;z-index:3}

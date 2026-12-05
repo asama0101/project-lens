@@ -5,8 +5,12 @@ import { projectHours } from "../../core/workload.js";
 import { restDayChecker } from "../../core/holidays.js";
 import { groupSections, filterTasks } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
-import { isImportantMark } from "../../core/schema.js";
-import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT } from "../common.js";
+import { isImportantMark, PROJECT_STATUS } from "../../core/schema.js";
+import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS } from "../common.js";
+
+/** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
+const statusPick = (p) =>
+  `<span class="pbsel"><select class="pbadge pb-${PROJECT_STATUS_CLASS[p.status] ?? ""}" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態" title="プロジェクトの状態を選びます">${PROJECT_STATUS.map((o) => `<option${o === p.status ? " selected" : ""}>${o}</option>`).join("")}</select></span>`;
 
 const GANTT_WINDOWS = [["m1", "1か月"], ["m3", "3か月"], ["m6", "6か月"], ["y1", "1年"], ["all", "全期間"]];
 
@@ -122,7 +126,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       : "";
 
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta"><span>${esc(p.status)}</span><span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);

@@ -8,7 +8,8 @@ const S = {
   data: null, openError: "",
   startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
+  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], // pendingClose: プロジェクトの完了・中止の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
+  checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
@@ -130,6 +131,7 @@ function render() {
     view.innerHTML = `<section class="panel"><h2>画面を描けません</h2><p class="ask" style="max-width:none" role="alert">${esc(e.message)}</p><p>データファイル（data.json・personal.json）を直してから、このページを再読み込みしてください。</p></section>`;
     refreshBanner();
   }
+  if (S.pendingClose[0]) view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0], S.data.projects.find((p) => p.id === S.pendingClose[0].projectId).name)); // Done の確認（actAsk）より下
   if (S.actAsk) view.insertAdjacentHTML("afterbegin", actAskHtml(S.data, S.actAsk, clock()));
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
@@ -323,6 +325,7 @@ function loaded(data) {
   S.data = data;
   S.tpop = null;
   S.checkOpen = new Set();
+  S.pendingClose = [];
   S.ckKept = new Set(); // 最後のチェックの確認で「続ける」を選んだタスク（画面の中だけ。保存しない）
   sync.reset();
   S.ruleError = "";
@@ -500,6 +503,7 @@ document.querySelector("nav").addEventListener("click", (e) => {
   S.tpop = null;
   S.pendingDone = null;
   S.actAsk = null;
+  S.pendingClose = [];
   S.ruleError = "";
   clearSel();
   S.resetScroll = true;
@@ -669,6 +673,9 @@ view.addEventListener("click", (e) => {
   const lk = q("[data-lastok]"); // 最後のチェックのあとの「Done にする」。未来の予定の枠があれば、続けて解除の確認
   if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
   const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
+  const pco = q("[data-pcok]"); // プロジェクトの完了・中止の確認の「完了にする」「中止にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
+  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), `プロジェクト ${name} を${to}にしました`); else render(); return; }
+  if (q("[data-pcno]")) { S.pendingClose.shift(); render(); return; } // 「続ける」: そのプロジェクトのタスクの状態が変わって、また未完了が 0 件になるまで出ない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
   const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
   if (ad) { const id = ad.dataset.actdone; S.actAsk = null; setStatus(id, "Done", futurePlanned(S.data, id, clock())); return; }
@@ -716,8 +723,9 @@ view.addEventListener("click", (e) => {
       return;
     }
     let r;
+    const before = S.data;
     if (apply((d) => { r = completeTask(d, id, completeInput(draft), now); return r.data; }, null, { quiet: true })) {
-      S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
+      S.tdOpen = null; S.tdCol = null; S.tdDraft = null; queueClose(before); render();
       const sp = r.spawned ? S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned) : null;
       toast(`「${title}」を ${draft.status} にしました${r.released ? `。未来の予定の枠 ${r.released} 件を解除しました` : ""}${sp ? `。次回（期限 ${fmtMD(sp.due)}）を作りました` : ""}`);
     }
@@ -940,6 +948,7 @@ function askDone(id) {
 /** Done の確認の対象が、もう確認の条件を満たさない（項目が増えた・Done になった・消えた）ときは、確認の状態も捨てる（あとで条件が戻っても、古い確認を出さない） */
 function dropStaleAsk() {
   if (S.actAsk && !(S.data && actAskTask(S.data, S.actAsk))) S.actAsk = null;
+  S.pendingClose = S.data ? S.pendingClose.map((a) => ({ ...a, to: projectCloseTo(S.data, a.projectId) })).filter((a) => a.to) : []; // プロジェクトの確認: 状態が変わった・未完了が戻った・消えたら捨てる。行き先は、いまのデータで決め直す
   if (S.pendingDone?.stage === "last") { // 最後のチェックの確認: チェックを外した・項目を足した（未チェックが 0 件でない）、Done・Cancelled になった、消えたら捨てる
     const t = S.data?.tasks.find((x) => x.id === S.pendingDone.id);
     if (!t || isClosed(t) || !allChecked(t)) S.pendingDone = null;
@@ -962,9 +971,10 @@ function setStatus(id, status, future, checkAll = false) {
   const keptMsg = kept ? `。進行中の枠 ${kept} 件は残しました（終わったら、スケジュールで実績を入れます）` : "";
   const n0 = S.data.tasks.length;
   const doneMsg = future.length ? `${taskTitle(id)} の状態を ${status} にしました。未来の予定の枠 ${future.length} 件を解除しました${keptMsg}` : `変更を保存しました${keptMsg}`;
-  apply((d) => {
+  const before = S.data;
+  if (apply((d) => {
     return applyStatus(d, id, status, { future, checkAll }, clock().date); // Done の副作用（チェック・予定の枠の解除・定例の次回）は、一括操作と共通
-  }, doneMsg);
+  }, doneMsg) && queueClose(before)) render();
   if (S.data.tasks.length > n0) {
     const sp = S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned);
     toast(`${doneMsg}。次回（期限 ${fmtMD(sp.due)}）を作りました`);
@@ -993,7 +1003,17 @@ function bulkRun(kind) {
   const done = (n) => ({ status: `${n} 件を ${op.status} にしました`, dueShift: `${n} 件の期限を +${op.days} 日にしました`, dueTo: `${n} 件の期限を ${op.date} にしました`, project: `${n} 件のプロジェクトを変えました` })[op.kind];
   const ms = Math.min(20000, 3200 + skip.length * 120); // 除外の報告は、文字数に比例して長く出す（読み切れるように）
   if (r.data === S.data) { toast(`変えられるタスクがありませんでした${skip}`, ms); return; } // 全部が除外のとき: 保存しない
-  apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`, { ms });
+  const before = S.data;
+  if (apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`, { ms }) && op.kind === "status" && queueClose(before)) render();
+}
+
+/** 画面でタスクの状態を変えたあと（before → いまの S.data）、未完了が 0 件になったプロジェクトの完了・中止の確認を積む。同じプロジェクトの古い確認は置き換える。
+ *  呼ぶのは setStatus・右の列の完了・一括の状態だけ（apply の中では判定しない: inbox の承認・規則・削除では出さない）。積んだら true（呼び手が描き直す） */
+function queueClose(before) {
+  const asks = projectCloseAsks(before, S.data);
+  if (!asks.length) return false;
+  S.pendingClose = [...S.pendingClose.filter((x) => !asks.some((a) => a.projectId === x.projectId)), ...asks];
+  return true;
 }
 
 function submitWait(id) {

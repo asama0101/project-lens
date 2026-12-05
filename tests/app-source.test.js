@@ -167,7 +167,7 @@ test("app.js: 設定タブの入力が不正なときは、描き直さず、入
 });
 
 test("app.js: 状態を Done・Cancelled にしたとき、進行中の枠を残したことを知らせる", () => {
-  const fn = src.slice(src.indexOf("function setStatus"), src.indexOf("function setStatus") + 1200);
+  const fn = fnSource("setStatus");
   assert.match(fn, /runningPlanned\(S\.data, id, clock\(\)\)/);
   assert.ok(fn.includes("進行中の枠") && fn.includes("実績を入れます") && !fn.includes("実績にする"));
 });
@@ -645,7 +645,7 @@ test("app.js: 読み直しの描き直しを、打ちかけの入力の間は待
 });
 
 test("app.js: スケジュールを開いたとき（resetScroll）は、今の時刻によらず、08:00 が固定の段（stackBottom）のすぐ下に来るまでページを縦にスクロールする", () => {
-  const r = src.slice(src.indexOf("function render() {"), src.indexOf("function render() {") + 5000);
+  const r = fnSource("render");
   assert.ok(r.includes('if (reset && S.screen === "schedule") scrollToMorning();'), r);
   const fn = src.slice(src.indexOf("function scrollToMorning()"), src.indexOf("function scrollToMorning()") + 700);
   assert.ok(fn.includes("pc(MORNING)") && fn.includes("stackBottom()") && !fn.includes("clock()"), fn);
@@ -786,7 +786,7 @@ test("app.js: 書式（filebar の行の renderBar、keydown の閉じ）", () =
 });
 
 test("app.js: 一括の「実績にする」（data-confirmall）は持たない。setStatus は実行中の枠を扱わない", () => {
-  const fn = src.slice(src.indexOf("function setStatus("), src.indexOf("function setStatus(") + 1500);
+  const fn = fnSource("setStatus");
   assert.ok(!fn.includes("stopRunningIfClosed") && !fn.includes("実行中"), fn);
   assert.ok(!src.includes("data-confirmall"));
 });
@@ -1454,4 +1454,36 @@ test("最後のチェックの Done の確認: data-lastok は予定の枠があ
   assert.ok(j > 0 && k.includes("S.ckKept.add(") && k.includes("S.pendingDone = null") && k.includes("render()"), k);
   const d = fnSource("dropStaleAsk");
   assert.ok(d.includes('S.pendingDone?.stage === "last"') && d.includes("S.pendingDone = null"), d);
+});
+
+test("プロジェクトの完了・中止の確認: 状態を変える 3 つの経路（setStatus・右の列の完了 data-tdsave・一括の状態）で、変更前の S.data を控え、apply が成功したら queueClose(before) で積む", () => {
+  const ss = fnSource("setStatus");
+  assert.ok(ss.includes("const before = S.data;") && /if \(apply\(/.test(ss) && ss.includes("queueClose(before)"), ss);
+  const i = src.indexOf('const tds = q("[data-tdsave]")'), td = src.slice(i, src.indexOf('if (q("[data-tdcancel]"))', i));
+  assert.ok(td.includes("const before = S.data;") && td.includes("completeTask(d, id, completeInput(draft), now)") && td.includes("queueClose(before)"), td);
+  assert.ok(td.indexOf("queueClose(before)") > td.indexOf("completeTask(d, id"), "完了の保存のあと");
+  assert.ok(!td.slice(0, td.indexOf("completeTask(d, id")).includes("queueClose("), "今日の分（状態を変えない）では積まない");
+  const br = fnSource("bulkRun");
+  assert.ok(br.includes("const before = S.data;") && br.includes('op.kind === "status" && queueClose(before)'), br);
+  const q = fnSource("queueClose");
+  assert.ok(q.includes("projectCloseAsks(before, S.data)") && q.includes("S.pendingClose"), q);
+  assert.ok(!fnSource("apply").includes("queueClose") && !fnSource("apply").includes("projectCloseAsks"), "apply の中では判定しない（inbox の承認・規則・削除で出さない）");
+  assert.equal(src.match(/(?<!function )queueClose\(before\)/g).length, 3, "呼ぶのは 3 か所だけ");
+});
+
+test("プロジェクトの完了・中止の確認: render は先頭の 1 件を projectCloseAskHtml で出す。対象でなくなったものは dropStaleAsk で捨てる。開き直し・タブの切り替えで空にする", () => {
+  const r = fnSource("render");
+  assert.ok(r.includes('view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0]'), r);
+  assert.ok(r.indexOf("projectCloseAskHtml(") < r.indexOf("actAskHtml("), "Done の確認（actAsk）を上に出す");
+  assert.ok(fnSource("dropStaleAsk").includes("projectCloseTo(S.data, a.projectId)"), fnSource("dropStaleAsk"));
+  assert.ok(fnSource("loaded").includes("S.pendingClose = [];"));
+  const nav = src.slice(src.indexOf('document.querySelector("nav").addEventListener("click"'));
+  assert.ok(nav.slice(0, 400).includes("S.pendingClose = [];"), "タブの切り替え");
+  assert.match(src, /pendingClose: \[\]/);
+});
+
+test("プロジェクトの完了・中止の確認: data-pcok は先頭を外し、updateProject(d, pid, { status: to }) を apply する。data-pcno（続ける）は先頭を外して描き直すだけ", () => {
+  const i = src.indexOf('const pco = q("[data-pcok]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
+  assert.ok(i > 0 && a.includes("S.pendingClose.shift()") && a.includes("updateProject(d, pid, { status: to })"), a);
+  assert.match(src, /if \(q\("\[data-pcno\]"\)\) \{ S\.pendingClose\.shift\(\); render\(\); return; \}/);
 });

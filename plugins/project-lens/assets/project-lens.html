@@ -79,6 +79,9 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .proj-name:hover{color:var(--accent)}
 .proj-meta .proj-term{font-size:14px}
 .pbadge{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:400;line-height:1.5;vertical-align:1px}
+.pbsel{position:relative;display:inline-flex;align-items:center} /* ガントの見出しの状態: バッジの形の選択。右の ▾ は選択の上に重ね、押せば選択が開く */
+.pbsel select.pbadge{appearance:none;-webkit-appearance:none;margin-left:0;padding-right:16px;font-family:inherit;cursor:pointer}
+.pbsel::after{content:"▾";position:absolute;right:5px;font-size:10px;pointer-events:none}
 .proj-meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:12px;color:var(--muted);align-items:center}
 .todayline{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--bad);z-index:2}
 .todaytag{position:absolute;top:-2px;font-size:11px;color:var(--bad);transform:translateX(-50%);background:var(--surface);padding:0 4px;z-index:3}
@@ -3643,8 +3646,8 @@ return { predecessorCandidates, updateTask, markChased, addChecklistItem, update
 })();
 
 /* src/ui/donecheck.js */
-const { planDone, lastCheckAsk } = (() => {
-// タスクを Done・Cancelled にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）が使う。
+const { planDone, lastCheckAsk, projectCloseTo, projectCloseAsks } = (() => {
+// タスクを Done・Cancelled にするとき、確認が要るものを調べる（データは変えない）。changeStatus と、チェックの変更（onChange）と、プロジェクトの完了・中止の確認（queueClose）が使う。
 
 
 
@@ -3664,7 +3667,24 @@ function planDone(data, id, status, now) {
 const lastCheckAsk = (before, after, kept) =>
   !isClosed(after) && checklistOf(after).length > 0 && checklistCount(before).open > 0 && checklistCount(after).open === 0 && !kept.has(after.id);
 
-return { planDone, lastCheckAsk };
+const CLOSE_ASK_STATUS = ["計画中", "進行中", "保留"];
+
+/** プロジェクトの完了・中止の確認の行き先。状態が計画中・進行中・保留で、タスクが 1 件以上あり、全部 Done・Cancelled なら、Done が 1 件でもあれば「完了」、なければ「中止」。対象でなければ null（確認を捨てる判定にも使う） */
+function projectCloseTo(data, pid) {
+  const p = data.projects.find((x) => x.id === pid), ts = data.tasks.filter((t) => t.projectId === pid);
+  if (!p || !CLOSE_ASK_STATUS.includes(p.status) || !ts.length || ts.some((t) => !isClosed(t))) return null;
+  return ts.some((t) => t.status === "Done") ? "完了" : "中止";
+}
+
+/** 画面でタスクの状態を変えたとき（before → after）、未完了が 1 件以上から 0 件になったプロジェクトの確認。並びは data.projects の順。
+ *  定例の次回が作られた・一括で飛ばされたタスクが残るなど、after に未完了があるプロジェクトは出ない */
+const projectCloseAsks = (before, after) =>
+  after.projects
+    .filter((p) => before.projects.some((b) => b.id === p.id) && before.tasks.some((t) => t.projectId === p.id && !isClosed(t)))
+    .map((p) => ({ projectId: p.id, to: projectCloseTo(after, p.id) }))
+    .filter((a) => a.to);
+
+return { planDone, lastCheckAsk, projectCloseTo, projectCloseAsks };
 })();
 
 /* src/ui/inboxops.js */
@@ -3955,8 +3975,8 @@ return { checklistEditorHtml };
 })();
 
 /* src/ui/views/prio.js */
-const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskTask, actAskHtml, todayTaskIds, renderSideToggle } = (() => {
-// 行の部品（札・枠の時間・Done の確認）と、今日のタスクの id（todayTaskIds）。スケジュール画面の右の列は todo.js の renderSideFull
+const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskTask, actAskHtml, projectCloseAskHtml, todayTaskIds, renderSideToggle } = (() => {
+// 行の部品（札・枠の時間・Done の確認・プロジェクトの完了の確認）と、今日のタスクの id（todayTaskIds）。スケジュール画面の右の列は todo.js の renderSideFull
 
 
 
@@ -4018,6 +4038,10 @@ function actAskHtml(data, ask, now) {
   return `<div class="ask" role="alert" style="max-width:none"><b>「${esc(t.title)}」の実績を保存しました。</b> ${hasList ? "チェックリストはすべて済みです。" : "チェックリストはありません。"}Done にしますか？${n ? `<div class="muted">Done にすると、未来の予定の枠 ${n} 件を解除します。</div>` : ""}${hasList ? `<div class="muted">続けるなら、項目を足せます（足すと、この確認は閉じます）。</div>${checklistEditorHtml(t)}` : ""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-actdone="${id}">Done にする</button><button class="btn" data-actkeep>続ける</button></div></div>`;
 }
 
+/** プロジェクトの完了・中止の確認（画面の先頭）。ask: { projectId, to: "完了" | "中止" } */
+const projectCloseAskHtml = (ask, name) =>
+  `<div class="ask" role="alert" style="max-width:none"><b>プロジェクト ${esc(name)} を『${esc(ask.to)}』にしますか？</b> タスクが全部 Done・Cancelled になりました。<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-pcok="${esc(ask.projectId)}">${esc(ask.to)}にする</button><button class="btn" data-pcno>続ける</button></div></div>`;
+
 /** 今日の日付に作業枠（予定・実績・未確認）があるタスクを [{ t, slots }] で返す。未完了を最初の枠の開始順に、Done・Cancelled を末尾に */
 function todayList(data, today) {
   const rows = data.tasks
@@ -4032,7 +4056,7 @@ const todayTaskIds = (data, today) => todayList(data, today).map((r) => r.t.id);
 const renderSideToggle = (open) =>
   `<button class="side-toggle" data-pref="prio" aria-expanded="${open}" aria-label="${open ? "この週のタスク候補を閉じる" : "この週のタスク候補を開く"}" title="${open ? "右の「今日のタスク」「この週のタスク候補」を閉じます" : "右の「今日のタスク」「この週のタスク候補」を開きます"}">${open ? "›" : "‹"}</button>`;
 
-return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskTask, actAskHtml, todayTaskIds, renderSideToggle };
+return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, actAskTask, actAskHtml, projectCloseAskHtml, todayTaskIds, renderSideToggle };
 })();
 
 /* src/ui/views/gantt.js */
@@ -4046,6 +4070,10 @@ const { assignLevels, layoutMilestones, isClosedProject, renderGantt } = (() => 
 
 
 
+
+/** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
+const statusPick = (p) =>
+  `<span class="pbsel"><select class="pbadge pb-${PROJECT_STATUS_CLASS[p.status] ?? ""}" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態" title="プロジェクトの状態を選びます">${PROJECT_STATUS.map((o) => `<option${o === p.status ? " selected" : ""}>${o}</option>`).join("")}</select></span>`;
 
 const GANTT_WINDOWS = [["m1", "1か月"], ["m3", "3か月"], ["m6", "6か月"], ["y1", "1年"], ["all", "全期間"]];
 
@@ -4161,7 +4189,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       : "";
 
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta"><span>${esc(p.status)}</span><span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);
@@ -5735,7 +5763,8 @@ const S = {
   data: null, openError: "",
   startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
+  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], // pendingClose: プロジェクトの完了・中止の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
+  checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, addAt: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
@@ -5857,6 +5886,7 @@ function render() {
     view.innerHTML = `<section class="panel"><h2>画面を描けません</h2><p class="ask" style="max-width:none" role="alert">${esc(e.message)}</p><p>データファイル（data.json・personal.json）を直してから、このページを再読み込みしてください。</p></section>`;
     refreshBanner();
   }
+  if (S.pendingClose[0]) view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0], S.data.projects.find((p) => p.id === S.pendingClose[0].projectId).name)); // Done の確認（actAsk）より下
   if (S.actAsk) view.insertAdjacentHTML("afterbegin", actAskHtml(S.data, S.actAsk, clock()));
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
@@ -6050,6 +6080,7 @@ function loaded(data) {
   S.data = data;
   S.tpop = null;
   S.checkOpen = new Set();
+  S.pendingClose = [];
   S.ckKept = new Set(); // 最後のチェックの確認で「続ける」を選んだタスク（画面の中だけ。保存しない）
   sync.reset();
   S.ruleError = "";
@@ -6227,6 +6258,7 @@ document.querySelector("nav").addEventListener("click", (e) => {
   S.tpop = null;
   S.pendingDone = null;
   S.actAsk = null;
+  S.pendingClose = [];
   S.ruleError = "";
   clearSel();
   S.resetScroll = true;
@@ -6396,6 +6428,9 @@ view.addEventListener("click", (e) => {
   const lk = q("[data-lastok]"); // 最後のチェックのあとの「Done にする」。未来の予定の枠があれば、続けて解除の確認
   if (lk && S.pendingDone) { const pd = S.pendingDone; if (pd.future.length) { S.pendingDone = { ...pd, stage: "future" }; render(); return; } S.pendingDone = null; setStatus(pd.id, "Done", []); return; }
   const lkp = q("[data-lastkeep]"); if (lkp) { S.ckKept.add(lkp.dataset.lastkeep); S.pendingDone = null; render(); return; } // 「続ける」: そのタスクのチェックを 1 つ外すまで、出し直さない
+  const pco = q("[data-pcok]"); // プロジェクトの完了・中止の確認の「完了にする」「中止にする」。行き先は、押した時点のデータで決め直す（対象でなくなっていれば、閉じるだけ）
+  if (pco) { const pid = pco.dataset.pcok, to = projectCloseTo(S.data, pid), name = S.data.projects.find((p) => p.id === pid)?.name; S.pendingClose.shift(); if (to) apply((d) => updateProject(d, pid, { status: to }), `プロジェクト ${name} を${to}にしました`); else render(); return; }
+  if (q("[data-pcno]")) { S.pendingClose.shift(); render(); return; } // 「続ける」: そのプロジェクトのタスクの状態が変わって、また未完了が 0 件になるまで出ない
   if (q("[data-actkeep]")) { S.actAsk = null; render(); return; } // 実績のあとの「続ける」: Done にしない
   const ad = q("[data-actdone]"); // 実績のあとの「Done にする」。未来の予定の枠は、押した時点の分を解除する
   if (ad) { const id = ad.dataset.actdone; S.actAsk = null; setStatus(id, "Done", futurePlanned(S.data, id, clock())); return; }
@@ -6443,8 +6478,9 @@ view.addEventListener("click", (e) => {
       return;
     }
     let r;
+    const before = S.data;
     if (apply((d) => { r = completeTask(d, id, completeInput(draft), now); return r.data; }, null, { quiet: true })) {
-      S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
+      S.tdOpen = null; S.tdCol = null; S.tdDraft = null; queueClose(before); render();
       const sp = r.spawned ? S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned) : null;
       toast(`「${title}」を ${draft.status} にしました${r.released ? `。未来の予定の枠 ${r.released} 件を解除しました` : ""}${sp ? `。次回（期限 ${fmtMD(sp.due)}）を作りました` : ""}`);
     }
@@ -6667,6 +6703,7 @@ function askDone(id) {
 /** Done の確認の対象が、もう確認の条件を満たさない（項目が増えた・Done になった・消えた）ときは、確認の状態も捨てる（あとで条件が戻っても、古い確認を出さない） */
 function dropStaleAsk() {
   if (S.actAsk && !(S.data && actAskTask(S.data, S.actAsk))) S.actAsk = null;
+  S.pendingClose = S.data ? S.pendingClose.map((a) => ({ ...a, to: projectCloseTo(S.data, a.projectId) })).filter((a) => a.to) : []; // プロジェクトの確認: 状態が変わった・未完了が戻った・消えたら捨てる。行き先は、いまのデータで決め直す
   if (S.pendingDone?.stage === "last") { // 最後のチェックの確認: チェックを外した・項目を足した（未チェックが 0 件でない）、Done・Cancelled になった、消えたら捨てる
     const t = S.data?.tasks.find((x) => x.id === S.pendingDone.id);
     if (!t || isClosed(t) || !allChecked(t)) S.pendingDone = null;
@@ -6689,9 +6726,10 @@ function setStatus(id, status, future, checkAll = false) {
   const keptMsg = kept ? `。進行中の枠 ${kept} 件は残しました（終わったら、スケジュールで実績を入れます）` : "";
   const n0 = S.data.tasks.length;
   const doneMsg = future.length ? `${taskTitle(id)} の状態を ${status} にしました。未来の予定の枠 ${future.length} 件を解除しました${keptMsg}` : `変更を保存しました${keptMsg}`;
-  apply((d) => {
+  const before = S.data;
+  if (apply((d) => {
     return applyStatus(d, id, status, { future, checkAll }, clock().date); // Done の副作用（チェック・予定の枠の解除・定例の次回）は、一括操作と共通
-  }, doneMsg);
+  }, doneMsg) && queueClose(before)) render();
   if (S.data.tasks.length > n0) {
     const sp = S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned);
     toast(`${doneMsg}。次回（期限 ${fmtMD(sp.due)}）を作りました`);
@@ -6720,7 +6758,17 @@ function bulkRun(kind) {
   const done = (n) => ({ status: `${n} 件を ${op.status} にしました`, dueShift: `${n} 件の期限を +${op.days} 日にしました`, dueTo: `${n} 件の期限を ${op.date} にしました`, project: `${n} 件のプロジェクトを変えました` })[op.kind];
   const ms = Math.min(20000, 3200 + skip.length * 120); // 除外の報告は、文字数に比例して長く出す（読み切れるように）
   if (r.data === S.data) { toast(`変えられるタスクがありませんでした${skip}`, ms); return; } // 全部が除外のとき: 保存しない
-  apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`, { ms });
+  const before = S.data;
+  if (apply((d) => bulkUpdate(d, ids, op, now).data, `${done(ids.length - r.skipped.length)}${skip}`, { ms }) && op.kind === "status" && queueClose(before)) render();
+}
+
+/** 画面でタスクの状態を変えたあと（before → いまの S.data）、未完了が 0 件になったプロジェクトの完了・中止の確認を積む。同じプロジェクトの古い確認は置き換える。
+ *  呼ぶのは setStatus・右の列の完了・一括の状態だけ（apply の中では判定しない: inbox の承認・規則・削除では出さない）。積んだら true（呼び手が描き直す） */
+function queueClose(before) {
+  const asks = projectCloseAsks(before, S.data);
+  if (!asks.length) return false;
+  S.pendingClose = [...S.pendingClose.filter((x) => !asks.some((a) => a.projectId === x.projectId)), ...asks];
+  return true;
 }
 
 function submitWait(id) {

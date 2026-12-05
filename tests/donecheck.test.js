@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { planDone, lastCheckAsk } from "../plugins/project-lens/src/ui/donecheck.js";
+import { planDone, lastCheckAsk, projectCloseAsks, projectCloseTo } from "../plugins/project-lens/src/ui/donecheck.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-10-20", time: "10:15" };
@@ -41,4 +41,74 @@ test("lastCheckAsk: 「続ける」を選んだタスク（kept にある）は�
   const kept = new Set(["T1"]);
   assert.equal(lastCheckAsk(ckTask([true, false]), ckTask([true, true]), kept), false);
   assert.equal(lastCheckAsk(ckTask([true, false], { id: "T2" }), ckTask([true, true], { id: "T2" }), kept), true);
+});
+
+// プロジェクトの完了・中止の確認。st は { タスクの id: 状態 }、ps は { プロジェクトの id: 状態 }
+const withStatus = (d, st, ps = {}) => ({ ...d, tasks: d.tasks.map((t) => (st[t.id] ? { ...t, status: st[t.id] } : t)), projects: d.projects.map((p) => (ps[p.id] ? { ...p, status: ps[p.id] } : p)) });
+const AC_LAST = { "AC-0001": "Done", "AC-0002": "Done" }; // AC は AC-0003（To Do）だけが未完了
+
+test("projectCloseAsks: 未完了が 1 件から 0 件になった進行中のプロジェクトは、Done があれば「完了」を聞く", () => {
+  const before = withStatus(load(), AC_LAST);
+  assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Done" })), [{ projectId: "AC", to: "完了" }]);
+  assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Cancelled" })), [{ projectId: "AC", to: "完了" }], "Cancelled で終わっても、Done が 1 件あれば完了");
+});
+
+test("projectCloseAsks: 2 件から 1 件（未完了が残る）は出さない", () => {
+  const before = withStatus(load(), { "AC-0001": "Done" });
+  assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0002": "Done" })), []);
+});
+
+test("projectCloseAsks: 計画中・保留は聞く。完了・中止のプロジェクトは聞かない", () => {
+  for (const ps of ["計画中", "保留"]) {
+    const before = withStatus(load(), AC_LAST, { AC: ps });
+    assert.equal(projectCloseAsks(before, withStatus(before, { "AC-0003": "Done" })).length, 1, ps);
+  }
+  for (const ps of ["完了", "中止"]) {
+    const before = withStatus(load(), AC_LAST, { AC: ps });
+    assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Done" })), [], ps);
+  }
+});
+
+test("projectCloseAsks: 全部 Cancelled（Done が 1 件もない）は「中止」を聞く", () => {
+  const before = withStatus(load(), { "AC-0001": "Cancelled", "AC-0002": "Cancelled" });
+  assert.deepEqual(projectCloseAsks(before, withStatus(before, { "AC-0003": "Cancelled" })), [{ projectId: "AC", to: "中止" }]);
+});
+
+test("projectCloseAsks: 定例タスクの Done で次回のタスクが作られ、未完了が 0 にならないときは出さない", () => {
+  const before = withStatus(load(), AC_LAST);
+  const done = withStatus(before, { "AC-0003": "Done" });
+  const after = { ...done, tasks: [...done.tasks, { ...done.tasks.find((t) => t.id === "AC-0003"), id: "AC-0004", status: "To Do" }] };
+  assert.deepEqual(projectCloseAsks(before, after), []);
+});
+
+test("projectCloseAsks: 一括で 2 つのプロジェクトが同時に 0 件になると 2 件。並びは data.projects の順（タスクの並びではない）", () => {
+  const ab = { "AB-0001": "Done", "AB-0002": "Done", "AB-0003": "Done", "AB-0005": "Done" }; // AB は AB-0004 だけが未完了
+  const before = withStatus(load(), { ...AC_LAST, ...ab });
+  const after = withStatus(before, { "AC-0003": "Done", "AB-0004": "Cancelled" });
+  assert.deepEqual(after.projects.map((p) => p.id).slice(0, 3), ["AA", "AB", "AC"]);
+  assert.deepEqual(projectCloseAsks(before, after), [{ projectId: "AB", to: "完了" }, { projectId: "AC", to: "完了" }]);
+  const rev = { ...after, projects: [...after.projects].reverse() };
+  assert.deepEqual(projectCloseAsks(before, rev).map((a) => a.projectId), ["AC", "AB"], "data.projects の順に従う");
+});
+
+test("projectCloseAsks: 一括が未チェックのある Done を飛ばし、未完了が残るプロジェクトは出さない", () => {
+  const before = withStatus(load(), { "AC-0001": "Done" }); // AC-0002・AC-0003 が未完了
+  const after = withStatus(before, { "AC-0003": "Done" }); // AC-0002 は飛ばされて Waiting のまま
+  assert.deepEqual(projectCloseAsks(before, after), []);
+});
+
+test("projectCloseAsks: 前から未完了が 0 件のプロジェクトと、タスク 0 件のプロジェクトは出さない", () => {
+  const closed = withStatus(load(), { ...AC_LAST, "AC-0003": "Done" });
+  assert.deepEqual(projectCloseAsks(closed, closed), [], "前から 0 件");
+  const empty = { ...load(), projects: [...load().projects, { ...load().projects[0], id: "ZY", name: "空", status: "進行中" }] };
+  assert.deepEqual(projectCloseAsks(empty, empty), [], "タスク 0 件");
+});
+
+test("projectCloseTo: 対象のプロジェクトの行き先。未完了が戻った・状態が変わった・消えた・タスク 0 件は null", () => {
+  const closed = withStatus(load(), { ...AC_LAST, "AC-0003": "Done" });
+  assert.equal(projectCloseTo(closed, "AC"), "完了");
+  assert.equal(projectCloseTo(withStatus(closed, { "AC-0003": "In Progress" }), "AC"), null, "未完了が戻った");
+  assert.equal(projectCloseTo(withStatus(closed, {}, { AC: "完了" }), "AC"), null, "状態が変わった");
+  assert.equal(projectCloseTo({ ...closed, projects: closed.projects.filter((p) => p.id !== "AC") }, "AC"), null, "消えた");
+  assert.equal(projectCloseTo({ ...closed, tasks: closed.tasks.filter((t) => t.projectId !== "AC") }, "AC"), null, "タスク 0 件");
 });

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects, chipProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, assignLevels, layoutMilestones, isClosedProject } from "../plugins/project-lens/src/ui/views/gantt.js";
-import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask } from "../plugins/project-lens/src/ui/views/prio.js";
+import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml, projectBadgeHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
@@ -3516,4 +3516,25 @@ test("ガントの期間の span に proj-term。theme.css は 14px", () => {
   const html = gantt(load(), ["AA"]);
   assert.ok(/<span class="mono proj-term">\d+\/\d+〜/.test(html));
   assert.ok(readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8").includes(".proj-term{font-size:14px}"));
+});
+
+test("projectCloseAskHtml: 「プロジェクト X を『完了』にしますか？」と、data-pcok（その状態にする）・data-pcno（続ける）を出す。中止も同じ形", () => {
+  const h = projectCloseAskHtml({ projectId: "AC", to: "完了" }, "拠点C <移設>");
+  assert.ok(h.includes("プロジェクト 拠点C &lt;移設&gt; を『完了』にしますか？"), h);
+  assert.match(h, /<button class="btn primary" data-pcok="AC">完了にする<\/button>/);
+  assert.match(h, /<button class="btn" data-pcno>続ける<\/button>/);
+  assert.match(h, /role="alert"/);
+  const c = projectCloseAskHtml({ projectId: "AC", to: "中止" }, "X");
+  assert.ok(c.includes("プロジェクト X を『中止』にしますか？") && c.includes(">中止にする<"), c);
+});
+
+test("renderGantt: プロジェクトの見出しの状態は、バッジの形の選択（data-pf=\"status\"・pbadge pb-*・5 つの状態）。プロジェクトなしには出さない", () => {
+  const html = gantt(load(), ["AA", null]);
+  const sel = /<span class="pbsel"><select class="pbadge pb-prog" data-pf="status" data-pid="AA"[^>]*>([\s\S]*?)<\/select><\/span>/.exec(html);
+  assert.ok(sel, html.slice(0, 3000));
+  assert.deepEqual([...sel[1].matchAll(/<option( selected)?>([^<]*)<\/option>/g)].map((m) => (m[1] ? "*" : "") + m[2]), ["計画中", "*進行中", "保留", "完了", "中止"]);
+  assert.ok(html.includes('data-filter="none"'), "プロジェクトなしの見出しは出ている");
+  assert.equal(count(html, /data-pf="status"/g), 1, "プロジェクトなしの見出しには付けない");
+  const hold = gantt({ ...load(), projects: load().projects.map((p) => (p.id === "AA" ? { ...p, status: "保留" } : p)) }, ["AA"]);
+  assert.match(hold, /<select class="pbadge pb-hold" data-pf="status" data-pid="AA"/);
 });
