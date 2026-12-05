@@ -20,5 +20,6 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
+| plans/remove-cancelled.md | 「中止」「Cancelled」の廃止（7 作業: 読み替え → タスク側 → プロジェクト側 → WBS・agents → docs） |
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。
