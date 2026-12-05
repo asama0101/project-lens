@@ -1465,7 +1465,7 @@ return { taskStart, lateInfo, lateInfoOf, ganttRows, ganttLayout, timeTicks, pro
 })();
 
 /* src/core/sessions.js */
-const { LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned } = (() => {
+const { MIN_LEN, LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned } = (() => {
 // 作業枠（予定／実績）の規則。枠は「作業した時間の記録」で、タスクの状態は変えない。すべて不変更新。
 
 
@@ -1638,7 +1638,7 @@ function futurePlanned(data, taskId, now) {
   return (t?.sessions ?? []).filter((s) => s.kind === "planned" && !s.actual && notStarted(s)).map((s) => s.id);
 }
 
-return { LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned };
+return { MIN_LEN, LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned };
 })();
 
 /* src/core/week.js */

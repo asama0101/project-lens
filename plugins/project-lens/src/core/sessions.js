@@ -3,7 +3,7 @@ import { toMin, toHHMM, isTime, isWeekend, followEndTime } from "./dates.js";
 import { offDayChecker } from "./holidays.js";
 import { lockReason } from "./schema.js";
 
-const MIN_LEN = 15;
+export const MIN_LEN = 15;
 /** 枠の終了の上限（分）。時刻は HH:MM（00:00〜23:59）で持つので、24:00 は書けない */
 export const LAST_END = 23 * 60 + 59;
 
