@@ -5259,6 +5259,8 @@ const retimeForm = (s) => {
 const planDefault = (now, day = now.date) => ({ start: day === now.date ? urgentDefaultStart(now) : "08:00", minutes: 60 });
 
 /** 見ている日の呼び名（文言用）: 今日なら「今日」、それ以外は「この日」 */
+/** 見ている日が未来のとき、完了・実績を外すを押せなくする理由（閉じたプロジェクトの読み取り専用と同じ作法: disabled・title・行の注記） */
+const FUTURE_REASON = "まだ始まっていない日です";
 const dayLabelOf = (ctx) => (ctx.viewDay === ctx.today ? "今日" : "この日");
 
 /** 「今日へ」「この日へ」の入力欄（見ている日の予定の枠を足す）。値は plan（{ key, start, minutes }） */
@@ -5346,14 +5348,16 @@ function row(data, r, ctx, why = []) {
   const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「今日のタスク」へドラッグして「今日へ」。カレンダーへも
   const mode = open ? ctx.mode : null;
   const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は完了」（保存する値は持たない）
-  const openBtn = (m, label, cls = "") => `<button class="btn${cls}" data-tdopen="${id}" data-tdcol="${ctx.col}" data-tdmodeopen="${m}" aria-expanded="${open && mode === m}">${label}</button>`;
+  const future = !!r.slots && ctx.day > ctx.today, off = future ? ` disabled title="${FUTURE_REASON}"` : "";
+  const openBtn = (m, label, cls = "") => `<button class="btn${cls}" data-tdopen="${id}" data-tdcol="${ctx.col}" data-tdmodeopen="${m}" aria-expanded="${open && mode === m}"${off}>${label}</button>`;
   const late = lateInfoOf(data, t, ctx.today);
   const dayLabel = dayLabelOf(ctx);
   const todayBtn = r.slots && !done && !isClosed(t) ? openBtn("today", `${dayLabel}の分を完了`, todayDone ? "" : " primary") : "";
   const rtBtn = (s) => `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の時刻を直す">時刻を直す</button>`;
   return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}"${drag} data-tdrow="${id}">
     <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は完了</span>` : ""}${todayBtn}${done || ctx.col === "week" ? "" : openBtn("done", "完了")}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}${ctx.plain ? "" : `<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button>`}</div>
-    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す">実績を外す</button>` : "") + rtBtn(s)).join("")}</div>` : ""}
+    ${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
+    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す"${off}>実績を外す</button>` : "") + rtBtn(s)).join("")}</div>` : ""}
     ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }) : ""}${r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>

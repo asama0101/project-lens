@@ -4217,3 +4217,33 @@ test("renderSideFull: 保留・完了のプロジェクトのタスクは、見�
   const h = renderSchedule(d, TODAY, { view: "day", date: D21, now: TD_NOW });
   assert.ok(h.slice(h.indexOf('id="calslot"'), h.indexOf('class="side full')).includes('data-dragsess="S10"'));
 });
+
+/* ---------- 見ている日が過去・今日・未来のときの操作 ---------- */
+const FUTURE_WHY = "まだ始まっていない日です";
+
+test("renderSideFull: 未来の日は「この日の分を完了」「完了」「実績を外す」が押せず、理由が添わる。時刻を直す・編集・この日へ・催促は押せる", () => {
+  const d = chData();
+  d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", date: D21, start: "08:00", end: "08:30", kind: "actual" });
+  const html = tdHtml(d, { day: D21 }), r = tdTodayRow(html, "AA-0002");
+  const btn = (attr) => r.match(new RegExp(`<button[^>]*${attr}[^>]*>`))?.[0] ?? "";
+  for (const m of ["today", "done"]) {
+    const b = btn(`data-tdmodeopen="${m}"`);
+    assert.ok(b.includes(" disabled") && b.includes(`title="${FUTURE_WHY}"`), `${m}: ${b}`);
+  }
+  const clr = btn('data-tdactclear="S9"');
+  assert.ok(clr.includes(" disabled") && clr.includes(`title="${FUTURE_WHY}"`), clr);
+  assert.equal(r.split(`<span class="note tdwhy">${FUTURE_WHY}</span>`).length, 2, "注記は 1 つ");
+  for (const a of ["data-rtopen", "data-tdedit"]) assert.ok(btn(a) && !btn(a).includes("disabled"), a);
+  assert.ok(tdRow(html, "AA-0001").includes("data-tdplan") && !/<button[^>]*data-tdplan[^>]*disabled/.test(tdRow(html, "AA-0001")), "この日へ");
+  for (const a of ["data-chasedone", "data-chaseedit"]) assert.ok(new RegExp(`<button[^>]*${a}[^>]*>`).test(html) && !new RegExp(`<button[^>]*${a}[^>]*disabled`).test(html), a);
+});
+
+test("renderSideFull: 過去・今日の日は、完了・この日の分を完了・実績を外すが押せる", () => {
+  for (const [day, clr] of [[D19, "S3"], [TODAY, "S3"]]) {
+    const d = tdData();
+    d.tasks.find((t) => t.id === "AA-0002").sessions.find((s) => s.id === "S3").date = day;
+    const r = tdTodayRow(tdHtml(d, { day }), "AA-0002");
+    for (const a of ["data-tdopen", `data-tdactclear="${clr}"`]) assert.ok(r.includes(a) && !new RegExp(`<button[^>]*${a}[^>]*disabled`).test(r), `${day}: ${a}`);
+    assert.ok(!r.includes("tdwhy") && !r.includes("disabled"), day);
+  }
+});
