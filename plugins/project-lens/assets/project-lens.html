@@ -77,6 +77,8 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 /* 俯瞰タイムライン */
 .proj-name{font-weight:700;line-height:1.35;display:block;background:none;border:0;padding:0;font-family:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
 .proj-name:hover{color:var(--accent)}
+.proj-meta .proj-term{font-size:14px}
+.pbadge{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:400;line-height:1.5;vertical-align:1px}
 .proj-meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:12px;color:var(--muted);align-items:center}
 .todayline{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--bad);z-index:2}
 .todaytag{position:absolute;top:-2px;font-size:11px;color:var(--bad);transform:translateX(-50%);background:var(--surface);padding:0 4px;z-index:3}
@@ -2832,13 +2834,19 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, S
 })();
 
 /* src/ui/common.js */
-const { esc, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 
 
 
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
+const PROJECT_STATUS_CLASS = { 計画中: "plan", 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" };
+
+/** プロジェクトの状態のバッジ。未知の状態は空文字 */
+const projectBadgeHtml = (status) => PROJECT_STATUS_CLASS[status] ? `<span class="pbadge pb-${PROJECT_STATUS_CLASS[status]}">${esc(status)}</span>` : "";
 
 /** 遅れの日数の表示。「▲ 3 日超過」 */
 const overText = (n) => `▲ ${n} 日超過`;
@@ -2905,7 +2913,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
+return { esc, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/deps.js */
@@ -4019,7 +4027,7 @@ return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAsk
 })();
 
 /* src/ui/views/gantt.js */
-const { assignLevels, layoutMilestones, renderGantt } = (() => {
+const { assignLevels, layoutMilestones, isClosedProject, renderGantt } = (() => {
 // ガントチャート。位置と幅はすべて範囲全体に対する % で表し、画面幅に追従させる。
 
 
@@ -4074,6 +4082,12 @@ function layoutMilestones(gbodies) {
   }
 }
 
+/** 完了・中止したプロジェクトか（状態が「完了」「中止」、またはタスクが 1 件以上あって全部 Done） */
+function isClosedProject(data, p) {
+  const ts = data.tasks.filter((t) => t.projectId === p.id);
+  return p.status === "完了" || p.status === "中止" || (ts.length > 0 && ts.every((t) => t.status === "Done"));
+}
+
 /**
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
  * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）
@@ -4084,12 +4098,11 @@ function layoutMilestones(gbodies) {
 function renderGantt(data, projectIds, today, opts = {}) {
   const { window: win = "m6", hideDone = false, askDel = null, addAt = null } = opts;
   const all = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
-  // 完了を隠すは、複数のプロジェクトを出しているとき、完了したプロジェクト（状態が「完了」、またはタスクが 1 件以上あって全部 Done）も隠す。1 つを選んでいるときは隠さない
-  const closed = (p) => { const ts = data.tasks.filter((t) => t.projectId === p.id); return p.status === "完了" || (ts.length > 0 && ts.every((t) => t.status === "Done")); };
-  const ps = hideDone && all.length > 1 ? all.filter((p) => !closed(p)) : all;
+  // 完了を隠すは、複数のプロジェクトを出しているとき、完了・中止したプロジェクトも隠す。1 つを選んでいるときは隠さない
+  const ps = hideDone && all.length > 1 ? all.filter((p) => !isClosedProject(data, p)) : all;
   // 編集画面は、道具と凡例を上端の固定の帯に置く（タスクが多くても、スクロール中に色の意味を見失わない）
   const top = `<div class="gtop">${tools(win, hideDone)}${legend()}</div>`;
-  if (!ps.length) return `${top}<p class="muted">完了したプロジェクトを隠しています。「完了を隠す」を押すと、また出ます。</p>`;
+  if (!ps.length) return `${top}<p class="muted">完了・中止したプロジェクトを隠しています。「完了を隠す」を押すと、また出ます。</p>`;
 
   const geo = new Map(ps.map((p) => [p.id, ganttRows(data, p.id)]));
   const starts = [...geo.values()].map((g) => g.range.start);
@@ -4139,7 +4152,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       : "";
 
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta"><span>${esc(p.status)}</span><span class="mono">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta"><span>${esc(p.status)}</span><span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);
@@ -4214,7 +4227,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
   return `${top}<div class="gprojects">${sections}</div>`;
 }
 
-return { assignLevels, layoutMilestones, renderGantt };
+return { assignLevels, layoutMilestones, isClosedProject, renderGantt };
 })();
 
 /* src/ui/views/workload.js */
@@ -4733,7 +4746,7 @@ return { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop, renderTaskE
 })();
 
 /* src/ui/views/project.js */
-const { statusCellHtml, askHtml, renderProjects } = (() => {
+const { statusCellHtml, askHtml, chipProjects, renderProjects } = (() => {
 // プロジェクト画面: 絞り込み × ガント／リスト、右に「今日のタスク」「この週のタスク候補」
 
 
@@ -4851,6 +4864,9 @@ function renderList(data, p, today, opts) {
     <div style="margin-top:18px">${delProj}</div></section>`;
 }
 
+/** タブに出すプロジェクト（状態が「完了」「中止」でないもの。選択中のものは出す） */
+const chipProjects = (data, filter) => data.projects.filter((p) => (p.status !== "完了" && p.status !== "中止") || p.id === filter);
+
 /**
  * @param opts.filter  "all"・"none"（プロジェクトなし）・projectId
  * @param opts.view    "gantt" | "list"
@@ -4866,9 +4882,9 @@ function renderProjects(data, today, opts = {}) {
   }
   const filter = opts.filter && (data.projects.some((p) => p.id === opts.filter) || (opts.filter === "none" && hasNone)) ? opts.filter : "all";
   const ids = filter === "all" ? [...data.projects.map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
-  // チップは、状態が「完了」のプロジェクトを出さない(選択中のあいだだけ出す)。完了のものも、プルダウンから選べる
-  const chips = [["all", "すべて"], ...data.projects.filter((p) => p.status !== "完了" || p.id === filter).map((p) => [p.id, p.name]), ...(hasNone ? [["none", NO_PROJECT.name]] : [])]
-    .map(([k, l]) => `<button class="chip-btn" data-filter="${esc(k)}" aria-pressed="${filter === k}">${esc(l)}</button>`).join("");
+  // チップは、状態が「完了」「中止」のプロジェクトを出さない(選択中のあいだだけ出す)。完了・中止のものも、プルダウンから選べる。名前の右に状態のバッジ
+  const chips = [["all", "すべて", ""], ...chipProjects(data, filter).map((p) => [p.id, p.name, projectBadgeHtml(p.status)]), ...(hasNone ? [["none", NO_PROJECT.name, ""]] : [])]
+    .map(([k, l, badge]) => `<button class="chip-btn" data-filter="${esc(k)}" aria-pressed="${filter === k}">${esc(l)}${badge}</button>`).join("");
   const pick = `<label class="pfilter">プロジェクト <select class="in sm" data-projectpick aria-label="プロジェクト名で絞り込み"><option value="all"${filter === "all" ? " selected" : ""}>すべて</option>${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === filter ? " selected" : ""}>${esc(p.name)}</option>`).join("")}${hasNone ? `<option value="none"${filter === "none" ? " selected" : ""}>${NO_PROJECT.name}</option>` : ""}</select></label>`;
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
@@ -4883,7 +4899,7 @@ function renderProjects(data, today, opts = {}) {
     ${body}${pop}`;
 }
 
-return { statusCellHtml, askHtml, renderProjects };
+return { statusCellHtml, askHtml, chipProjects, renderProjects };
 })();
 
 /* src/ui/views/todo.js */

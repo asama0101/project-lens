@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
-import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
-import { renderGantt, assignLevels, layoutMilestones } from "../plugins/project-lens/src/ui/views/gantt.js";
+import { renderProjects, chipProjects } from "../plugins/project-lens/src/ui/views/project.js";
+import { renderGantt, assignLevels, layoutMilestones, isClosedProject } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
-import { checkMeterHtml, dateInputHtml } from "../plugins/project-lens/src/ui/common.js";
+import { checkMeterHtml, dateInputHtml, projectBadgeHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
 import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checklist.js";
 import { renderTaskPop, renderTaskEditPanel, predEditHtml } from "../plugins/project-lens/src/ui/views/taskpop.js";
 import { renderInboxBar, ibExamples } from "../plugins/project-lens/src/ui/views/inboxpanel.js";
@@ -752,7 +752,7 @@ test("ガント: 1 つのプロジェクトを選んでいるときは、完了�
 test("ガント: 全プロジェクトが隠れても、「完了を隠す」の切り替えは残り、理由を出す", () => {
   const d = load(); for (const p of d.projects) p.status = "完了";
   const html = gantt(d, ["AA", "AB", "AC"], { hideDone: true });
-  assert.ok(html.includes("data-hidedone") && html.includes("完了したプロジェクトを隠しています"));
+  assert.ok(html.includes("data-hidedone") && html.includes("完了・中止したプロジェクトを隠しています"));
   assert.deepEqual(sections(html), []);
 });
 
@@ -3445,4 +3445,66 @@ test("actualForm: 「実績を追加」の入力欄（actAdd・タスクの選�
   assert.equal(actualFormTask(d, { selSess: null, add: { date: TODAY }, draft: null, today: TODAY, now: { date: TODAY, time: "10:15" } }), null);
   const sch = readFileSync(new URL("../plugins/project-lens/src/ui/views/schedule.js", import.meta.url), "utf8");
   assert.ok(!sch.includes("actAddSpan") && !sch.includes("実績を追加") && !sch.includes("ctx.add"), "専用の関数・文言が無い");
+});
+
+// ---- 状態バッジ・中止の扱い・期間の文字 ----
+test("projectBadgeHtml: 状態ごとのクラス。未知の状態は空", () => {
+  assert.deepEqual(PROJECT_STATUS_CLASS, { 計画中: "plan", 進行中: "prog", 保留: "hold", 完了: "done", 中止: "stop" });
+  assert.equal(projectBadgeHtml("保留"), '<span class="pbadge pb-hold">保留</span>');
+  assert.equal(projectBadgeHtml("謎"), "");
+});
+
+test("chipProjects: 完了・中止は出さない。選択中なら出す", () => {
+  const d = load();
+  d.projects[0].status = "完了"; d.projects[1].status = "中止"; d.projects[2].status = "保留";
+  const [a, b, c] = d.projects.map((p) => p.id);
+  assert.deepEqual(chipProjects(d, "all").map((p) => p.id), [c]);
+  assert.deepEqual(chipProjects(d, a).map((p) => p.id), [a, c]);
+  assert.deepEqual(chipProjects(d, b).map((p) => p.id), [b, c]);
+  d.projects[0].status = "計画中"; d.projects[1].status = "進行中";
+  assert.equal(chipProjects(d, "all").length, 3);
+});
+
+test("isClosedProject: 完了・中止・全部 Done は閉じている。全部 Cancelled の進行中は閉じていない", () => {
+  const d = load();
+  const P = (id) => d.projects.find((p) => p.id === id);
+  assert.equal(isClosedProject(d, P("AA")), false);
+  P("AA").status = "中止"; assert.equal(isClosedProject(d, P("AA")), true);
+  P("AA").status = "完了"; assert.equal(isClosedProject(d, P("AA")), true);
+  for (const t of d.tasks.filter((x) => x.projectId === "AC")) t.status = "Done";
+  assert.equal(isClosedProject(d, P("AC")), true);
+  for (const t of d.tasks.filter((x) => x.projectId === "AC")) t.status = "Cancelled";
+  assert.equal(isClosedProject(d, P("AC")), false);
+});
+
+test("ガント: 完了を隠すと、状態が「中止」のプロジェクトも隠れる。1 つだけなら隠れない", () => {
+  const d = load(); d.projects.find((p) => p.id === "AB").status = "中止";
+  assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"], { hideDone: true })), [NAMES.AA, NAMES.AC]);
+  assert.deepEqual(sections(gantt(d, ["AB"], { hideDone: true })), [NAMES.AB]);
+});
+
+test("タブ: 各プロジェクトに状態バッジ。すべて・プロジェクトなしには付かない。完了・中止は外れ、選択中は残る", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AB").status = "中止";
+  d.projects.find((p) => p.id === "AC").status = "完了";
+  const row = (html) => html.slice(html.indexOf('<div class="chips-row"'), html.indexOf('<div class="ptool-end">'));
+  for (const view of ["gantt", "list"]) {
+    const r = row(renderProjects(d, TODAY, { view }));
+    assert.ok(/data-filter="AA"[^>]*>本社コアSW更改<span class="pbadge pb-prog">進行中<\/span><\/button>/.test(r), view);
+    assert.ok(!r.includes('data-filter="AB"') && !r.includes('data-filter="AC"'), view);
+    assert.ok(/data-filter="all"[^>]*>すべて<\/button>/.test(r) && noneChip(r), view);
+    assert.equal((r.match(/pbadge/g) ?? []).length, 1, view);
+    assert.ok(row(renderProjects(d, TODAY, { view, filter: "AB" })).includes('data-filter="AB"'), view);
+  }
+});
+
+test("リスト: すべてには、完了・中止のプロジェクトも含まれる", () => {
+  const d = load(); d.projects.find((p) => p.id === "AB").status = "中止";
+  assert.ok(renderProjects(d, TODAY, { view: "list" }).includes('data-row="AB-0001"'));
+});
+
+test("ガントの期間の span に proj-term。theme.css は 14px", () => {
+  const html = gantt(load(), ["AA"]);
+  assert.ok(/<span class="mono proj-term">\d+\/\d+〜/.test(html));
+  assert.ok(readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8").includes(".proj-term{font-size:14px}"));
 });
