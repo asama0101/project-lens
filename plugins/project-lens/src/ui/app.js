@@ -1345,6 +1345,14 @@ view.addEventListener("dragstart", (e) => {
     e.dataTransfer.effectAllowed = "move";
     return;
   }
+  const pj = e.target.closest("[data-projmvh]");
+  if (pj) { // プロジェクトの並べ替えの窓（完了・中止も動かす）
+    drag = { kind: "projorder", id: pj.dataset.projmvh };
+    e.dataTransfer.setDragImage(pj.closest(".psort-r"), 12, 12);
+    e.dataTransfer.setData("text/plain", drag.id);
+    e.dataTransfer.effectAllowed = "move";
+    return;
+  }
   const ms = e.target.closest("[data-mvsec]");
   if (ms) { // 見出しの並び替え（大項目・中項目。同じプロジェクトの中だけ）。値は { pid, kind, group, subgroup }
     drag = { kind: "secorder", unit: JSON.parse(ms.dataset.mvsec) };
@@ -1388,6 +1396,15 @@ function planCkOrder(e) {
   const plan = planCkOrderAt(S.data, tid, iid, rows.map((x) => x.dataset.ckid), rows.indexOf(row), e.clientY < r.top + r.height / 2);
   return plan && { tid, iid, ...plan, row };
 }
+/** プロジェクトの並べ替えの窓の落とし先。落とす行を読み、判断は dnd.js。動かない・落とせないときは null */
+function planProjOrder(e) {
+  const row = e.target.closest?.("[data-projrow]");
+  if (!row) return null;
+  const rows = [...row.parentNode.querySelectorAll(":scope > [data-projrow]")];
+  const r = row.getBoundingClientRect();
+  const plan = planProjOrderAt(S.data, drag.id, rows.map((x) => x.dataset.projrow), rows.indexOf(row), e.clientY < r.top + r.height / 2);
+  return plan && { ...plan, row };
+}
 const clearOrderLine = () => view.querySelectorAll(".drop-before,.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
 const clearTdDrop = () => view.querySelector("[data-tddrop].drop")?.classList.remove("drop");
 const clearBoardDrop = () => view.querySelector("[data-bcol].drop")?.classList.remove("drop");
@@ -1406,6 +1423,14 @@ view.addEventListener("dragover", (e) => {
   }
   if (drag?.kind === "ckorder") {
     const p = planCkOrder(e);
+    clearOrderLine();
+    if (!p) return;
+    e.preventDefault();
+    p.row.classList.add(p.pos === "before" ? "drop-before" : "drop-after");
+    return;
+  }
+  if (drag?.kind === "projorder") {
+    const p = planProjOrder(e);
     clearOrderLine();
     if (!p) return;
     e.preventDefault();
@@ -1446,6 +1471,14 @@ view.addEventListener("drop", (e) => {
     clearOrderLine();
     drag = null;
     if (p) apply((d) => moveChecklistItem(d, p.tid, p.iid, p.beforeId));
+    return;
+  }
+  if (drag?.kind === "projorder") {
+    e.preventDefault();
+    const p = planProjOrder(e), id = drag.id;
+    clearOrderLine();
+    drag = null;
+    if (p) apply((d) => moveProjectTo(d, id, { beforeId: p.beforeId }), "並べ替えました");
     return;
   }
   if (drag?.kind === "order") {

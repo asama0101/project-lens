@@ -3,7 +3,7 @@ import { toMin, toHHMM } from "../core/dates.js";
 import { allSessions, ownerOf, addSession, moveSession } from "../core/sessions.js";
 import { updateMeeting } from "../core/schedule.js";
 import { groupSections } from "../core/groups.js";
-import { moveTask, moveSection, moveChecklistItem } from "./edit.js";
+import { moveTask, moveSection, moveChecklistItem, moveProjectTo } from "./edit.js";
 import { snapStart } from "./views/schedule.js";
 import { BOARD_COLS } from "./views/board.js";
 import { fmtMD, hm } from "./common.js";
@@ -107,6 +107,16 @@ export function sectionDropMark(rows, unit, plan) {
 export function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
   const beforeId = upper ? ckIds[i] : (ckIds[i + 1] ?? null);
   if (beforeId === iid || unchanged(data, () => moveChecklistItem(data, tid, iid, beforeId))) return null;
+  return { beforeId, pos: upper ? "before" : "after" };
+}
+
+/**
+ * プロジェクトの並べ替えの窓の落とし先。ids: 窓の行のプロジェクト ID を上から順に並べたもの、i: 落とした行の位置、upper: 上半分か。
+ * 上半分ならその前、下半分なら次の行の前（なければ末尾）。完了・中止も動かす。動かない・落とせないときは null
+ */
+export function planProjOrderAt(data, pid, ids, i, upper) {
+  const beforeId = upper ? ids[i] : (ids[i + 1] ?? null);
+  if (unchanged(data, () => moveProjectTo(data, pid, { beforeId }))) return null;
   return { beforeId, pos: upper ? "before" : "after" };
 }
 

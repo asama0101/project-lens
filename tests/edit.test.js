@@ -9,7 +9,7 @@ import {
   updateTask, updateProject, addMilestone, updateMilestone, deleteMilestone, moveTaskDates, moveProjectDates, moveMilestone,
   addTaskQuick, predecessorCandidates, addTask, deleteTask, addProject, deleteProject,
   addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask, moveSection,
-  nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased, moveProjectOrder,
+  nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased, moveProjectOrder, moveProjectTo,
 } from "../plugins/project-lens/src/ui/edit.js";
 
 import { addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, recordActual, recordSlotActual } from "../plugins/project-lens/src/ui/edit.js";
@@ -1215,4 +1215,34 @@ test("moveProjectOrder: 完了・中止のプロジェクトも動かせる。�
     assert.deepEqual(n.tasks, d.tasks, `${st}: タスクは変えない`);
   }
   assert.throws(() => moveProjectOrder(load(), "ZZ", 1), /プロジェクト ZZ がありません/);
+});
+
+// ---- moveProjectTo: プロジェクトの並べ替え（ドラッグ） ----
+test("moveProjectTo: beforeId の前へ動かす。null は末尾。位置が変わらないときは同じデータ。タスクは変えない", () => {
+  const d = load();
+  const ids = (x) => x.projects.map((p) => p.id);
+  assert.deepEqual(ids(moveProjectTo(d, "AC", { beforeId: "AB" })), ["AA", "AC", "AB"], "中ほどの前へ");
+  assert.deepEqual(ids(moveProjectTo(d, "AC", { beforeId: "AA" })), ["AC", "AA", "AB"], "先頭へ");
+  assert.deepEqual(ids(moveProjectTo(d, "AA", { beforeId: null })), ["AB", "AC", "AA"], "null は末尾");
+  assert.deepEqual(ids(moveProjectTo(d, "AA", {})), ["AB", "AC", "AA"], "指定なしも末尾");
+  assert.equal(moveProjectTo(d, "AB", { beforeId: "AC" }), d, "すぐ後ろの前 = いまの位置");
+  assert.equal(moveProjectTo(d, "AB", { beforeId: "AB" }), d, "自分の前 = いまの位置");
+  assert.equal(moveProjectTo(d, "AC", { beforeId: null }), d, "末尾を末尾へ");
+  const n = moveProjectTo(d, "AA", { beforeId: null });
+  assert.deepEqual(n.tasks, d.tasks, "タスクは変えない");
+  assert.deepEqual(n.projects.find((p) => p.id === "AA"), d.projects[0], "プロジェクトの中身は変えない");
+  assert.deepEqual(ids(d), ["AA", "AB", "AC"], "元のデータは変えない");
+  ok(n);
+});
+
+test("moveProjectTo: 完了・中止のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
+  for (const st of ["完了", "中止"]) {
+    const d = load();
+    d.projects[2].status = st;
+    const n = moveProjectTo(d, "AC", { beforeId: "AA" });
+    assert.deepEqual(n.projects.map((p) => p.id), ["AC", "AA", "AB"], st);
+    assert.deepEqual(n.tasks, d.tasks, `${st}: タスクは変えない`);
+  }
+  assert.throws(() => moveProjectTo(load(), "ZZ", { beforeId: null }), /プロジェクト ZZ がありません/);
+  assert.throws(() => moveProjectTo(load(), "AA", { beforeId: "ZZ" }), /プロジェクト ZZ がありません/);
 });

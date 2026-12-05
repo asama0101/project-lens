@@ -503,6 +503,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .psort .psort-r span{flex:1;min-width:0;overflow-wrap:anywhere}
 .psort .psort-r .btn{padding:2px 9px}
 .psort .psort-r .btn:disabled{opacity:.4;cursor:default}
+.psort .psort-r .mv{order:-1;flex:none;margin-right:0} /* ⠿ は名前の後ろに書き、左端に見せる */
+.psort .psort-r.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.psort .psort-r.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
 
 /* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
@@ -3107,7 +3110,7 @@ return { depPath, depMarkup, drawDeps, focusDeps };
 })();
 
 /* src/ui/edit.js */
-const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
+const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveProjectTo, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject } = (() => {
 // 画面からの編集（追加・削除・更新）。すべて不変更新で、不正な入力は例外にする（呼び出し側が理由を表示する）。
 
 
@@ -3447,13 +3450,24 @@ function moveSection(data, projectId, unit, { beforeGroup = null, beforeSubgroup
 
 /** プロジェクトの並び（data.projects の順）で、1 つ上（delta -1）・1 つ下（+1）へ動かす。両端では変えない。完了・中止のプロジェクトも動かす（項目もタスクも変えないため） */
 function moveProjectOrder(data, projectId, delta) {
-  const i = data.projects.findIndex((p) => p.id === projectId);
+  const ps = data.projects, i = ps.findIndex((p) => p.id === projectId);
   if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
   const j = i + delta;
-  if (j < 0 || j >= data.projects.length) return data;
-  const projects = [...data.projects];
-  [projects[i], projects[j]] = [projects[j], projects[i]];
-  return { ...data, projects };
+  if (j < 0 || j >= ps.length) return data;
+  return moveProjectTo(data, projectId, { beforeId: delta < 0 ? ps[j].id : (ps[j + 1]?.id ?? null) });
+}
+
+/** プロジェクトを beforeId のプロジェクトの前へ動かす（null は末尾）。位置が変わらないときは同じデータ。完了・中止のプロジェクトも動かす（moveProjectOrder と同じ理由） */
+function moveProjectTo(data, projectId, { beforeId = null } = {}) {
+  const i = data.projects.findIndex((p) => p.id === projectId);
+  if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
+  if (beforeId === projectId) return data;
+  const rest = data.projects.filter((p) => p.id !== projectId);
+  const at = beforeId === null ? rest.length : rest.findIndex((p) => p.id === beforeId);
+  if (at < 0) throw new Error(`プロジェクト ${beforeId} がありません`);
+  if (at === i) return data;
+  rest.splice(at, 0, data.projects[i]);
+  return { ...data, projects: rest };
 }
 
 /**
@@ -3829,7 +3843,7 @@ function deleteProject(data, projectId) {
   return { ...data, settings, events, ...(inbox ? { inbox } : {}), projects: data.projects.filter((p) => p.id !== projectId), tasks: data.tasks.filter((t) => t.projectId !== projectId) };
 }
 
-return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
+return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveProjectTo, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, completeToday, completeTask, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, deleteProject };
 })();
 
 /* src/ui/donecheck.js */
@@ -5192,10 +5206,10 @@ function renderProjects(data, today, opts = {}) {
     ${body}${pop}${opts.projSort ? renderProjSort(data) : ""}`;
 }
 
-/** プロジェクトの並べ替えの窓。全プロジェクト（完了・中止も）を data.projects の順に出し、行ごとに ↑（data-projmv="id:-1"）・↓（"id:1"）。両端は押せない */
+/** プロジェクトの並べ替えの窓。全プロジェクト（完了・中止も）を data.projects の順に出し、行ごとにドラッグの ⠿（data-projmvh。CSS で左端に見せる）・↑（data-projmv="id:-1"）・↓（"id:1"）。両端は押せない */
 function renderProjSort(data) {
   const n = data.projects.length;
-  const rows = data.projects.map((p, i) => `<li class="psort-r"><span>${esc(p.name)}（${esc(p.status)}）</span><button class="btn" data-projmv="${esc(p.id)}:-1" aria-label="${esc(p.name)} を上へ"${i === 0 ? " disabled" : ""}>↑</button><button class="btn" data-projmv="${esc(p.id)}:1" aria-label="${esc(p.name)} を下へ"${i === n - 1 ? " disabled" : ""}>↓</button></li>`).join("");
+  const rows = data.projects.map((p, i) => `<li class="psort-r" data-projrow="${esc(p.id)}"><span>${esc(p.name)}（${esc(p.status)}）</span><span class="mv" draggable="true" data-projmvh="${esc(p.id)}" title="ドラッグで並べ替え" aria-label="${esc(p.name)} を並べ替え">⠿</span><button class="btn" data-projmv="${esc(p.id)}:-1" aria-label="${esc(p.name)} を上へ"${i === 0 ? " disabled" : ""}>↑</button><button class="btn" data-projmv="${esc(p.id)}:1" aria-label="${esc(p.name)} を下へ"${i === n - 1 ? " disabled" : ""}>↓</button></li>`).join("");
   return `<div class="tpop psort" role="dialog" aria-label="プロジェクトの並べ替え" data-projsortpop>
     <div class="tp-h"><b>プロジェクトの並べ替え</b><span class="muted">押すたびに保存します</span><button class="btn" data-projsortclose>閉じる</button></div>
     <ol class="psort-l">${rows}</ol></div>`;
@@ -5816,7 +5830,7 @@ return { BOARD_COLS, renderBoard };
 })();
 
 /* src/ui/dnd.js */
-const { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionDropMark, planCkOrderAt, planStatusAt } = (() => {
+const { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionDropMark, planCkOrderAt, planProjOrderAt, planStatusAt } = (() => {
 // ドラッグ&ドロップの「どこへ落とすと何が起きるか」の判断。DOM には触れない（落とし先の読み取りは app.js）。データは変えない。
 
 
@@ -5929,13 +5943,23 @@ function planCkOrderAt(data, tid, iid, ckIds, i, upper) {
   return { beforeId, pos: upper ? "before" : "after" };
 }
 
+/**
+ * プロジェクトの並べ替えの窓の落とし先。ids: 窓の行のプロジェクト ID を上から順に並べたもの、i: 落とした行の位置、upper: 上半分か。
+ * 上半分ならその前、下半分なら次の行の前（なければ末尾）。完了・中止も動かす。動かない・落とせないときは null
+ */
+function planProjOrderAt(data, pid, ids, i, upper) {
+  const beforeId = upper ? ids[i] : (ids[i + 1] ?? null);
+  if (unchanged(data, () => moveProjectTo(data, pid, { beforeId }))) return null;
+  return { beforeId, pos: upper ? "before" : "after" };
+}
+
 /** ボードのカードの落とし先。col: 落とした列の状態。ボードの列で、いまと違う状態ならその状態、動かない・落とせないときは null */
 function planStatusAt(data, id, col) {
   const t = data.tasks.find((x) => x.id === id);
   return t && BOARD_COLS.includes(col) && t.status !== col ? col : null;
 }
 
-return { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionDropMark, planCkOrderAt, planStatusAt };
+return { asEdit, planDropAt, planOrderAt, planSectionOrderAt, sectionDropMark, planCkOrderAt, planProjOrderAt, planStatusAt };
 })();
 
 /* src/ui/sticky.js */
@@ -7412,6 +7436,14 @@ view.addEventListener("dragstart", (e) => {
     e.dataTransfer.effectAllowed = "move";
     return;
   }
+  const pj = e.target.closest("[data-projmvh]");
+  if (pj) { // プロジェクトの並べ替えの窓（完了・中止も動かす）
+    drag = { kind: "projorder", id: pj.dataset.projmvh };
+    e.dataTransfer.setDragImage(pj.closest(".psort-r"), 12, 12);
+    e.dataTransfer.setData("text/plain", drag.id);
+    e.dataTransfer.effectAllowed = "move";
+    return;
+  }
   const ms = e.target.closest("[data-mvsec]");
   if (ms) { // 見出しの並び替え（大項目・中項目。同じプロジェクトの中だけ）。値は { pid, kind, group, subgroup }
     drag = { kind: "secorder", unit: JSON.parse(ms.dataset.mvsec) };
@@ -7455,6 +7487,15 @@ function planCkOrder(e) {
   const plan = planCkOrderAt(S.data, tid, iid, rows.map((x) => x.dataset.ckid), rows.indexOf(row), e.clientY < r.top + r.height / 2);
   return plan && { tid, iid, ...plan, row };
 }
+/** プロジェクトの並べ替えの窓の落とし先。落とす行を読み、判断は dnd.js。動かない・落とせないときは null */
+function planProjOrder(e) {
+  const row = e.target.closest?.("[data-projrow]");
+  if (!row) return null;
+  const rows = [...row.parentNode.querySelectorAll(":scope > [data-projrow]")];
+  const r = row.getBoundingClientRect();
+  const plan = planProjOrderAt(S.data, drag.id, rows.map((x) => x.dataset.projrow), rows.indexOf(row), e.clientY < r.top + r.height / 2);
+  return plan && { ...plan, row };
+}
 const clearOrderLine = () => view.querySelectorAll(".drop-before,.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
 const clearTdDrop = () => view.querySelector("[data-tddrop].drop")?.classList.remove("drop");
 const clearBoardDrop = () => view.querySelector("[data-bcol].drop")?.classList.remove("drop");
@@ -7473,6 +7514,14 @@ view.addEventListener("dragover", (e) => {
   }
   if (drag?.kind === "ckorder") {
     const p = planCkOrder(e);
+    clearOrderLine();
+    if (!p) return;
+    e.preventDefault();
+    p.row.classList.add(p.pos === "before" ? "drop-before" : "drop-after");
+    return;
+  }
+  if (drag?.kind === "projorder") {
+    const p = planProjOrder(e);
     clearOrderLine();
     if (!p) return;
     e.preventDefault();
@@ -7513,6 +7562,14 @@ view.addEventListener("drop", (e) => {
     clearOrderLine();
     drag = null;
     if (p) apply((d) => moveChecklistItem(d, p.tid, p.iid, p.beforeId));
+    return;
+  }
+  if (drag?.kind === "projorder") {
+    e.preventDefault();
+    const p = planProjOrder(e), id = drag.id;
+    clearOrderLine();
+    drag = null;
+    if (p) apply((d) => moveProjectTo(d, id, { beforeId: p.beforeId }), "並べ替えました");
     return;
   }
   if (drag?.kind === "order") {

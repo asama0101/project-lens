@@ -496,6 +496,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .psort .psort-r span{flex:1;min-width:0;overflow-wrap:anywhere}
 .psort .psort-r .btn{padding:2px 9px}
 .psort .psort-r .btn:disabled{opacity:.4;cursor:default}
+.psort .psort-r .mv{order:-1;flex:none;margin-right:0} /* ⠿ は名前の後ろに書き、左端に見せる */
+.psort .psort-r.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.psort .psort-r.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
 
 /* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}

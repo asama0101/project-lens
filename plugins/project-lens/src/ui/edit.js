@@ -337,13 +337,24 @@ export function moveSection(data, projectId, unit, { beforeGroup = null, beforeS
 
 /** プロジェクトの並び（data.projects の順）で、1 つ上（delta -1）・1 つ下（+1）へ動かす。両端では変えない。完了・中止のプロジェクトも動かす（項目もタスクも変えないため） */
 export function moveProjectOrder(data, projectId, delta) {
-  const i = data.projects.findIndex((p) => p.id === projectId);
+  const ps = data.projects, i = ps.findIndex((p) => p.id === projectId);
   if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
   const j = i + delta;
-  if (j < 0 || j >= data.projects.length) return data;
-  const projects = [...data.projects];
-  [projects[i], projects[j]] = [projects[j], projects[i]];
-  return { ...data, projects };
+  if (j < 0 || j >= ps.length) return data;
+  return moveProjectTo(data, projectId, { beforeId: delta < 0 ? ps[j].id : (ps[j + 1]?.id ?? null) });
+}
+
+/** プロジェクトを beforeId のプロジェクトの前へ動かす（null は末尾）。位置が変わらないときは同じデータ。完了・中止のプロジェクトも動かす（moveProjectOrder と同じ理由） */
+export function moveProjectTo(data, projectId, { beforeId = null } = {}) {
+  const i = data.projects.findIndex((p) => p.id === projectId);
+  if (i < 0) throw new Error(`プロジェクト ${projectId} がありません`);
+  if (beforeId === projectId) return data;
+  const rest = data.projects.filter((p) => p.id !== projectId);
+  const at = beforeId === null ? rest.length : rest.findIndex((p) => p.id === beforeId);
+  if (at < 0) throw new Error(`プロジェクト ${beforeId} がありません`);
+  if (at === i) return data;
+  rest.splice(at, 0, data.projects[i]);
+  return { ...data, projects: rest };
 }
 
 /**

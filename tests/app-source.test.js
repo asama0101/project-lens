@@ -1619,3 +1619,14 @@ test("app.js: 「並べ替え」（data-projsort）で窓を開閉し、↑↓�
   assert.match(src, /projSort: S\.projSort/, "renderProjects へ渡す");
   assert.match(src, /S\.screen !== "gantt" && S\.screen !== "list"\) S\.projSort = false/, "ガント・リスト以外では閉じる");
 });
+
+test("app.js: プロジェクトの並べ替えの窓の「⠿」（data-projmvh）のドラッグ。落とし先は planProjOrderAt、drop で moveProjectTo を 1 回 apply（窓は開いたまま）", () => {
+  const body = (ev) => { const i = src.indexOf(`view.addEventListener("${ev}"`); return src.slice(i, src.indexOf("\n});", i) + 4); };
+  assert.match(body("dragstart"), /const pj = e\.target\.closest\("\[data-projmvh\]"\);[\s\S]*?drag = \{ kind: "projorder", id: pj\.dataset\.projmvh \}/);
+  assert.match(src, /function planProjOrder\(e\) \{[\s\S]*?closest\?\.\("\[data-projrow\]"\)[\s\S]*?planProjOrderAt\(S\.data, drag\.id, /);
+  const ov = body("dragover");
+  assert.match(ov, /if \(drag\?\.kind === "projorder"\) \{\s*const p = planProjOrder\(e\);\s*clearOrderLine\(\);\s*if \(!p\) return;\s*e\.preventDefault\(\);\s*p\.row\.classList\.add\(p\.pos === "before" \? "drop-before" : "drop-after"\);/);
+  const dr = body("drop"), at = dr.indexOf('drag?.kind === "projorder"');
+  assert.match(dr, /if \(drag\?\.kind === "projorder"\) \{\s*e\.preventDefault\(\);\s*const p = planProjOrder\(e\), id = drag\.id;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveProjectTo\(d, id, \{ beforeId: p\.beforeId \}\), "並べ替えました"\);\s*return;/);
+  assert.doesNotMatch(dr.slice(at, dr.indexOf("return;", at)), /projSort/, "窓は閉じない");
+});

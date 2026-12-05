@@ -4012,3 +4012,15 @@ test("renderProjSort: 全プロジェクト（完了・中止も）を data.proj
   const one = renderProjSort({ ...d, projects: [d.projects[0]] });
   assert.equal(count(one, /disabled/g), 2, "1 件なら両方押せない");
 });
+
+test("renderProjSort: 行ごとにドラッグの「⠿」（data-projmvh）を出し、行は data-projrow を持つ（完了・中止も）", () => {
+  const d = load();
+  d.projects[1].status = "完了";
+  const rows = [...renderProjSort(d).matchAll(/<li[^>]*>[\s\S]*?<\/li>/g)].map((m) => m[0]);
+  assert.equal(rows.length, 3);
+  rows.forEach((r, i) => {
+    const p = d.projects[i];
+    assert.match(r, new RegExp(`^<li class="psort-r" data-projrow="${p.id}">`), `${p.id}: 行の ID`);
+    assert.match(r, new RegExp(`<span class="mv" draggable="true" data-projmvh="${p.id}" title="ドラッグで並べ替え" aria-label="${p.name} を並べ替え">⠿</span>`), `${p.id}: ⠿`);
+  });
+});

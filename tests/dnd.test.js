@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { groupSections, sectionKinds } from "../plugins/project-lens/src/core/groups.js";
-import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark } from "../plugins/project-lens/src/ui/dnd.js";
+import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt } from "../plugins/project-lens/src/ui/dnd.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-11-24", time: "10:15" };
@@ -84,6 +84,25 @@ test("planCkOrderAt: 動かない落とし先（自分の前後）は null", () 
   assert.equal(planCkOrderAt(d, "AA-0005", "c1", ck, 0, true), null, "自分の上半分");
   assert.equal(planCkOrderAt(d, "AA-0005", "c1", ck, 0, false), null, "自分の下半分（次の項目の前 = いまの位置）");
   assert.equal(planCkOrderAt(d, "AA-0005", "c2", ck, 0, false), null, "すぐ上の項目の下半分 = いまの位置");
+});
+
+const pj = ["AA", "AB", "AC"]; // サンプルのプロジェクトの並び
+
+test("planProjOrderAt: 上半分ならそのプロジェクトの前、下半分なら次のプロジェクトの前（最後は末尾）。完了・中止も動かす", () => {
+  const d = load();
+  assert.deepEqual(planProjOrderAt(d, "AC", pj, 0, true), { beforeId: "AA", pos: "before" });
+  assert.deepEqual(planProjOrderAt(d, "AA", pj, 1, false), { beforeId: "AC", pos: "after" });
+  assert.deepEqual(planProjOrderAt(d, "AA", pj, 2, false), { beforeId: null, pos: "after" });
+  d.projects[0].status = "中止";
+  assert.deepEqual(planProjOrderAt(d, "AA", pj, 2, true), { beforeId: "AC", pos: "before" }, "中止でも動かす");
+});
+
+test("planProjOrderAt: 動かない落とし先（自分の前後）は null", () => {
+  const d = load();
+  assert.equal(planProjOrderAt(d, "AA", pj, 0, true), null, "自分の上半分");
+  assert.equal(planProjOrderAt(d, "AA", pj, 0, false), null, "自分の下半分");
+  assert.equal(planProjOrderAt(d, "AB", pj, 0, false), null, "すぐ上の下半分");
+  assert.equal(planProjOrderAt(d, "AA", pj, 1, true), null, "すぐ下の上半分");
 });
 
 test("planDropAt(task): 持ち主の無い ID は、例外でなく error（タスク XX がありません）", () => {
