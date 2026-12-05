@@ -60,7 +60,6 @@ details.subfold[open]>summary{margin-bottom:8px}
 details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .muted{color:var(--muted)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
-@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 /* 状態の見た目（LED のようなドット） */
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;vertical-align:baseline}
 .s-todo{border:2px solid var(--todo);background:transparent}
@@ -244,7 +243,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 
 /* 幅は画面サイズに追従(全画面で統一) */
 .wrap{max-width:none}
-.cols{grid-template-columns:minmax(0,1fr) 14px clamp(260px,22vw,340px)}
+.cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}
 .toolbar{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
 .cols>.panel>.toolbar{margin-bottom:10px}
 .gscroll{container-type:inline-size;--lw:230px;overflow-x:auto;padding-bottom:6px}
@@ -393,11 +392,7 @@ tr.hl td{transition:background .3s}
 /* 赤い欄（入力エラー）。依頼の帯は #view の外に描かれるので、同じ見た目をここにも置く */
 #claudebar .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 .chip-btn.pref[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:400}
-.cols.one{grid-template-columns:minmax(0,1fr) 14px}
-/* 右の列の開け閉めの取っ手。本体と右の列の境界線に置き、閉じても残る。900px 以下で列が 1 つに回り込むときは、横長の細い帯になる */
-.side-toggle{position:sticky;top:calc(var(--hh,0px) + var(--th,0px) + 8px);align-self:start;width:14px;height:64px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--line-soft);color:var(--muted);font:inherit;font-size:12px;line-height:1;cursor:pointer}
-.side-toggle:hover,.side-toggle:focus-visible{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-@media(max-width:900px){.cols,.cols.one{grid-template-columns:minmax(0,1fr)}.side-toggle{position:static;width:100%;height:20px}}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .note.err{color:var(--bad)}
 .btn.warm{background:var(--warn-soft);border-color:var(--warn);color:var(--ink);font-weight:700}
 .btn.warm:hover{border-color:var(--warn);color:var(--ink);filter:brightness(.95)}
@@ -580,7 +575,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view section.panel > .pstick{padding-top:20px}
 #view section.panel > .gtop{padding-top:22px}
 #view section.panel > .stop{padding-top:16px}
-#view .cols>.side,#view .side-toggle{margin-top:8px}
+#view .cols>.side{margin-top:8px}
 /* チェックリストの進み具合（細い線と「済み/全体」）。この週のタスク候補・今日のタスク・ガントのラベルが使う */
 #view .ck-meter{display:flex;align-items:center;gap:6px}
 #view .ck-bar{display:block;width:72px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;flex:none}

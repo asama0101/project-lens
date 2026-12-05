@@ -109,11 +109,9 @@ test("app.js: 画面（タブ）を切り替えるとき、未来の予定枠の
   assert.match(tab, /S\.pendingDone = null/);
 });
 
-test("app.js: 「この週のタスク候補」の取っ手を押すとき、パネル内にしか出ない確認待ち（pendingDone）を捨てる。取っ手は view のクリックで扱い、上部のバー（filebar）には data-pref のボタンがない", () => {
+test("app.js: 表示の好み（togglePref）を反転するとき、確認待ち（pendingDone）を捨てる。ガント実績は廃止した", () => {
   const pf = src.slice(src.indexOf("function togglePref"), src.indexOf("function togglePref") + 400);
   assert.match(pf, /S\.pendingDone = null/);
-  assert.match(src, /view\.addEventListener\("click"[\s\S]*data-pref/);
-  assert.doesNotMatch(src, /data-pref="prio" aria-pressed/);
   assert.doesNotMatch(src, /data-pref="actual"|showActual/, "ガント実績は廃止した");
 });
 
@@ -282,9 +280,8 @@ test("app.js: drawAllDeps は、マイルストーンの段 → 待ちラベル�
   assert.match(src, /layoutMilestones\(bodies\);\s*layoutWaitLabels\(bodies\);\s*drawDeps\(bodies\);/);
 });
 
-test("app.js: resize は requestAnimationFrame で間引いて線を引き直す。取っ手は focusSelector で描き直しのあとも戻る", () => {
+test("app.js: resize は requestAnimationFrame で間引いて線を引き直す", () => {
   assert.match(src, /window\.addEventListener\("resize"[\s\S]{0,260}requestAnimationFrame/);
-  assert.match(src, /function focusSelector[\s\S]*d\.pref[\s\S]*return `\[data-pref=/);
 });
 
 test("画面の文言: 「プロジェクト」タブはないので、稼働・ガントチャートの案内に「プロジェクト画面」「リスト表示で」を使わない", () => {
@@ -398,7 +395,7 @@ test("theme.css: ヘッダーは、どの画面でも、ページの先頭で固
     "#view section.panel:has(> .gtop),#view section.panel:has(> .pstick),#view section.panel:has(> .stop){padding-top:0}",
     "#view section.panel > .pstick{padding-top:20px}",
     "#view section.panel > .gtop{padding-top:22px}",
-    "#view .cols>.side,#view .side-toggle{margin-top:8px}",
+    "#view .cols>.side{margin-top:8px}",
   ]) assert.ok(css.includes(rule), rule);
   const section = css.slice(css.indexOf("/* ページの先頭でも"));
   assert.ok(section.length > 100, "節がある");
@@ -1653,4 +1650,11 @@ test("app.js: 下書きが無くても、会議の選択は Escape・外側の�
 
 test("app.js: 会議のドラッグ・下端のドラッグ・削除の結線が無い", () => {
   assert.doesNotMatch(src, /data-dragmtg|data-rzm|deleteMeeting\(|kind: "mtg"/);
+});
+
+test("app.js: 右の列の取っ手と showPrio の結線が無い。theme.css の .cols は 2 列固定で、900px 以下で 1 列", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /data-pref|showPrio|d\.pref/);
+  for (const s of ["side-toggle", ".cols.one", "@media(max-width:860px){.cols"]) assert.ok(!css.includes(s), s);
+  for (const s of [".cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}", "@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}"]) assert.ok(css.includes(s), s);
 });

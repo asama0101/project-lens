@@ -2,6 +2,7 @@
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
 const KEY = "project-lens.prefs";
+// showPrio は、スケジュールでは使わない。保存済みの値を壊さないため、キーを残す
 export const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true, hideDone: false, showClosed: false };
 
 /** localStorage。サイトのデータが止められているなど、使えないときは null */
