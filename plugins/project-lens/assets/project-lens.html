@@ -2918,7 +2918,7 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, S
 })();
 
 /* src/ui/common.js */
-const { esc, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 
 
@@ -2950,9 +2950,6 @@ const projectChoices = (data, cur) => {
 
 /** プロジェクトの状態 → バッジの CSS クラス（色は theme.css） */
 const PROJECT_STATUS_CLASS = { 進行中: "prog", 保留: "hold", 完了: "done" };
-
-/** プロジェクトの状態のバッジ。未知の状態は空文字 */
-const projectBadgeHtml = (status) => PROJECT_STATUS_CLASS[status] ? `<span class="pbadge pb-${PROJECT_STATUS_CLASS[status]}">${esc(status)}</span>` : "";
 
 /** 遅れの日数の表示。「▲ 3 日超過」 */
 const overText = (n) => `▲ ${n} 日超過`;
@@ -3018,7 +3015,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, projectBadgeHtml, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
+return { esc, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/deps.js */

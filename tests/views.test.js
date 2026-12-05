@@ -7,7 +7,7 @@ import { renderGantt, CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, 
 import { slotHtml, todayTaskIds, doneAskHtml, actAskHtml, actAskTask, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
-import { checkMeterHtml, dateInputHtml, projectBadgeHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
+import { checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
 import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checklist.js";
 import { renderTaskPop, renderTaskEditPanel, predEditHtml } from "../plugins/project-lens/src/ui/views/taskpop.js";
 import { renderInboxBar, ibExamples } from "../plugins/project-lens/src/ui/views/inboxpanel.js";
@@ -3649,10 +3649,8 @@ test("actualForm: 「実績を追加」の入力欄（actAdd・タスクの選�
 });
 
 // ---- 状態バッジ・完了の扱い・期間の文字 ----
-test("projectBadgeHtml: 状態ごとのクラス。未知の状態は空", () => {
+test("PROJECT_STATUS_CLASS: 状態ごとのクラス", () => {
   assert.deepEqual(PROJECT_STATUS_CLASS, { 進行中: "prog", 保留: "hold", 完了: "done" });
-  assert.equal(projectBadgeHtml("保留"), '<span class="pbadge pb-hold">保留</span>');
-  assert.equal(projectBadgeHtml("謎"), "");
 });
 
 test("chipProjects: 完了は出さない。選択中なら出す", () => {
