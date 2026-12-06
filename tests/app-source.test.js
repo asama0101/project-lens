@@ -716,14 +716,16 @@ test("app.js: 欄外のクリックで下書きを外さない対象は、カレ
   assert.ok(rzLine && !/actbar|ghost|mact/.test(rzLine), rzLine);
 });
 
-test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。実績（.blk.task.act）は青緑の塗りつぶし、会議の実績後（.blk.mtg.act）は緑の塗りと、実線の縁。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
+test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。実績（.blk.task.act・会議の .blk.mtg.act）は、この日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名は本文の色・時刻は灰）。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
   assert.ok(css.includes(".blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}"));
-  assert.ok(css.includes(".blk.task.act{background:var(--accent);color:var(--on-accent);border:1px solid var(--act-edge);border-left-width:4px}"));
-  assert.ok(css.includes(".sw.act{background:var(--accent);border:1px solid var(--act-edge);border-left-width:4px}"));
-  assert.ok(css.includes(".blk.mtg.act{background:var(--meeting-act);color:var(--on-accent);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}"));
-  assert.ok(css.includes(".sw.mtgact{background:var(--meeting-act);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}"));
+  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
+  assert.ok(css.includes(".sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
+  assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
+  assert.ok(css.includes(".sw.mtgact{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
+  assert.ok(css.includes(".blk.act .tm{color:var(--muted);opacity:1}"), "時刻の行は灰（不透明度で薄めない）");
+  assert.ok(!/.(blk.(task|mtg).act|sw.(act|mtgact)){[^}]*(--on-accent|background:var(--(accent|meeting-act)))/.test(css), "実績のブロック・見本に、塗りつぶしと白の文字は残さない");
   assert.equal((css.match(/--meeting:#[0-9A-F]{6};/g) ?? []).length, 3, "会議は単色（ライト・ダーク 2 か所）");
-  assert.ok(css.includes(".blk.act .nw{color:inherit}"), "塗りつぶしの上の「いま」は塗りの文字色");
+  assert.ok(css.includes(".blk.act .nw{color:inherit}"), "実績の上の「いま」はブロックの文字色");
   assert.ok(css.includes(".sw.mtgact{") && css.includes(".sw.pghost{"));
 });
 
@@ -1207,13 +1209,13 @@ test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad�
   assert.equal(names(/:root\[data-theme="dark"\]\{([^}]*)\}/), light, "ダーク（指定）");
 });
 
-test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、背景は面の色（薄い赤を使わない）で、赤の札。左の縦線はタスクの青緑（赤にしない）。期限の文字は赤にしない。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー（面の色より強い）", () => {
+test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、背景は面の色（薄い赤を使わない）で、赤の札。この週のタスク候補の期限超過の行は、左の縦線・帯を持たない。期限の文字は赤にしない。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー（面の色より強い）", () => {
   const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
   const late = rule("#view .tdlist>li.late");
   assert.equal(late, "#view .tdlist>li.late{background:var(--surface)}", "両方の列で面の色。左の線は持たない");
   assert.ok(!/li\.late[^{]*\{[^}]*--bad-soft/.test(css), "期限超過の行に薄い赤を使わない");
-  const wk = rule("#view .tdweek .tdlist>li.late");
-  assert.ok(wk.includes("border-left:6px solid var(--accent)") && wk.includes("padding-left:8px") && !wk.includes("--bad"), "この週のタスク候補: 左の 6px の線はタスクの青緑");
+  assert.ok(!/.tdweek[^{]*li[^{]*{[^}]*border-left/.test(css), "この週のタスク候補の行に左の縦線は無い");
+  assert.ok(!/.tdweek[^{]*li[^{]*::before/.test(css), "この週のタスク候補の行に左の帯（::before）は無い");
   assert.ok(!/li\.late[^{]*\{[^}]*border-left:[^;}]*var\(--bad\)/.test(css), "期限超過の行の赤の左端は無い");
   assert.ok(!css.includes("li.late.part{background:color-mix"), "記録済みの期限超過の行も薄い赤にしない");
   assert.ok(css.indexOf("#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}") > css.indexOf("#view .tdlist>li.late{"), "グレー（詳細度 1,3,1）は、期限超過の行の面の色（1,2,1）より後ろで強い");

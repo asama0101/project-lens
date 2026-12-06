@@ -280,7 +280,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .msrow .in:first-child{flex:1 1 200px;width:auto}
 .blk.task{padding-bottom:6px}
 .blk.task.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
-.blk.task.act{background:var(--accent);color:var(--on-accent);border:1px solid var(--act-edge);border-left-width:4px}
+.blk.task.act{background:var(--line-soft);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
 .blk .rz::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--ink);opacity:.35}
@@ -330,7 +330,7 @@ tr.hl td{transition:background .3s}
 .blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .blk .mp{display:block;font-size:11px;opacity:.85}
 .sw.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
-.sw.act{background:var(--accent);border:1px solid var(--act-edge);border-left-width:4px}
+.sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
@@ -363,9 +363,10 @@ tr.hl td{transition:background .3s}
 /* 完了したプロジェクトのタスクの枠（class locked・影は data-lockghost）: 表示だけ。薄さは、右の列の完了の行（.tdlist>li.closed）と同じ */
 .blk.task.locked{opacity:.55;cursor:default}
 .blk.task.pghost[data-lockghost]{cursor:default}
-/* 会議の実績後: 会議の色の濃いもの。左の実線の縁と ✓ */
-.blk.mtg.act{background:var(--meeting-act);color:var(--on-accent);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}
-.sw.mtgact{background:var(--meeting-act);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}
+/* 実績（タスク・会議）: この日の予定の記録済みの行と同じ、グレーの背景と左の 6px の帯（タスクは青緑・会議は緑）と ✓。ほかの辺は細い線。時刻の行は灰 */
+.blk.mtg.act{background:var(--line-soft);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
+.sw.mtgact{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
+.blk.act .tm{color:var(--muted);opacity:1}
 .sw.pghost{background:transparent;border:1px dashed var(--accent);opacity:.7}
 /* 実績のブロックに添える予定の時刻 */
 .blk .pl{display:block;font-family:var(--f-mono);font-size:10px;opacity:.75}
@@ -695,7 +696,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .cal.wk .week>.dueoff{grid-column:2 / -1;padding:2px 6px;font-size:12px;color:var(--muted)}
 #view .cal.wk .duetg{font:inherit;font-size:11px;color:var(--muted);background:none;border:0;padding:4px 0;cursor:pointer;white-space:nowrap}
 #view .cal.wk .duetg:hover{color:var(--ink)}
-/* 今日のタスクの枠の札（予定・実績・未確認）。色はカレンダーの凡例（.sw.plan・.sw.act・.sw.unconf）と同じ */
+/* 今日のタスクの枠の札（予定・実績・未確認）。予定・未確認の色はカレンダーの凡例（.sw.plan・.sw.unconf）と同じ。実績は青緑の塗り */
 #view .ktag{display:inline-block;font-family:var(--f-body);font-size:11px;font-weight:700;line-height:1.4;border-radius:4px;padding:0 6px;margin-right:4px;color:var(--ink);white-space:nowrap}
 #view .ktag.plan{background:var(--accent-soft);border:1px solid var(--accent)}
 #view .ktag.act{background:var(--accent);border:1px solid var(--act-edge);color:var(--on-accent)}
@@ -728,7 +729,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
 #view .duelate{color:var(--muted);font-weight:700}
-/* この日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は単色の薄い緑と緑の縁（記録済み .rec は緑の塗り）。期限超過の行（下の li.late）も同じ帯で、背景は面の色。この週のタスク候補の期限超過の行は、帯の代わりに左の 6px の青緑の線 */
+/* この日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は単色の薄い緑と緑の縁（記録済み .rec は緑の塗り）。期限超過の行（下の li.late）も同じ帯で、背景は面の色。この週のタスク候補の行は、帯も線も持たない */
 #view .kindtag{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap;line-height:1.5;flex:none}
 #view .kindtag.task{border:1px solid var(--accent);color:var(--accent);background:var(--surface)}
 #view .kindtag.mtg{border:1px solid var(--meeting-edge);color:var(--meeting-ink);background:var(--meeting)}
@@ -739,7 +740,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.mtgrow::before{background:var(--meeting);border-right:2px solid var(--meeting-edge)}
 #view .tdlist>li.mtgrow.rec::before{background:var(--meeting-act)}
 #view .tdlist>li.late{background:var(--surface)}
-#view .tdweek .tdlist>li.late{border-left:6px solid var(--accent);padding-left:8px}
 #view .g-due.lt{color:var(--bad-ink);font-weight:700;font-size:12px}
 #view .latenote{display:block;color:var(--bad-ink);font-weight:700;font-size:11px;white-space:nowrap}
 #view .td-meta .latenote{display:inline;margin-left:4px}
