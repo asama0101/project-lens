@@ -513,6 +513,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .sugwait{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:600;white-space:nowrap}
 .ib-picks{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
 .td-main .td-title{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
+.td-main button.td-title{font-size:inherit;font-weight:inherit}
 .td-main .btn{font-size:12px;padding:3px 9px}
 .td-why{font-size:12px;color:var(--muted)}
 .td-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
@@ -5513,7 +5514,7 @@ function completeForm(data, t, day, todayDate, now, draft, askDone) {
 
 /**
  * 一覧の 1 行（今日のタスクと候補で共通）。r.slots があれば（今日のタスク）、今日の枠の時刻と札を足す。完了の入力欄は、開いた組（ctx.col）の行にだけ出す。「今日へ」とその入力欄、「今日のタスク」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
- * ctx.plain（週表示の候補）なら、未完了の行はカレンダーへのドラッグ（data-dragtask）だけ。「今日へ」・完了・編集・入力欄は出さない。
+ * ctx.plain（週表示の候補）なら、未完了の行はカレンダーへのドラッグ（data-dragtask）だけ。「今日へ」・完了・件名の編集・入力欄は出さない。
  * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。今日の行は、各枠に「時刻を直す」（data-rtopen）を付け、ctx.retime の枠の下に、時刻を直す欄を出す。
  * 未来の予定の枠を解除する確認（pendingDone）も、今日の行に出す（行の「編集」の窓を開いているタスクは、その窓の状態の欄に出す）
  */
@@ -5539,7 +5540,7 @@ function row(data, r, ctx, why = []) {
     return `<button class="btn tdactclear" data-tdunplan="${id}" aria-label="${esc(s.start)} の枠を外す">外す</button>`;
   };
   return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}"${drag} data-tdrow="${id}">
-    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は記録済み</span>` : ""}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${off}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}${ctx.plain ? "" : `<button class="btn" data-gedit="${id}" aria-haspopup="dialog">編集</button>`}</div>
+    <div class="td-main"><span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は記録済み</span>` : ""}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${off}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す"${off}>実績を外す</button>` : "") + unplanBtn(s) + rtBtn(s)).join("")}</div>` : ""}
     ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }, { askDel: ctx.askDel === rtSlot.id, lock: lockReason(data, t) }) : ""}${r.slots && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}

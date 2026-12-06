@@ -2642,10 +2642,12 @@ test("右の列: 今日のタスクに登録済みの候補（今日の日付に
   assert.ok(!none.includes("<h3>この日のタスクに登録済み") || none.includes("登録済み（"), "組は、行があるときだけ");
 });
 
-test("右の列: すべての行に「編集」（data-gedit。ガントと同じ窓を開く）。Done の行にも出る。行の下に編集欄は出さない", () => {
+test("右の列: 件名（data-gedit。ガントと同じく、押すと窓を開く）。「編集」のボタンは無い。Done の行にも出る。行の下に編集欄は出さない", () => {
   const html = tdHtml(tdData());
   for (const id of ["AA-0001", "AA-0003", "AA-0004"]) assert.ok(tdRow(html, id).includes(`data-gedit="${id}"`), id);
   assert.ok(tdTodayRow(html, "AA-0002").includes('data-gedit="AA-0002"'), "登録済みのタスクは「今日のタスク」の行");
+  assert.match(tdRow(html, "AA-0001"), /<button class="td-title g-name" data-gedit="AA-0001"[^>]*>[^<]+<\/button>/, "件名がボタン（ガントの g-name と同じ見た目）");
+  assert.ok(!html.includes(">編集</button>"), "「編集」のボタンは無い");
   assert.ok(!html.includes("data-tdedit") && !html.includes("data-tedit"), "行の下の編集欄・旧い属性は無い");
 });
 
