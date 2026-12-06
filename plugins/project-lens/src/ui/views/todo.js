@@ -2,7 +2,7 @@
 // タスク追加の入力欄と、予定変更の欄（retimeForm）・実績修正の欄（actualFixForm）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 「この日の予定」の行のボタン・欄の属性（結線は app.js）:
 //   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし）
-//   予定変更 data-rtopen="<枠 ID>"（欄は retimeForm: data-rt=date|start|len|end・data-retimesave・data-retimecancel・data-delsessask/ok/no）
+//   予定変更 data-rtopen="<枠 ID>"（欄は retimeForm: data-rt=date|start|len|end・data-retimesave・data-retimecancel、この枠を削除 data-delsess="<枠 ID>"（確認なし。押すとすぐ消す））
 //   実績修正（タスク）data-actfix="<枠 ID>"（欄は actualFixForm: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、実績を外す data-actremove="<枠 ID>"）
 //   実績修正（会議）data-mtgfix="<会議 ID>"（欄: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、実績を消す data-mtgclear="<会議 ID>"）
 //   参加しない data-mtgskip="<会議 ID>"、参加に戻す data-mtgunskip="<会議 ID>"、会議の設定 data-mtgset="<会議 ID>"（欄: <select data-mt="projectId" data-mtid="<会議 ID>">）
@@ -47,18 +47,15 @@ export function urgentForm(data, draft) {
 
 /**
  * 「予定変更」の欄（予定の枠の日付・時刻の部品・「時刻を保存」・見出しの行の右端の「この枠を削除」）。s は件名（title）つきの予定の枠。値は、保存を押したときに画面から読む（app.js）。
- * 実績（actual）を持つ枠は、先に実績修正の欄で実績を外すので、入力欄と「この枠を削除」を無効にして案内を出す。opts.askDel が真なら、削除の確認（S.askDelSess）を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
+ * 実績（actual）を持つ枠は、先に実績修正の欄で実績を外すので、入力欄と「この枠を削除」を無効にして案内を出す。「この枠を削除」は確認を出さない（押すとすぐ消す）。opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
  */
-export const retimeForm = (s, { askDel = false, lock = null } = {}) => {
+export const retimeForm = (s, { lock = null } = {}) => {
   const hasAct = !!s.actual, off = hasAct || lock, id = esc(s.id);
   const why = hasAct ? "先に、実績修正で実績を外してください" : lock ?? "";
   const dis = off ? ` disabled${why ? ` title="${esc(why)}"` : ""}` : "";
   const date = `<label>日付 <input class="in" type="text" inputmode="numeric" autocomplete="off" data-rt="date" value="${esc(s.date)}" placeholder="2026-10-20"${off ? " disabled" : ""}></label>`;
-  const ask = askDel && !hasAct && !lock
-    ? `<span class="note ask">この枠だけ削除します。タスクは、候補へ戻ります</span><button class="btn danger" data-delsessok="${id}">削除する</button><button class="btn" data-delsessno>やめる</button>`
-    : `<button type="button" class="btn danger" data-delsessask="${id}"${dis}>🗑 この枠を削除</button>`;
   const btns = hasAct || lock ? "" : `<button class="btn sm primary" data-retimesave="${id}">時刻を保存</button><button class="btn sm" data-retimecancel>キャンセル</button>`;
-  return `<div class="retime" role="group" aria-label="予定変更"><div class="rthead"><b>${esc(s.title)}（予定の枠）</b><div class="danger-zone">${ask}</div></div><div class="rtrow">${date}${timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off })}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}<div class="acfoot"><div class="acbtns">${btns}</div></div><div class="note">重なり・休みの日・今より後の時間は、保存のときに断ります。</div></div>`;
+  return `<div class="retime" role="group" aria-label="予定変更"><div class="rthead"><b>${esc(s.title)}（予定の枠）</b><div class="danger-zone"><button type="button" class="btn danger" data-delsess="${id}"${dis}>🗑 この枠を削除</button></div></div><div class="rtrow">${date}${timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off })}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}<div class="acfoot"><div class="acbtns">${btns}</div></div><div class="note">重なり・休みの日・今より後の時間は、保存のときに断ります。</div></div>`;
 };
 
 /**
@@ -204,7 +201,7 @@ function row(data, r, ctx, why = []) {
     <div class="td-main"><span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は記録済み</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}${runBtns}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone || run ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${doneOff}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : run && !done ? `<span class="note tdwhy">${RUN_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s)).join("")}</div>` : ""}
-    ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { askDel: ctx.askDel === rtSlot.id, lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
+    ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
     ${open ? completeForm(data, t, ctx.day, ctx.today, ctx.now, ctx.draft, ctx.askDoneForm?.id === t.id) : planOpen ? planForm(t, ctx.plan, dayLabel) : ""}
@@ -259,15 +256,15 @@ function meetingRow(data, m, ctx) {
 
 /** 行の部品に渡す状態（候補とこの日の予定で共通）。opts は renderSideFull と同じ */
 const baseCtx = (data, today, opts) => {
-  const { now, open = null, col = "week", draft = null, plan = null, pendingWait = null, pendingDone = null, askDoneForm = null, retime = null, askDel = null, actFix = null, mtgSet = null, mtgSkipped = null, highlight = null, showSkipped = false } = opts;
-  return { plain: false, today, open, openCol: col, draft, askDoneForm, plan, now, actuals: actualSlots(data), retime, askDel, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  const { now, open = null, col = "week", draft = null, plan = null, pendingWait = null, pendingDone = null, askDoneForm = null, retime = null, actFix = null, mtgSet = null, mtgSkipped = null, highlight = null, showSkipped = false } = opts;
+  return { plain: false, today, open, openCol: col, draft, askDoneForm, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
 };
 
 /**
  * 「この日の予定」の一覧（<ul>）と、タスクの行が無いときの案内だけ（見出しは呼び出し側）。day の、タスクの行（todayTasks）と会議の行（data.events）を時刻順に並べる（同じ時刻は会議が先）。
  * 完了したタスクと参加しない会議は、最下部の組（組の中も時刻順）。タスクの時刻は、その日の最初の枠の開始（実績がその日なら実績の開始）。
  * 参加しない会議は、opts.showSkipped が真か、opts.mtgSkipped（Set。参加しないを押した直後の会議 ID）にあるときだけ出す。
- * opts は renderSideFull と同じ（now・open・col・draft・askDoneForm・retime・askDel・actFix・mtgSet・mtgSkipped・highlight・showSkipped・pendingDone）。
+ * opts は renderSideFull と同じ（now・open・col・draft・askDoneForm・retime・actFix・mtgSet・mtgSkipped・highlight・showSkipped・pendingDone）。
  * opts.weekView（週表示の「選んだ日の予定」）なら、案内は「候補をカレンダーへドラッグします」（「今日へ」は無い）
  */
 export function dayPlanHtml(data, today, day, opts) {
@@ -328,7 +325,7 @@ function todoParts(data, today, opts) {
  * @param opts.askDoneForm 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }）か null
  * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。候補の行にだけ出す
  * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
- * @param opts.retime 「予定変更」を開いている枠の ID か null / opts.askDel 「この枠を削除」の確認の枠の ID か null
+ * @param opts.retime 「予定変更」を開いている枠の ID か null
  * @param opts.actFix 「実績修正」を開いている枠の ID か、会議なら "m:<会議 ID>"
  * @param opts.mtgSet 「会議の設定」を開いている会議 ID / opts.mtgSkipped 参加しないを押した直後の会議 ID の Set / opts.showSkipped 参加しない会議を出すか / opts.highlight 強調する行（"task:<ID>"・"meeting:<ID>"）
  */
