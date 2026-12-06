@@ -1933,11 +1933,26 @@ test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（�
 test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認の会議は、未確認の過ぎた予定と同じ琥珀の点線。未確認の会議の見本（.sw.mtgun）は持たない", () => {
   const block = (re) => css.match(re)[1];
   const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
-  for (const v of ["--meeting:#E3EDD6;", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
-  for (const d of darks) for (const v of ["--meeting:#1F3019;", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
+  for (const v of ["--meeting:#D6E9C0;", "--meeting-line:#739E50;", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
+  for (const d of darks) for (const v of ["--meeting:#283F1E;", "--meeting-line:#5E8E42;", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
   assert.ok(!/--meeting[a-z-]*:\s*[a-z-]*gradient/.test(css), "会議は単色（斜線を使わない）");
   assert.ok(css.includes(".blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}"));
   assert.ok(!css.includes(".sw.mtgun"));
+});
+
+test("theme.css: カレンダーの予定と会議の背景は、実績のグレー（--line-soft）と見分けられるよう少し濃い。予定は --plan-bg（--accent-soft は選択・強調に残す）、会議は --meeting と緑の細い枠（--meeting-line）。3 か所の配色に同じ変数。凡例・札・この日の予定の帯も同じ変数", () => {
+  const block = (re) => css.match(re)[1];
+  const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
+  assert.ok(light.includes("--plan-bg:#CDE8F0;"), "ライトの予定の背景");
+  for (const d of darks) assert.ok(d.includes("--plan-bg:#1A3F4E;"), "ダークの予定の背景");
+  assert.ok(light.includes("--accent-soft:#E6F1F5;") && darks.every((d) => d.includes("--accent-soft:#17323D;")), "--accent-soft は変えない（選択・強調など）");
+  assert.ok(css.includes(".blk.task{background:var(--plan-bg);"));
+  assert.ok(css.includes(".blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}"));
+  assert.ok(css.includes(".sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}"));
+  assert.ok(css.includes("#view .ktag.plan{background:var(--plan-bg);border:1px solid var(--accent)}"));
+  assert.ok(css.includes(".blk.mtg{border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}"));
+  assert.ok(css.includes(".sw.mtg{background:var(--meeting);border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);") && css.includes(".blk.mtg.act{background:var(--line-soft);"), "実績はグレーのまま");
 });
 
 test("theme.css: この日の予定の行の札（.kindtag）と左の帯（::before。8px）。タスクは薄い青緑と青緑の縁、記録済み（.part）は青緑の塗り。会議は緑の単色と緑の縁、記録済み（.rec）は緑の塗り。期限超過の行（.late）も同じ帯", () => {
@@ -1947,7 +1962,7 @@ test("theme.css: この日の予定の行の札（.kindtag）と左の帯（::be
   assert.match(rule("#view .kindtag.mtg"), /border:1px solid var\(--meeting-edge\);color:var\(--meeting-ink\);background:var\(--meeting\)/);
   assert.ok(!css.includes("border-left:3px solid var(--meeting-edge)"), "会議の行の 3px の線はやめた");
   assert.match(rule("#view .tdlist>li:is(.tkrow,.mtgrow)::before"), /position:absolute;left:0;top:0;bottom:0;width:8px/);
-  assert.match(rule("#view .tdlist>li.tkrow::before"), /background:var\(--accent-soft\);border-right:2px solid var\(--accent\)/);
+  assert.match(rule("#view .tdlist>li.tkrow::before"), /background:var\(--plan-bg\);border-right:2px solid var\(--accent\)/);
   assert.match(rule("#view .tdlist>li.tkrow.part::before"), /background:var\(--accent\)/);
   assert.match(rule("#view .tdlist>li.mtgrow::before"), /background:var\(--meeting\);border-right:2px solid var\(--meeting-edge\)/);
   assert.match(rule("#view .tdlist>li.mtgrow.rec::before"), /background:var\(--meeting-act\)/);

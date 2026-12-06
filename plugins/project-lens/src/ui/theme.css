@@ -3,9 +3,9 @@ body{margin:0}
 /* Layout: 上部に画面切替、俯瞰はプロジェクト別のタイムライン（機器ラックのように1案件=1段）＋右にこの週のタスク候補 */
 :root{
   --bg:#F0F3F7; --surface:#FFFFFF; --ink:#16202E; --muted:#5A6678; --line:#D6DDE8; --line-soft:#E8ECF3;
-  --accent:#0B6E8A; --accent-soft:#E6F1F5; --act-edge:#064A5E;
+  --accent:#0B6E8A; --accent-soft:#E6F1F5; --act-edge:#064A5E; --plan-bg:#CDE8F0;
   --warn:#8A5200; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --bad-ink:#A82F2F;
-  --todo:#8794A8; --meeting:#E3EDD6; --meeting-ink:#2E4F14; --meeting-edge:#4F7F2A;
+  --todo:#8794A8; --meeting:#D6E9C0; --meeting-line:#739E50; --meeting-ink:#2E4F14; --meeting-edge:#4F7F2A;
   --meeting-act:#4F7F2A; --on-accent:#FFFFFF;
   --pj-prog-c:#0B6E8A; --pj-prog-bg:#E6F1F5; --pj-prog-bar:#5FA9BF; --pj-hold-c:#566174; --pj-hold-bg:#EEF1F5; --pj-hold-bar:#B9C2D0;
   --pj-done-c:#566174; --pj-done-bg:#EEF1F5; --pj-done-bar:#D6DDE8;
@@ -13,17 +13,17 @@ body{margin:0}
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
-  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
+  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6; --plan-bg:#1A3F4E;
   --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
-  --todo:#7B889C; --meeting:#1F3019; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --todo:#7B889C; --meeting:#283F1E; --meeting-line:#5E8E42; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
   --meeting-act:#8CC063; --on-accent:#0E1520;
   --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
   --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
-  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
+  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6; --plan-bg:#1A3F4E;
   --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
-  --todo:#7B889C; --meeting:#1F3019; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --todo:#7B889C; --meeting:#283F1E; --meeting-line:#5E8E42; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
   --meeting-act:#8CC063; --on-accent:#0E1520;
   --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
   --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}
@@ -117,7 +117,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .cal-body{position:absolute;left:44px;right:0;top:0;bottom:0}
 .blk{position:absolute;left:2px;right:2px;border-radius:5px;padding:2px 6px;font-size:12px;line-height:1.35;overflow:hidden}
 .blk.mtg{background:var(--meeting);color:var(--meeting-ink)}
-.blk.task{background:var(--accent-soft);color:var(--ink);border:1px solid var(--accent);border-left-width:4px}
+.blk.task{background:var(--plan-bg);color:var(--ink);border:1px solid var(--accent);border-left-width:4px}
 .blk .tm{font-family:var(--f-mono);font-size:10px;opacity:.8;display:block}
 .week .blk .tm{white-space:nowrap}
 .summary{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:12px;color:var(--muted);font-size:13px}
@@ -279,7 +279,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .msrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .msrow .in:first-child{flex:1 1 200px;width:auto}
 .blk.task{padding-bottom:6px}
-.blk.task.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
+.blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .blk.task.act{background:var(--line-soft);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
@@ -329,7 +329,7 @@ tr.hl td{transition:background .3s}
 .sw.mtg{background:var(--meeting)}
 .blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .blk .mp{display:block;font-size:11px;opacity:.85}
-.sw.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
+.sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
@@ -353,8 +353,8 @@ tr.hl td{transition:background .3s}
 .sw.skipsw{background:transparent;border:1px dashed var(--muted)}
 .blk.mtg.skip{right:auto;width:46%;z-index:3;background:var(--surface)}
 
-.blk.mtg{border-left:4px solid var(--meeting-edge)}
-.sw.mtg{background:var(--meeting);border-left:4px solid var(--meeting-edge)}
+.blk.mtg{border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}
+.sw.mtg{background:var(--meeting);border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}
 .blk.mtg[draggable=true]{cursor:grab}
 .blk.task,.blk.mtg{min-height:16px}
 /* 実績とずれた予定の影（class pghost。ドラッグの見本の .ghost とは別。押して選べる）: 薄い点線の枠（予定の色）。背景は透明。実績のブロックより先に描き、うしろに出す。ドラッグ・伸縮なし */
@@ -698,7 +698,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .cal.wk .duetg:hover{color:var(--ink)}
 /* 今日のタスクの枠の札（予定・実績・未確認）。予定・未確認の色はカレンダーの凡例（.sw.plan・.sw.unconf）と同じ。実績は青緑の塗り */
 #view .ktag{display:inline-block;font-family:var(--f-body);font-size:11px;font-weight:700;line-height:1.4;border-radius:4px;padding:0 6px;margin-right:4px;color:var(--ink);white-space:nowrap}
-#view .ktag.plan{background:var(--accent-soft);border:1px solid var(--accent)}
+#view .ktag.plan{background:var(--plan-bg);border:1px solid var(--accent)}
 #view .ktag.act{background:var(--accent);border:1px solid var(--act-edge);color:var(--on-accent)}
 #view .ktag.unconf{background:var(--warn-soft);border:1px dashed var(--warn);color:var(--warn)}
 /* スケジュールの色の凡例は、上の操作の行（週・日の見出しの横）に並べる。入らないときだけ次の行へ折り返す。色の見本は 18×14px（線・点線・塗りは .sw の規則のまま）。現在時刻の見本は線なので、高さ 0 のまま行の中央に置く */
@@ -735,7 +735,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .kindtag.mtg{border:1px solid var(--meeting-edge);color:var(--meeting-ink);background:var(--meeting)}
 #view .tdlist>li:is(.tkrow,.mtgrow){position:relative;overflow:hidden;padding-left:15px}
 #view .tdlist>li:is(.tkrow,.mtgrow)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;box-sizing:border-box}
-#view .tdlist>li.tkrow::before{background:var(--accent-soft);border-right:2px solid var(--accent)}
+#view .tdlist>li.tkrow::before{background:var(--plan-bg);border-right:2px solid var(--accent)}
 #view .tdlist>li.tkrow.part::before{background:var(--accent);border-right-color:var(--act-edge)}
 #view .tdlist>li.mtgrow::before{background:var(--meeting);border-right:2px solid var(--meeting-edge)}
 #view .tdlist>li.mtgrow.rec::before{background:var(--meeting-act)}
