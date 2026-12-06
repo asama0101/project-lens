@@ -4402,7 +4402,7 @@ test("受入 9: サマリーの実績の時間は、作業中のブロックを�
   }
 });
 
-test("受入 19・22: ▶ は日表示・今日のタイムスケジュールの、実績の無い予定の枠（開始できるタスク）と、始まった会議に出る。■ ✕ は作業中のブロックに出る。週表示・今日でない日・実績のブロックには出ない", () => {
+test("受入 19・22: ▶ は日表示・今日のタイムスケジュールの、実績の無い予定の枠（開始できるタスク）と、始まった会議に出る。■ ✕ は作業中のタスクの予定の枠に出る。週表示・今日でない日・実績のブロックには出ない", () => {
   const d = load();
   const day = c7Cal(d, C7.at("13:30"));
   const s20 = blkOf(day, 'data-dragsess="S20"');
@@ -4423,13 +4423,14 @@ test("受入 19・22: ▶ は日表示・今日のタイムスケジュールの
   const rd = c7Cal(run, C7.at("13:30"));
   assert.ok(!blkOf(rd, 'data-dragsess="S20"').includes("data-runstart-block"), "作業中のタスクの枠には ▶ を出さない");
   assert.ok(blkOf(rd, 'data-mtg="m2"').includes('data-runstart-block="meeting:m2"'), "ほかの作業中があっても、ほかの開始は出る（切り替え）");
-  const rb = c7RunBlks(rd)[0];
-  assert.ok(rb.includes("data-runfinish") && rb.includes("data-runcancel"), rb);
-  assert.ok(!c7RunBlks(c7Cal(run, C7.at("13:30"), "week"))[0].includes("data-runfinish"), "週表示の作業中のブロックには ■ ✕ を出さない");
+  const rs = blkOf(rd, 'data-dragsess="S20"');
+  assert.ok(rs.includes("data-runfinish") && rs.includes("data-runcancel"), rs);
+  const wk = c7Cal(run, C7.at("13:30"), "week");
+  assert.ok(!wk.includes("data-runfinish") && !wk.includes("data-runcancel"), "週表示には ■ ✕ を出さない");
   const ys = c7Run(load(), { kind: "task", taskId: "AB-0002", date: "2026-10-19", start: "23:00" });
   assert.ok(!c7RunBlks(c7Cal(ys, C7.at("00:40"), "day", "2026-10-19"))[0].includes("data-runcancel"), "今日でない日の作業中のブロックには出ない");
   const old = c7Run(load(), { kind: "task", taskId: "AB-0002", date: "2026-10-18", start: "09:00" });
-  const ob = c7RunBlks(c7Cal(old, C7.at("10:15")))[0];
+  const ob = blkOf(c7Cal(old, C7.at("10:15")), 'data-dragsess="S20"');
   assert.ok(ob.includes("data-runcancel") && !ob.includes("data-runfinish"), `終了できないときは ✕ だけ: ${ob}`);
 });
 
@@ -4438,7 +4439,7 @@ test("受入 19: ▶ ■ ✕ は小さなアイコンのボタン（class bbtn�
   const b = /<button class="bbtn"[^>]*data-runstart-block="task:AB-0002"[^>]*>▶<\/button>/.exec(c7Cal(d, C7.at("13:30")))?.[0] ?? "";
   assert.ok(b.includes('aria-label="「ルータ設定の作成」を開始"'), b);
   const run = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00" });
-  const rb = c7RunBlks(c7Cal(run, C7.at("13:30")))[0];
+  const rb = blkOf(c7Cal(run, C7.at("13:30")), 'data-dragsess="S20"');
   assert.match(rb, /<button class="bbtn"[^>]*data-runfinish[^>]*>■<\/button>/);
   assert.match(rb, /<button class="bbtn"[^>]*data-runcancel[^>]*>✕<\/button>/);
 });
@@ -4469,8 +4470,9 @@ test("受入 27: data-focus は、タスクの枠・実績のブロック・会�
   assert.ok(yb && !yb.includes("data-focus"), yb);
 });
 
-test("受入 19: 作業中のブロックの ■ ✕ は、▶ と同じ入れ物（.bbtns）に入れ、ブロックの中に「作業中」の文字（札）を出さない", () => {
+test("受入 19: 作業中のブロックの ■ ✕（今日の予定の枠が無いとき）は、▶ と同じ入れ物（.bbtns）に入れ、ブロックの中に「作業中」の文字（札）を出さない", () => {
   const run = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00" });
+  const t2 = run.tasks.find((t) => t.id === "AB-0002"); t2.sessions = t2.sessions.filter((x) => x.id !== "S20");
   const rb = c7RunBlks(c7Cal(run, C7.at("13:30")))[0] ?? "";
   assert.match(rb, /<span class="bbtns"><button class="bbtn"[^>]*data-runfinish[^>]*>■<\/button><button class="bbtn"[^>]*data-runcancel[^>]*>✕<\/button><\/span><\/div>$/, rb);
   assert.ok(!rb.replace(/<[^>]*>/g, "").includes("作業中"), `ブロックの中の文字に「作業中」が無い: ${rb}`);
@@ -4478,6 +4480,43 @@ test("受入 19: 作業中のブロックの ■ ✕ は、▶ と同じ入れ�
   assert.ok(rb.includes('title="ルータ設定の作成(作業中 09:00〜)"'), `件名と開始は title に残す: ${rb}`);
   const wk = c7RunBlks(c7Cal(run, C7.at("13:30"), "week"))[0] ?? "";
   assert.ok(wk && !wk.includes("bbtns"), `ボタンの無いときは入れ物も出さない: ${wk}`);
+});
+
+test("受入 19: 開始したあとの ■ ✕ は、▶ があった予定の枠の右上隅（.bbtns）に出て、その枠に ▶ は出ない。同じタスクの今日の予定の枠が 2 つなら両方に出る。作業中のブロックにはボタンを出さない", () => {
+  const run = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "13:30", slotId: "S20" });
+  run.tasks.find((t) => t.id === "AB-0002").sessions.push({ id: "S21", date: TODAY, start: "20:00", end: "21:00", kind: "planned" });
+  const h = c7Cal(run, C7.at("13:30"));
+  for (const id of ["S20", "S21"]) {
+    const b = blkOf(h, `data-dragsess="${id}"`);
+    assert.match(b, new RegExp("<span class=\"bbtns\"><button class=\"bbtn\"[^>]*data-runfinish[^>]*>■<\\/button><button class=\"bbtn\"[^>]*data-runcancel[^>]*>✕<\\/button><\\/span>"), b);
+    assert.ok(!b.includes("data-runstart-block"), b);
+  }
+  const rb = c7RunBlks(h)[0] ?? "";
+  assert.ok(rb && !rb.includes("bbtns"), `作業中のブロックにはボタンを出さない: ${rb}`);
+  assert.equal((h.match(/data-runcancel/g) ?? []).length, 2, "✕ は枠の数だけ");
+});
+
+test("受入 19: 作業中の会議の ■ ✕ は、その会議のブロックの右上隅に出て、作業中のブロックには出ない", () => {
+  const run = c7Run(load(), { kind: "meeting", eventId: "m2", date: TODAY, start: "13:00" });
+  const h = c7Cal(run, C7.at("13:40"));
+  const mb = blkOf(h, 'data-mtg="m2"');
+  assert.match(mb, new RegExp("<span class=\"bbtns\"><button class=\"bbtn\"[^>]*data-runfinish[^>]*>■<\\/button><button class=\"bbtn\"[^>]*data-runcancel[^>]*>✕<\\/button><\\/span>"), mb);
+  assert.ok(!mb.includes("data-runstart-block"), mb);
+  const rb = c7RunBlks(h)[0] ?? "";
+  assert.ok(rb && !rb.includes("bbtns"), rb);
+});
+
+test("受入 19: 今日の予定の枠・会議のブロックが無い作業中は、■ ✕ を作業中のブロックの右上隅に出す", () => {
+  const task = c7Run(load(), { kind: "task", taskId: "AA-0005", date: TODAY, start: "09:00" });
+  const rb = c7RunBlks(c7Cal(task, C7.at("10:15")))[0] ?? "";
+  assert.ok(rb.includes("data-runfinish") && rb.includes("data-runcancel"), rb);
+  const ym = c7Run(load(), { kind: "meeting", eventId: "m4", date: "2026-10-19", start: "10:00" });
+  const yb = c7RunBlks(c7Cal(ym, C7.at("00:40")))[0] ?? "";
+  assert.ok(yb.includes("data-runcancel") && !yb.includes("data-runfinish"), `今日でない日の会議: ${yb}`);
+  const act = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00" });
+  act.tasks.find((t) => t.id === "AB-0002").sessions.find((x) => x.id === "S20").actual = { date: TODAY, start: "09:00", end: "09:30" };
+  const ah = c7Cal(act, C7.at("13:30"));
+  assert.ok(!blkOf(ah, 'data-actbar="S20"').includes("data-runcancel") && (c7RunBlks(ah)[0] ?? "").includes("data-runcancel"), "実績のブロックには出さず、作業中のブロックに出す");
 });
 
 /* ---------- 週表示の「選んだ日の予定」（SPEC start-stop。受入 27・28） ---------- */

@@ -1869,6 +1869,8 @@ test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背�
   assert.ok(!/top:|right:/.test(rb), `作業中のブロックの ■ ✕ も、▶ と同じ右上隅（位置を上書きしない）: ${rb}`);
   assert.ok(!css.includes(".rhd"), "「作業中」の札の規則は持たない");
   assert.ok(Number(/z-index:(\d+)/.exec(run)?.[1]) > Number(/z-index:(\d+)/.exec(bb)?.[1]), "同じ時刻に始まるほかのブロックの ▶ より、作業中のブロックの ■ ✕ を上に出す");
+  const cb = /#view \.bbtns:has\(\[data-runcancel\]\)\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.ok(Number(/z-index:(\d+)/.exec(cb)?.[1]) > Number(/z-index:(\d+)/.exec(run)?.[1]), `予定の枠・会議のブロックの ■ ✕ は、重なった作業中のブロックの点線より上に出す: ${cb}`);
   const b = /#view \.bbtn\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.ok(b && !/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(b), b);
 });

@@ -673,6 +673,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .blk.run .bbtns{pointer-events:auto}
 /* ブロックの右上の小さなボタン（▶ 開始・■ 終了・✕ 取り消す）。日表示・今日だけ出る。ブロックの高さに関わらず出す */
 #view .blk .bbtns{position:absolute;top:1px;right:2px;display:flex;gap:2px;z-index:5}
+/* 作業中のタスクの予定の枠・作業中の会議のブロックの ■ ✕ は、同じ時刻から重なる作業中のブロックの点線より上に出す */
+#view .bbtns:has([data-runcancel]){z-index:7}
 #view .bbtn{font:inherit;font-size:9px;line-height:12px;min-width:18px;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface);color:var(--accent);cursor:pointer}
 #view .bbtn:hover,#view .bbtn:focus-visible{background:var(--accent);color:var(--on-accent)}
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */

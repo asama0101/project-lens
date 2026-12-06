@@ -67,6 +67,8 @@ const mtgFocus = (m) => ` data-focus="meeting:${esc(m.id)}"`;
 /** ブロックの右上の小さなボタン（▶ ■ ✕）。押しても、ドラッグ・つまみ・強調は始まらない（app.js が blockPressKind で分ける） */
 const bbtn = (attr, label, sym) => `<button class="bbtn" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${sym}</button>`;
 const startBtn = (target, title, slotId) => `<span class="bbtns">${bbtn(`data-runstart-block="${target}"${slotId ? ` data-slot="${esc(slotId)}"` : ""}`, `「${title}」を開始`, "▶")}</span>`;
+/** 作業中の ■（終了できるときだけ）✕。info は runningInfo */
+const runBtns = (info) => `<span class="bbtns">${info.canFinish ? bbtn("data-runfinish", `「${info.title}」を終了`, "■") : ""}${bbtn("data-runcancel", `「${info.title}」の作業中を取り消す`, "✕")}</span>`;
 
 const meetingProj = (data, m) => {
   const pname = (data.projects ?? []).find((p) => p.id === m.projectId)?.name;
@@ -94,7 +96,8 @@ function meetingBlock(data, m, full, g, ctx) {
   const gap = m.actual && (m.actual.start !== m.start || m.actual.end !== m.end) ? ` 実績 ${m.actual.start}-${m.actual.end}` : ""; // 予定とずれた実績（参加しない会議に actual が残っているとき）
   const proj = full ? meetingProj(data, m) : "";
   const nw = m.skip ? { cls: "", tag: "" } : nowMark(ctx, m.date, m);
-  const run = ctx.btns && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok ? startBtn(`meeting:${esc(m.id)}`, m.title) : ""; // 日表示・今日だけ。始まった・実績の無い会議（作業中を除く）
+  const run = ctx.run?.kind === "meeting" && ctx.run.id === m.id && !m.skip ? runBtns(ctx.run) // 作業中の会議は、▶ の代わりに ■ ✕
+    : ctx.btns && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok ? startBtn(`meeting:${esc(m.id)}`, m.title) : ""; // 日表示・今日だけ。始まった・実績の無い会議（作業中を除く）
   return `<div class="blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls}${b - a < SHORT_MIN ? " short" : ""}" data-mtg="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}"><span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>${esc(m.title)}${proj}${run}</div>`;
 }
 
@@ -135,7 +138,9 @@ function sessionBlocks(data, d, full, g, ctx) {
     const lock = lockReason(data, task);
     const focus = lock || isTaskInactive(data, task) ? "" : ` data-focus="task:${esc(s.taskId)}"`; // 行の無い枠（完了・保留のプロジェクトのタスク）には付けない
     const attrs = lock ? `tabindex="0"` : bar ? `tabindex="0"${focus} data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0"${focus} data-dragsess="${esc(s.id)}"`;
-    const run = ctx.btns && !bar && !lock && s.kind === "planned" && canStart(data, { kind: "task", taskId: s.taskId }, ctx.now).ok ? startBtn(`task:${esc(s.taskId)}`, s.title, s.id) : ""; // 日表示・今日の、実績の無い予定の枠（開始できるタスク。作業中のタスクを除く）
+    const slot = ctx.btns && !bar && !lock && s.kind === "planned"; // 日表示・今日の、実績の無い予定の枠
+    const run = slot && ctx.run?.kind === "task" && ctx.run.id === s.taskId ? runBtns(ctx.run) // 作業中のタスクの枠は、▶ の代わりに ■ ✕（今日の枠の全部）
+      : slot && canStart(data, { kind: "task", taskId: s.taskId }, ctx.now).ok ? startBtn(`task:${esc(s.taskId)}`, s.title, s.id) : ""; // 開始できるタスク
     const plan = bar ? `予定 ${fmtMD(s.date)} ${s.start}-${s.end}` : ""; // 実績のブロックに添える予定の時刻
     const note = bar && len >= PLAN_NOTE_MIN && differs(s, s.actual) ? `<span class="pl">${esc(plan)}</span>` : "";
     const nw = nowMark(ctx, d, t);
@@ -147,22 +152,22 @@ function sessionBlocks(data, d, full, g, ctx) {
 /**
  * 作業中のブロック（点線。背景は透明で、ほかのブロックを隠さない）。開始〜今の時刻の線。日をまたいだ作業中は、開始の日は開始〜その日の終わり（23:59）、今日は 00:00〜今。
  * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title と上の固定の段）、押せないので行を引く属性も付けない。
- * ■ ✕ は、日表示・今日だけ（■ は「終了」を押せるときだけ）。▶ と同じ右上隅（.bbtns）に置く
+ * ■ ✕ は、日表示・今日だけ（■ は「終了」を押せるときだけ）。ふつうは ▶ を出していた予定の枠・会議のブロックに出し（carried）、そのブロックが今日に無いときだけ、このブロックの右上隅（.bbtns）に置く
  */
-function runningBlock(data, d, g, ctx) {
+function runningBlock(data, d, g, ctx, carried = false) {
   const info = runningInfo(data, ctx.now), run = data.running;
   if (!info) return "";
   const today = ctx.now.date, n = toMin(ctx.now.time), st = toMin(info.start);
   const [a, b] = d === info.date && d === today ? [st, n] : d === info.date && d < today ? [st, LAST_END] : d === today && info.date < today ? [0, n] : [null, null];
   if (a === null || b < a) return "";
-  const btns = ctx.btns && d === today ? `<span class="bbtns">${info.canFinish ? bbtn("data-runfinish", `「${info.title}」を終了`, "■") : ""}${bbtn("data-runcancel", `「${info.title}」の作業中を取り消す`, "✕")}</span>` : "";
+  const btns = ctx.btns && d === today && !carried ? runBtns(info) : "";
   return `<div class="blk run${run.kind === "meeting" ? " rmtg" : ""}" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(info.title)}(${esc(runText(info, today))})">${btns}</div>`;
 }
 
-/** その日の列の中身。影を先に描き（実績のブロックのうしろに出す）、会議・枠のブロック、作業中のブロック（いちばん上）を続ける */
+/** その日の列の中身。影を先に描き（実績のブロックのうしろに出す）、会議・枠のブロック、作業中のブロック（いちばん上）を続ける。■ ✕ を枠・会議のブロックに出したら、作業中のブロックには出さない */
 function dayBlocks(data, d, full, g, ctx) {
   const m = meetingBlocks(data, d, full, g, ctx), s = sessionBlocks(data, d, full, g, ctx);
-  return m.ghosts + s.ghosts + m.html + s.html + runningBlock(data, d, g, ctx);
+  return m.ghosts + s.ghosts + m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
 }
 
 /** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */
@@ -207,6 +212,7 @@ export function renderCalendar(data, today, opts) {
   const { view = "week", date = today } = opts;
   const ctx = { now: opts.now ?? { date: today, time: "00:00" }, showSkipped: opts.showSkipped === true, actuals: actualSlots(data) };
   ctx.btns = view !== "week" && date === ctx.now.date; // ブロックの ▶ ■ ✕ は、見ている日が今日の日表示だけ
+  ctx.run = ctx.btns ? runningInfo(data, ctx.now) : null; // 枠・会議のブロックに ■ ✕ を出すための作業中
   const g = calendarGeometry();
   const isOff = offDayChecker(data.settings);
   let cal;
