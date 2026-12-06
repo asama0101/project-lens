@@ -1999,9 +1999,12 @@ test("受入 16: tl- の class を含む規則は、すべて .sday か #view .s
   for (const s of tl) assert.ok(s.startsWith(".sday ") || s.startsWith("#view .sday "), s);
 });
 
-test("受入 16: main からの theme.css の差分に、週表示の規則（.week・.cal.wk・.wkplan）を含む行が無い", async () => {
-  const { execSync } = await import("node:child_process");
-  const diff = execSync("git diff main -- plugins/project-lens/src/ui/theme.css", { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+test("受入 16: main からの theme.css の差分に、週表示の規則（.week・.cal.wk・.wkplan）を含む行が無い", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const r = spawnSync("git", ["diff", "main", "--", "plugins/project-lens/src/ui/theme.css"], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+  if (r.status !== 0) return t.skip("ローカルに main が無い（git diff main が失敗）ので、比べられない");
+  const diff = r.stdout;
+  if (diff === "") return t.skip("main との theme.css の差分が空（統合済み）なので、比べる意味がない");
   const changed = diff.split(/\r?\n/).filter((l) => /^[-+](?![-+])/.test(l));
   assert.deepEqual(changed.filter((l) => /\.week|\.cal\.wk|\.wkplan/.test(l)), []);
 });
