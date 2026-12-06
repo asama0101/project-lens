@@ -2908,11 +2908,16 @@ test("いまのブロック: 実績を持つ枠・会議は、実績の時刻で
   assert.doesNotMatch(blkTag(dayv(m, nowD("09:30")), 'data-mact="m1"'), /\bnow\b/);
 });
 
+test("操作の行の題は、日表示・週表示とも .ttlbox で包む（左の組の幅をそろえ、窓の幅の境目で、右のボタンが週表示だけ折り返さないようにする）", () => {
+  assert.ok(dayv(noSessions(), nowD("10:15"), { date: "2026-10-21" }).includes('<span class="ttlbox"><strong class="">'));
+  assert.ok(wk(noSessions(), nowD("10:15")).includes('<span class="ttlbox"><strong class="">'));
+});
+
 test("今日の強調: 週表示は今日の見出しだけ .dh.t・今日の列だけ today。日表示は今日のときだけ見出しに印（dtt）", () => {
   const h = wk(noSessions(), nowD("10:15"));
   assert.equal((h.match(/class="dh t"/g) ?? []).length, 1);
   assert.equal((h.match(/class="col dz today/g) ?? []).length, 1);
-  assert.ok(dayv(noSessions(), nowD("10:15")).includes('<strong class="dtt"'));
+  assert.ok(dayv(noSessions(), nowD("10:15")).includes('<span class="ttlbox"><strong class="dtt"'));
   assert.ok(!dayv(noSessions(), nowD("10:15"), { date: "2026-10-21" }).includes("dtt"));
   assert.ok(!wk(noSessions(), nowD("10:15"), { date: "2026-10-27" }).includes('class="dh t"'));
 });

@@ -1863,3 +1863,8 @@ test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背�
   const b = /#view \.bbtn\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.ok(b && !/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(b), b);
 });
+
+test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（週の題と日の題で、左の組の幅をそろえる）", () => {
+  const box = /#view \.toolbar \.ttlbox\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.match(box, /min-width:\s*11em/);
+});

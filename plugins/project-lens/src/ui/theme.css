@@ -561,6 +561,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 今日の強調: 見出しは塗りつぶし（背景色は列に付けない）。いま進行中のブロックは赤の外枠と「いま」 */
 .week .dh.t,.week .dh.t:hover{background:var(--accent);color:var(--on-accent);font-weight:700}
 .week .dh.t small{color:inherit}
+#view .toolbar .ttlbox{display:inline-block;min-width:11em;margin-left:6px} /* 週の題（12/7〜12/13 の週）と日の題（12/9(水)）で、操作の行の左の組の幅を同じにする。幅が違うと、窓の幅の境目で、「参加しない会議」と「週・日」が、週表示だけ 2 行目へ折り返す */
 .dtt{background:var(--accent);color:var(--on-accent);border-radius:999px;padding:2px 10px}
 .blk.now{z-index:3}
 .blk .nw{color:var(--bad);font-weight:700;margin-right:2px}
