@@ -371,7 +371,7 @@ test("renderCalendar(week): 期限の行は、日付の見出し（.dh）のす�
   assert.ok(open.includes('<button class="duetg" data-sdue aria-expanded="true"') && open.includes("期限 ▾"), "開いているときのボタン");
   assert.ok(open.includes("ルータ設定の作成"), "期限の件名を出す");
   assert.equal(count(open, /class="week"/g), 1, "期限の行は、カレンダーと同じ 1 つの格子の中（下の別の格子は持たない）");
-  assert.ok(!/AB-0002|AA-\d{4}/.test(open), "ID は出さない");
+  assert.ok(!/AB-0002|AA-\d{4}/.test(open.replace(/ data-focus="[^"]*"/g, "")), "ID は出さない（行を引く属性 data-focus を除く）");
   const closed = renderCalendar(d, TODAY, { view: "week", date: TODAY, now: NOW, showDue: false });
   assert.ok(closed.includes('aria-expanded="false"') && closed.includes("期限 ▸"));
   assert.ok(!closed.includes('class="duecell"') && !closed.includes('class="impt"') && !closed.includes("dot "), "閉じると各日のセル（件名・状態の点）は出さない");
@@ -2213,13 +2213,13 @@ test("renderCalendar: 実績を持たない予定の枠が、実績のブロッ�
   }
 });
 
-test("renderCalendar: 実績を持たない予定の枠・実績だけの枠・実績を持たない会議は、変更前と同じ属性（data-dragsess・draggable・data-dragmtg・取っ手）で出る", () => {
+test("renderCalendar: 実績を持たない予定の枠・実績だけの枠・実績を持たない会議は、変更前と同じ属性（data-dragsess・draggable・data-dragmtg・取っ手）と、行を引く data-focus で出る", () => {
   const d = load();
   const same = {
-    S3: ["2026-10-21", '<div class="blk task plan" draggable="true" tabindex="0" data-dragsess="S3" style="top:58.333%;height:calc(8.333% - 2px)" title="切替手順書の作成(予定)"><span class="tm">14:00-16:00</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S3" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S3"'],
-    S2: ["2026-10-19", '<div class="blk task act" draggable="true" tabindex="0" data-dragsess="S2" style="top:41.667%;height:calc(6.250% - 2px)" title="切替手順書の作成(実績)"><span class="tm">10:00-11:30 ✓</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S2" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S2"'],
-    m2: [TODAY, '<div class="blk mtg  " data-mtg="m2" tabindex="0" style="top:54.167%;height:calc(4.167% - 2px)" title="ベンダーX 打合せ"><span class="tm">13:00-14:00</span>ベンダーX 打合せ</div>', 'data-mtg="m2"'],
-    m3: ["2026-10-21", '<div class="blk mtg  " data-mtg="m3" tabindex="0" style="top:41.667%;height:calc(4.167% - 2px)" title="部内会議(予定表から取得)"><span class="tm">10:00-11:00</span>部内会議</div>', 'data-mtg="m3"'],
+    S3: ["2026-10-21", '<div class="blk task plan" draggable="true" tabindex="0" data-focus="task:AA-0005" data-dragsess="S3" style="top:58.333%;height:calc(8.333% - 2px)" title="切替手順書の作成(予定)"><span class="tm">14:00-16:00</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S3" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S3"'],
+    S2: ["2026-10-19", '<div class="blk task act" draggable="true" tabindex="0" data-focus="task:AA-0005" data-dragsess="S2" style="top:41.667%;height:calc(6.250% - 2px)" title="切替手順書の作成(実績)"><span class="tm">10:00-11:30 ✓</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S2" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S2"'],
+    m2: [TODAY, '<div class="blk mtg  " data-mtg="m2" data-focus="meeting:m2" tabindex="0" style="top:54.167%;height:calc(4.167% - 2px)" title="ベンダーX 打合せ"><span class="tm">13:00-14:00</span>ベンダーX 打合せ</div>', 'data-mtg="m2"'],
+    m3: ["2026-10-21", '<div class="blk mtg  " data-mtg="m3" data-focus="meeting:m3" tabindex="0" style="top:41.667%;height:calc(4.167% - 2px)" title="部内会議(予定表から取得)"><span class="tm">10:00-11:00</span>部内会議</div>', 'data-mtg="m3"'],
   };
   for (const [id, [date, want, attr]] of Object.entries(same)) assert.equal(blkOf(renderCalendar(d, TODAY, { view: "week", date, now: NOW }), attr), want, id);
 });
@@ -4330,4 +4330,128 @@ test("受入 2・3: 作業中のタスクの行は、完了の入力欄を開い
   const h = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW, side: { open: "AA-0002", col: "today" } });
   const r = rowIn(h, "AA-0002");
   assert.ok(btnOf(r, 'data-tdopen="AA-0002"').includes(" disabled") && !r.includes("data-tdsave"), r);
+});
+
+// ---- タスク 7: カレンダーの作業中のブロック・▶ ■ ✕・ブロックの data-focus ----
+const LAST_END_C7 = 23 * 60 + 59;
+const C7 = { at: (time, date = TODAY) => ({ date, time }), g: calendarGeometry() };
+const c7Run = (d, run) => { d.running = run; return d; };
+/** 作業中のブロック（class run）の開きタグ・中身。col を渡すと、週表示のその日の列の中だけを見る */
+const c7RunBlks = (html) => html.match(/<div class="blk run[^"]*"[^]*?<\/span><\/div>/g) ?? [];
+const c7Style = (blk) => /style="([^"]*)"/.exec(blk)?.[1] ?? "";
+const c7Cal = (d, now, view = "day", date = TODAY) => renderCalendar(d, TODAY, { view, date, now });
+
+test("受入 9: 作業中のタスクは、カレンダーに点線のブロック（class run）で、開始〜今の時刻の線まで出る。日表示・週表示の両方。押すと行を引く data-focus を持ち、ドラッグ・つまみは持たない", () => {
+  const d = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00", slotId: "S20" });
+  for (const view of ["day", "week"]) {
+    const html = c7Cal(d, C7.at("10:15"), view);
+    const blks = c7RunBlks(view === "week" ? colOf(html, TODAY) : html);
+    assert.equal(blks.length, 1, `${view}: ${blks.join("\n")}`);
+    const b = blks[0];
+    assert.ok(b.includes('data-focus="task:AB-0002"'), b);
+    assert.ok(c7Style(b).includes(`top:${C7.g.tp(9 * 60)};height:${C7.g.ht(9 * 60, 10 * 60 + 15)}`), b);
+    assert.ok(b.includes("作業中 09:00〜"), b);
+    assert.ok(!/draggable|data-dragsess|data-rz/.test(b), b);
+    if (view === "week") assert.equal(c7RunBlks(html).length, 1, "ほかの日の列には出ない");
+  }
+  const m = c7Run(load(), { kind: "meeting", eventId: "m2", date: TODAY, start: "13:00" });
+  const mb = c7RunBlks(c7Cal(m, C7.at("13:40")))[0] ?? "";
+  assert.ok(/class="blk run rmtg"/.test(mb) && mb.includes('data-focus="meeting:m2"'), mb);
+  assert.ok(c7Style(mb).includes(`top:${C7.g.tp(13 * 60)};height:${C7.g.ht(13 * 60, 13 * 60 + 40)}`), mb);
+  assert.equal(c7RunBlks(c7Cal(load(), C7.at("10:15"))).length, 0, "作業中が無ければ出ない");
+});
+
+test("受入 9: 日をまたいだ作業中は、開始の日は開始〜その日の終わり（23:59）、今日は 00:00〜今の時刻の線。表示する範囲の日だけに描く", () => {
+  const d = c7Run(load(), { kind: "task", taskId: "AB-0002", date: "2026-10-19", start: "23:00" });
+  const now = C7.at("00:40");
+  const wk = c7Cal(d, now, "week");
+  const y = c7RunBlks(colOf(wk, "2026-10-19")), t = c7RunBlks(colOf(wk, TODAY));
+  assert.equal(y.length, 1); assert.equal(t.length, 1);
+  assert.ok(c7Style(y[0]).includes(`top:${C7.g.tp(23 * 60)};height:${C7.g.ht(23 * 60, LAST_END_C7)}`), y[0]);
+  assert.ok(c7Style(t[0]).includes(`top:${C7.g.tp(0)};height:${C7.g.ht(0, 40)}`), t[0]);
+  assert.ok(t[0].includes("10/19 23:00 から作業中"), t[0]);
+  assert.equal(c7RunBlks(wk).length, 2, "ほかの日には出ない");
+  assert.equal(c7RunBlks(c7Cal(d, now, "day", "2026-10-19")).length, 1, "日表示の開始の日");
+  assert.equal(c7RunBlks(c7Cal(d, now, "day", "2026-10-21")).length, 0, "日表示のほかの日");
+  assert.equal(c7RunBlks(c7Cal(d, now, "week", "2026-10-27")).length, 0, "範囲の外の週");
+});
+
+test("受入 9: サマリーの実績の時間は、作業中のブロックを含めない（作業中があっても変わらない）", () => {
+  const hours = (d, view) => /実績 <b class="mono">([\d.]+)時間<\/b>/.exec(renderSchedule(d, TODAY, { view, date: TODAY, now: C7.at("12:00") }))[1];
+  for (const view of ["day", "week"]) {
+    const run = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00" });
+    assert.equal(hours(run, view), hours(load(), view), view);
+  }
+});
+
+test("受入 19・22: ▶ は日表示・今日のタイムスケジュールの、実績の無い予定の枠（開始できるタスク）と、始まった会議に出る。■ ✕ は作業中のブロックに出る。週表示・今日でない日・実績のブロックには出ない", () => {
+  const d = load();
+  const day = c7Cal(d, C7.at("13:30"));
+  const s20 = blkOf(day, 'data-dragsess="S20"');
+  assert.ok(s20.includes('data-runstart-block="task:AB-0002" data-slot="S20"'), s20);
+  assert.ok(blkOf(day, 'data-mtg="m2"').includes('data-runstart-block="meeting:m2"'), "始まった会議（実績なし）");
+  assert.ok(!blkOf(day, 'data-mtg="m1"').includes("data-runstart-block"), "確認済みの会議には出ない");
+  assert.ok(!blkOf(c7Cal(d, C7.at("10:15")), 'data-mtg="m2"').includes("data-runstart-block"), "始まっていない会議");
+  assert.ok(!c7Cal(d, C7.at("13:30"), "week").includes("data-runstart-block"), "週表示には出ない");
+  assert.ok(!c7Cal(d, C7.at("13:30"), "day", "2026-10-21").includes("data-runstart-block"), "今日でない日");
+  // 実績のブロック・作業中のタスクの枠・完了したタスク・閉じたプロジェクトには出ない
+  const act = load(); act.tasks.find((t) => t.id === "AB-0002").sessions.find((s) => s.id === "S20").actual = { date: TODAY, start: "09:00", end: "09:30" };
+  assert.ok(!blkOf(c7Cal(act, C7.at("13:30")), 'data-actbar="S20"').includes("data-runstart-block"), "実績のブロック");
+  const done = load(); done.tasks.find((t) => t.id === "AB-0002").status = "Done";
+  assert.ok(!blkOf(c7Cal(done, C7.at("13:30")), 'data-dragsess="S20"').includes("data-runstart-block"), "完了したタスク");
+  const lock = load(); lock.projects.find((p) => p.id === "AB").status = "完了";
+  assert.ok(!c7Cal(lock, C7.at("13:30")).includes('data-runstart-block="task:AB-0002"'), "完了したプロジェクト");
+  const run = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00" });
+  const rd = c7Cal(run, C7.at("13:30"));
+  assert.ok(!blkOf(rd, 'data-dragsess="S20"').includes("data-runstart-block"), "作業中のタスクの枠には ▶ を出さない");
+  assert.ok(blkOf(rd, 'data-mtg="m2"').includes('data-runstart-block="meeting:m2"'), "ほかの作業中があっても、ほかの開始は出る（切り替え）");
+  const rb = c7RunBlks(rd)[0];
+  assert.ok(rb.includes("data-runfinish") && rb.includes("data-runcancel"), rb);
+  assert.ok(!c7RunBlks(c7Cal(run, C7.at("13:30"), "week"))[0].includes("data-runfinish"), "週表示の作業中のブロックには ■ ✕ を出さない");
+  const ys = c7Run(load(), { kind: "task", taskId: "AB-0002", date: "2026-10-19", start: "23:00" });
+  assert.ok(!c7RunBlks(c7Cal(ys, C7.at("00:40"), "day", "2026-10-19"))[0].includes("data-runcancel"), "今日でない日の作業中のブロックには出ない");
+  const old = c7Run(load(), { kind: "task", taskId: "AB-0002", date: "2026-10-18", start: "09:00" });
+  const ob = c7RunBlks(c7Cal(old, C7.at("10:15")))[0];
+  assert.ok(ob.includes("data-runcancel") && !ob.includes("data-runfinish"), `終了できないときは ✕ だけ: ${ob}`);
+});
+
+test("受入 19: ▶ ■ ✕ は小さなアイコンのボタン（class bbtn、aria-label つき）", () => {
+  const d = load();
+  const b = /<button class="bbtn"[^>]*data-runstart-block="task:AB-0002"[^>]*>▶<\/button>/.exec(c7Cal(d, C7.at("13:30")))?.[0] ?? "";
+  assert.ok(b.includes('aria-label="「ルータ設定の作成」を開始"'), b);
+  const run = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00" });
+  const rb = c7RunBlks(c7Cal(run, C7.at("13:30")))[0];
+  assert.match(rb, /<button class="bbtn"[^>]*data-runfinish[^>]*>■<\/button>/);
+  assert.match(rb, /<button class="bbtn"[^>]*data-runcancel[^>]*>✕<\/button>/);
+});
+
+test("受入 27: data-focus は、タスクの枠・実績のブロック・会議のブロック・会議の影に付き、タスクの予定の影・ロックされたブロック・保留のプロジェクトのタスクの枠には付かない", () => {
+  const d = load();
+  for (const view of ["day", "week"]) {
+    const h = c7Cal(d, C7.at("10:15"), view);
+    assert.ok(blkTag(h, 'data-dragsess="S20"').includes('data-focus="task:AB-0002"'), view);
+    assert.ok(blkTag(h, 'data-mtg="m2"').includes('data-focus="meeting:m2"'), view);
+    assert.ok(blkTag(h, 'data-mtg="m1"').includes('data-focus="meeting:m1"'), view);
+  }
+  const s8 = c7Cal(d, C7.at("10:15"), "week", S8_DAY);
+  assert.ok(blkTag(s8, 'data-actbar="S8"').includes('data-focus="task:AC-0001"'), "実績のブロック");
+  assert.ok(!blkTag(s8, 'data-ghost="S8"').includes("data-focus"), "タスクの予定の影には付けない");
+  const mg = load(); mtgAt(mg, "m1", "09:30", "10:30", { confirmed: true, actual: { start: "10:00", end: "11:00" } });
+  const mh = c7Cal(mg, C7.at("12:00"));
+  assert.ok(blkTag(mh, 'data-mghost="m1"').includes('data-focus="meeting:m1"'), "会議の影には付ける");
+  assert.ok(blkTag(mh, 'data-mact="m1"').includes('data-focus="meeting:m1"'), "会議の実績のブロック");
+  const lock = load(); lock.projects.find((p) => p.id === "AB").status = "完了";
+  assert.ok(!/data-focus="task:AB-0002"/.test(c7Cal(lock, C7.at("10:15"))), "ロックされたブロック");
+  const hold = load(); hold.projects.find((p) => p.id === "AB").status = "保留";
+  const hh = c7Cal(hold, C7.at("10:15"));
+  assert.ok(hh.includes('data-dragsess="S20"') && !hh.includes('data-focus="task:AB-0002"'), "保留のプロジェクトのタスクの枠（行が無い）");
+  // 作業中のブロック: 行の無い日・削除されたタスクには付けない
+  const del = c7Run(load(), { kind: "task", taskId: "XX-9999", date: TODAY, start: "09:00" });
+  const db = c7RunBlks(c7Cal(del, C7.at("10:15")))[0] ?? "";
+  assert.ok(db && !db.includes("data-focus"), db);
+  const ys = c7Run(load(), { kind: "task", taskId: "AB-0002", date: "2026-10-19", start: "23:00" });
+  const yb = c7RunBlks(c7Cal(ys, C7.at("00:40"), "day", "2026-10-19"))[0];
+  assert.ok(yb.includes('data-focus="task:AB-0002"'), "その日に枠がある（S4）ので行がある");
+  const nb = c7RunBlks(c7Cal(c7Run(load(), { kind: "task", taskId: "AA-0005", date: TODAY, start: "09:00" }), C7.at("10:15")))[0];
+  assert.ok(!nb.includes("data-focus"), `今日に枠の無いタスクの作業中（行が無い）: ${nb}`);
 });

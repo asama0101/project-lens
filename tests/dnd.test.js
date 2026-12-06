@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { groupSections, sectionKinds } from "../plugins/project-lens/src/core/groups.js";
-import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt } from "../plugins/project-lens/src/ui/dnd.js";
+import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt, blockPressKind, BLOCK_BTN } from "../plugins/project-lens/src/ui/dnd.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-11-24", time: "10:15" };
@@ -181,4 +181,14 @@ test("閉じたプロジェクト: 並べ替え・見出し・チェックの落
   const sd = { ...secData(), projects: [{ id: "AA", status: "完了" }] };
   assert.equal(planSectionOrderAt(sd, { kind: "group", group: "G2", subgroup: "", pid: "AA" }, secRows, 0, true), null);
   assert.equal(planCkOrderAt(d, "AA-0005", "c4", ck, 0, true), null);
+});
+
+test("blockPressKind: ブロックの中の ▶ ■ ✕ の押下は button（ドラッグ・強調しない）。つまみは rz、行を引けるブロックは block、それ以外は null", () => {
+  const at = (...hits) => (sel) => (hits.includes(sel) ? {} : null);
+  const BTN = "[data-runstart-block],[data-runfinish],[data-runcancel]";
+  assert.equal(blockPressKind(at(BTN, ".blk[data-focus]")), "button", "ブロックの中のボタンは、ブロックより先");
+  assert.equal(blockPressKind(at("[data-rz]", ".blk[data-focus]")), "rz");
+  assert.equal(blockPressKind(at(".blk[data-focus]")), "block");
+  assert.equal(blockPressKind(at()), null, "行の無いブロック（data-focus なし）");
+  assert.equal(BLOCK_BTN, BTN);
 });

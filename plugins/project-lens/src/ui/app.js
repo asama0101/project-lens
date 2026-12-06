@@ -14,7 +14,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, actFix: null, askActClear: null, askMtgClear: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, // actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。askActClear: 「実績を外す」の確認の枠の id。askMtgClear: 会議の「実績を消す」の確認の会議 ID。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。askDelSess: 「時刻を直す」の欄で、枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の作業中の行の中に出す。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, actFix: null, askActClear: null, askMtgClear: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, // actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。askActClear: 「実績を外す」の確認の枠の id。askMtgClear: 会議の「実績を消す」の確認の会議 ID。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。askDelSess: 「時刻を直す」の欄で、枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の作業中の行の中に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -607,8 +607,8 @@ view.addEventListener("click", (e) => {
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = false;
-  // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中と会議のブロックの押下では外さない
-  if (S.urgentDraft && !q(".blk.mtg,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }
+  // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中とカレンダーのブロックの押下では外さない
+  if (S.urgentDraft && !q(".blk,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -712,6 +712,11 @@ view.addEventListener("click", (e) => {
   if (q("[data-runcancel]")) { cancelRun(); return; }
   if (q("[data-runswitchok]")) { switchRun(); return; }
   if (q("[data-runswitchno]")) { S.askSwitch = null; render(); return; }
+  const rsb = q("[data-runstart-block]"); if (rsb) { const v = rsb.dataset.runstartBlock, k = v.indexOf(":"), kind = v.slice(0, k), id = v.slice(k + 1); startRun(kind === "meeting" ? { kind, eventId: id } : { kind: "task", taskId: id }, rsb.dataset.slot); return; } // カレンダーのブロックの ▶。タスクの枠から押したときは、その枠の ID を作業中に残す
+
+  /* カレンダーのブロックの押下: その行へ移って強調する（週表示は、押したブロックの日を選ぶ）。ボタン・つまみ・ドラッグとつまみの操作の直後の click では、しない。何も選ばず、欄も開かない */
+  const fb = S.screen === "schedule" && Date.now() >= noBlockClickUntil && blockPressKind(q) === "block" ? q(".blk[data-focus]") : null;
+  if (fb) { focusBlock(fb); return; }
 
   /* スケジュールの右の列（今日のタスク・催促・この週のタスク候補） */
   const rto = q("[data-rtopen]"); // 「この日の予定」の行の「予定変更」。行の下に、その枠の日付・開始・終了の欄を開く（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
@@ -892,6 +897,27 @@ view.addEventListener("click", (e) => {
   if (q("[data-urgcancel]")) { S.urgentDraft = null; render(); return; }
   if (cleared) render();
 });
+
+/** 行の強調の長さ（ミリ秒。SPEC: 約 1.5 秒） */
+const HIGHLIGHT_MS = 1500;
+let noBlockClickUntil = 0; // ドラッグ・つまみの操作の直後の click では、ブロックの強調をしない（この時刻まで）
+let hlTimer = 0;
+/**
+ * カレンダーのブロック（data-focus）を押したとき: 行の強調（S.highlight）を立てて描き直し、そのあとで、その行へ移る（scrollIntoView）。強調は約 1.5 秒で消す（描き直さず、class を外す）。
+ * 週表示は、押したブロックの列の日を選ぶ（S.wkDay。日表示へは切り替えない。選んだ日が変わったら、開いている欄・確認を閉じる）
+ */
+function focusBlock(blk) {
+  const key = blk.dataset.focus, k = key.indexOf(":"), kind = key.slice(0, k), id = key.slice(k + 1);
+  if (S.sview === "week") {
+    const day = blk.closest(".col[data-date]")?.dataset.date;
+    if (day && day !== S.wkDay) { S.wkDay = day; closePanes(); }
+  }
+  S.highlight = { key, until: Date.now() + HIGHLIGHT_MS };
+  render();
+  view.querySelector(`.focus[${kind === "meeting" ? "data-mtgrow" : "data-tdrow"}="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+  clearTimeout(hlTimer);
+  hlTimer = setTimeout(() => { if (S.highlight?.key === key) S.highlight = null; view.querySelectorAll("[data-tdrow].focus,[data-mtgrow].focus").forEach((r) => r.classList.remove("focus")); }, HIGHLIGHT_MS);
+}
 
 /** 見ている日（S.sdate）を動かす。右の領域の欄・確認は閉じる（下書きは残さない）。「参加しない」を押した直後の行と、行の強調も消す */
 function moveSdate(date) {
@@ -1551,7 +1577,7 @@ view.addEventListener("drop", (e) => {
   if (p.error) { toast(p.error); return; }
   apply((d) => p.next(d), `${p.msg}${p.warning ? `(${p.warning})` : ""}`);
 });
-view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
+view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); noBlockClickUntil = Date.now() + 300; }); // ドラッグのあとの click では、ブロックの強調をしない
 
 /* ---------- 枠の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {
@@ -1574,6 +1600,7 @@ view.addEventListener("mousedown", (e) => {
     document.removeEventListener("mouseup", up);
     hideTip();
     blk.draggable = true;
+    noBlockClickUntil = Date.now() + 300; // つまみを離したあとの click では、ブロックの強調をしない
     if (end == null) return;
     const e2 = toHHMM(end);
     const at = clock();
@@ -1582,6 +1609,15 @@ view.addEventListener("mousedown", (e) => {
   };
   document.addEventListener("mousemove", move);
   document.addEventListener("mouseup", up);
+});
+
+/* ---------- カレンダーのブロックのボタン（▶ ■ ✕）: 押しているあいだ、ブロックのドラッグを始めない ---------- */
+view.addEventListener("mousedown", (e) => {
+  if (blockPressKind((s) => e.target.closest(s)) !== "button") return;
+  const blk = e.target.closest(".blk[draggable=true]");
+  if (!blk) return;
+  blk.draggable = false;
+  document.addEventListener("mouseup", () => { blk.draggable = true; }, { once: true });
 });
 
 /* ---------- 前のタスクの強調(バーにマウスを置いたとき) ---------- */

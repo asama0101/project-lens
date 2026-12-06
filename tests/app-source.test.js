@@ -704,8 +704,8 @@ test("app.js: 作業枠のブロック（data-dragsess・data-actbar・data-ghos
   assert.ok(!src.includes('q("[data-dragsess],[data-actbar],[data-ghost]")'), "枠を押したときの選択の処理は無い");
 });
 
-test("app.js: 欄外のクリックで下書きを外さない対象は、会議のブロック（.blk.mtg）から始まる（作業枠の押下は入れない）。ドラッグ・下端のサイズ変更の始まりに、実績のブロック・枠の影は入れない", () => {
-  assert.match(src, /!q\("\.blk\.mtg,/);
+test("app.js: 欄外のクリックで下書きを外さない対象は、カレンダーのブロック（.blk。作業枠・会議とも）から始まる。ドラッグ・下端のサイズ変更の始まりに、実績のブロック・枠の影は入れない", () => {
+  assert.match(src, /!q\("\.blk,/);
   const dragLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-dragtask]")'));
   assert.ok(dragLine && !/actbar|ghost|mact/.test(dragLine), dragLine);
   const rzLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-rz]")'));
@@ -1694,8 +1694,8 @@ test("会議の設定: プロジェクトの select（data-mt=projectId・data-m
   assert.ok(h.includes('"会議を更新しました"'));
 });
 
-test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform・.retime）と会議のブロック", () => {
-  assert.ok(src.includes('if (S.urgentDraft && !q(".blk.mtg,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }'));
+test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform・.retime）とカレンダーのブロック", () => {
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }'));
   assert.ok(src.includes("if (view.contains(e.target) || !S.urgentDraft) return;"));
 });
 
@@ -1758,4 +1758,53 @@ test("作業中: 描き直しで、作業中のタスクの完了の入力欄を
   const r = fnSource("render");
   assert.match(r, /S\.data\?\.running\?\.kind === "task" && S\.data\.running\.taskId === S\.tdOpen\) \{ S\.tdOpen = null;/);
   assert.match(r, /if \(S\.askSwitch && \([^\n]*!S\.data\?\.running[^\n]*canStart\(S\.data, S\.askSwitch\.target, clock\(\)\)\.ok[^\n]*switchPreview\(S\.data, S\.askSwitch\.target, S\.askSwitch\.floored\)\.canSwitch\)\) S\.askSwitch = null;/);
+});
+
+// ---- タスク 7: カレンダーのブロックの ▶ ■ ✕ と、押したときの強調 ----
+test("受入 19: ブロックの ▶（data-runstart-block）は、data-slot の枠 ID を渡して startRun(target, slotId) を呼ぶ。■ ✕ は上の段と同じ data-runfinish・data-runcancel", () => {
+  assert.match(src, /const rsb = q\("\[data-runstart-block\]"\); if \(rsb\) \{[^\n]*startRun\(kind === "meeting" \? \{ kind, eventId: id \} : \{ kind: "task", taskId: id \}, rsb\.dataset\.slot\); return; \}/);
+  assert.ok(src.indexOf('q("[data-runstart-block]")') < src.indexOf("const fb = "), "ボタンの処理が、ブロックの押下より先");
+});
+
+test("受入 27: ブロックの押下は blockPressKind（dnd.js）で分ける。ボタン・つまみ・ドラッグ直後の click では強調しない。行を引けるブロックだけ focusBlock", () => {
+  assert.match(src, /const fb = S\.screen === "schedule" && Date\.now\(\) >= noBlockClickUntil && blockPressKind\(q\) === "block" \? q\("\.blk\[data-focus\]"\) : null;/);
+  assert.match(src, /if \(fb\) \{ focusBlock\(fb\); return; \}/);
+  assert.match(src, /view\.addEventListener\("dragend", \(\) => \{[^\n]*noBlockClickUntil = Date\.now\(\) \+ 300;/, "ドラッグのあとの click は無視");
+  const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz]")'), src.indexOf("/* ---------- 前のタスクの強調"));
+  assert.match(rz, /noBlockClickUntil = Date\.now\(\) \+ 300;/, "つまみの操作のあとの click も無視");
+});
+
+test("受入 19: ブロックのボタンの押下（mousedown）は、ブロックのドラッグを始めない（押しているあいだ draggable を外す）", () => {
+  const i = src.indexOf('blockPressKind((s) => e.target.closest(s)) !== "button"');
+  assert.ok(i > 0);
+  const h = src.slice(i, i + 400);
+  assert.match(h, /blk\.draggable = false;/);
+  assert.match(h, /document\.addEventListener\("mouseup", \(\) => \{ blk\.draggable = true; \}, \{ once: true \}\);/);
+});
+
+test("受入 27: focusBlock は、強調（S.highlight。約 1.5 秒）を立てて描き直したあとに、行へ scrollIntoView する。週表示は押したブロックの列の日を S.wkDay に入れる（日表示へは切り替えない）", () => {
+  const f = fnSource("focusBlock");
+  assert.match(f, /S\.highlight = \{ key, until: Date\.now\(\) \+ HIGHLIGHT_MS \};/);
+  assert.match(src, /const HIGHLIGHT_MS = 1500;/);
+  const r = f.indexOf("render();"), s = f.indexOf("scrollIntoView");
+  assert.ok(r > 0 && s > r, "描き直しのあとに移動する");
+  assert.match(f, /blk\.closest\("\.col\[data-date\]"\)\?\.dataset\.date/);
+  assert.match(f, /S\.wkDay = day;/);
+  assert.ok(!/S\.sview = /.test(f), "日表示へは切り替えない");
+  assert.match(f, /setTimeout\(/, "時間で強調を消す");
+  assert.match(src, /wkDay: null/, "S の初期値");
+  assert.ok(!lineOf("const clearSel = ").includes("wkDay"), "clearSel には入れない");
+});
+
+test("受入 27: ブロックの押下では、タスク追加の下書きを消さない（欄外のクリックの許可リストに .blk）", () => {
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }'));
+});
+
+test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背景で、押下を下のブロックへ通す（ほかのブロックを隠さない）。ブロックのボタン（.bbtn）は変数の色だけ", () => {
+  const run = /#view \.blk\.run\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.match(run, /dotted/); assert.match(run, /background:transparent/); assert.match(run, /pointer-events:none/);
+  const hd = /#view \.blk\.run \.rhd\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.match(hd, /pointer-events:auto/);
+  const b = /#view \.bbtn\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.ok(b && !/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(b), b);
 });
