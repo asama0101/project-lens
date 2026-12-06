@@ -762,9 +762,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.regd .td-title{color:var(--muted)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
-/* スケジュールのカレンダーの下の「今日の合計」 */
-#view .todaysum{margin-top:12px}
-#view .todaysum h3{margin:0 0 6px;font-size:14px}
 #view .side.full .retime .in{width:96px}
 
 /* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
@@ -2242,7 +2239,7 @@ return { rankTasks, addMeeting, updateMeeting, meetingPast, meetingKind, meeting
 })();
 
 /* src/core/workload.js */
-const { hours, projectHours, workload, todayTotals, periodRange } = (() => {
+const { hours, projectHours, workload, periodRange } = (() => {
 // 稼働の集計（純関数）: 実績の作業枠（タスク）と、確認済みで参加する会議の時間をプロジェクト別に集める。
 
 
@@ -2288,17 +2285,6 @@ function workload(data, range, now) {
   return { rows, unassigned, total: sumBy(rows, (r) => r.total) + unassigned.task + unassigned.meeting, unconfirmed: unconfirmedTasks + unconfirmedMeetings, unconfirmedTasks, unconfirmedMeetings };
 }
 
-/**
- * その日の、プロジェクト別の実績時間（h）。スケジュールの「今日の合計」が使う。
- * 稼働タブと数字を食い違わせないため、workload（日の範囲）の「タスク」（実績の作業枠）をそのまま返す（会議は含めない）。
- * 0 時間のプロジェクトは除き、data.projects の順。プロジェクト未設定（null・存在しない）は、末尾に projectId: null の 1 行
- */
-function todayTotals(data, date) {
-  const w = workload(data, periodRange("day", date));
-  const rows = w.rows.filter((r) => r.task > 0).map((r) => ({ projectId: r.projectId, hours: r.task }));
-  return w.unassigned.task > 0 ? [...rows, { projectId: null, hours: w.unassigned.task }] : rows;
-}
-
 /** 日（その日だけ）・週（月曜〜日曜）・月（月初〜月末）の範囲 */
 function periodRange(period, date) {
   if (period === "day") return { start: date, end: date };
@@ -2312,7 +2298,7 @@ function periodRange(period, date) {
   return { start, end: addDays(next, -1) };
 }
 
-return { hours, projectHours, workload, todayTotals, periodRange };
+return { hours, projectHours, workload, periodRange };
 })();
 
 /* src/core/groups.js */
@@ -4916,7 +4902,7 @@ return { CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLab
 })();
 
 /* src/ui/views/workload.js */
-const { renderWorkload, todayTotalsHtml, shiftWorkloadDate } = (() => {
+const { renderWorkload, shiftWorkloadDate } = (() => {
 // 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と進捗（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
 
 
@@ -4981,16 +4967,6 @@ function renderWorkload(data, today, opts = {}) {
   </section>`;
 }
 
-/** スケジュールのカレンダーの下の「今日の合計」（プロジェクト別の実績時間）。数字は稼働タブの「タスク」の列と同じ（todayTotals）。日・週・月の集計は稼働タブ */
-function todayTotalsHtml(data, today) {
-  const rows = todayTotals(data, today);
-  const name = (id) => data.projects.find((p) => p.id === id)?.name ?? "プロジェクト未設定";
-  const body = rows.length
-    ? `<table class="tbl"><thead><tr><th>プロジェクト</th><th class="num">実績</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(name(r.projectId))}</td><td class="num mono">${h(r.hours)}</td></tr>`).join("")}</tbody></table>`
-    : `<p class="muted">今日の実績はまだありません。</p>`;
-  return `<section class="todaysum" aria-labelledby="h-tsum"><h3 id="h-tsum">今日の合計（プロジェクト別の実績時間）</h3>${body}</section>`;
-}
-
 /** 期間を 1 つ前後へ動かした日（日は 1 日、週は 7 日、月は 1 か月） */
 function shiftWorkloadDate(period, date, dir) {
   if (period === "day") return addDays(date, dir);
@@ -5000,7 +4976,7 @@ function shiftWorkloadDate(period, date, dir) {
   return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-01`;
 }
 
-return { renderWorkload, todayTotalsHtml, shiftWorkloadDate };
+return { renderWorkload, shiftWorkloadDate };
 })();
 
 /* src/ui/views/settings.js */
@@ -5955,7 +5931,6 @@ const { snapStart, calendarGeometry, urgentInput, bulkActTargets, renderCalendar
 
 
 
-
 const SLOT_STEP = 15;
 /** これより短い枠・会議（分）は、時刻と件名を 1 行に並べる（class short） */
 const SHORT_MIN = 30;
@@ -6237,10 +6212,10 @@ function renderSchedule(data, today, opts) {
     : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date });
   const head = `<div class="stop">${nav}${runningBarHtml(data, now, { askSwitch: opts.askSwitch })}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
-  if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>${pop}`;
+  if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（日表示の「この日の予定」と同じ部品・同じ状態）
   const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, { ...sideOpts, weekView: true })}</section>`;
-  return `<div class="cols"><section class="panel">${head}${cal}${plan}${todayTotalsHtml(data, today)}</section>${side}</div>${pop}`;
+  return `<div class="cols"><section class="panel">${head}${cal}${plan}</section>${side}</div>${pop}`;
 }
 
 

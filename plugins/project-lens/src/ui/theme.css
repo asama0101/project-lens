@@ -755,9 +755,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.regd .td-title{color:var(--muted)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
-/* スケジュールのカレンダーの下の「今日の合計」 */
-#view .todaysum{margin-top:12px}
-#view .todaysum h3{margin:0 0 6px;font-size:14px}
 #view .side.full .retime .in{width:96px}
 
 /* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */

@@ -3315,12 +3315,17 @@ test("renderSideFull: 今日の枠のあるタスクが無いとき、今日の�
   assert.ok(today.includes("この日に予定のあるタスクはありません") && today.includes("data-tddrop"), today);
 });
 
-test("renderSchedule: 右の列は完全版（side に S.tdOpen などを渡す）。日表示の下に「今日の合計」", () => {
+test("renderSchedule: 右の列は完全版（side に S.tdOpen などを渡す）", () => {
   const d = fullData();
   const html = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW, side: { week: TD_WEEK, plan: { key: "AA-0001", start: "10:30", minutes: 60 } } });
   assert.ok(html.includes('<div class="side full dayright">') && html.includes('data-tdplansave="AA-0001"') && html.includes('data-chasedone="AA-0010"'));
-  assert.ok(html.includes("今日の合計（プロジェクト別の実績時間）"));
-  assert.ok(html.indexOf('id="calslot"') < html.indexOf("今日の合計") && html.indexOf('<div class="side full dayright">') < html.indexOf("今日の合計"), "カレンダーの下。右の領域とカレンダーの組の下に全幅で出る");
+});
+
+test("renderSchedule: 日表示・週表示とも「今日の合計」を出さない（稼働タブの数字は稼働タブだけ）", () => {
+  for (const view of ["day", "week"]) {
+    const html = renderSchedule(fullData(), TODAY, { view, date: TODAY, now: TD_NOW });
+    assert.ok(!html.includes("todaysum") && !html.includes("今日の合計"), view);
+  }
 });
 
 // ---- プロジェクト候補の依頼（待ち表示・提案カード） ----
@@ -4460,13 +4465,13 @@ test("受入 27: data-focus は、タスクの枠・実績のブロック・会�
 const wkPlan = (html) => html.match(/<section class="panel wkplan"[^]*?<\/section>/)?.[0] ?? "";
 const wkS = (d, o = {}) => renderSchedule(d, TODAY, { view: "week", date: TODAY, now: TD_NOW, ...o });
 
-test("受入 28: 週表示は、カレンダーの下（合計の上）に「選んだ日の予定（M/D）」を出す。選んだ日（wkDay）が無いときは今日。中は「この日の予定」と同じ行。右の列は候補だけ", () => {
+test("受入 28: 週表示は、カレンダーの下に「選んだ日の予定（M/D）」を出す。選んだ日（wkDay）が無いときは今日。中は「この日の予定」と同じ行。右の列は候補だけ", () => {
   const html = wkS(plData(), { showSkipped: true }), p = wkPlan(html);
   assert.ok(p.includes('<h2 id="h-wp">選んだ日の予定（10/20）</h2>'), p.slice(0, 200));
   for (const s of ['data-mtgrow="M1"', 'data-mtgrow="M3"', 'data-tdrow="AA-0002"', 'data-tdrow="AA-0007"']) assert.ok(p.includes(s), s);
   assert.equal(p.replace(/<section class="panel wkplan"[^>]*><h2[^>]*>[^<]*<\/h2>/, "").replace(/<\/section>$/, ""), dayPlanHtml(plData(), TODAY, TODAY, { now: TD_NOW, showSkipped: true, weekView: true }), "日表示と同じ部品（weekView の案内）");
-  const cal = html.indexOf('<div id="calslot">'), pi = html.indexOf('<section class="panel wkplan"'), tot = html.indexOf('<section class="todaysum"');
-  assert.ok(cal >= 0 && pi > cal && tot > pi, `${cal} ${pi} ${tot}`);
+  const cal = html.indexOf('<div id="calslot">'), pi = html.indexOf('<section class="panel wkplan"');
+  assert.ok(cal >= 0 && pi > cal, `${cal} ${pi}`);
   const side = html.slice(html.indexOf('<div class="side full wkside">'));
   assert.ok(!side.includes("wkplan") && !side.includes('id="h-td"'), "右の列は候補だけ");
   assert.ok(!sched(plData()).includes("wkplan") && !sched(plData()).includes("選んだ日の予定"), "日表示には出さない");

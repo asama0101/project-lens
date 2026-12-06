@@ -43,17 +43,6 @@ export function workload(data, range, now) {
   return { rows, unassigned, total: sumBy(rows, (r) => r.total) + unassigned.task + unassigned.meeting, unconfirmed: unconfirmedTasks + unconfirmedMeetings, unconfirmedTasks, unconfirmedMeetings };
 }
 
-/**
- * その日の、プロジェクト別の実績時間（h）。スケジュールの「今日の合計」が使う。
- * 稼働タブと数字を食い違わせないため、workload（日の範囲）の「タスク」（実績の作業枠）をそのまま返す（会議は含めない）。
- * 0 時間のプロジェクトは除き、data.projects の順。プロジェクト未設定（null・存在しない）は、末尾に projectId: null の 1 行
- */
-export function todayTotals(data, date) {
-  const w = workload(data, periodRange("day", date));
-  const rows = w.rows.filter((r) => r.task > 0).map((r) => ({ projectId: r.projectId, hours: r.task }));
-  return w.unassigned.task > 0 ? [...rows, { projectId: null, hours: w.unassigned.task }] : rows;
-}
-
 /** 日（その日だけ）・週（月曜〜日曜）・月（月初〜月末）の範囲 */
 export function periodRange(period, date) {
   if (period === "day") return { start: date, end: date };

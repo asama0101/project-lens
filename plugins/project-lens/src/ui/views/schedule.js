@@ -11,7 +11,6 @@ import { renderTaskPop } from "./taskpop.js";
 import { lateInfoOf } from "../../core/metrics.js";
 import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText } from "./todo.js";
 import { runningInfo, switchPreview, canStart } from "../running.js";
-import { todayTotalsHtml } from "./workload.js";
 
 const SLOT_STEP = 15;
 /** これより短い枠・会議（分）は、時刻と件名を 1 行に並べる（class short） */
@@ -294,9 +293,9 @@ export function renderSchedule(data, today, opts) {
     : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date });
   const head = `<div class="stop">${nav}${runningBarHtml(data, now, { askSwitch: opts.askSwitch })}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
-  if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>${pop}`;
+  if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（日表示の「この日の予定」と同じ部品・同じ状態）
   const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, { ...sideOpts, weekView: true })}</section>`;
-  return `<div class="cols"><section class="panel">${head}${cal}${plan}${todayTotalsHtml(data, today)}</section>${side}</div>${pop}`;
+  return `<div class="cols"><section class="panel">${head}${cal}${plan}</section>${side}</div>${pop}`;
 }
 
