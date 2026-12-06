@@ -589,9 +589,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tfield input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
 
 /* 実績の入力欄・時刻を直す欄: 部品の行、結果のバー、左下の「消す」「削除」の枠 */
-.actform .acrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex-basis:100%}
-.actform .acfoot,.retime .acfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin-top:4px}
-.actform .acfoot .acbtns,.retime .acfoot .acbtns{margin-left:auto}
+.retime .acfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin-top:4px}
+.retime .acfoot .acbtns{margin-left:auto}
 .danger-zone{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--bad);border-radius:6px;background:var(--bad-soft)}
 .danger-zone .ask{color:var(--bad);max-width:none}
 .danger-zone .btn:disabled{opacity:.55}
