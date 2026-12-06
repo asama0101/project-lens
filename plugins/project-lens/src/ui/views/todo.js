@@ -56,28 +56,29 @@ const inlDate = (attr, value, off) => `<input class="in inl-date" type="text" in
 /**
  * 「予定変更」のその場入力（行の、その枠の時刻の行に置く）。s は予定の枠。値は、保存を押したときに画面から読む（app.js）。
  * 「保存」「キャンセル」の横に「この枠を削除」（この枠だけ）。確認を出さない（押すとすぐ実行する）。
- * 実績（actual）を持つ枠は、行に「予定変更」のボタンを出さない（開いている間に実績が入った枠のために、入力欄・保存・「この枠を削除」を無効にして案内を出す）。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
+ * 実績（actual）を持つ枠は、行に「予定変更」のボタンを出さない（開いている間に実績が入った枠のために、入力欄・保存・「この枠を削除」を無効にして案内を出す）。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）。
+ * opts.draft（{ date, start, len, end }）があれば、欄の値をそれにする（日表示の浮かぶカードの、描き直しをまたいだ入力途中の値。週表示は渡さない）
  */
-export const retimeForm = (s, { lock = null } = {}) => {
+export const retimeForm = (s, { lock = null, draft = null } = {}) => {
   const hasAct = !!s.actual, off = hasAct || lock, id = esc(s.id);
   const why = hasAct ? ACTUAL_PLAN_FIXED : lock ?? "";
   const dis = off ? ` disabled${why ? ` title="${esc(why)}"` : ""}` : "";
   const btns = `<button class="btn sm primary" data-retimesave="${id}"${dis}>保存</button><button class="btn sm" data-retimecancel>キャンセル</button><button type="button" class="btn sm danger" data-delsess="${id}"${dis}>この枠を削除</button>`;
-  return inlHtml("rt", "予定変更", inlDate("rt", s.date, off), timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off }), btns, why);
+  return inlHtml("rt", "予定変更", inlDate("rt", draft?.date ?? s.date, off), timeFieldHtml({ attr: "rt", start: draft?.start ?? s.start, end: draft?.end ?? s.end, len: draft?.len, disabled: !!off }), btns, why);
 };
 
 /**
  * 「実績修正」のその場入力（行の、その枠の時刻の行に置く。会議は、会議の行の時刻の行）。日付・時刻の部品（data-af）・「保存」「キャンセル」「実績を外す」（確認なし。押すとすぐ外す）。
  * s は { id, kind, date, start, end }（実績の日付・時刻）。kind は実際の枠の種別（"planned" は予定の枠の実績、"actual" は実績だけの枠）。
  * kind が "meeting" なら会議: 日付は会議の日で固定（文字）、s.has（実績あり）のときだけ「保存」「キャンセル」の横に「実績を消す」（確認なし。実績が無ければ出さない）。
- * opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
+ * opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）。opts.draft は retimeForm と同じ
  */
-export const actualFixForm = (s, { lock = null } = {}) => {
+export const actualFixForm = (s, { lock = null, draft = null } = {}) => {
   const id = esc(s.id), mtg = s.kind === "meeting", dis = lock ? ` disabled title="${esc(lock)}"` : "";
-  const date = mtg ? `<span class="inl-day">${esc(fmtMD(s.date))}(${wdJa(s.date)})</span>` : inlDate("af", s.date, lock);
+  const date = mtg ? `<span class="inl-day">${esc(fmtMD(s.date))}(${wdJa(s.date)})</span>` : inlDate("af", draft?.date ?? s.date, lock);
   const btns = `<button class="btn sm primary" ${mtg ? "data-mtgfixsave" : "data-actfixsave"}="${id}"${dis}>保存</button><button class="btn sm" data-actfixcancel>キャンセル</button>`;
   const clear = mtg && !s.has ? "" : `<button type="button" class="btn sm danger" ${mtg ? "data-mtgclear" : "data-actremove"}="${id}"${dis}>${mtg ? "実績を消す" : "実績を外す"}</button>`;
-  return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: s.start, end: s.end, disabled: !!lock }), btns + clear, lock);
+  return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: draft?.start ?? s.start, end: draft?.end ?? s.end, len: draft?.len, disabled: !!lock }), btns + clear, lock);
 };
 
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */

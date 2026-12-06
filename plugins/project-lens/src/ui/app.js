@@ -14,7 +14,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, // actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「予定変更」のその場入力を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「予定変更」のその場入力を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -53,7 +53,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null, cardDraft: S.cardDraft } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -106,11 +106,12 @@ function render() {
   if (S.mtgSet && (S.screen !== "schedule" || !S.data.events?.some((m) => m.id === S.mtgSet))) S.mtgSet = null; // 「会議の設定」は、その会議があるうちだけ
   if (S.askSwitch && (S.screen !== "schedule" || !S.data?.running || !canStart(S.data, S.askSwitch.target, clock()).ok || !switchPreview(S.data, S.askSwitch.target, S.askSwitch.floored).canSwitch)) S.askSwitch = null; // 切り替えの確認は、読み直しなどで成り立たなくなったら（作業中が無い・前の作業を終了できない・次を開始できない）捨てる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
-  if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「予定変更」のその場入力は、スケジュールの右の列にだけある。枠が無くなったら（削除・読み直し）閉じる
+  if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「予定変更」のその場入力（週表示は行の中、日表示は浮かぶカード）は、スケジュールにだけある。枠が無くなったら（削除・読み直し）閉じる
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
   const calWeek = mondayOf(S.sdate); if (calWeek !== lastCalWeek) { lastCalWeek = calWeek; S.todoWeek = calWeek; } // カレンダーの週を動かしたら、候補もその週にする（右の列の ← → 今週は、候補の週だけを動かす）
   if (!S.wkDay || mondayOf(S.wkDay) !== calWeek) S.wkDay = mondayOf(clock().date) === calWeek ? clock().date : calWeek; // 週表示で選んだ日は、見ている週の中にあるかぎり保つ（描き直し・読み直し・日表示との行き来）。週が変わったときだけ、今日（週に今日が無ければ月曜）に選び直す
   dropLockedStates(); dropStaleAsk();
+  if (!cardKey()) S.cardDraft = S.cardFrom = null; // 枠が消えて閉じた（削除・読み直し）カードの下書きと戻り先は、残さない
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
@@ -127,6 +128,7 @@ function render() {
   const tlLeft = view.querySelector(".tl-scroll")?.scrollLeft; // 日表示の時間軸の横の位置（重なる枠の列が多い日。開始・終了・ドラッグで描き直しても戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
   const keepFocus = focusSelector(document.activeElement);
+  const card = view.querySelector(".tlcard"); if (card && card.dataset.cardfor === cardKey()) S.cardDraft = readCardDraft(card); // 日表示の浮かぶカードの入力途中の値を、作り直す前に写す（読み直しの描き直しでも消さない）
   try {
     view.innerHTML = renderBody();
   } catch (e) { // 手で直した日付の不正などで、描けない。固まらせず、理由と検証の結果（バナー）を出す
@@ -167,6 +169,7 @@ function render() {
   else if (calTop != null && S.screen === "schedule") { const nt = view.querySelector("#calslot")?.getBoundingClientRect().top; if (nt != null) window.scrollBy(0, nt - calTop); }
   drawAllDeps();
   placeTaskPop();
+  placeTlCard();
   if (S.hlId) {
     const row = view.querySelector(`[data-row="${CSS.escape(S.hlId)}"]`);
     S.hlId = null;
@@ -467,7 +470,32 @@ function submitMsAdd(el) {
 
 /* ---------- 選択と削除 ---------- */
 /** 右の列の欄（予定変更・実績修正・今日へ・催促・会議の設定）と切り替えの確認を、すべて閉じる。作業中の欄（.runpane）は、画面の状態を持たないので、ここに入らない */
-const closePanes = () => { S.rtOpen = null; S.actFix = null; S.tdPlan = null; S.tdChase = null; S.mtgSet = null; S.askSwitch = null; };
+const closePanes = () => { closeCard(); S.tdPlan = null; S.tdChase = null; S.askSwitch = null; };
+/** 開いている予定変更・実績修正・会議の設定（日表示の浮かぶカード。週表示は行の中の欄）の持ち主の枠の data-blk の値。無ければ null */
+const cardKey = () => S.rtOpen ?? S.actFix ?? (S.mtgSet ? `m:${S.mtgSet}` : null);
+/** 予定変更・実績修正・会議の設定を閉じ、下書きを捨てる。日表示では、開いたボタンへフォーカスを戻す（S.cardFrom） */
+function closeCard() {
+  S.rtOpen = S.actFix = S.mtgSet = null; S.cardDraft = null;
+  if (S.cardFrom) S.focusSel = S.cardFrom;
+  S.cardFrom = null;
+}
+/** 浮かぶカードの欄の値 → S.cardDraft の形（{ key, date, start, len, end }。無い欄は undefined） */
+function readCardDraft(card) {
+  const attr = card.dataset.card === "rt" ? "rt" : "af", val = (k) => card.querySelector(`[data-${attr}="${k}"]`)?.value;
+  return { key: card.dataset.cardfor, date: val("date"), start: val("start"), len: val("len"), end: val("end") };
+}
+/** 浮かぶカードを、持ち主の枠の直下に置く（cardPlace。下端が時間軸の 24:00 の線を超えれば直上、右端が時間軸の右端を超えれば右端にそろえる）。枠が見ている日に無ければ隠す */
+function placeTlCard() {
+  const card = view.querySelector(".tlcard");
+  if (!card) return;
+  const blk = view.querySelector(`.blk[data-blk="${CSS.escape(card.dataset.cardfor)}"]`), scroll = view.querySelector(".tl-scroll"), body = view.querySelector(".cal-body");
+  card.hidden = !blk;
+  if (!blk) return;
+  const s = scroll.getBoundingClientRect(), b = body.getBoundingClientRect(), layer = card.parentElement.getBoundingClientRect();
+  const p = cardPlace(blk.getBoundingClientRect(), { width: card.offsetWidth, height: card.offsetHeight }, { left: s.left, right: s.right, top: b.top, bottom: b.bottom });
+  card.style.left = `${p.left - layer.left}px`;
+  card.style.top = `${p.top - layer.top}px`;
+}
 /** 欄か確認を 1 つだけ開く（S[kind] = value）。ほかの欄・確認は閉じる（SPEC: 同時に 1 つだけ） */
 function openOnly(kind, value) {
   closePanes();
@@ -596,6 +624,7 @@ view.addEventListener("click", (e) => {
   if (ckt) { const id = ckt.dataset.cktoggle; if (S.checkOpen.has(id)) S.checkOpen.delete(id); else S.checkOpen.add(id); render(); return; }
   const ckd = q("[data-ckdel]");
   if (ckd) { const [tid, iid] = ckd.dataset.ckdel.split("|"); apply((d) => removeChecklistItem(d, tid, iid)); return; }
+  if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { closeCard(); render(); } // 浮かぶカードは、カードと持ち主の枠の外のクリックで閉じる（閉じたあと、押したものの操作もそのまま行う）
   const ge = q("[data-gedit]");
   if (ge) { const r = ge.getBoundingClientRect(); openTaskPop(ge.dataset.gedit, e.detail ? e.clientX : r.left, e.detail ? e.clientY : r.bottom); return; } // キーボード(detail 0)は、ボタンの位置に出す
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
@@ -711,11 +740,11 @@ view.addEventListener("click", (e) => {
 
   /* スケジュールの右の列（今日のタスク・催促・この週のタスク候補） */
   const rto = q("[data-rtopen]"); // 「この日の予定」の行の「予定変更」。その枠の時刻の行を、日付・開始・終了のその場入力に変える（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
-  if (rto) { const id = rto.dataset.rtopen; openOnly("rtOpen", S.rtOpen === id ? null : id); S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : null; render(); return; }
+  if (rto) { const id = rto.dataset.rtopen; openOnly("rtOpen", S.rtOpen === id ? null : id); S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : S.focusSel; if (S.rtOpen && S.sview === "day") S.cardFrom = `[data-rtopen="${CSS.escape(id)}"]`; render(); return; }
   const afo = q("[data-actfix]"), mfo = q("[data-mtgfix]"); // 「実績修正」（タスクの実績のある枠・会議）。同じものをもう一度押すと閉じる
-  if (afo || mfo) { const key = afo ? afo.dataset.actfix : `m:${mfo.dataset.mtgfix}`; openOnly("actFix", S.actFix === key ? null : key); S.focusSel = S.actFix ? '[data-af="start"]:not([disabled])' : null; render(); return; }
+  if (afo || mfo) { const key = afo ? afo.dataset.actfix : `m:${mfo.dataset.mtgfix}`; openOnly("actFix", S.actFix === key ? null : key); S.focusSel = S.actFix ? '[data-af="start"]:not([disabled])' : S.focusSel; if (S.actFix && S.sview === "day") S.cardFrom = afo ? `[data-actfix="${CSS.escape(key)}"]` : `[data-mtgfix="${CSS.escape(mfo.dataset.mtgfix)}"]`; render(); return; }
   const mso = q("[data-mtgset]"); // 「会議の設定」。行の下に、プロジェクトの選択の欄を開く
-  if (mso) { const id = mso.dataset.mtgset; openOnly("mtgSet", S.mtgSet === id ? null : id); render(); return; }
+  if (mso) { const id = mso.dataset.mtgset; openOnly("mtgSet", S.mtgSet === id ? null : id); if (S.mtgSet && S.sview === "day") { S.cardFrom = `[data-mtgset="${CSS.escape(id)}"]`; S.focusSel = '.tlcard [data-mt="projectId"]'; } render(); return; }
   const tw = q("[data-tdweek]"); if (tw) { moveTodoWeek(addDays(S.todoWeek, 7 * +tw.dataset.tdweek)); return; }
   if (q("[data-tdweek-today]")) { moveTodoWeek(mondayOf(today)); return; }
   const tdp = q("[data-tdplan]"); // 今日へ（右の列の行）。開閉。ほかの欄は閉じる
@@ -775,7 +804,7 @@ view.addEventListener("click", (e) => {
     const sid = rts.dataset.retimesave; let warn;
     const edit = (d) => { const r = retimeSession(d, sid, slot, now); warn = r.warning; return r.data; };
     try { edit(S.data); } catch (e) { toast(e.message); return; }
-    if (apply(edit, null, { quiet: true })) { const s = allSessions(S.data).find((x) => x.id === sid); S.rtOpen = null; render(); toast(`${taskTitle(s?.taskId)} の時刻を ${s?.start}–${s?.end} に直しました${warn ? `(${warn})` : ""}`); } // 終了は、開始に合わせて動いたあとの値（保存した枠）で言う
+    if (apply(edit, null, { quiet: true })) { const s = allSessions(S.data).find((x) => x.id === sid); closeCard(); render(); toast(`${taskTitle(s?.taskId)} の時刻を ${s?.start}–${s?.end} に直しました${warn ? `(${warn})` : ""}`); } // 終了は、開始に合わせて動いたあとの値（保存した枠）で言う
     return;
   }
 ; // 「予定どおり」: 予定の開始と長さを時刻の部品へ入れる（日付は変えない）。連動は、部品の input の処理に任せる
@@ -792,7 +821,7 @@ view.addEventListener("click", (e) => {
     if (!s) { closePanes(); render(); return; }
     const edit = (d) => (s.kind === "planned" ? recordSlotActual(d, sid, slot, now).data : retimeSession(d, sid, slot, now).data);
     try { edit(S.data); } catch (e) { toast(e.message); return; }
-    if (apply(edit, null, { quiet: true })) { S.actFix = null; render(); toast(`${taskTitle(s.taskId)} の実績を ${slot.start}–${slot.end} に直しました`); }
+    if (apply(edit, null, { quiet: true })) { closeCard(); render(); toast(`${taskTitle(s.taskId)} の実績を ${slot.start}–${slot.end} に直しました`); }
     return;
   }
   if (q("[data-actfixcancel]")) { closePanes(); render(); return; }
@@ -810,7 +839,7 @@ view.addEventListener("click", (e) => {
     if (tf.error) { showTfError(box, tf.error); return; }
     const upd = S.data.events.find((m) => m.id === id)?.confirmed === true, edit = (d) => setMeetingActual(d, id, { start: tf.start, end: tf.end }, now);
     try { edit(S.data); } catch (e) { toast(e.message); return; }
-    if (apply(edit, null, { quiet: true })) { S.actFix = null; render(); toast(upd ? "会議の実績を更新しました" : "会議の実績を入れました"); }
+    if (apply(edit, null, { quiet: true })) { closeCard(); render(); toast(upd ? "会議の実績を更新しました" : "会議の実績を入れました"); }
     return;
   }
   const mcl = q("[data-mtgclear]"); // 会議の実績修正の欄の「実績を消す」（確認なし）: 会議の実績を消す（actual を外し、confirmed を false に戻す）
@@ -1049,8 +1078,8 @@ function dropLockedStates() {
   const pc = (pid) => isProjectClosed(S.data.projects.find((p) => p.id === pid));
   if (te(S.tdPlan?.key)) S.tdPlan = null;
   if (te(S.tdChase?.key)) S.tdChase = null;
-  if (sessLocked(S.rtOpen)) S.rtOpen = null;
-  if (sessLocked(S.actFix)) S.actFix = null;
+  if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null; // 日表示の浮かぶカードは閉じず、読み取り専用で開く（入力・保存・削除・外すを disabled にして理由を title に。SPEC day-timeline 受入 11）
+  if (S.sview !== "day" && sessLocked(S.actFix)) S.actFix = null;
   if (tl(S.pendingDone?.id)) S.pendingDone = null;
   if (tl(S.askDel)) S.askDel = null;
   if (tl(S.pendingWait)) S.pendingWait = null;
@@ -1653,6 +1682,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
   if (e.key === "Escape" && S.projSort) { S.projSort = false; render(); return; }
+  if (e.key === "Escape" && imeActive(e)) return; // 日本語入力の変換中の Esc は、変換の取り消し（欄・浮かぶカードを閉じない）
   // 右の列の欄・確認は、開いている 1 つを閉じる（確認なら確認だけ。欄は残す）。タスク追加の下書きは、そのあと
   if (e.key === "Escape" && S.screen === "schedule" && S.askSwitch) { S.askSwitch = null; render(); return; }
   if (e.key === "Escape" && S.screen === "schedule" && anyPane()) { closePanes(); render(); return; }
@@ -1812,7 +1842,9 @@ window.addEventListener("resize", () => {
   syncSticky();
   if (!depsQueued) { depsQueued = true; requestAnimationFrame(() => { depsQueued = false; drawAllDeps(); }); } // ウィンドウを引っ張る間、線は 1 フレームに 1 回だけ引き直す
   placeFileInfo();
+  placeTlCard();
 });
+view.addEventListener("scroll", (e) => { if (e.target.classList?.contains("tl-scroll")) placeTlCard(); }, true); // 時間軸の横スクロールで、浮かぶカードを枠に付いて動かす（ページの縦スクロールは、同じ .cal の中の層なので計算し直さなくてよい）
 
 installTimeFields(document);
 render();

@@ -572,6 +572,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .sday .tl-rail{position:relative;height:var(--calh)}
 .sday .tl-scroll{overflow-x:auto;overflow-y:hidden;isolation:isolate}
 .sday .tl-scroll .cal-body{position:relative;left:auto;right:auto;height:var(--calh);min-width:calc(var(--lanes,1) * 220px);background:repeating-linear-gradient(to bottom,var(--line-soft) 0 1px,transparent 1px 88px)}
+/* 浮かぶカード（予定変更・実績修正・会議の設定）: 時間軸の外の重ね層（.tl-cards。.cal.tl 全体に重ね、押せるのはカードだけ）。位置は app.js の placeTlCard が、持ち主の枠の直下（はみ出すときは直上・右端にそろえる）に当てる。色は .tpop と同じ作法 */
+.sday .tl-cards{position:absolute;inset:0;pointer-events:none;z-index:2}
+.sday .tlcard{position:absolute;width:520px;max-width:100%;pointer-events:auto;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}
 .tfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .tfield .tf-row,.tfield .tf-len{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
 .tfield .tf-clock{width:5.5em;text-align:center}

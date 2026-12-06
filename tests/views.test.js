@@ -4967,3 +4967,61 @@ test("日表示の枠: 列の最大が .dz の --lanes（受入 5・見直し 1�
   assert.ok(c7Cal(d, C7.at("10:15")).includes('<div class="cal-body dz" id="calbody" data-date="2026-10-20" style="--lanes:5">'));
   assert.ok(c7Cal(load(), C7.at("10:15")).includes('<div class="cal-body dz" id="calbody" data-date="2026-10-20" style="--lanes:1">'), "重なりの無い日");
 });
+
+/* ---------- 浮かぶカード（SPEC day-timeline。受入 6・11・16） ---------- */
+const cardS = (d, side = {}, o = {}) => renderSchedule(d, TODAY, { view: "day", date: TODAY, now: C7.at("13:30"), side, ...o });
+const cardsPart = (h) => h.slice(h.indexOf('<div class="tl-cards">'), h.indexOf('<div class="side full dayright">'));
+const sidePart = (h) => h.slice(h.indexOf('<div class="side full dayright">'));
+const bodyPart = (h) => h.slice(h.indexOf('<div class="cal-body'), h.indexOf('<div class="tl-cards">'));
+
+test("浮かぶカード: 予定変更を開くと .tl-cards の中に .tlcard（data-card=\"rt\"・data-cardfor=\"S20\"）と .inl。右の列に .inl は無い（受入 6）", () => {
+  const h = cardS(load(), { retime: "S20" }), c = cardsPart(h);
+  assert.ok(c.includes('<div class="tlcard" data-card="rt" data-cardfor="S20" role="dialog" aria-label="予定変更">'), c);
+  assert.ok(c.includes('class="inl" data-inl="rt"') && c.includes('data-retimesave="S20"') && c.includes('data-delsess="S20"'), c);
+  assert.ok(!sidePart(h).includes('class="inl"'), "右の列には開かない");
+  assert.ok(cardsPart(cardS(load())) === '<div class="tl-cards"></div></div></div>', "閉じているときは空: " + cardsPart(cardS(load())));
+});
+
+test("浮かぶカード: 開いても .cal-body の中身（枠の位置と高さ）は開く前と同じ（受入 6）", () => {
+  const d = load();
+  assert.equal(bodyPart(cardS(d, { retime: "S20" })), bodyPart(cardS(d)));
+  assert.equal(bodyPart(cardS(d, { actFix: "m:m2" })), bodyPart(cardS(d)));
+  assert.equal(bodyPart(cardS(d, { mtgSet: "m2" })), bodyPart(cardS(d)));
+});
+
+test("浮かぶカード: 実績修正（タスク・会議）と会議の設定（select data-mt=\"projectId\"・保存とキャンセルが無い）（受入 6）", () => {
+  const d = load(); d.tasks.find((t) => t.id === "AB-0002").sessions.find((s) => s.id === "S20").actual = { date: TODAY, start: "09:00", end: "09:30" };
+  const t = cardsPart(cardS(d, { actFix: "S20" }));
+  assert.ok(t.includes('<div class="tlcard" data-card="af" data-cardfor="S20" role="dialog" aria-label="実績修正">') && t.includes('data-actfixsave="S20"') && t.includes('data-actremove="S20"'), t);
+  assert.ok(/data-af="start"[^>]*value="09:00"/.test(t) && /data-af="date"[^>]*value="2026-10-20"|value="2026-10-20"[^>]*data-af="date"/.test(t), t);
+  const m = cardsPart(cardS(load(), { actFix: "m:m2" }));
+  assert.ok(m.includes('<div class="tlcard" data-card="af" data-cardfor="m:m2" role="dialog" aria-label="実績修正">') && m.includes('data-mtgfixsave="m2"') && !m.includes('data-af="date"'), m);
+  assert.ok(/data-af="start"[^>]*value="13:00"/.test(m), "会議の行と同じ入力（meetingActualSpan）");
+  const s = cardsPart(cardS(load(), { mtgSet: "m2" }));
+  assert.ok(s.includes('<div class="tlcard" data-card="mtgset" data-cardfor="m:m2" role="dialog" aria-label="会議の設定">') && s.includes('data-mt="projectId" data-mtid="m2"'), s);
+  assert.ok(!/保存|キャンセル/.test(s), s);
+});
+
+test("浮かぶカード: Done のタスクの実績修正は、入力・保存・実績を外すが disabled で、title に editLockReason（受入 11・見直し 3）", () => {
+  const d = load(), t = d.tasks.find((x) => x.id === "AB-0002");
+  t.status = "Done"; t.sessions.find((s) => s.id === "S20").actual = { date: TODAY, start: "09:00", end: "09:30" };
+  const c = cardsPart(cardS(d, { actFix: "S20" }));
+  for (const k of ["date", "start", "len", "end"]) assert.ok(new RegExp(`<input[^>]*data-af="${k}"[^>]*disabled`).test(c), k);
+  for (const a of ['data-actfixsave="S20"', 'data-actremove="S20"']) assert.ok(new RegExp(`<button[^>]*${a} disabled title="${LOCK_D}"`).test(c), `${a}: ${c}`);
+  const p = load(); p.tasks.find((x) => x.id === "AB-0002").status = "Done";
+  const r = cardsPart(cardS(p, { retime: "S20" }));
+  assert.ok(/<input[^>]*data-rt="start"[^>]*disabled/.test(r) && r.includes(`data-retimesave="S20" disabled title="${LOCK_D}"`), r);
+});
+
+test("浮かぶカード: cardDraft の key が合うときだけ、欄の値が draft（\"0900\" が残る）（見直し 2）", () => {
+  const draft = { date: TODAY, start: "0900", len: "45", end: "09:45" };
+  const c = cardsPart(cardS(load(), { retime: "S20", cardDraft: { key: "S20", ...draft } }));
+  assert.ok(/data-rt="start"[^>]*value="0900"/.test(c) && /data-rt="len"[^>]*value="45"/.test(c) && /data-rt="end"[^>]*value="09:45"/.test(c), c);
+  const o = cardsPart(cardS(load(), { retime: "S20", cardDraft: { key: "S99", ...draft } }));
+  assert.ok(/data-rt="start"[^>]*value="18:00"/.test(o) && !o.includes("0900"), o);
+});
+
+test("浮かぶカード: 週表示は、いままでどおり行の中にその場入力（.tlcard が無い）（受入 16）", () => {
+  const h = wkS(load(), { side: { retime: "S20" } });
+  assert.ok(!h.includes("tlcard") && !h.includes("tl-cards") && wkPlan(h).includes('data-inl="rt"'), wkPlan(h));
+});

@@ -1201,9 +1201,9 @@ test("右の列（完全版）: 「時刻を直す」（data-rtopen）は S.rtOp
   assert.ok(i > 0, "ハンドラ");
   assert.ok(h.includes('openOnly("rtOpen", S.rtOpen === id ? null : id);'), h);
   const j = src.indexOf('q("[data-retimesave]")'), a = src.slice(j, src.indexOf('q("[data-delsess]")'));
-  assert.ok(a.includes("S.rtOpen = null; render();"), a);
+  assert.ok(a.includes("closeCard(); render();"), a);
   assert.match(src, /if \(S\.rtOpen && \(S\.screen !== "schedule" \|\| !allSessions\(S\.data\)\.some\(\(s\) => s\.id === S\.rtOpen\)\)\) S\.rtOpen = null;/);
-  assert.match(src, /const closePanes = \(\) => \{[^\n]*S\.rtOpen = null;/);
+  assert.match(src, /const closePanes = \(\) => \{[^\n]*closeCard\(\);/);
   for (const name of ["openPlan", "openChase"]) assert.ok(fnSource(name).includes("openOnly("), name);
 });
 
@@ -1614,7 +1614,8 @@ test("会議の選択と、会議の実績・編集の欄、行の「外す」�
 
 test("欄・確認は openOnly で 1 つだけ開く。clearSel は closePanes と画面だけの状態をまとめて消す（S.mtgSkipped は除く）", () => {
   const cp = src.split("\n").find((l) => l.startsWith("const closePanes = ")) ?? "";
-  for (const k of ["rtOpen", "actFix", "tdPlan", "tdChase", "mtgSet", "askSwitch"]) assert.ok(cp.includes(`S.${k} = null`), k);
+  for (const k of ["tdPlan", "tdChase", "askSwitch"]) assert.ok(cp.includes(`S.${k} = null`), k);
+  assert.ok(cp.includes("closeCard();"), "予定変更・実績修正・会議の設定は closeCard で閉じる");
   const oo = fnSource("openOnly");
   assert.match(oo, /closePanes\(\)/);
   const cs = src.split("\n").find((l) => l.startsWith("const clearSel = ")) ?? "";
@@ -1650,7 +1651,7 @@ test("実績修正（タスク）の保存: 予定の枠の実績は recordSlotA
   assert.match(h, /readTimeField\(box, "af"\)/);
   assert.match(h, /s\.kind === "planned" \? recordSlotActual\(d, sid, slot, now\)\.data : retimeSession\(d, sid, slot, now\)\.data/);
   assert.match(h, /try \{ edit\(S\.data\); \} catch \(e\) \{ toast\(e\.message\); return; \}/, "先に試し、失敗は描き直さない（欄と入力を残す）");
-  assert.match(h, /S\.actFix = null; render\(\);/);
+  assert.match(h, /closeCard\(\); render\(\);/);
 });
 
 test("実績を外す: 確認なしで、実際の枠が予定の枠なら clearActual、実績だけの枠なら removeSession。外したら欄を閉じる", () => {
@@ -1916,7 +1917,8 @@ test("受入 5・10（Q10）: finishRun は Done の確認を立てない", () =
 
 test("受入 10: 今日へ・催促・予定変更・実績修正は openOnly で 1 つだけ開き、作業中の欄（.runpane）はこの数に入らない", () => {
   const cp = src.split("\n").find((l) => l.startsWith("const closePanes = ")) ?? "";
-  for (const k of ["rtOpen", "actFix", "tdPlan", "tdChase", "mtgSet", "askSwitch"]) assert.ok(cp.includes(`S.${k} = null`), k);
+  for (const k of ["tdPlan", "tdChase", "askSwitch"]) assert.ok(cp.includes(`S.${k} = null`), k);
+  assert.ok(cp.includes("closeCard();"), "予定変更・実績修正・会議の設定は closeCard で閉じる");
   assert.ok(!cp.includes("tdOpen") && !cp.includes("running"), cp);
   const ap = src.split("\n").find((l) => l.startsWith("const anyPane = ")) ?? "";
   for (const k of ["rtOpen", "actFix", "tdPlan", "tdChase", "mtgSet", "askSwitch"]) assert.ok(ap.includes(`S.${k}`), k);
@@ -1937,4 +1939,71 @@ test("theme.css: 時間軸だけが横にスクロールし、縦の内側スク
   const sc = rule(".sday .tl-scroll{");
   assert.ok(sc.includes("overflow-x:auto") && sc.includes("overflow-y:hidden"), sc);
   assert.ok(rule(".sday .tl-scroll .cal-body{").includes("min-width:calc(var(--lanes,1) * 220px)"));
+});
+
+/* ---------- 浮かぶカード（SPEC day-timeline。受入 6・7・見直し 2） ---------- */
+test("受入 6: closeCard は 3 つの状態と下書きを捨て、押したボタンへフォーカスを戻す。closePanes は closeCard を呼ぶ", () => {
+  const f = fnSource("closeCard");
+  for (const s of ["S.rtOpen = S.actFix = S.mtgSet = null;", "S.cardDraft = null;", "if (S.cardFrom) S.focusSel = S.cardFrom;", "S.cardFrom = null;"]) assert.ok(f.includes(s), s);
+  const cp = src.split(/\r?\n/).find((l) => l.startsWith("const closePanes = ")) ?? "";
+  assert.ok(cp.includes("closeCard();"), cp);
+  assert.match(src, /const cardKey = \(\) => S\.rtOpen \?\? S\.actFix \?\? \(S\.mtgSet \? `m:\$\{S\.mtgSet\}` : null\);/);
+  assert.match(src, /tdChase: null, rtOpen: null, [^\n]*cardDraft: null, cardFrom: null/);
+  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{[^\n]*cardDraft: S\.cardDraft/);
+  for (const [sel, attr] of [['const rto = q("[data-rtopen]")', "data-rtopen"], ['const afo = q("[data-actfix]")', "data-actfix"], ['const mso = q("[data-mtgset]")', "data-mtgset"]]) {
+    const i = src.indexOf(sel), h = src.slice(i, src.indexOf("return; }", i));
+    assert.ok(h.includes('S.sview === "day"') && h.includes("S.cardFrom = ") && h.includes(attr), h);
+  }
+});
+
+test("受入 6: 保存の成功は closeCard（S.rtOpen = null だけにしない）", () => {
+  for (const [a, b] of [['q("[data-retimesave]")', 'q("[data-delsess]")'], ['q("[data-actfixsave]")', 'q("[data-actfixcancel]")'], ['q("[data-mtgfixsave]")', 'q("[data-mtgclear]")']]) {
+    const h = src.slice(src.indexOf(a), src.indexOf(b));
+    assert.ok(h.includes("closeCard(); render(); toast("), h);
+    assert.ok(!/S\.(rtOpen|actFix) = null; render\(\)/.test(h), h);
+  }
+});
+
+test("受入 6: カードと持ち主の枠の外のクリックで閉じ、押したものの操作を続ける", () => {
+  const line = src.split(/\r?\n/).find((l) => l.includes("!q(\".tlcard\")")) ?? "";
+  assert.ok(line.includes('if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { closeCard(); render(); }'), line);
+  assert.ok(!line.includes("return"), "閉じたあと、押したものの操作もそのまま行う");
+  const click = src.slice(src.indexOf('view.addEventListener("click"'));
+  assert.ok(click.indexOf('!q(".tlcard")') < click.indexOf('const rs = q("[data-runstart]")'), "ほかの操作より前");
+});
+
+test("見直し 2: render は作り直す前に、開いているカードの欄を S.cardDraft に写す", () => {
+  const f = fnSource("render");
+  const i = f.indexOf("S.cardDraft = readCardDraft(card)");
+  assert.ok(i > 0 && i < f.indexOf("view.innerHTML = renderBody()"), f);
+  assert.ok(f.includes("card.dataset.cardfor === cardKey()"), "開いているものと同じカードのときだけ");
+  const r = fnSource("readCardDraft");
+  assert.ok(r.includes("card.dataset.cardfor") && /\["date", "start", "len", "end"\]|date[^\n]*start[^\n]*len[^\n]*end/.test(r), r);
+});
+
+test("見直し 2: 変換中の Esc では閉じない（imeActive）", () => {
+  const k = src.slice(src.indexOf('document.addEventListener("keydown"'));
+  const i = k.indexOf('if (e.key === "Escape" && imeActive(e)) return;');
+  assert.ok(i > 0 && i < k.indexOf("anyPane()"), k.slice(0, 1200));
+});
+
+test("受入 7: placeTlCard は cardPlace を使い、描き直し・.tl-scroll のスクロール・resize で呼ぶ", () => {
+  const f = fnSource("placeTlCard");
+  for (const s of ["cardPlace(", ".tl-scroll", ".cal-body", ".blk[data-blk="]) assert.ok(f.includes(s), s);
+  assert.match(fnSource("render"), /placeTaskPop\(\);\s*placeTlCard\(\);/);
+  assert.match(src, /view\.addEventListener\("scroll", \(e\) => \{ if \(e\.target\.classList\?\.contains\("tl-scroll"\)\) placeTlCard\(\); \}, true\);/);
+  const rz = src.slice(src.indexOf('window.addEventListener("resize"'));
+  assert.ok(rz.slice(0, 500).includes("placeTlCard();"), "resize で呼ぶ");
+});
+
+test("theme.css: 浮かぶカードの層（.tl-cards）は時間軸の上に重ね、カード（.tlcard）だけが押せる", () => {
+  const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(sel)) ?? "";
+  assert.equal(rule(".sday .tl-cards{"), ".sday .tl-cards{position:absolute;inset:0;pointer-events:none;z-index:2}");
+  assert.equal(rule(".sday .tlcard{"), ".sday .tlcard{position:absolute;width:520px;max-width:100%;pointer-events:auto;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}");
+});
+
+test("受入 11: 日表示では、Done・閉じたプロジェクトのタスクの枠の予定変更・実績修正を閉じない（浮かぶカードを読み取り専用で開く）。週表示は、いまのまま閉じる", () => {
+  const f = fnSource("dropLockedStates");
+  assert.ok(f.includes('if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null;') && f.includes('if (S.sview !== "day" && sessLocked(S.actFix)) S.actFix = null;'), f);
+  assert.ok(fnSource("render").includes("if (!cardKey()) S.cardDraft = S.cardFrom = null;"), "閉じたカードの下書きと戻り先を残さない");
 });

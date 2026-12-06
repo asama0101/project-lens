@@ -10,7 +10,7 @@ import { statusCellHtml } from "./project.js";
 import { renderTaskPop } from "./taskpop.js";
 import { lateInfoOf } from "../../core/metrics.js";
 import { todayTasks } from "../../core/week.js";
-import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText, dayActions } from "./todo.js";
+import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText, dayActions, retimeForm, actualFixForm, meetingSetForm } from "./todo.js";
 import { runningInfo, switchPreview } from "../running.js";
 
 const SLOT_STEP = 15;
@@ -61,6 +61,34 @@ export function cardPlace(blk, card, box) {
   const left = Math.max(box.left, Math.min(blk.left, box.right - card.width));
   const top = blk.bottom + card.height <= box.bottom ? blk.bottom : blk.top - card.height;
   return { left, top };
+}
+
+/**
+ * 日表示の浮かぶカード（予定変更・実績修正・会議の設定のうち、開いている 1 つ。無ければ ""）。data-cardfor は持ち主の枠の data-blk の値（app.js の placeTlCard が、その枠の直下に置く）。
+ * side は renderSchedule の opts.side（retime・actFix・mtgSet・cardDraft）。中身は、週表示の行と同じ部品（retimeForm・actualFixForm・meetingSetForm）。cardDraft は、key が data-cardfor と同じときだけ使う
+ */
+function tlCardHtml(data, side, now) {
+  const card = (kind, key, label, inner) => `<div class="tlcard" data-card="${kind}" data-cardfor="${esc(key)}" role="dialog" aria-label="${label}">${inner}</div>`;
+  const draft = (key) => (side.cardDraft?.key === key ? side.cardDraft : null);
+  const taskOf = (s) => data.tasks.find((t) => t.id === s.taskId);
+  if (side.retime) {
+    const s = allSessions(data).find((x) => x.id === side.retime && x.kind === "planned");
+    return s ? card("rt", s.id, "予定変更", retimeForm(s, { lock: editLockReason(data, taskOf(s)), draft: draft(s.id) })) : "";
+  }
+  if (side.actFix?.startsWith("m:")) {
+    const m = (data.events ?? []).find((e) => `m:${e.id}` === side.actFix);
+    if (!m || !dayActions(data, { kind: "meeting", meeting: m }, { day: m.date, today: now.date, now }).actFix) return ""; // 会議の行と同じ: 参加しない会議・始まる前の会議には開かない
+    const span = meetingActualSpan(m);
+    return card("af", side.actFix, "実績修正", actualFixForm({ id: m.id, kind: "meeting", date: m.date, start: span.start, end: span.end, has: m.confirmed === true }, { draft: draft(side.actFix) }));
+  }
+  if (side.actFix) {
+    const s = allSessions(data).find((x) => x.id === side.actFix && (x.kind === "actual" || x.actual)); // 実績の無い枠には開かない（行と同じ）
+    if (!s) return "";
+    const act = s.actual ? { date: s.actual.date ?? s.date, start: s.actual.start, end: s.actual.end } : { date: s.date, start: s.start, end: s.end };
+    return card("af", s.id, "実績修正", actualFixForm({ id: s.id, kind: s.kind, ...act }, { lock: editLockReason(data, taskOf(s)), draft: draft(s.id) }));
+  }
+  const m = side.mtgSet ? (data.events ?? []).find((e) => e.id === side.mtgSet && !e.skip) : null;
+  return m ? card("mtgset", `m:${m.id}`, "会議の設定", meetingSetForm(data, m)) : "";
 }
 
 /** 15 分刻みに丸め、その日（終了が 23:59 まで）に収める（開始の分を返す） */
@@ -329,7 +357,7 @@ export function renderCalendar(data, today, opts) {
     const offKinds = data.settings?.countWeekendsAndHolidays === true ? "休み" : "土日・日本の祝日・休み"; // 土日祝を営業日に数える設定のときは、手動の休みだけが休みの日
     const offNote = isOff(date) ? `<p class="note" style="margin:0 0 8px">この日は休みです（${offKinds}）。作業枠は置けません。設定タブの「営業日として扱う日」に指定すると置けます。</p>` : "";
     const { html, max } = dayBlocks(data, date, g, ctx); // 時刻のレールは左に固定し、時間軸（.dz）だけを、外側の .tl-scroll で横にスクロールする
-    cal = `${offNote}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards"></div></div>`;
+    cal = `${offNote}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards">${tlCardHtml(data, opts.side ?? {}, ctx.now)}</div></div>`; // 浮かぶカードは、時間軸（.tl-scroll）の外の重ね層（.tl-cards）に置く
   }
   return cal;
 }
@@ -348,7 +376,7 @@ export function switchAskHtml(data, askSwitch) {
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
  * @param opts.urgentDraft 追加中のタスクの下書き / opts.tpop 右の列の「編集」で開く窓 { id, x, y, askDel }
- * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は、右の列は week だけ読み、「選んだ日の予定」に全体を渡す） { week, plan, chase, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）
+ * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は、右の列は week だけ読み、「選んだ日の予定」に全体を渡す） { week, plan, chase, retime, actFix, mtgSet, cardDraft }（日表示の retime・actFix・mtgSet は、右の列でなく、時間軸の浮かぶカード（tlCardHtml）に開く）。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない）
  * @param opts.showDue   false なら週表示の期限の行を閉じる（既定は開く）
  * @param opts.askSwitch 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。switchAskHtml）
@@ -379,7 +407,7 @@ export function renderSchedule(data, today, opts) {
   const sideOpts = { ...opts.side, now, showSkipped: opts.showSkipped === true, pendingWait: opts.tpop?.id === opts.pendingWait ? null : opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }; // 窓を開いているタスクの確認（待ち先の入力も）は、窓の中に出す（行・作業中の欄と二重にしない）
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
-    : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date });
+    : renderSideFull(data, today, { ...sideOpts, retime: null, actFix: null, mtgSet: null, week: weekStartOf(date), day: date }); // 日表示の予定変更・実績修正・会議の設定は、時間軸の浮かぶカード（tlCardHtml）に開く
   const head = `<div class="stop">${nav}${switchAskHtml(data, opts.askSwitch)}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;

@@ -128,3 +128,13 @@ test("予定と実績の差の表示（バー・「予定より N 分長い」�
 test("normalizeClocks: 全角の「９：３０」も半角の 09:30 に書き直す", () => {
   assert.deepEqual(normalizeClocks(v("９：３０", "60", "１０：００")), v("09:30", "60", "10:00"));
 });
+
+import { retimeForm } from "../plugins/project-lens/src/ui/views/todo.js";
+test("受入 8: 浮かぶカード（.tlcard）の中の .inl からも readTimeField(box, \"rt\") が読める（「0900」も受ける）", () => {
+  const html = `<div class="tlcard" data-card="rt" data-cardfor="S1">${retimeForm({ id: "S1", date: "2026-10-20", start: "09:00", end: "10:00" }, { draft: { date: "2026-10-20", start: "0900", len: "30", end: "09:30" } })}</div>`;
+  const val = (k) => new RegExp(`data-rt="${k}" value="([^"]*)"`).exec(html)?.[1];
+  assert.ok(html.includes('<div class="tfield" data-tfattr="rt">'), html);
+  const tf = { dataset: { tfattr: "rt" }, querySelector: (sel) => ({ value: val(/data-rt="(\w+)"/.exec(sel)[1]) }) };
+  const inl = { dataset: { inl: "rt" }, querySelector: (sel) => (sel === '.tfield[data-tfattr="rt"]' ? tf : null) };
+  assert.deepEqual(readTimeField(inl, "rt"), { start: "09:00", len: 30, end: "09:30", error: null });
+});
