@@ -3855,7 +3855,7 @@ test("今日の行: opts.askUnplan（廃止）を渡しても、「外す」の�
 test("今日の行: 閉じたプロジェクトのタスクは、今日のタスクの行そのものが出ない（isTaskInactive）ので、「外す」も確認も出ない", () => {
   const d = tdData();
   d.projects[0].status = "完了";
-  const html = tdHtml(d, { askUnplan: "S2" });
+  const html = tdPlan(d, { askUnplan: "S2" });
   assert.equal(tdTodayRow(html, "AA-0002"), "");
   assert.ok(!html.includes("data-tdunplan"), "どの行にも出ない");
 });
@@ -3951,11 +3951,11 @@ test("選んだ日の予定: タスクの行が無い日（会議だけの日）
   assert.ok(!col.includes("この日の枠のある" + "タスクはありません"), "旧い文は無い");
 });
 
-test("dayPlanHtml: 一覧（<ul>）と案内だけを返し、見出しは付けない。weekView なら案内は「候補をカレンダーへドラッグします」でドロップ先なし", () => {
+test("dayPlanHtml: 一覧（<ul>）と案内だけを返し、見出しは付けない。案内は「候補をカレンダーへドラッグします」（「今日へ」の案内・ドロップ先なし）", () => {
   const h = dayPlanHtml(plData(), TODAY, TODAY, { now: TD_NOW });
   assert.ok(h.trim().startsWith('<ul class="tdlist">') && !h.includes("<h2") && !h.includes("data-tddrop"), h.slice(0, 80));
-  const none = dayPlanHtml(plData(), TODAY, "2026-10-22", { now: TD_NOW, weekView: true });
-  assert.ok(none.includes("この日に予定のあるタスクはありません。候補をカレンダーへドラッグします") && !none.includes("data-tddrop"), none);
+  const none = dayPlanHtml(plData(), TODAY, "2026-10-22", { now: TD_NOW });
+  assert.ok(none.includes("この日に予定のあるタスクはありません。候補をカレンダーへドラッグします。") && !none.includes("へ」を押す") && !none.includes("data-tddrop"), none);
 });
 
 test("受入 1: 今日の未完了のタスクの行に「開始」（data-runstart）。今日でない日の行・完了した行には出ない", () => {
@@ -4401,7 +4401,8 @@ test("受入 5: 作業中のタスクを Done にして、今日のただ 1 つ�
 });
 
 test("受入 6: 作業中でない行の状態の札は <span>（button・data-f・data-* の操作の属性を持たない）", () => {
-  const h = tdHtml(ckData()), r = tdTodayRow(h, "AA-0007");
+  const h = tdPlan(ckData()), r = tdTodayRow(h, "AA-0007");
+  assert.ok(r.includes("td-slots"), `選んだ日の予定の行（枠の時刻の行がある）: ${r}`);
   const pill = r.match(/<(\w+) class="pill (?:off|ok|wait|done)"[^>]*>/)?.[0] ?? "";
   assert.ok(pill.startsWith("<span ") && !/data-|role=|tabindex/.test(pill), `札: ${pill} / ${r}`);
   assert.ok(!r.includes('data-f="status"'), r);

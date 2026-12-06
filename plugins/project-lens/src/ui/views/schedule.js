@@ -413,7 +413,7 @@ export function renderSchedule(data, today, opts) {
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（dayPlanHtml の行と、行の下のその場入力）
-  const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, { ...sideOpts, weekView: true })}</section>`;
+  const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, sideOpts)}</section>`;
   return `<div class="cols"><section class="panel">${head}${cal}${plan}</section>${side}</div>${pop}`;
 }
 

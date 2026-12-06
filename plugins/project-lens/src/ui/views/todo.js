@@ -294,7 +294,7 @@ const baseCtx = (data, today, opts) => {
  * 完了したタスクと参加しない会議は、最下部の組（組の中も時刻順）。タスクの時刻は、その日の最初の枠の開始（実績がその日なら実績の開始。その日の枠が無い作業中のタスクは、作業中の開始）。
  * 参加しない会議は、opts.showSkipped が真か、opts.mtgSkipped（Set。参加しないを押した直後の会議 ID）にあるときだけ出す。
  * opts は renderSideFull と同じ（now・retime・actFix・mtgSet・mtgSkipped・highlight・showSkipped・pendingDone）。
- * opts.weekView（週表示の「選んだ日の予定」）なら、案内は「候補をカレンダーへドラッグします」（「今日へ」は無い）
+ * 案内は「候補をカレンダーへドラッグします」（週表示の候補には「今日へ」が無い）
  */
 export function dayPlanHtml(data, today, day, opts) {
   const ctx = { ...baseCtx(data, today, opts), col: "today", day, viewDay: day };
@@ -305,8 +305,7 @@ export function dayPlanHtml(data, today, day, opts) {
     ...(data.events ?? []).filter((m) => m.date === day && (!m.skip || ctx.showSkipped || ctx.mtgSkipped?.has(m.id)))
       .map((m, i) => ({ low: !!m.skip, time: m.start, mtg: 0, i, html: meetingRow(data, m, ctx) })),
   ].sort((a, b) => a.low - b.low || a.time.localeCompare(b.time) || a.mtg - b.mtg || a.i - b.i);
-  const guide = opts.weekView ? "候補をカレンダーへドラッグします" : `候補から「${dayLabelOf(ctx)}へ」を押すか、カレンダーへドラッグします`;
-  return (items.length ? `<ul class="tdlist">${items.map((x) => x.html).join("")}</ul>` : "") + (trows.length ? "" : `<p class="muted">この日に予定のあるタスクはありません。${guide}。</p>`);
+  return (items.length ? `<ul class="tdlist">${items.map((x) => x.html).join("")}</ul>` : "") + (trows.length ? "" : `<p class="muted">この日に予定のあるタスクはありません。候補をカレンダーへドラッグします。</p>`);
 }
 
 /**
