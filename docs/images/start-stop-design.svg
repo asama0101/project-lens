@@ -1,0 +1,305 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 3760" role="img" aria-labelledby="t d">
+<title id="t">SPEC 画面案（図 3〜7 をまとめた図）</title>
+<desc id="d">図 3・4 は第 6 版の前の画面、図 5 は会議の行の案、図 6 は会議の設定と参加しない、図 7 は週表示の右の列の案。</desc>
+<text x="8" y="22" style="font:700 15px sans-serif;fill:#17211f">figure-3（第 6 版の前の画面。行・上の固定の段・予定変更の欄）</text>
+<svg class="f3-root" x="0" y="30" width="1040" height="760" viewBox="0 0 1040 760">
+<style>
+svg.f3-root{--f3-bg:#d9e1de;--f3-card:#f4f7f6;--f3-ink:#17211f;--f3-muted:#526561;--f3-line:#b4c2be;--f3-acc:#1f6f5c;--f3-accbg:#d3e8e1;--f3-warn:#a65b00;--f3-warnbg:#f6e7cf;--f3-btn:#2b6f8f;--f3-danger:#b3261e;--f3-off:#e5eae8}
+text{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;fill:var(--f3-ink)}
+.f3-h{font-size:15px;font-weight:700}.f3-s{font-size:12.5px}.f3-b{font-size:12.5px;font-weight:700}.f3-m{font-size:11.5px;fill:var(--f3-muted)}.f3-w{font-size:12px;fill:#fff;font-weight:700}
+.f3-card{fill:var(--f3-card);stroke:var(--f3-line);stroke-width:1.5}.f3-box{fill:#fff;stroke:var(--f3-line);stroke-width:1.2}
+.f3-run{fill:var(--f3-accbg);stroke:var(--f3-acc);stroke-width:1.5}.f3-wn{fill:var(--f3-warnbg);stroke:var(--f3-warn);stroke-width:1.5}
+.f3-btn{fill:var(--f3-btn)}.f3-btng{fill:#fff;stroke:var(--f3-line);stroke-width:1.2}.f3-btnd{fill:#fff;stroke:var(--f3-danger);stroke-width:1.2}.f3-btnoff{fill:var(--f3-off);stroke:var(--f3-line);stroke-width:1.2}.f3-btnr{fill:var(--f3-danger)}
+.f3-tag{fill:var(--f3-acc)}.f3-tagt{fill:#fff;font-size:11.5px;font-weight:700}.f3-chip{fill:var(--f3-accbg);stroke:var(--f3-acc);stroke-width:1}
+</style>
+<rect width="1040" height="760" fill="var(--f3-bg)"/>
+
+<g transform="translate(16 14)">
+<rect class="f3-card" width="500" height="352" rx="10"/>
+<text class="f3-h" x="14" y="26">① ふだんの行（作業中なし）</text>
+<text class="f3-b" x="14" y="52" style="font-size:13.5px">この日のタスク（12/9）</text>
+<rect class="f3-box" x="14" y="62" width="472" height="86" rx="6"/>
+<text class="f3-b" x="26" y="84">ネットワーク構成図の更新</text>
+<rect class="f3-chip" x="228" y="70" width="86" height="20" rx="10"/><text class="f3-m" x="238" y="84" style="fill:#1f6f5c">In Progress</text>
+<text class="f3-m" x="26" y="102">予定 11:45–13:15</text>
+<rect class="f3-btn" x="26" y="112" width="58" height="26" rx="5"/><text class="f3-w" x="40" y="129">開始</text>
+<rect class="f3-btng" x="92" y="112" width="58" height="26" rx="5"/><text class="f3-s" x="106" y="129">完了</text>
+<rect class="f3-btng" x="158" y="112" width="84" height="26" rx="5"/><text class="f3-s" x="170" y="129">予定変更</text>
+<rect class="f3-box" x="14" y="158" width="472" height="86" rx="6"/>
+<text class="f3-b" x="26" y="180">ログの収集</text>
+<rect class="f3-chip" x="130" y="166" width="86" height="20" rx="10"/><text class="f3-m" x="140" y="180" style="fill:#1f6f5c">In Progress</text>
+<text class="f3-m" x="26" y="198">実績 09:00–10:00 ✓（予定 09:00–10:30）</text>
+<rect class="f3-btn" x="26" y="208" width="58" height="26" rx="5"/><text class="f3-w" x="40" y="225">開始</text>
+<rect class="f3-btng" x="92" y="208" width="58" height="26" rx="5"/><text class="f3-s" x="106" y="225">完了</text>
+<rect class="f3-btng" x="158" y="208" width="84" height="26" rx="5"/><text class="f3-s" x="170" y="225">予定変更</text>
+<rect class="f3-btng" x="250" y="208" width="92" height="26" rx="5"/><text class="f3-s" x="262" y="225">実績を外す</text>
+<text class="f3-s" x="14" y="272">・「開始」は、今日の未完了の行だけに出る。</text>
+<text class="f3-s" x="14" y="292">・「外す」のボタンは無くなり、枠のボタンは「予定変更」の 1 つ。</text>
+<text class="f3-s" x="14" y="312">・実績のある枠の「実績を外す」は、いまどおり残る。</text>
+<text class="f3-m" x="14" y="336">（実績だけの枠のボタンは「実績修正」になる）</text>
+</g>
+
+<g transform="translate(524 14)">
+<rect class="f3-card" width="500" height="352" rx="10"/>
+<text class="f3-h" x="14" y="26">② 作業中（「開始」を押したあと）</text>
+<rect class="f3-box" x="14" y="38" width="472" height="26" rx="6"/>
+<text class="f3-s" x="24" y="56">←  →  今日   12/9(水)　　　　　週　日</text>
+<rect class="f3-run" x="14" y="70" width="472" height="46" rx="6"/>
+<text class="f3-b" x="24" y="90">作業中　機器の発注（ベンダーX）</text><text class="f3-m" x="24" y="107">09:00〜（切り下げた開始）</text>
+<rect class="f3-btn" x="326" y="80" width="62" height="26" rx="5"/><text class="f3-w" x="341" y="97">終了</text>
+<rect class="f3-btnd" x="396" y="80" width="82" height="26" rx="5"/><text class="f3-s" x="408" y="97" style="fill:#b3261e">取り消す</text>
+<text class="f3-m" x="14" y="134">↑ 上の固定の段（どの日を見ていても出る。行が無くても操作できる）</text>
+<rect class="f3-box" x="14" y="144" width="472" height="86" rx="6"/>
+<text class="f3-b" x="26" y="166">機器の発注（ベンダーX）</text>
+<rect class="f3-run" x="206" y="152" width="108" height="20" rx="10"/><text class="f3-m" x="216" y="166" style="fill:#1f6f5c">作業中 09:00〜</text>
+<rect class="f3-btn" x="26" y="188" width="58" height="26" rx="5"/><text class="f3-w" x="40" y="205">終了</text>
+<rect class="f3-btnd" x="92" y="188" width="82" height="26" rx="5"/><text class="f3-s" x="104" y="205" style="fill:#b3261e">取り消す</text>
+<rect class="f3-btnoff" x="182" y="188" width="58" height="26" rx="5"/><text class="f3-m" x="194" y="205">完了</text>
+<rect class="f3-btng" x="248" y="188" width="84" height="26" rx="5"/><text class="f3-s" x="260" y="205">予定変更</text>
+<rect class="f3-box" x="14" y="240" width="472" height="62" rx="6"/>
+<text class="f3-b" x="26" y="262">ログの収集</text>
+<rect class="f3-btnoff" x="26" y="272" width="120" height="24" rx="5"/><text class="f3-m" x="36" y="288">開始（押せない）</text>
+<text class="f3-m" x="156" y="288">「機器の発注」が作業中です。先に終了してください</text>
+<text class="f3-s" x="14" y="326">・作業中は、タスクか会議の 1 つだけ。</text>
+<text class="f3-m" x="14" y="344">・作業中のタスクの「完了」は押せない。カレンダーには点線のブロックが出る。</text>
+</g>
+
+<g transform="translate(16 380)">
+<rect class="f3-card" width="500" height="366" rx="10"/>
+<text class="f3-h" x="14" y="26">③ 「予定変更」の欄（旧「時刻を直す」＋「外す」）</text>
+<rect class="f3-wn" x="14" y="38" width="472" height="236" rx="6"/>
+<text class="f3-b" x="26" y="62">ネットワーク構成図の更新（予定の枠）</text>
+<rect class="f3-btnd" x="360" y="44" width="116" height="26" rx="5"/><text class="f3-s" x="372" y="61" style="fill:#b3261e">この枠を削除</text>
+<text class="f3-m" x="26" y="86">↑ 見出しの行の右端。保存とは、別の行</text>
+<text class="f3-s" x="26" y="112">日付 12/9　開始 11:45　長さ 1:30　終了 13:15</text>
+<rect class="f3-box" x="26" y="122" width="448" height="28" rx="4"/><text class="f3-s" x="36" y="141">11:45 〜 13:15（1 時間 30 分）</text>
+<rect class="f3-btn" x="26" y="162" width="110" height="28" rx="5"/><text class="f3-w" x="38" y="181">時刻を保存</text>
+<rect class="f3-btng" x="144" y="162" width="100" height="28" rx="5"/><text class="f3-s" x="158" y="181">キャンセル</text>
+<rect class="f3-wn" x="26" y="204" width="448" height="56" rx="6" style="fill:#fff"/>
+<text class="f3-s" x="36" y="224">その枠を消します。タスクは、候補へ戻ります</text>
+<rect class="f3-btnr" x="36" y="232" width="92" height="22" rx="5"/><text class="f3-w" x="48" y="248">削除する</text>
+<rect class="f3-btng" x="136" y="232" width="76" height="22" rx="5"/><text class="f3-s" x="150" y="248">やめる</text>
+<text class="f3-s" x="14" y="300">・「この枠を削除」を押すと、確認がこの欄の中に出る。</text>
+<text class="f3-s" x="14" y="320">・実績のある予定の枠は、先に「実績を外す」を押す（いまの規則）。</text>
+<text class="f3-m" x="14" y="344">・実績だけの枠の欄は「実績修正」。確認の文は、いまのまま。</text>
+</g>
+
+<g transform="translate(524 380)">
+<rect class="f3-card" width="500" height="366" rx="10"/>
+<text class="f3-h" x="14" y="26">④ 会議の実績の欄（カレンダーの会議を押して開く）</text>
+<text class="f3-b" x="14" y="52" style="font-size:13px">開始前（10:07・予定 10:00–11:00・実績なし）</text>
+<rect class="f3-box" x="14" y="62" width="472" height="78" rx="6"/>
+<text class="f3-s" x="26" y="84">「週次定例」の実績を入れます（12/9）</text>
+<rect class="f3-btn" x="26" y="98" width="58" height="26" rx="5"/><text class="f3-w" x="40" y="115">開始</text>
+<rect class="f3-btng" x="92" y="98" width="100" height="26" rx="5"/><text class="f3-s" x="104" y="115">実績を保存</text>
+<text class="f3-m" x="204" y="115">（いまの入力欄も、そのまま使える）</text>
+<text class="f3-b" x="14" y="168" style="font-size:13px">作業中（「開始」を押したあと）</text>
+<rect class="f3-run" x="14" y="178" width="472" height="78" rx="6"/>
+<text class="f3-s" x="26" y="200">「週次定例」　作業中 10:00〜</text>
+<rect class="f3-btn" x="26" y="214" width="58" height="26" rx="5"/><text class="f3-w" x="40" y="231">終了</text>
+<rect class="f3-btnd" x="92" y="214" width="82" height="26" rx="5"/><text class="f3-s" x="104" y="231" style="fill:#b3261e">取り消す</text>
+<text class="f3-s" x="14" y="284">・「終了」で、10:00〜10:45 のように実績を書き、確認済みになる。</text>
+<text class="f3-s" x="14" y="304">・作業中の会議は、欄を閉じていても、上の固定の段に出る。</text>
+<text class="f3-m" x="14" y="326">・始まっていない会議・参加しない会議・実績のある会議には、「開始」は出ない。</text>
+<text class="f3-m" x="14" y="346">・会議の「終了」も、15 分に切り下げる（15 分未満は実績にしない）。</text>
+</g>
+</svg>
+<text x="8" y="842" style="font:700 15px sans-serif;fill:#17211f">figure-4（第 6 版の前の画面。日表示全体と、日をまたぐ作業）</text>
+<svg class="f4-root" x="0" y="850" width="1040" height="800" viewBox="0 0 1040 800">
+<style>
+svg.f4-root{--f4-bg:#d9e1de;--f4-card:#f4f7f6;--f4-ink:#17211f;--f4-muted:#526561;--f4-line:#b4c2be;--f4-acc:#1f6f5c;--f4-accbg:#d3e8e1;--f4-plan:#2a8c82;--f4-planbg:#cfe9e5;--f4-act:#2e7d32;--f4-actbg:#d6ecd8;--f4-mtg:#6a4c93;--f4-mtgbg:#e4dbf0;--f4-btn:#2b6f8f;--f4-danger:#b3261e;--f4-off:#e5eae8}
+text{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;fill:var(--f4-ink)}
+.f4-h{font-size:15px;font-weight:700}.f4-s{font-size:12.5px}.f4-b{font-size:12.5px;font-weight:700}.f4-m{font-size:11.5px;fill:var(--f4-muted)}.f4-w{font-size:12px;fill:#fff;font-weight:700}
+.f4-card{fill:var(--f4-card);stroke:var(--f4-line);stroke-width:1.5}.f4-box{fill:#fff;stroke:var(--f4-line);stroke-width:1.2}
+.f4-run{fill:var(--f4-accbg);stroke:var(--f4-acc);stroke-width:1.5}.f4-hl{stroke:var(--f4-line);stroke-width:1}
+.f4-plan{fill:var(--f4-planbg);stroke:var(--f4-plan);stroke-width:1.5}.f4-act{fill:var(--f4-actbg);stroke:var(--f4-act);stroke-width:1.5}.f4-mtg{fill:var(--f4-mtgbg);stroke:var(--f4-mtg);stroke-width:1.5}
+.f4-dot{fill:var(--f4-accbg);stroke:var(--f4-acc);stroke-width:2;stroke-dasharray:6 4}
+.f4-btn{fill:var(--f4-btn)}.f4-btng{fill:#fff;stroke:var(--f4-line);stroke-width:1.2}.f4-btnd{fill:#fff;stroke:var(--f4-danger);stroke-width:1.2}.f4-btnoff{fill:var(--f4-off);stroke:var(--f4-line);stroke-width:1.2}
+.f4-now{stroke:var(--f4-danger);stroke-width:2}.f4-nowt{font-size:11.5px;font-weight:700;fill:var(--f4-danger)}
+.f4-chip{fill:var(--f4-accbg);stroke:var(--f4-acc);stroke-width:1}
+</style>
+<rect width="1040" height="800" fill="var(--f4-bg)"/>
+
+<text class="f4-h" x="16" y="26">スケジュール画面（日表示・12/9(水) 09:50 ごろ）</text>
+<rect class="f4-box" x="16" y="34" width="1008" height="28" rx="6"/>
+<text class="f4-s" x="28" y="53">←  →  今日   12/9(水)　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　週　日　　参加しない会議</text>
+<rect class="f4-run" x="16" y="68" width="1008" height="46" rx="6"/>
+<text class="f4-b" x="28" y="88">作業中　機器の発注（ベンダーX）</text><text class="f4-m" x="28" y="105">09:00〜　（上の固定の段。どの日を見ていても出る）</text>
+<rect class="f4-btn" x="838" y="78" width="62" height="26" rx="5"/><text class="f4-w" x="853" y="95">終了</text>
+<rect class="f4-btnd" x="908" y="78" width="104" height="26" rx="5"/><text class="f4-s" x="936" y="95" style="fill:#b3261e">取り消す</text>
+
+<g transform="translate(0 124)">
+<rect class="f4-card" x="16" y="0" width="590" height="460" rx="10"/>
+<text class="f4-h" x="30" y="24">タイムスケジュール（08:00〜13:30 の一部）</text>
+<g>
+<line class="f4-hl" x1="68" y1="46" x2="596" y2="46"/><text class="f4-m" x="28" y="50">08:00</text>
+<line class="f4-hl" x1="68" y1="116" x2="596" y2="116"/><text class="f4-m" x="28" y="120">09:00</text>
+<line class="f4-hl" x1="68" y1="186" x2="596" y2="186"/><text class="f4-m" x="28" y="190">10:00</text>
+<line class="f4-hl" x1="68" y1="256" x2="596" y2="256"/><text class="f4-m" x="28" y="260">11:00</text>
+<line class="f4-hl" x1="68" y1="326" x2="596" y2="326"/><text class="f4-m" x="28" y="330">12:00</text>
+<line class="f4-hl" x1="68" y1="396" x2="596" y2="396"/><text class="f4-m" x="28" y="400">13:00</text>
+</g>
+<rect class="f4-act" x="76" y="46" width="510" height="52" rx="4"/>
+<text class="f4-b" x="86" y="66">ログの収集　実績 08:00–08:45 ✓</text>
+<rect class="f4-dot" x="76" y="116" width="510" height="58" rx="4"/>
+<text class="f4-b" x="86" y="136">機器の発注（ベンダーX）　作業中 09:00〜</text>
+<text class="f4-m" x="86" y="154">点線のブロック ＝ まだ実績ではない（「終了」を押すと実績になる）</text>
+<line class="f4-now" x1="68" y1="174" x2="596" y2="174"/><text class="f4-nowt" x="520" y="168">現在 09:50</text>
+<rect class="f4-mtg" x="76" y="221" width="510" height="70" rx="4"/>
+<text class="f4-b" x="86" y="241">週次定例　10:30–11:30</text>
+<text class="f4-m" x="86" y="259">会議を押すと、会議の実績の欄が開く（「開始」「終了」はここ）</text>
+<rect class="f4-plan" x="76" y="308" width="510" height="105" rx="4"/>
+<text class="f4-b" x="86" y="328">ネットワーク構成図の更新　予定 11:45–13:15</text>
+<text class="f4-m" x="320" y="440">（凡例）</text>
+<rect class="f4-plan" x="372" y="431" width="14" height="10"/><text class="f4-m" x="392" y="440">予定</text>
+<rect class="f4-act" x="428" y="431" width="14" height="10"/><text class="f4-m" x="448" y="440">実績</text>
+<rect class="f4-dot" x="484" y="431" width="14" height="10"/><text class="f4-m" x="504" y="440">作業中</text>
+<rect class="f4-mtg" x="552" y="431" width="14" height="10"/><text class="f4-m" x="572" y="440">会議</text>
+</g>
+
+<g transform="translate(0 124)">
+<rect class="f4-card" x="616" y="0" width="408" height="460" rx="10"/>
+<text class="f4-h" x="630" y="24">この日のタスク（12/9）</text>
+<rect class="f4-box" x="630" y="34" width="380" height="104" rx="6"/>
+<text class="f4-b" x="642" y="56">機器の発注（ベンダーX）</text>
+<rect class="f4-chip" x="850" y="42" width="150" height="20" rx="10"/><text class="f4-m" x="860" y="56" style="fill:#1f6f5c">作業中 09:00〜</text>
+<rect class="f4-btn" x="642" y="76" width="58" height="26" rx="5"/><text class="f4-w" x="656" y="93">終了</text>
+<rect class="f4-btnd" x="708" y="76" width="82" height="26" rx="5"/><text class="f4-s" x="720" y="93" style="fill:#b3261e">取り消す</text>
+<rect class="f4-btnoff" x="798" y="76" width="58" height="26" rx="5"/><text class="f4-m" x="810" y="93">完了</text>
+<rect class="f4-btng" x="864" y="76" width="84" height="26" rx="5"/><text class="f4-s" x="876" y="93">予定変更</text>
+<text class="f4-m" x="642" y="124">「完了」は、作業中のあいだ押せない</text>
+<rect class="f4-box" x="630" y="148" width="380" height="104" rx="6"/>
+<text class="f4-b" x="642" y="170">ネットワーク構成図の更新</text>
+<text class="f4-m" x="642" y="188">予定 11:45–13:15</text>
+<rect class="f4-btnoff" x="642" y="198" width="120" height="26" rx="5"/><text class="f4-m" x="652" y="215">開始（押せない）</text>
+<rect class="f4-btng" x="770" y="198" width="58" height="26" rx="5"/><text class="f4-s" x="784" y="215">完了</text>
+<rect class="f4-btng" x="836" y="198" width="84" height="26" rx="5"/><text class="f4-s" x="848" y="215">予定変更</text>
+<text class="f4-m" x="642" y="244">「機器の発注」が作業中です。先に終了してください</text>
+<text class="f4-b" x="630" y="284">この週のタスク候補</text>
+<text class="f4-m" x="630" y="304">（いまのまま。「今日へ」で、この日へ入れる）</text>
+<text class="f4-s" x="630" y="346">・作業中の行・上の固定の段は、日表示でも週表示でも出る。</text>
+<text class="f4-s" x="630" y="368">・カレンダーの点線のブロックは、現在時刻の線まで伸びる。</text>
+<text class="f4-m" x="630" y="390">・画面を描き直したときに伸びる（自動では、動かない）。</text>
+<text class="f4-m" x="630" y="410">・サマリーの「実績」の時間には、作業中の分を含めない。</text>
+</g>
+
+<g transform="translate(0 596)">
+<rect class="f4-card" x="16" y="0" width="1008" height="196" rx="10"/>
+<text class="f4-h" x="30" y="24">日をまたぐ作業（週表示の一部。12/7(月) 23:10 に開始 → 12/8(火) 00:20 に終了）</text>
+<text class="f4-b" x="40" y="46">12/7(月)</text><text class="f4-b" x="330" y="46">12/8(火)</text>
+<line class="f4-hl" x1="80" y1="60" x2="300" y2="60"/><text class="f4-m" x="40" y="64">22:00</text>
+<line class="f4-hl" x1="80" y1="108" x2="300" y2="108"/><text class="f4-m" x="40" y="112">23:00</text>
+<line class="f4-hl" x1="80" y1="156" x2="300" y2="156"/><text class="f4-m" x="40" y="160">24:00</text>
+<rect class="f4-act" x="86" y="108" width="208" height="48" rx="4"/>
+<text class="f4-b" x="94" y="128">23:00〜23:59</text><text class="f4-m" x="94" y="146">実績（59 分）</text>
+<line class="f4-hl" x1="370" y1="60" x2="590" y2="60"/><text class="f4-m" x="330" y="64">00:00</text>
+<line class="f4-hl" x1="370" y1="108" x2="590" y2="108"/><text class="f4-m" x="330" y="112">01:00</text>
+<rect class="f4-act" x="376" y="60" width="208" height="12" rx="3"/>
+<text class="f4-m" x="376" y="112">↑ 00:00〜00:15 実績（15 分）</text>
+<line class="f4-now" x1="370" y1="72" x2="590" y2="72"/><text class="f4-nowt" x="508" y="88">現在 00:20</text>
+<text class="f4-b" x="620" y="50">「終了」を押したときの書き方</text>
+<text class="f4-s" x="620" y="74">・開始 23:10 → 切り下げて 23:00。終了 00:20 → 00:15。</text>
+<text class="f4-s" x="620" y="96">・実績は、日ごとに分けて、1 回の保存で書く。</text>
+<text class="f4-s" x="620" y="118">　12/7 は 23:00〜23:59、12/8 は 00:00〜00:15。</text>
+<text class="f4-s" x="620" y="140">・開始の翌日までは「終了」を押せる。</text>
+<text class="f4-s" x="620" y="162">・翌々日以降は、「終了」は押せず、「取り消す」だけ。</text>
+<text class="f4-m" x="620" y="182">・15 分に満たない日の分は、実績にせず、通知する。</text>
+</g>
+</svg>
+<text x="8" y="1702" style="font:700 15px sans-serif;fill:#17211f">figure-5（Q29: 会議の行。C 案の「予定変更」と「会議の追加」は不採用）</text>
+<svg class="f5-root" x="0" y="1710" width="1040" height="640" viewBox="0 0 1040 640">
+<style>
+svg.f5-root{--f5-bg:#d9e1de;--f5-card:#f4f7f6;--f5-ink:#17211f;--f5-muted:#526561;--f5-line:#b4c2be;--f5-acc:#1f6f5c;--f5-accbg:#d3e8e1;--f5-mtg:#6a4c93;--f5-mtgbg:#e4dbf0;--f5-btn:#2b6f8f;--f5-danger:#b3261e}
+text{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;fill:var(--f5-ink)}
+.f5-h{font-size:15px;font-weight:700}.f5-s{font-size:12px}.f5-b{font-size:12.5px;font-weight:700}.f5-m{font-size:11px;fill:var(--f5-muted)}.f5-w{font-size:11px;fill:#fff;font-weight:700}.f5-bt{font-size:11px}.f5-rc{font-size:11px;font-weight:700;fill:var(--f5-acc)}
+.f5-card{fill:var(--f5-card);stroke:var(--f5-line);stroke-width:1.5}.f5-box{fill:#fff;stroke:var(--f5-line);stroke-width:1.2}.f5-mrow{fill:var(--f5-mtgbg);stroke:var(--f5-mtg);stroke-width:1.2}
+.f5-btn{fill:var(--f5-btn)}.f5-btng{fill:#fff;stroke:var(--f5-line);stroke-width:1.2}.f5-pan{fill:none;stroke:var(--f5-acc);stroke-width:2}
+.f5-note{fill:#fff;stroke:var(--f5-line);stroke-width:1;stroke-dasharray:4 3}
+</style>
+<rect width="1040" height="640" fill="var(--f5-bg)"/>
+<g transform="translate(16 36)"><text class="f5-h" x="0" y="-8">A 行にボタンを出し、欄も残す（推奨）</text><rect class="f5-card" x="0" y="0" width="326" height="520" rx="10"/><text class="f5-b" x="10" y="22">この日の予定（12/9）</text><rect class="f5-box" x="10" y="34" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="52">手順書の見直し</text><text class="f5-m" x="20" y="67">09:00–09:30</text><rect class="f5-btn" x="20" y="72" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="86">開始</text><rect class="f5-btng" x="63.0" y="72" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="86">完了</text><rect class="f5-btng" x="106.0" y="72" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="86">予定変更</text><rect class="f5-mrow" x="10" y="106" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="124">週次定例</text><text class="f5-m" x="20" y="139">会議　09:30–10:00</text><rect class="f5-btn" x="20" y="144" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="158">開始</text><rect class="f5-btng" x="63.0" y="144" width="72" height="20" rx="5"/><text class="f5-bt" x="70.0" y="158">参加しない</text><rect class="f5-box" x="10" y="178" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="196">機器の発注（ベンダーX）</text><text class="f5-m" x="20" y="211">10:15–11:00</text><rect class="f5-btn" x="20" y="216" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="230">開始</text><rect class="f5-btng" x="63.0" y="216" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="230">完了</text><rect class="f5-btng" x="106.0" y="216" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="230">予定変更</text><rect class="f5-mrow" x="10" y="250" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="268">レビュー会議</text><text class="f5-m" x="20" y="283">会議　10:30–11:30　実績 10:30–11:15</text><rect class="f5-btng" x="20" y="288" width="60" height="20" rx="5"/><text class="f5-bt" x="27" y="302">実績修正</text><rect class="f5-btng" x="86.0" y="288" width="72" height="20" rx="5"/><text class="f5-bt" x="93.0" y="302">参加しない</text><rect class="f5-box" x="10" y="322" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="340">ネットワーク構成図の更新</text><text class="f5-m" x="20" y="355">11:45–13:15</text><rect class="f5-btn" x="20" y="360" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="374">開始</text><rect class="f5-btng" x="63.0" y="360" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="374">完了</text><rect class="f5-btng" x="106.0" y="360" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="374">予定変更</text><rect class="f5-note" x="10" y="398" width="306" height="112" rx="6"/><text class="f5-m" x="20" y="416">会議の行にも、タスクと同じ開始・終了・実績修正が出る。</text><text class="f5-m" x="20" y="432">件名を押すと、カレンダーの会議を押したときと</text><text class="f5-m" x="20" y="448">同じ「会議の実績の欄」も開く（プロジェクトの変更・</text><text class="f5-m" x="20" y="464">会議の追加の入口として残す）。同じ操作が 2 か所。</text></g><g transform="translate(357 36)"><text class="f5-h" x="0" y="-8">B 会議の行は見るだけ。操作は欄だけ</text><rect class="f5-card" x="0" y="0" width="326" height="520" rx="10"/><text class="f5-b" x="10" y="22">この日の予定（12/9）</text><rect class="f5-box" x="10" y="34" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="52">手順書の見直し</text><text class="f5-m" x="20" y="67">09:00–09:30</text><rect class="f5-btn" x="20" y="72" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="86">開始</text><rect class="f5-btng" x="63.0" y="72" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="86">完了</text><rect class="f5-btng" x="106.0" y="72" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="86">予定変更</text><rect class="f5-mrow" x="10" y="106" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="124">週次定例</text><text class="f5-m" x="20" y="139">会議　09:30–10:00</text><rect class="f5-btng" x="20" y="144" width="152" height="20" rx="5"/><text class="f5-bt" x="27" y="158">（押すと実績の欄が開く）</text><rect class="f5-box" x="10" y="178" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="196">機器の発注（ベンダーX）</text><text class="f5-m" x="20" y="211">10:15–11:00</text><rect class="f5-btn" x="20" y="216" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="230">開始</text><rect class="f5-btng" x="63.0" y="216" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="230">完了</text><rect class="f5-btng" x="106.0" y="216" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="230">予定変更</text><rect class="f5-mrow" x="10" y="250" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="268">レビュー会議</text><text class="f5-m" x="20" y="283">会議　10:30–11:30　実績 10:30–11:15</text><rect class="f5-btng" x="20" y="288" width="152" height="20" rx="5"/><text class="f5-bt" x="27" y="302">（押すと実績の欄が開く）</text><rect class="f5-box" x="10" y="322" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="340">ネットワーク構成図の更新</text><text class="f5-m" x="20" y="355">11:45–13:15</text><rect class="f5-btn" x="20" y="360" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="374">開始</text><rect class="f5-btng" x="63.0" y="360" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="374">完了</text><rect class="f5-btng" x="106.0" y="360" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="374">予定変更</text><rect class="f5-note" x="10" y="398" width="306" height="112" rx="6"/><text class="f5-m" x="20" y="416">会議の行は、件名・時刻・実績・作業中を出すだけ。</text><text class="f5-m" x="20" y="432">開始・終了・実績の入力・参加しないは、</text><text class="f5-m" x="20" y="448">会議を押して開く「会議の実績の欄」だけで行う。</text><text class="f5-m" x="20" y="464">行が簡単だが、会議の実績のたびに欄を開く。</text></g><g transform="translate(698 36)"><text class="f5-h" x="0" y="-8">C 欄を廃止し、行から全部できる</text><rect class="f5-card" x="0" y="0" width="326" height="520" rx="10"/><text class="f5-b" x="10" y="22">この日の予定（12/9）</text><rect class="f5-box" x="10" y="34" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="52">手順書の見直し</text><text class="f5-m" x="20" y="67">09:00–09:30</text><rect class="f5-btn" x="20" y="72" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="86">開始</text><rect class="f5-btng" x="63.0" y="72" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="86">完了</text><rect class="f5-btng" x="106.0" y="72" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="86">予定変更</text><rect class="f5-mrow" x="10" y="106" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="124">週次定例</text><text class="f5-m" x="20" y="139">会議　09:30–10:00</text><rect class="f5-btn" x="20" y="144" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="158">開始</text><rect class="f5-btng" x="63.0" y="144" width="60" height="20" rx="5"/><text class="f5-bt" x="70.0" y="158">予定変更</text><rect class="f5-btng" x="129.0" y="144" width="72" height="20" rx="5"/><text class="f5-bt" x="136.0" y="158">参加しない</text><rect class="f5-box" x="10" y="178" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="196">機器の発注（ベンダーX）</text><text class="f5-m" x="20" y="211">10:15–11:00</text><rect class="f5-btn" x="20" y="216" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="230">開始</text><rect class="f5-btng" x="63.0" y="216" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="230">完了</text><rect class="f5-btng" x="106.0" y="216" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="230">予定変更</text><rect class="f5-mrow" x="10" y="250" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="268">レビュー会議</text><text class="f5-m" x="20" y="283">会議　10:30–11:30　実績 10:30–11:15</text><rect class="f5-btng" x="20" y="288" width="60" height="20" rx="5"/><text class="f5-bt" x="27" y="302">実績修正</text><rect class="f5-btng" x="86.0" y="288" width="60" height="20" rx="5"/><text class="f5-bt" x="93.0" y="302">予定変更</text><rect class="f5-btng" x="152.0" y="288" width="72" height="20" rx="5"/><text class="f5-bt" x="159.0" y="302">参加しない</text><rect class="f5-box" x="10" y="322" width="306" height="64" rx="6"/><text class="f5-b" x="20" y="340">ネットワーク構成図の更新</text><text class="f5-m" x="20" y="355">11:45–13:15</text><rect class="f5-btn" x="20" y="360" width="37" height="20" rx="5"/><text class="f5-w" x="27" y="374">開始</text><rect class="f5-btng" x="63.0" y="360" width="37" height="20" rx="5"/><text class="f5-bt" x="70.0" y="374">完了</text><rect class="f5-btng" x="106.0" y="360" width="60" height="20" rx="5"/><text class="f5-bt" x="113.0" y="374">予定変更</text><rect class="f5-note" x="10" y="398" width="306" height="112" rx="6"/><text class="f5-m" x="20" y="416">「会議の実績の欄」を廃止し、行にすべて移す</text><text class="f5-m" x="20" y="432">（プロジェクトの変更・時刻・削除・会議の追加も）。</text><text class="f5-m" x="20" y="448">操作は 1 か所になるが、変更が大きく、Q19 を</text><text class="f5-m" x="20" y="464">取り消す。会議の追加の入口を、別に作り直す。</text></g>
+</svg>
+<text x="8" y="2402" style="font:700 15px sans-serif;fill:#17211f">figure-6（Q31: 会議の設定の欄と「参加しない」）</text>
+<svg class="f6-root" x="0" y="2410" width="720" height="560" viewBox="0 0 720 560">
+<style>
+svg.f6-root{--f6-bg:#d9e1de;--f6-card:#f4f7f6;--f6-ink:#17211f;--f6-muted:#526561;--f6-line:#b4c2be;--f6-acc:#1f6f5c;--f6-mtg:#6a4c93;--f6-mtgbg:#e4dbf0;--f6-btn:#2b6f8f;--f6-warn:#a65b00;--f6-warnbg:#f6e7cf}
+text{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;fill:var(--f6-ink)}
+.f6-h{font-size:15px;font-weight:700}.f6-b{font-size:12.5px;font-weight:700}.f6-m{font-size:11px;fill:var(--f6-muted)}.f6-w{font-size:11px;fill:#fff;font-weight:700}.f6-bt{font-size:11px}
+.f6-card{fill:var(--f6-card);stroke:var(--f6-line);stroke-width:1.5}.f6-box{fill:#fff;stroke:var(--f6-line);stroke-width:1.2}.f6-mrow{fill:var(--f6-mtgbg);stroke:var(--f6-mtg);stroke-width:1.2}
+.f6-btn{fill:var(--f6-btn)}.f6-btng{fill:#fff;stroke:var(--f6-line);stroke-width:1.2}.f6-fm{fill:var(--f6-warnbg);stroke:var(--f6-warn);stroke-width:1.5}.f6-sel{fill:#fff;stroke:var(--f6-muted);stroke-width:1.2}
+.f6-note{fill:#fff;stroke:var(--f6-line);stroke-width:1;stroke-dasharray:4 3}
+</style>
+<rect width="720" height="560" fill="var(--f6-bg)"/>
+<g transform="translate(16 36)"><text class="f6-h" x="0" y="-8">A 「会議の設定」の欄（推奨）</text><rect class="f6-card" x="0" y="0" width="338" height="500" rx="10"/><text class="f6-b" x="12" y="22">この日の予定（12/9）</text>
+<rect class="f6-mrow" x="16" y="34" width="306" height="64" rx="6"/><text class="f6-b" x="26" y="52">週次定例</text><text class="f6-m" x="26" y="67">会議　09:30–10:00　プロジェクト: 設備更新</text><rect class="f6-btn" x="26" y="72" width="37" height="20" rx="5"/><text class="f6-w" x="33" y="86">開始</text><rect class="f6-btng" x="69.0" y="72" width="72" height="20" rx="5"/><text class="f6-bt" x="76.0" y="86">会議の設定</text>
+<rect class="f6-mrow" x="16" y="106" width="306" height="64" rx="6"/><text class="f6-b" x="26" y="124">週次定例（設定を開いたとき）</text><text class="f6-m" x="26" y="139">会議　09:30–10:00　プロジェクト: 設備更新</text><rect class="f6-btn" x="26" y="144" width="37" height="20" rx="5"/><text class="f6-w" x="33" y="158">開始</text><rect class="f6-btng" x="69.0" y="144" width="72" height="20" rx="5"/><text class="f6-bt" x="76.0" y="158">会議の設定</text>
+<rect class="f6-fm" x="16" y="174" width="306" height="104" rx="6"/><text class="f6-b" x="26" y="194">会議の設定（週次定例）</text>
+<text class="f6-bt" x="26" y="216">プロジェクト</text><rect class="f6-sel" x="96" y="202" width="206" height="20" rx="4"/><text class="f6-bt" x="102" y="216">自動（規則）→ 設備更新 ▾</text>
+<rect class="f6-btng" x="26" y="232" width="100" height="20" rx="5"/><text class="f6-bt" x="33" y="246">参加しない</text>
+<rect class="f6-btng" x="134" y="232" width="64" height="20" rx="5"/><text class="f6-bt" x="141" y="246">閉じる</text>
+<text class="f6-m" x="26" y="270">参加しない会議の行は、「参加に戻す」だけを出す（欄は開かない）</text>
+<rect class="f6-note" x="16" y="296" width="306" height="116" rx="6"/>
+<text class="f6-m" x="26" y="316">行のボタンは、開始（終了・取り消す）・実績修正・会議の設定。</text>
+<text class="f6-m" x="26" y="332">タスクの行の「予定変更」と対になる置き方。</text>
+<text class="f6-m" x="26" y="348">プロジェクトの変更・参加しないは、1 回余分に押す。</text>
+<text class="f6-m" x="26" y="364">予定表から取った会議の件名・日付・時刻は、変えられない</text>
+<text class="f6-m" x="26" y="380">ので、欄に出さない（いまの会議の編集の欄と同じ）。</text>
+</g><g transform="translate(366 36)"><text class="f6-h" x="0" y="-8">B 行に直接出す</text><rect class="f6-card" x="0" y="0" width="338" height="500" rx="10"/><text class="f6-b" x="12" y="22">この日の予定（12/9）</text>
+<rect class="f6-mrow" x="16" y="34" width="306" height="64" rx="6"/><text class="f6-b" x="26" y="52">週次定例</text><text class="f6-m" x="26" y="67">会議　09:30–10:00　プロジェクト: 設備更新</text><rect class="f6-sel" x="26" y="73" width="150" height="20" rx="4"/><text class="f6-bt" x="32" y="87">設備更新 ▾</text><rect class="f6-btn" x="184" y="73" width="37" height="20" rx="5"/><text class="f6-w" x="191" y="87">開始</text><rect class="f6-btng" x="227.0" y="73" width="72" height="20" rx="5"/><text class="f6-bt" x="234.0" y="87">参加しない</text>
+<rect class="f6-mrow" x="16" y="106" width="306" height="64" rx="6"/><text class="f6-b" x="26" y="124">レビュー会議</text><text class="f6-m" x="26" y="139">会議　09:30–10:00　プロジェクト: 設備更新</text><rect class="f6-sel" x="26" y="145" width="150" height="20" rx="4"/><text class="f6-bt" x="32" y="159">設備更新 ▾</text><rect class="f6-btng" x="184" y="145" width="60" height="20" rx="5"/><text class="f6-bt" x="191" y="159">実績修正</text><rect class="f6-btng" x="250.0" y="145" width="72" height="20" rx="5"/><text class="f6-bt" x="257.0" y="159">参加しない</text>
+<rect class="f6-note" x="16" y="190" width="306" height="116" rx="6"/>
+<text class="f6-m" x="26" y="210">行に、プロジェクトのプルダウンと「参加しない」を直接出す。</text>
+<text class="f6-m" x="26" y="226">欄を開く手間が無く、押す回数が少ない。</text>
+<text class="f6-m" x="26" y="242">会議が多い日は、プルダウンが行ごとに並び、</text>
+<text class="f6-m" x="26" y="258">画面が縦に長くなる（タスクの行より大きい）。</text>
+</g>
+</svg>
+<text x="8" y="3022" style="font:700 15px sans-serif;fill:#17211f">figure-7（Q38: 週表示の右の列。枠を縮める前の絵）</text>
+<svg class="f7-root" x="0" y="3030" width="1040" height="700" viewBox="0 0 1040 700">
+<style>
+svg.f7-root{--f7-bg:#d9e1de;--f7-card:#f4f7f6;--f7-ink:#17211f;--f7-muted:#526561;--f7-line:#b4c2be;--f7-acc:#1f6f5c;--f7-plan:#2a8c82;--f7-planbg:#cfe9e5;--f7-mtg:#6a4c93;--f7-mtgbg:#e4dbf0;--f7-btn:#2b6f8f;--f7-hl:#f2c94c;--f7-hlbg:#fff4cc}
+text{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;fill:var(--f7-ink)}
+.f7-h{font-size:15px;font-weight:700}.f7-b{font-size:12px;font-weight:700}.f7-m{font-size:10.5px;fill:var(--f7-muted)}.f7-w{font-size:10.5px;fill:#fff;font-weight:700}.f7-bt{font-size:10.5px}.f7-dh{font-size:11px;font-weight:700;fill:var(--f7-acc)}
+.f7-card{fill:var(--f7-card);stroke:var(--f7-line);stroke-width:1.5}.f7-box{fill:#fff;stroke:var(--f7-line);stroke-width:1.2}.f7-mrow{fill:var(--f7-mtgbg);stroke:var(--f7-mtg);stroke-width:1.2}
+.f7-btn{fill:var(--f7-btn)}.f7-btng{fill:#fff;stroke:var(--f7-line);stroke-width:1.2}.f7-pb{fill:var(--f7-planbg);stroke:var(--f7-plan);stroke-width:1.2}.f7-mb{fill:var(--f7-mtgbg);stroke:var(--f7-mtg);stroke-width:1.2}
+.f7-hlb{fill:var(--f7-hlbg);stroke:var(--f7-hl);stroke-width:3}.f7-hlo{fill:none;stroke:var(--f7-hl);stroke-width:3}.f7-note{fill:#fff;stroke:var(--f7-line);stroke-width:1;stroke-dasharray:4 3}.f7-cand{fill:#fff;stroke:var(--f7-line);stroke-width:1}
+</style>
+<rect width="1040" height="700" fill="var(--f7-bg)"/>
+<text class="f7-h" x="16" y="24">A 候補の上に「この週の予定」（推奨）</text><g transform="translate(16 36)"><rect class="f7-card" x="0" y="0" width="326" height="150" rx="8"/><text class="f7-b" x="10" y="16">週表示（12/8〜12/14）</text><text class="f7-m" x="14" y="32">月 8</text><rect class="f7-box" x="10" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="58" y="32">火 9</text><rect class="f7-box" x="54" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="102" y="32">水 10</text><rect class="f7-box" x="98" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="146" y="32">木 11</text><rect class="f7-box" x="142" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="190" y="32">金 12</text><rect class="f7-box" x="186" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="234" y="32">土 13</text><rect class="f7-box" x="230" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="278" y="32">日 14</text><rect class="f7-box" x="274" y="36" width="42" height="104" rx="3"/><rect class="f7-pb" x="12" y="50" width="38" height="24" rx="2"/><text class="f7-m" x="15" y="64">手順書</text><rect class="f7-mb" x="56" y="56" width="38" height="20" rx="2"/><text class="f7-m" x="59" y="69">定例</text><rect class="f7-pb" x="100" y="78" width="38" height="30" rx="2"/><text class="f7-m" x="103" y="96">発注</text><rect class="f7-mb" x="100" y="48" width="38" height="24" rx="2"/><text class="f7-m" x="103" y="64">レビュー</text><rect class="f7-pb" x="144" y="60" width="38" height="36" rx="2"/><text class="f7-m" x="147" y="80">構成図</text><rect class="f7-hlo" x="100" y="78" width="38" height="30" rx="2"/></g><g transform="translate(16 196)"><rect class="f7-card" x="0" y="0" width="326" height="470" rx="8"/><text class="f7-b" x="10" y="20">この週の予定</text>
+<text class="f7-dh" x="12" y="38">12/8(月)</text>
+<rect class="f7-box" x="10" y="44" width="300" height="52" rx="5"/><text class="f7-b" x="18" y="59">手順書の見直し</text><text class="f7-m" x="18" y="72">09:00–09:30</text><rect class="f7-btng" x="18" y="75" width="54" height="18" rx="5"/><text class="f7-bt" x="24" y="88">予定変更</text><rect class="f7-btng" x="77.0" y="75" width="33" height="18" rx="5"/><text class="f7-bt" x="83.0" y="88">完了</text>
+<rect class="f7-mrow" x="10" y="100" width="300" height="52" rx="5"/><text class="f7-b" x="18" y="115">週次定例</text><text class="f7-m" x="18" y="128">09:30–10:00</text><rect class="f7-btng" x="18" y="131" width="64" height="18" rx="5"/><text class="f7-bt" x="24" y="144">参加しない</text><rect class="f7-btng" x="87.5" y="131" width="64" height="18" rx="5"/><text class="f7-bt" x="93.5" y="144">会議の設定</text>
+<text class="f7-dh" x="12" y="170">12/10(水)</text>
+<rect class="f7-box" x="10" y="176" width="300" height="52" rx="5"/><rect class="f7-hlb" x="9" y="175" width="302" height="54" rx="6"/><text class="f7-b" x="18" y="191">機器の発注（ベンダーX）</text><text class="f7-m" x="18" y="204">10:15–11:00</text><rect class="f7-btng" x="18" y="207" width="54" height="18" rx="5"/><text class="f7-bt" x="24" y="220">予定変更</text><rect class="f7-btng" x="77.0" y="207" width="33" height="18" rx="5"/><text class="f7-bt" x="83.0" y="220">完了</text>
+<rect class="f7-mrow" x="10" y="232" width="300" height="52" rx="5"/><text class="f7-b" x="18" y="247">レビュー会議</text><text class="f7-m" x="18" y="260">10:30–11:30</text><rect class="f7-btng" x="18" y="263" width="64" height="18" rx="5"/><text class="f7-bt" x="24" y="276">参加しない</text><rect class="f7-btng" x="87.5" y="263" width="64" height="18" rx="5"/><text class="f7-bt" x="93.5" y="276">会議の設定</text>
+<text class="f7-m" x="12" y="302">…（12/14 まで、日ごと）</text>
+<text class="f7-b" x="10" y="326">この週のタスク候補</text>
+<rect class="f7-cand" x="10" y="334" width="300" height="34" rx="5"/><text class="f7-bt" x="18" y="355">…（いまと同じ）</text>
+<rect class="f7-note" x="10" y="384" width="300" height="76" rx="5"/>
+<text class="f7-m" x="18" y="402">ブロックを押すと、その行へ移動して強調（黄色）。</text>
+<text class="f7-m" x="18" y="418">日表示へは切り替えない。右の列は、週の長さ分、長い。</text>
+<text class="f7-m" x="18" y="434">「開始」「終了」は、今日の分だけ。</text></g><text class="f7-h" x="357" y="24">B 会議の行だけ足す</text><g transform="translate(357 36)"><rect class="f7-card" x="0" y="0" width="326" height="150" rx="8"/><text class="f7-b" x="10" y="16">週表示（12/8〜12/14）</text><text class="f7-m" x="14" y="32">月 8</text><rect class="f7-box" x="10" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="58" y="32">火 9</text><rect class="f7-box" x="54" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="102" y="32">水 10</text><rect class="f7-box" x="98" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="146" y="32">木 11</text><rect class="f7-box" x="142" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="190" y="32">金 12</text><rect class="f7-box" x="186" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="234" y="32">土 13</text><rect class="f7-box" x="230" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="278" y="32">日 14</text><rect class="f7-box" x="274" y="36" width="42" height="104" rx="3"/><rect class="f7-pb" x="12" y="50" width="38" height="24" rx="2"/><text class="f7-m" x="15" y="64">手順書</text><rect class="f7-mb" x="56" y="56" width="38" height="20" rx="2"/><text class="f7-m" x="59" y="69">定例</text><rect class="f7-pb" x="100" y="78" width="38" height="30" rx="2"/><text class="f7-m" x="103" y="96">発注</text><rect class="f7-mb" x="100" y="48" width="38" height="24" rx="2"/><text class="f7-m" x="103" y="64">レビュー</text><rect class="f7-pb" x="144" y="60" width="38" height="36" rx="2"/><text class="f7-m" x="147" y="80">構成図</text><rect class="f7-hlo" x="100" y="78" width="38" height="30" rx="2"/></g><g transform="translate(357 196)"><rect class="f7-card" x="0" y="0" width="326" height="470" rx="8"/><text class="f7-b" x="10" y="20">この週の会議</text>
+<rect class="f7-mrow" x="10" y="30" width="300" height="52" rx="5"/><text class="f7-b" x="18" y="45">週次定例（12/8）</text><text class="f7-m" x="18" y="58">09:30–10:00</text><rect class="f7-btng" x="18" y="61" width="64" height="18" rx="5"/><text class="f7-bt" x="24" y="74">参加しない</text><rect class="f7-btng" x="87.5" y="61" width="64" height="18" rx="5"/><text class="f7-bt" x="93.5" y="74">会議の設定</text>
+<rect class="f7-mrow" x="10" y="86" width="300" height="52" rx="5"/><text class="f7-b" x="18" y="101">レビュー会議（12/10）</text><text class="f7-m" x="18" y="114">10:30–11:30</text><rect class="f7-btng" x="18" y="117" width="64" height="18" rx="5"/><text class="f7-bt" x="24" y="130">参加しない</text><rect class="f7-btng" x="87.5" y="117" width="64" height="18" rx="5"/><text class="f7-bt" x="93.5" y="130">会議の設定</text>
+<text class="f7-m" x="12" y="156">…（会議だけ）</text>
+<text class="f7-b" x="10" y="182">この週のタスク候補</text>
+<rect class="f7-cand" x="10" y="190" width="300" height="42" rx="5"/><text class="f7-bt" x="18" y="208">登録済み: 機器の発注（ベンダーX）</text>
+<rect class="f7-hlo" x="9" y="189" width="302" height="44" rx="5"/>
+<rect class="f7-cand" x="10" y="240" width="300" height="34" rx="5"/><text class="f7-bt" x="18" y="261">…（いまと同じ）</text>
+<rect class="f7-note" x="10" y="296" width="300" height="100" rx="5"/>
+<text class="f7-m" x="18" y="314">会議のブロックを押すと、会議の行を強調。</text>
+<text class="f7-m" x="18" y="330">タスクのブロックは、候補の中の、そのタスクの</text>
+<text class="f7-m" x="18" y="346">行を強調する。タスクの予定変更・実績修正は、</text>
+<text class="f7-m" x="18" y="362">週表示では使えない（日表示で行う）。</text></g><text class="f7-h" x="698" y="24">C 選んでいる日の「この日の予定」</text><g transform="translate(698 36)"><rect class="f7-card" x="0" y="0" width="326" height="150" rx="8"/><text class="f7-b" x="10" y="16">週表示（12/8〜12/14）</text><text class="f7-m" x="14" y="32">月 8</text><rect class="f7-box" x="10" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="58" y="32">火 9</text><rect class="f7-box" x="54" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="102" y="32">水 10</text><rect class="f7-box" x="98" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="146" y="32">木 11</text><rect class="f7-box" x="142" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="190" y="32">金 12</text><rect class="f7-box" x="186" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="234" y="32">土 13</text><rect class="f7-box" x="230" y="36" width="42" height="104" rx="3"/><text class="f7-m" x="278" y="32">日 14</text><rect class="f7-box" x="274" y="36" width="42" height="104" rx="3"/><rect class="f7-pb" x="12" y="50" width="38" height="24" rx="2"/><text class="f7-m" x="15" y="64">手順書</text><rect class="f7-mb" x="56" y="56" width="38" height="20" rx="2"/><text class="f7-m" x="59" y="69">定例</text><rect class="f7-pb" x="100" y="78" width="38" height="30" rx="2"/><text class="f7-m" x="103" y="96">発注</text><rect class="f7-mb" x="100" y="48" width="38" height="24" rx="2"/><text class="f7-m" x="103" y="64">レビュー</text><rect class="f7-pb" x="144" y="60" width="38" height="36" rx="2"/><text class="f7-m" x="147" y="80">構成図</text><rect class="f7-hlo" x="100" y="78" width="38" height="30" rx="2"/></g><g transform="translate(698 196)"><rect class="f7-card" x="0" y="0" width="326" height="470" rx="8"/><text class="f7-b" x="10" y="20">この日の予定（12/10 水）</text>
+<text class="f7-m" x="190" y="20">選んでいる日: 水</text>
+<rect class="f7-box" x="10" y="30" width="300" height="52" rx="5"/><rect class="f7-hlb" x="9" y="29" width="302" height="54" rx="6"/><text class="f7-b" x="18" y="45">機器の発注（ベンダーX）</text><text class="f7-m" x="18" y="58">10:15–11:00</text><rect class="f7-btng" x="18" y="61" width="54" height="18" rx="5"/><text class="f7-bt" x="24" y="74">予定変更</text><rect class="f7-btng" x="77.0" y="61" width="33" height="18" rx="5"/><text class="f7-bt" x="83.0" y="74">完了</text>
+<rect class="f7-mrow" x="10" y="86" width="300" height="52" rx="5"/><text class="f7-b" x="18" y="101">レビュー会議</text><text class="f7-m" x="18" y="114">10:30–11:30</text><rect class="f7-btng" x="18" y="117" width="64" height="18" rx="5"/><text class="f7-bt" x="24" y="130">参加しない</text><rect class="f7-btng" x="87.5" y="117" width="64" height="18" rx="5"/><text class="f7-bt" x="93.5" y="130">会議の設定</text>
+<text class="f7-b" x="10" y="170">この週のタスク候補</text>
+<rect class="f7-cand" x="10" y="178" width="300" height="34" rx="5"/><text class="f7-bt" x="18" y="199">…（いまと同じ）</text>
+<rect class="f7-note" x="10" y="232" width="300" height="108" rx="5"/>
+<text class="f7-m" x="18" y="250">ほかの日のブロックを押すと、右の列が、その日の</text>
+<text class="f7-m" x="18" y="266">「この日の予定」に切り替わり、その行を強調。</text>
+<text class="f7-m" x="18" y="282">日表示へは切り替えない。右の列は、日表示と同じ長さ。</text>
+<text class="f7-m" x="18" y="298">週全体は、日を切り替えて見る。</text></g>
+</svg>
+</svg>

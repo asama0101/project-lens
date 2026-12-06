@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 2616" width="352" height="2616" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q27 短い作業を 15 分にそろえると…</text>
+<text x="24" y="52" fill="#212121">開始を早めて 15 分にする（終…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q28 「実績修正」ボタンの欄の中身と、…</text>
+<text x="24" y="120" fill="#212121">「実績修正」の欄の見出しの行の右…</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q29 「この日の予定」に出す会議の行と…</text>
+<text x="24" y="188" fill="#212121">2 つの枠を廃止し、行に操作をす…</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q30 「この日の予定」の並び順と、見出…</text>
+<text x="24" y="256" fill="#212121">時刻の早い順に混ぜて並べる。「こ…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q31 会議の行の「プロジェクトの変更」…</text>
+<text x="24" y="324" fill="#212121">「会議の設定」ボタンを 1 つ置…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q32 カレンダーの会議のブロックを押し…</text>
+<text x="24" y="392" fill="#212121">右の列の、その会議の行へ移動して…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q33 週表示でカレンダーのブロックを押…</text>
+<text x="24" y="460" fill="#212121">決着</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="512" fill="#212121">Q34 「この日の予定」での、完了したタ…</text>
+<text x="24" y="528" fill="#212121">未完了のタスクと会議を、時刻順に…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q35 切り替えの確認を出してから確定す…</text>
+<text x="24" y="596" fill="#212121">「終了して開始する」を押したとき…</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q36 「参加しない」を押した直後の会議…</text>
+<text x="24" y="664" fill="#212121">押した直後も、その行を残し、取り…</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="716" fill="#212121">Q37 会議の「実績を消す」に確認を付け…</text>
+<text x="24" y="732" fill="#212121">会議にも、確認を付ける（タスクの…</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q38 週表示の右の列に出すもの（週単位…</text>
+<text x="24" y="800" fill="#212121">カレンダーの下に「選んだ日の予定…</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q1 作業中の開始時刻の保存先</text>
+<text x="24" y="868" fill="#212121">個人ファイルに、作業中の項目を足…</text>
+<rect x="16" y="900" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="920" fill="#212121">Q2 「終了」で実績を書く先（予定の枠…</text>
+<text x="24" y="936" fill="#212121">いまの規則のまま（終了のときに決…</text>
+<rect x="16" y="968" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="988" fill="#212121">Q3 作業中を同時に複数持てるか</text>
+<text x="24" y="1004" fill="#212121">確認つきで、前の作業中を自動で終…</text>
+<rect x="16" y="1036" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1056" fill="#212121">Q4 日をまたいだ作業中の扱い</text>
+<text x="24" y="1072" fill="#212121">日ごとに分ける: 前日は開始〜2…</text>
+<rect x="16" y="1104" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1124" fill="#212121">Q5 「終了」を押したときの保存の条件…</text>
+<text x="24" y="1140" fill="#212121">「終了」では、手動も、切り替えの…</text>
+<rect x="16" y="1172" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1192" fill="#212121">Q6 作業中の見え方</text>
+<text x="24" y="1208" fill="#212121">行に「作業中 09:12〜」と出…</text>
+<rect x="16" y="1240" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1260" fill="#212121">Q7 作業中のタスクの、ほかのボタンの…</text>
+<text x="24" y="1276" fill="#212121">「完了」だけ押せなくする（「予定…</text>
+<rect x="16" y="1308" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1328" fill="#212121">Q8 「開始」が出る行と、出ない行</text>
+<text x="24" y="1344" fill="#212121">見ている日が今日で、未完了で、閉…</text>
+<rect x="16" y="1376" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1396" fill="#212121">Q9 （Q4 で A を選んだとき）1…</text>
+<text x="24" y="1412" fill="#212121">前日の切れ端は、実績にしない（通…</text>
+<rect x="16" y="1444" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1464" fill="#212121">Q10 （Q4 で A を選んだとき）2…</text>
+<text x="24" y="1480" fill="#212121">「終了」は押せず、「取り消す」だ…</text>
+<rect x="16" y="1512" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1532" fill="#212121">Q11 「開始」「終了」を押した時刻の …</text>
+<text x="24" y="1548" fill="#212121">開始も終了も、切り下げる（いまの…</text>
+<rect x="16" y="1580" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1600" fill="#212121">Q12 「外す」と「この枠を削除」の重複</text>
+<text x="24" y="1616" fill="#212121">「外す」を廃止し、「予定変更」の…</text>
+<rect x="16" y="1648" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1668" fill="#212121">Q13 行のボタンの名前（予定の枠と、実…</text>
+<text x="24" y="1684" fill="#212121">予定の枠は「予定変更」、実績だけ…</text>
+<rect x="16" y="1716" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1736" fill="#212121">Q14 作業中の「終了」「取り消す」を置…</text>
+<text x="24" y="1752" fill="#212121">スケジュール画面の上の固定の段に…</text>
+<rect x="16" y="1784" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1804" fill="#212121">Q15 「開始」を出す行（枠の無いタスク…</text>
+<text x="24" y="1820" fill="#212121">決着</text>
+<rect x="16" y="1852" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1872" fill="#212121">Q16 丸めで、今より後の時刻になるとき</text>
+<text x="24" y="1888" fill="#212121">今を超えない 15 分の区切りま…</text>
+<rect x="16" y="1920" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1940" fill="#212121">Q17 24:00 に丸まるとき</text>
+<text x="24" y="1956" fill="#212121">決着</text>
+<rect x="16" y="1988" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2008" fill="#212121">Q18 「終了」が、ほかの実績と重なって…</text>
+<text x="24" y="2024" fill="#212121">1 件も書かず、通知に、重なって…</text>
+<rect x="16" y="2056" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2076" fill="#212121">Q19 会議の「開始」「終了」ボタンを置…</text>
+<text x="24" y="2092" fill="#212121">会議の実績の欄に、「開始」「終了…</text>
+<rect x="16" y="2124" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2144" fill="#212121">Q20 会議の作業中と、タスクの作業中（…</text>
+<text x="24" y="2160" fill="#212121">会議も含めて、作業中は 1 つだ…</text>
+<rect x="16" y="2192" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2212" fill="#212121">Q21 会議の「開始」「終了」で、記録す…</text>
+<text x="24" y="2228" fill="#212121">タスクと同じ。「開始」で今の時刻…</text>
+<rect x="16" y="2260" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2280" fill="#212121">Q22 自動で終了するとき、前の「終了」…</text>
+<text x="24" y="2296" fill="#212121">決着</text>
+<rect x="16" y="2328" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2348" fill="#212121">Q23 自動で終了したタスクの「Done…</text>
+<text x="24" y="2364" fill="#212121">出さない。前のタスクは、行の「完…</text>
+<rect x="16" y="2396" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2416" fill="#212121">Q24 タイムスケジュール上の「開始」「…</text>
+<text x="24" y="2432" fill="#212121">今日の列の、タスクの予定の枠・作…</text>
+<rect x="16" y="2464" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2484" fill="#212121">Q25 枠のブロックで「開始」を押したと…</text>
+<text x="24" y="2500" fill="#212121">押した枠に書く。行・固定の段から…</text>
+<rect x="16" y="2532" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="2552" fill="#212121">Q26 小さいブロックのボタンの扱い</text>
+<text x="24" y="2568" fill="#212121">小さな ▶ ■ のアイコンだけの…</text>
+</svg>
