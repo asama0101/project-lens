@@ -4126,8 +4126,8 @@ function finishRunning(data, floored, { expect }) {
   if (run.kind === "meeting") {
     const m = data.events.find((e) => e.id === run.eventId);
     if (m.confirmed === true || m.actual) throw new Error(`「${m.title}」に実績が既にあります`);
-    // 会議は始まる前でも開始できる。予定の開始と同じ 15 分の区切りの中だけ、切り下げで前になった分を未来の会議と見なさない
-    const now = { date: floored.date, time: floored.time >= floorQuarter(m.start) && floored.time < m.start ? m.start : floored.time };
+    // 会議は始まる前でも開始・終了できる。「未来の会議」の検査には、終了が予定の開始より前なら予定の開始を渡す（実績は開始〜切り下げた終了で、それより後にはならない）
+    const now = { date: floored.date, time: floored.time < m.start ? m.start : floored.time };
     for (const s of spans) d = setMeetingActual(d, m.id, s, now);
   } else {
     for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined);

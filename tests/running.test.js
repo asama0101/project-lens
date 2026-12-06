@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
+import { rankTasks, setMeetingActual } from "../plugins/project-lens/src/core/schedule.js";
 import { workload, periodRange } from "../plugins/project-lens/src/core/workload.js";
 import { futurePlanned } from "../plugins/project-lens/src/core/sessions.js";
 import { lockReason } from "../plugins/project-lens/src/core/schema.js";
@@ -291,6 +291,13 @@ test("会議を予定の開始より前に開始（07:40 → 07:30）し、08:10
   assert.deepEqual([mtg(r.data).actual, mtg(r.data).confirmed], [{ start: "07:30", end: "08:00" }, true]);
   assert.equal("running" in r.data, false);
 });
+test("会議を予定の開始より前に開始（07:30）し、予定の開始より前（07:45）に終了 → 07:30〜07:45 の実績、確認済み。実績の開始が今より後には書けない", () => {
+  const m = M({ start: "08:00", end: "09:00" });
+  const r = fin(base({ events: [m], running: mrun("07:30") }), at(D7, "07:45"));
+  assert.deepEqual([mtg(r.data).actual, mtg(r.data).confirmed], [{ start: "07:30", end: "07:45" }, true]);
+  assert.equal("running" in r.data, false);
+  assert.throws(() => setMeetingActual(base({ events: [M({ start: "07:00", end: "09:00" })] }), "m1", { start: "07:45", end: "08:15" }, at(D7, "07:40")), /まだ始まっていない時間/);
+});
 test("finishRunning: 会議に実績が既にある → Error、running は残り、データは同じ", () => {
   for (const extra of [{ confirmed: true, actual: { start: "10:00", end: "10:30" } }, { confirmed: true }]) {
     const d = base({ events: [M(extra)], running: mrun("10:00") });
@@ -402,11 +409,10 @@ test("switchPreview: 日をまたぎ、開始の日の分が切れ端（23:50 �
   assert.equal(p.canSwitch, true);
   assert.equal(p.text.includes("早めて"), false);
 });
-test("finishRunning: 会議の予定の開始が後へ動いた（14:00）→ Error「未来の会議」、入力は同じで running は残る", () => {
+test("finishRunning: 会議の予定の開始が後へ動いた（14:00）→ 始まる前でも終了でき、開始〜終了（10:00〜10:30）が実績になる", () => {
   const d = base({ events: [M({ start: "14:00", end: "15:00" })], running: mrun("10:00") });
-  const snap = structuredClone(d);
-  assert.throws(() => fin(d, at(D7, "10:30")), /未来の会議は実績にできません/);
-  assert.deepEqual(d, snap);
+  const r = fin(d, at(D7, "10:30"));
+  assert.deepEqual([mtg(r.data).actual, mtg(r.data).confirmed], [{ start: "10:00", end: "10:30" }, true]);
 });
 test("switchPreview: 前の会議に実績が既にある → canSwitch: false、実績を消すか取り消す案内", () => {
   const d = base({ events: [M({ confirmed: true, actual: { start: "10:00", end: "10:30" } })], running: mrun("10:00") });
