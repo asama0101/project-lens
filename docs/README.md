@@ -21,10 +21,6 @@
 | adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 
 ## 実装計画（どの順で作るか）
-| 文書 | 内容 |
-|---|---|
-| plans/start-stop.md | 開始・終了ボタンと予定変更・実績修正・会議の行・週表示の選んだ日の予定の実装（`spec/start-stop.md`） |
-
-完了した計画は `plans/archive/` にある（台帳には載せない）。
+進行中の計画はない。完了した計画は `plans/archive/` にある（台帳には載せない）。
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。

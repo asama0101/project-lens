@@ -55,7 +55,9 @@
 | ファイル | 置くもの |
 |---|---|
 | 共有（`data.json`） | `projects`・`tasks`（作業枠 `sessions` を除く）・`changeLog`・`version`・未知のトップレベルのキー、設定のうち個人以外すべて（既知のものは `countWeekendsAndHolidays`・`nationalHolidays`・`waitingLongDays`・`projectRules`・`labels`・`wbsMappings`・`wbsImports`。未知のキーも共有） |
-| 個人（`personal.json`） | `sessions`（`taskId` を持つ平らな配列）・`events`・`inbox`（あるときだけ）・`reviews`（空でないときだけ）・`version`、設定のうち `holidays`・`workdays`・`selfEmails`・`selfNames`（`PERSONAL_SETTINGS`） |
+| 個人（`personal.json`） | `sessions`（`taskId` を持つ平らな配列）・`events`・`inbox`（あるときだけ）・`reviews`（空でないときだけ）・`running`（作業中。あるときだけ）・`version`、設定のうち `holidays`・`workdays`・`selfEmails`・`selfNames`（`PERSONAL_SETTINGS`） |
+
+- `running`（作業中。「この日の予定」の「開始」で書き、「終了」「取り消す」で消す。規則は `ui-today-todo.md` の「開始・終了と作業中」）は、タスクなら `{ kind: "task", taskId, date, start, slotId? }`、会議なら `{ kind: "meeting", eventId, date, start }`。作業中でないときは、項目ごと出さない。`splitData` は `running` を分割代入で取り出して個人ファイルにだけ入れ（取り出さないと、未知のキーとして共有ファイルに漏れる）、`mergeData` は名指しで拾う（拾わないと、CLI の `intake`・`inbox` が個人ファイルを書き直すときに消える）。検査（`core/schema.js`）は、`kind` が `task`・`meeting`、`taskId`（会議は `eventId`）が空でない文字列（存在は見ない。削除されたタスク・会議の作業中を認めるため）、`date` が `YYYY-MM-DD`、`start` が `HH:MM`、`slotId` が `task` のときだけの文字列で、違えばエラー。`data/sample.json` には入れない。
 
 - 個人ファイルの未知のトップレベルのキーは、結合で落ち、次に個人ファイルを書くときに消える（共有ファイルの未知のキーは残る）。結合したデータからは、どちらのファイルのキーだったか分からないため（残すには、個人のキーの一覧か印が要る。いまは個人ファイルに未知のキーを書く道具がないので、見送った）。
 - 同梱のサンプルは `data/sample.json` 1 つで、分割前の結合した形（メモリ上の形）。`data/personal.json` のサンプルは無い。`init --sample` は、これを `splitData` して 2 つのファイルを書く。エージェントの指示がスキーマとして `sample.json` を指すのは、この結合した形のこと。サンプルとテストの ID は、採番する形にそろえる（プロジェクト `AA`〜`AC`、タスク `AA-0001`、プロジェクトなし `ZZ-0001`）。ID の形は検証しないが、例が実際の形を示すようにするため。ID の形を検証しないので、手で書いた別の形の ID（`A1`・`A` など）も受ける。採番（`nextProjectId`・`nextTaskId`）がそうした ID を無視することは、`edit.test.js` で確かめている。テストに出てくるほかの `A`・`A1` は ID ではない（プロジェクト名、大項目の名前、WBS の件名・前のタスクのキー、Excel の値・セル番地）。
