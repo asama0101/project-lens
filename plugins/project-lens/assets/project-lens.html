@@ -685,7 +685,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */
 #view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}
 #view .wkplan{margin-top:12px}
-#view .wkplan .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない */
+#view .wkplan .tdlist>li,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない */
 /* 週表示の日付の見出しの行は、カレンダーの枠の中の上端に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
 #view .cal.wk .week .dh{top:0}
 #view .cal.wk .week:first-child>div:first-child{position:sticky;top:0;z-index:7;background:var(--surface)}
@@ -4128,12 +4128,12 @@ function spansOf(run, floored) {
 }
 
 /**
- * 作業中の表示と、「終了」を押せるか。作業中が無ければ null。
+ * 作業中の表示と、「終了」を押せるか。作業中が無ければ null（手で壊した作業中＝オブジェクトでない・kind/date/start が無い、も null。検査は validate が報告する）。
  * 終了できない（「取り消す」だけ）: タスクが削除・完了・プロジェクトが完了・開始の日が今日の 2 日以上前か今日より後。会議が削除・参加しない・開始の日が今日でない
  */
 function runningInfo(data, now) {
   const run = data.running;
-  if (!run) return null;
+  if (!run || typeof run !== "object" || !run.kind || !run.date || !run.start) return null;
   const days = diffDays(now.date, run.date);
   let id, title, reason = "";
   if (run.kind === "meeting") {
@@ -6026,7 +6026,7 @@ function meetingActualBlock(data, m, full, g, ctx) {
   return `<div class="blk mtg act${nw.cls}${b - a < SHORT_MIN ? " short" : ""}" data-mact="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}(予定 ${esc(m.start)}-${esc(m.end)})${m.source === "manual" ? "" : "(予定表から取得)"}"><span class="tm">${nw.tag}実績 ${esc(span.start)}-${esc(span.end)} ✓</span>${esc(m.title)}${full ? meetingProj(data, m) : ""}</div>`;
 }
 
-/** 予定の時刻の会議のブロック（actual の無い会議・参加しない会議）。confirmed: true なら実績後の見た目（act）。手動の会議はドラッグ・伸縮できる */
+/** 予定の時刻の会議のブロック（actual の無い会議・参加しない会議）。confirmed: true なら実績後の見た目（act）。会議のブロックは、ドラッグ・伸縮できない（手動の会議も、題名に「(予定表から取得)」を付けないだけ） */
 function meetingBlock(data, m, full, g, ctx) {
   const a = Math.max(toMin(m.start), g.h0);
   const b = Math.min(toMin(m.end), g.h0 + g.span);
@@ -7128,8 +7128,8 @@ view.addEventListener("click", (e) => {
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = false;
-  // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中とカレンダーのブロックの押下では外さない
-  if (S.urgentDraft && !q(".blk,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }
+  // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中・カレンダーのブロック・上の固定の段（作業中の行と切り替えの確認）の押下では外さない
+  if (S.urgentDraft && !q(".blk,.runbar,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -7327,7 +7327,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-wtoday]")) { S.wdate = today; render(); return; }
 
   /* スケジュール画面 */
-  const sv = q("[data-sview]"); if (sv) { S.sview = sv.dataset.sview; render(); return; }
+  const sv = q("[data-sview]"); if (sv) { S.sview = sv.dataset.sview; closePanes(); render(); return; }
   const nv = q("[data-nav]"); if (nv) { moveSdate(addDays(S.sdate, +nv.dataset.nav)); return; }
   if (q("[data-sgoto]")) { moveSdate(today); return; }
   if (q("[data-sskip]")) { togglePref("showSkipped"); return; }

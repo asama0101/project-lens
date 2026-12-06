@@ -83,7 +83,7 @@ function meetingActualBlock(data, m, full, g, ctx) {
   return `<div class="blk mtg act${nw.cls}${b - a < SHORT_MIN ? " short" : ""}" data-mact="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}(予定 ${esc(m.start)}-${esc(m.end)})${m.source === "manual" ? "" : "(予定表から取得)"}"><span class="tm">${nw.tag}実績 ${esc(span.start)}-${esc(span.end)} ✓</span>${esc(m.title)}${full ? meetingProj(data, m) : ""}</div>`;
 }
 
-/** 予定の時刻の会議のブロック（actual の無い会議・参加しない会議）。confirmed: true なら実績後の見た目（act）。手動の会議はドラッグ・伸縮できる */
+/** 予定の時刻の会議のブロック（actual の無い会議・参加しない会議）。confirmed: true なら実績後の見た目（act）。会議のブロックは、ドラッグ・伸縮できない（手動の会議も、題名に「(予定表から取得)」を付けないだけ） */
 function meetingBlock(data, m, full, g, ctx) {
   const a = Math.max(toMin(m.start), g.h0);
   const b = Math.min(toMin(m.end), g.h0 + g.span);

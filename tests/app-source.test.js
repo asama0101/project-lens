@@ -800,8 +800,8 @@ test("受入 27・28: 週表示でブロックを押したとき、選んだ日�
   assert.match(f, /view\.querySelectorAll\(sel\)\.forEach\(\(r\) => r\.classList\.remove\("focus"\)\)/);
 });
 
-test("theme.css: 週表示の「選んだ日の予定」の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）", () => {
-  assert.ok(css.includes("#view .wkplan .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
+test("theme.css: 週表示の「選んだ日の予定」と日表示の右の列（900px 以下で積むとき）の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）", () => {
+  assert.ok(css.includes("#view .wkplan .tdlist>li,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
 });
 
 test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見出しの下（--dh-h）に固定し、高さを --due-h に測る。開いたセルは高さの上限で、中でスクロールする。開閉（data-sdue）は showDue を反転して保存する", () => {
@@ -1602,7 +1602,7 @@ test("app.js: スケジュールは日表示から始まる（保存しない）
   const i = src.indexOf('document.querySelector("nav").addEventListener');
   const body = src.slice(i, src.indexOf("});", i));
   assert.ok(!body.includes("S.sview") && !body.includes("S.sdate"));
-  assert.match(src, /const sv = q\("\[data-sview\]"\); if \(sv\) \{ S\.sview = sv\.dataset\.sview; render\(\); return; \}/);
+  assert.match(src, /const sv = q\("\[data-sview\]"\); if \(sv\) \{ S\.sview = sv\.dataset\.sview; closePanes\(\); render\(\); return; \}/);
   assert.doesNotMatch(src, /save\w*\([^)]*sview/);
 });
 
@@ -1731,7 +1731,7 @@ test("会議の設定: プロジェクトの select（data-mt=projectId・data-m
 });
 
 test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform・.retime）とカレンダーのブロック", () => {
-  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }'));
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runbar,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }'));
   assert.ok(src.includes("if (view.contains(e.target) || !S.urgentDraft) return;"));
 });
 
@@ -1832,8 +1832,16 @@ test("受入 27: focusBlock は、強調（S.highlight。約 1.5 秒）を立て
   assert.ok(!lineOf("const clearSel = ").includes("wkDay"), "clearSel には入れない");
 });
 
+test("上の固定の段（.runbar。切り替えの確認 .runask はその中）の押下では、タスク追加の下書きと切り替えの確認を消さない（欄外のクリックの許可リストに .runbar）", () => {
+  assert.match(src, /if \(S\.urgentDraft && !q\("[^"]*\.runbar[^"]*"\)\) \{ clearSel\(\); cleared = true; \}/);
+});
+
+test("週／日の切り替えで、右の列の欄（予定変更・実績修正など）を閉じる", () => {
+  assert.match(src, /const sv = q\("\[data-sview\]"\); if \(sv\) \{ S\.sview = sv\.dataset\.sview; closePanes\(\); render\(\); return; \}/);
+});
+
 test("受入 27: ブロックの押下では、タスク追加の下書きを消さない（欄外のクリックの許可リストに .blk）", () => {
-  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }'));
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runbar,[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-delsessask],[data-retimecancel]")) { clearSel(); cleared = true; }'));
 });
 
 test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背景で、押下を下のブロックへ通す（ほかのブロックを隠さない）。ブロックのボタン（.bbtn）は変数の色だけ", () => {

@@ -40,12 +40,12 @@ export function spansOf(run, floored) {
 }
 
 /**
- * 作業中の表示と、「終了」を押せるか。作業中が無ければ null。
+ * 作業中の表示と、「終了」を押せるか。作業中が無ければ null（手で壊した作業中＝オブジェクトでない・kind/date/start が無い、も null。検査は validate が報告する）。
  * 終了できない（「取り消す」だけ）: タスクが削除・完了・プロジェクトが完了・開始の日が今日の 2 日以上前か今日より後。会議が削除・参加しない・開始の日が今日でない
  */
 export function runningInfo(data, now) {
   const run = data.running;
-  if (!run) return null;
+  if (!run || typeof run !== "object" || !run.kind || !run.date || !run.start) return null;
   const days = diffDays(now.date, run.date);
   let id, title, reason = "";
   if (run.kind === "meeting") {

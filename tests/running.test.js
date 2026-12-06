@@ -57,6 +57,11 @@ test("spansOf: 12/7 23:45 → 12/8 00:00 → 0 件、dropped 2 件", () => {
 test("runningInfo: 作業中が無ければ null", () => {
   assert.equal(runningInfo(base(), at(D7, "10:00")), null);
 });
+test("runningInfo: 手で壊した作業中（オブジェクトでない・kind/date/start が無い）は、作業中が無いとして null（画面を描けなくしない）", () => {
+  for (const r of ["x", 1, [], {}, { kind: "task", taskId: "T1", start: "09:00" }, { kind: "task", taskId: "T1", date: D7 }, { taskId: "T1", date: D7, start: "09:00" }]) {
+    assert.equal(runningInfo({ ...base(), running: r }, at(D7, "10:00")), null, JSON.stringify(r));
+  }
+});
 test("runningInfo: 当日・翌日は終了できる", () => {
   const d = base({ running: run(D7, "09:00") });
   assert.deepEqual(runningInfo(d, at(D7, "10:00")), { kind: "task", id: "T1", title: "機器の発注", date: D7, start: "09:00", canFinish: true, reason: "" });
