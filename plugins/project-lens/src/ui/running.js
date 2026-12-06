@@ -41,7 +41,7 @@ export function spansOf(run, floored) {
 
 /**
  * 作業中の表示と、「終了」を押せるか。作業中が無ければ null（手で壊した作業中＝オブジェクトでない・kind/date/start が無い、も null。検査は validate が報告する）。
- * 終了できない（「取り消す」だけ）: タスクが削除・完了・プロジェクトが完了・開始の日が今日の 2 日以上前か今日より後。会議が削除・参加しない・開始の日が今日でない
+ * 終了できない（「取り消す」だけ）: タスクが削除・プロジェクトが完了・開始の日が今日の 2 日以上前か今日より後。会議が削除・参加しない・開始の日が今日でない
  */
 export function runningInfo(data, now) {
   const run = data.running;
@@ -58,7 +58,6 @@ export function runningInfo(data, now) {
     const t = data.tasks.find((x) => x.id === run.taskId);
     [id, title] = [run.taskId, t?.title ?? "（削除されたタスク）"];
     if (!t) reason = "削除されたタスクです";
-    else if (isClosed(t)) reason = "完了したタスクです";
     else if (lockReason(data, t)) reason = lockReason(data, t);
     else if (days >= 2) reason = "2 日以上前に開始した作業中です。完了の入力欄から入れ直してください";
     else if (days < 0) reason = "開始の日が今日より後です";

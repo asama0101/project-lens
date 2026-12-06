@@ -12,7 +12,7 @@ import {
   nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased, moveProjectOrder, moveProjectTo,
 } from "../plugins/project-lens/src/ui/edit.js";
 
-import { addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, recordActual, recordSlotActual } from "../plugins/project-lens/src/ui/edit.js";
+import { addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, recordActual, recordSlotActual, recordDayActual } from "../plugins/project-lens/src/ui/edit.js";
 import * as editMod from "../plugins/project-lens/src/ui/edit.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
@@ -679,6 +679,18 @@ test("recordActual: Done は状態を変えない", () => {
   task(d, "AA-0004").status = "Done";
   const r = recordActual(d, "AA-0004", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"));
   assert.deepEqual([r.statusChanged, task(r.data, "AA-0004").status], [false, "Done"]);
+});
+
+test("recordDayActual: Done のタスクにも書き、状態と doneAt を変えない（予定の枠あり・なし）", () => {
+  for (const withSlot of [false, true]) {
+    const d = load(), t = task(d, "AA-0004");
+    t.status = "Done"; t.doneAt = "2026-10-19"; t.sessions = withSlot ? [{ id: "S77", date: TODAY, start: "09:00", end: "10:00", kind: "planned" }] : [];
+    const r = recordDayActual(d, t, { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"));
+    const u = task(r, "AA-0004");
+    assert.deepEqual([u.status, u.doneAt], ["Done", "2026-10-19"]);
+    assert.deepEqual(withSlot ? u.sessions[0].actual : u.sessions[0], withSlot ? { date: TODAY, start: "09:00", end: "10:00" } : { ...u.sessions[0], kind: "actual", date: TODAY, start: "09:00", end: "10:00" });
+    assert.equal(u.sessions.length, 1);
+  }
 });
 
 test("recordActual: ほかの実績と重なる・開始が今より後・存在しないタスクは Error で、データは変えない", () => {

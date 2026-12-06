@@ -1,5 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
+import { workload, periodRange } from "../plugins/project-lens/src/core/workload.js";
+import { futurePlanned } from "../plugins/project-lens/src/core/sessions.js";
+import { lockReason } from "../plugins/project-lens/src/core/schema.js";
 import { floorQuarter, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview } from "../plugins/project-lens/src/ui/running.js";
 
 const D7 = "2026-12-07", D8 = "2026-12-08";
@@ -67,15 +71,22 @@ test("runningInfo: 当日・翌日は終了できる", () => {
   assert.deepEqual(runningInfo(d, at(D7, "10:00")), { kind: "task", id: "T1", title: "機器の発注", date: D7, start: "09:00", canFinish: true, reason: "" });
   assert.equal(runningInfo(d, at(D8, "00:10")).canFinish, true);
 });
-test("runningInfo: タスクの終了できない条件（Done・プロジェクトが完了・削除・2 日以上前・今日より後）", () => {
+test("runningInfo: タスクの終了できない条件（プロジェクトが完了・削除・2 日以上前・今日より後）", () => {
   const r = run(D7, "09:00");
   const no = (d, now = at(D7, "10:00")) => { const i = runningInfo(d, now); assert.equal(i.canFinish, false); assert.ok(i.reason); return i; };
-  no(base({ running: r, t1: { status: "Done" } }));
   no(base({ running: r, projectStatus: "完了" }));
   assert.equal(no({ ...base(), running: { ...r, taskId: "X" } }).title, "（削除されたタスク）");
   no(base({ running: r }), at("2026-12-09", "08:00"));
   no(base({ running: r }), at("2026-12-06", "23:00"));
   assert.equal(runningInfo(base({ running: r, projectStatus: "保留" }), at(D7, "10:00")).canFinish, true); // 保留は含まない
+});
+test("runningInfo: Done のタスクの作業中は終了できる（閉じたプロジェクトは、いまのまま終了できない）", () => {
+  const r = run(D7, "09:00"), done = { status: "Done", doneAt: D7 };
+  assert.deepEqual(runningInfo(base({ running: r, t1: done }), at(D7, "10:00")), { kind: "task", id: "T1", title: "機器の発注", date: D7, start: "09:00", canFinish: true, reason: "" });
+  const closed = base({ running: r, t1: done, projectStatus: "完了" });
+  const i = runningInfo(closed, at(D7, "10:00"));
+  assert.deepEqual([i.canFinish, i.reason], [false, lockReason(closed, task(closed))]);
+  assert.ok(i.reason);
 });
 test("runningInfo: 会議の終了できない条件（参加しない・削除・日付が違う）", () => {
   const m = { id: "m1", date: D7, start: "10:00", end: "11:00", title: "定例", skip: false };
@@ -196,9 +207,32 @@ test("finishRunning: expect が違う・作業中が無いは Error", () => {
   assert.throws(() => finishRunning(d, at(D7, "10:00"), { expect: null }));
   assert.throws(() => finishRunning(base(), at(D7, "10:00"), { expect: run(D7, "09:00") }));
 });
-test("finishRunning: 終了できない作業中（Done のタスク・2 日以上前）は Error", () => {
-  assert.throws(() => fin(base({ running: run(D7, "09:00"), t1: { status: "Done" } }), at(D7, "10:00")));
+test("finishRunning: 終了できない作業中（2 日以上前・閉じたプロジェクト）は Error", () => {
+  assert.throws(() => fin(base({ running: run(D7, "09:00"), projectStatus: "完了" }), at(D7, "10:00")));
   assert.throws(() => fin(base({ running: run(D7, "09:00") }), at("2026-12-09", "10:00")));
+});
+const doneSlots = (extra = {}) => base({
+  sessions: [P("s1", D7, "09:00", "10:00"), P("s2", "2026-12-09", "09:00", "10:00")],
+  t1: { status: "Done", doneAt: D7, ...extra }, running: run(D7, "09:00", { slotId: "s1" }),
+});
+test("finishRunning: Done のタスクでも実績を書き、状態・完了日・未来の枠を変えない（受入 5）", () => {
+  for (const extra of [{}, { repeat: { every: "week" } }]) {
+    const d = doneSlots(extra), now = at(D7, "10:05");
+    const r = fin(d, at(D7, floorQuarter(now.time))), t = task(r.data);
+    assert.deepEqual(t.sessions.find((x) => x.id === "s1").actual, { date: D7, start: "09:00", end: "10:00" });
+    assert.deepEqual([t.status, t.doneAt], ["Done", D7]);
+    assert.deepEqual(futurePlanned(r.data, "T1", now), ["s2"]);
+    assert.equal(r.data.tasks.length, d.tasks.length);
+    assert.equal("running" in r.data, false);
+  }
+});
+test("finishRunning: Done のタスクの実績は、稼働に数え、優先順位に出ない", () => {
+  const d = doneSlots(), now = at(D7, "10:05"), range = periodRange("day", D7);
+  const hours = (x) => workload(x, range, now).rows.find((w) => w.projectId === "P")?.task ?? 0;
+  const r = fin(d, at(D7, floorQuarter(now.time)));
+  assert.equal(hours(r.data) - hours(d), 1);
+  assert.equal(rankTasks(d, D7).some((x) => x.taskId === "T1"), false);
+  assert.equal(rankTasks(r.data, D7).some((x) => x.taskId === "T1"), false);
 });
 test("finishRunning: 00:00〜00:14 の終了で早められない → 0 件、通知、running は消え、状態は変えない", () => {
   const r = fin(base({ running: run(D7, "00:00") }), at(D7, "00:00"));
@@ -312,7 +346,7 @@ test("switchRunning: expect が違えば Error", () => {
   assert.throws(() => switchRunning(d, T2, at(D7, "10:00"), { expect: run(D7, "08:45") }));
 });
 test("switch: 前の作業が終了できない → canSwitch: false、本文は取り消しの案内。実行は Error（受入 20）", () => {
-  const d = base({ running: run(D7, "09:00"), t1: { status: "Done" } });
+  const d = base({ running: run(D7, "09:00"), projectStatus: "完了" });
   assert.deepEqual(switchPreview(d, T2, at(D7, "10:00")), { text: "「機器の発注」が作業中です。先に取り消してください", canSwitch: false });
   assert.throws(() => sw(d, T2, at(D7, "10:00")));
 });
