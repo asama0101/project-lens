@@ -1368,9 +1368,9 @@ function onChange(el) {
     const before = S.data.tasks.find((t) => t.id === tid);
     if (!apply((d) => updateChecklistItem(d, tid, iid, { done }))) return;
     if (!done) { S.ckKept.delete(tid); return; } // 外したら、「続ける」の記録を消す（最後のチェックを入れ直すと、また確認する）
-    // 最後のチェックを入れたら「Done にしますか？」。右の列の完了の入力欄（.tdform の中のチェック。結果の 1 行と保存ボタンが「Done にして保存」に変わるだけ）では出さない
+    // 最後のチェックを入れたら「Done にしますか？」。右の列の完了の入力欄（.tdform の中のチェック。結果の 1 行と保存ボタンが「Done にして保存」に変わるだけ）と、作業中の欄（.runpane）では出さない
     const c = clock();
-    const inForm = !!el.closest(".tdform"); // apply で描き直したあとも、外れた古い要素の祖先で見分けられる
+    const inForm = !!el.closest(".tdform, .runpane"); // apply で描き直したあとも、外れた古い要素の祖先で見分けられる
     if (!inForm && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
       const { future } = planDone(S.data, tid, "Done", c);
       S.pendingDone = { id: tid, status: "Done", stage: "last", n: future.length, future, open: [], checkAll: false };

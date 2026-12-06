@@ -1446,10 +1446,15 @@ test("最後のチェックの Done の確認: onChange の ckdone の分岐で�
   const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
   assert.ok(i > 0, "ckdone の分岐");
   assert.ok(b.includes("lastCheckAsk(") && b.includes("S.ckKept"), b);
-  assert.ok(!b.includes("actualFormTask") && b.includes('el.closest(".tdform")'), "完了の入力欄（.tdform の中のチェック）では出さない: " + b);
+  assert.ok(!b.includes("actualFormTask") && b.includes('el.closest(".tdform'), "完了の入力欄（.tdform の中のチェック）では出さない: " + b);
   assert.ok(b.includes('stage: "last"') && b.includes('planDone(S.data, tid, "Done", '), b);
   assert.ok(b.includes("S.ckKept.delete(tid)"), "外したら「続ける」の記録を消す");
   assert.ok(!b.includes("S.ckBase"), "S.ckBase は右の列の完了欄で立つので、チェックの確認の判定に使わない");
+});
+
+test("受入 3: 作業中の欄（.runpane）の中のチェックでは、最後の 1 つでも「Done にしますか？」（stage: \"last\"）を立てない", () => {
+  const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
+  assert.ok(/const inForm = !!el\.closest\("[^"]*\.runpane[^"]*"\)/.test(b), b);
 });
 
 test("最後のチェックの Done の確認: 「残りをすべてチェック」（data-ckall・data-tdckall）は確認を立てない。ckKept は loaded で空に戻す", () => {

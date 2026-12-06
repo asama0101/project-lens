@@ -1,7 +1,7 @@
 // スケジュール画面の右の列の完全版（renderSideFull）: 「この日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に 1 つの枠に）、Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の完了・「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tf*・data-tp*）。
 // タスク追加の入力欄と、予定変更の欄（retimeForm）・実績修正の欄（actualFixForm）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 「この日の予定」の行のボタン・欄の属性（結線は app.js）:
-//   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし）
+//   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。行の下の作業中の欄 .runpane の中）
 //   予定変更 data-rtopen="<枠 ID>"（欄は retimeForm: data-rt=date|start|len|end・data-retimesave・data-retimecancel、この枠を削除 data-delsess="<枠 ID>"（確認なし。押すとすぐ消す））
 //   実績修正（タスク）data-actfix="<枠 ID>"（欄は actualFixForm: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、実績を外す data-actremove="<枠 ID>"）
 //   実績修正（会議）data-mtgfix="<会議 ID>"（欄: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、実績を消す data-mtgclear="<会議 ID>"）
@@ -16,7 +16,7 @@ import { isClosed, lockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
 import { canStart, runningInfo } from "../running.js";
 import { parseClock } from "../../core/timefield.js";
-import { allChecked, checklistCount } from "../../core/checklist.js";
+import { allChecked, checklistCount, checklistOf } from "../../core/checklist.js";
 import { esc, fmtMD, wdJa, overText, dateInputHtml, suggestWaitHtml, projectChoices } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
 import { checklistEditorHtml } from "./checklist.js";
@@ -85,11 +85,21 @@ const dayLabelOf = (ctx) => (ctx.viewDay === ctx.today ? "今日" : "この日")
 const RUN_REASON = "作業中です。先に終了するか、取り消してください";
 /** 作業中の印の文: 開始の日が今日なら「作業中 09:00〜」、ほかは「12/6 23:00 から作業中」 */
 export const runText = (run, today) => (run.date === today ? `作業中 ${run.start}〜` : `${fmtMD(run.date)} ${run.start} から作業中`);
-/** 作業中の行の「終了」「取り消す」（1 組の runbtns。折り返しで分かれない）。終了できないとき（runningInfo の canFinish が偽）は、「終了」を押せなくして理由を title に出す */
+/** 作業中の行の「終了」（runbtns）。終了できないとき（runningInfo の canFinish が偽）は、「終了」を押せなくして理由を title に出す。「取り消す」は行の下の欄（runPaneHtml） */
 const runBtnsHtml = (data, now) => {
   const info = runningInfo(data, now);
-  return `<span class="runbtns"><button class="btn primary" data-runfinish${info.canFinish ? "" : ` disabled title="${esc(info.reason)}"`}>終了</button><button class="btn" data-runcancel>取り消す</button></span>`;
+  return `<span class="runbtns"><button class="btn primary" data-runfinish${info.canFinish ? "" : ` disabled title="${esc(info.reason)}"`}>終了</button></span>`;
 };
+
+/**
+ * 作業中の行の下の欄（見ている日が今日の、data.running の行にだけ出す。画面の状態は持たない）。item は { kind: "task", task } か { kind: "meeting", meeting }。
+ * タスクは、チェックリスト（項目があるときだけ。押すとすぐ保存。閉じたプロジェクトなら押せない）・状態の選択の置き場（rp-status）・「取り消す」。会議は「取り消す」だけ
+ */
+function runPaneHtml(data, item, ctx) {
+  const t = item.kind === "task" ? item.task : null;
+  const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: lockReason(data, t) }) : ""}<div class="rp-status"></div>` : "";
+  return `<div class="runpane" role="group" aria-label="作業中">${body}<button class="btn" data-runcancel>取り消す</button></div>`;
+}
 
 /** 「今日へ」「この日へ」の入力欄（見ている日の予定の枠を足す）。値は plan（{ key, start, minutes }） */
 function planForm(t, plan, dayLabel) {
@@ -170,8 +180,8 @@ function completeForm(data, t, day, todayDate, now, draft, askDone) {
  * 一覧の 1 行（この日の予定と候補で共通）。r.slots があれば（この日の予定）、その日の枠の時刻と札を足す。完了の入力欄は、開いた組（ctx.col）の行にだけ出す。「今日へ」とその入力欄、「この日の予定」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
  * ctx.plain（週表示の候補）なら、未完了の行はカレンダーへのドラッグ（data-dragtask）だけ。「今日へ」・完了・件名の編集・入力欄は出さない。
  * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。この日の予定の行は、枠ごとに「予定変更」（予定の枠。data-rtopen）と「実績修正」（実績のある枠。data-actfix）を付け、ctx.retime・ctx.actFix の枠の下に、その欄を出す。
- * 見ている日が今日の行は、「開始」（canStart）か、作業中のタスクなら「終了」「取り消す」。作業中のタスクは「完了」を押せず、完了の入力欄を出さない。
- * 作業中の行（running）は、札（作業中の印も）と理由を 2 行目（td-pills）へ移し、1 行目は件名（「…」で縮む）とボタンだけにする（「終了」「取り消す」が次の行へ落ちないように）。
+ * 見ている日が今日の行は、「開始」（canStart）か、作業中のタスクなら「終了」と、行の下の作業中の欄（runPaneHtml。「取り消す」はこの中）。作業中のタスクは「完了」を押せず、完了の入力欄を出さない。
+ * 作業中の行（running）は、札（作業中の印も）と理由を 2 行目（td-pills）へ移し、1 行目は件名（「…」で縮む）とボタンだけにする（「終了」が次の行へ落ちないように）。
  * 未来の予定の枠を解除する確認（pendingDone）も、この日の予定の行に出す（行の「編集」の窓を開いているタスクは、その窓の状態の欄に出す）
  */
 function row(data, r, ctx, why = []) {
@@ -183,7 +193,8 @@ function row(data, r, ctx, why = []) {
   const canPlan = ctx.col === "week" && !ctx.plain && !isClosed(t), planOpen = canPlan && ctx.plan?.key === t.id;
   const rtSlot = r.slots ? r.slots.find((s) => s.id === ctx.retime) : null;
   const afSlot = r.slots ? r.slots.find((s) => s.id === ctx.actFix) : null;
-  const still = !open && !planOpen && !rtSlot && !afSlot; // 入力欄を開いた行は、欄の文字を選べるよう動かさない
+  const pane = !!run && ctx.day === ctx.today; // 作業中の欄（runPaneHtml）を出す行
+  const still = !open && !planOpen && !rtSlot && !afSlot && !pane; // 入力欄を開いた行（作業中の欄を含む）は、欄の文字を選べるよう動かさない
   const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「この日の予定」へドラッグして「今日へ」。カレンダーへも
   const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は記録済み」（保存する値は持たない）
   const future = !!r.slots && ctx.day > ctx.today, off = future ? ` disabled title="${FUTURE_REASON}"` : "";
@@ -203,7 +214,7 @@ function row(data, r, ctx, why = []) {
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
     <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone || run ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${doneOff}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${run ? `<div class="td-pills">${pills}${runWhy}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
-    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s)).join("")}</div>` : ""}
+    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s)).join("")}</div>` : ""}${pane ? runPaneHtml(data, { kind: "task", task: t }, ctx) : ""}
     ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
@@ -233,7 +244,7 @@ function meetingSetForm(data, m) {
 }
 
 /**
- * 「この日の予定」の会議の行（data-mtgrow）。件名・時刻・プロジェクト名・実績・作業中の印と、ボタン（開始か終了・取り消す、実績修正、参加しない、会議の設定）。
+ * 「この日の予定」の会議の行（data-mtgrow）。件名・時刻・プロジェクト名・実績・作業中の印と、ボタン（開始か終了、実績修正、参加しない、会議の設定）。作業中なら、行の下に「取り消す」だけの作業中の欄（runPaneHtml）。
  * 作業中の会議の行（running）は、作業中の印を 2 行目（td-pills）へ移す（タスクの行と同じ）。
  * 実績のある（確認済みの）会議は rec（登録済みの行と同じグレーと ✓ のバッジ）。参加しない会議は、取り消し線（skip）で「参加に戻す」だけ。「開始」は今日の行で canStart を満たす会議、「実績修正」は始まった会議。ctx.actFix が m:<ID> なら実績修正の欄、ctx.mtgSet が ID なら会議の設定の欄を、行の下に出す
  */
@@ -256,7 +267,7 @@ function meetingRow(data, m, ctx) {
     <div class="td-main">${has && !m.skip ? `<span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span>` : ""}<span class="kindtag mtg">会議</span><span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span><span class="td-title"${run ? ` title="${esc(m.title)}"` : ""}>${esc(m.title)}</span>${run ? "" : pills}${btns}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}
     <div class="td-meta"><span>会議 <b class="mono">${esc(m.start)}–${esc(m.end)}</b></span>${has && !m.skip ? `<span class="mono">実績 ${esc(span.start)}–${esc(span.end)}</span>` : ""}</div>
-    ${fixForm}${!m.skip && ctx.mtgSet === m.id ? meetingSetForm(data, m) : ""}
+    ${!m.skip && ctx.day === ctx.today && run ? runPaneHtml(data, { kind: "meeting", meeting: m }, ctx) : ""}${fixForm}${!m.skip && ctx.mtgSet === m.id ? meetingSetForm(data, m) : ""}
   </li>`;
 }
 
