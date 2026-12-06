@@ -76,10 +76,12 @@ const shownStart = (s, today) => (s.actual?.date === today ? s.actual.start : s.
  * slots は今日の枠: 今日の予定の枠は予定の時刻と actual（別の日の実績でも付ける）。
  * 実績だけの枠と、予定の枠が別の日にあって actual だけが今日のものは、kind "actual" で実績の時刻。
  * slots の並びと、タスクの並びの鍵は、今日に見せる時刻（actual が今日なら actual の開始、ほかは枠の開始）の昇順。
- * planned・actual は今日の日付の分。並びは、未完了を今日の最初の枠の昇順（同じなら ID）、Done を末尾に
+ * planned・actual は今日の日付の分。並びは、未完了を今日の最初の枠の昇順（同じなら ID）、Done を末尾に。
+ * today に始めた作業中のタスク（data.running）は、today の枠が無くても出す（slots は空。並びの鍵は作業中の開始）。Done の解除で今日の枠が消えても、行と作業中の欄を残すため
  */
 export function todayTasks(data, today) {
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
+  const run = data.running?.kind === "task" && data.running.date === today ? data.running : null;
   const spans = actualSpans(data).filter((a) => a.date === today);
   const rows = [];
   for (const task of data.tasks) {
@@ -90,7 +92,7 @@ export function todayTasks(data, today) {
       else if (s.kind === "actual" && s.date === today) slots.push({ id: s.id, date: today, start: s.start, end: s.end, kind: "actual", actual: undefined });
       else if (s.kind === "planned" && s.actual?.date === today) slots.push({ id: s.id, date: today, start: s.actual.start, end: s.actual.end, kind: "actual", actual: undefined });
     }
-    if (!slots.length) continue;
+    if (!slots.length && run?.taskId !== task.id) continue;
     slots.sort((a, b) => shownStart(a, today).localeCompare(shownStart(b, today)));
     const { total, done } = checklistCount(task);
     rows.push({
@@ -103,7 +105,8 @@ export function todayTasks(data, today) {
     });
   }
   const isDone = (r) => (r.task.status === "Done" ? 1 : 0);
-  return rows.sort((a, b) => isDone(a) - isDone(b) || shownStart(a.slots[0], today).localeCompare(shownStart(b.slots[0], today)) || a.task.id.localeCompare(b.task.id));
+  const key = (r) => (r.slots.length ? shownStart(r.slots[0], today) : run.start);
+  return rows.sort((a, b) => isDone(a) - isDone(b) || key(a).localeCompare(key(b)) || a.task.id.localeCompare(b.task.id));
 }
 
 /**

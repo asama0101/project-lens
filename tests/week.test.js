@@ -139,6 +139,22 @@ test("todayTasks: Done で doneAt が無いタスクは、今日の枠か実績�
   ]);
   assert.deepEqual(todayIds(d), ["D", "E", "C", "A"], "未完了は今日の最初の枠の開始順（同じなら ID）、Done は末尾");
 });
+test("受入 5: todayTasks は、その日に始めた作業中のタスクを、その日の枠が無くても出す（slots は空、時刻の鍵は作業中の開始）。ほかの日・会議の作業中は足さない", () => {
+  const d = mk([
+    task("R", { status: "Done", sessions: [plan("S9", "2026-11-27", "10:00", "11:00")] }),
+    task("A", { sessions: [plan("S1", TODAY, "09:00", "10:00")] }),
+    task("B", { sessions: [plan("S2", TODAY, "11:00", "12:00")] }),
+  ], { running: { kind: "task", taskId: "R", date: TODAY, start: "10:15" } });
+  const r = todayTasks(d, TODAY).find((x) => x.task.id === "R");
+  assert.ok(r, "作業中のタスクの行がある");
+  assert.deepEqual([r.slots, r.planned], [[], 0]);
+  d.tasks[0].status = "In Progress";
+  assert.deepEqual(todayIds(d), ["A", "R", "B"], "作業中の開始（10:15）の位置に並ぶ");
+  assert.ok(!todayTasks(d, "2026-11-26").some((x) => x.task.id === "R"), "作業中の日でない日には足さない");
+  assert.deepEqual(todayIds({ ...d, running: { kind: "meeting", eventId: "R", date: TODAY, start: "10:15" } }), ["A", "B"]);
+  assert.equal(todayIds({ ...d, tasks: [...d.tasks, task("A2", { sessions: [plan("S3", TODAY, "10:15", "11:00")] })], running: { kind: "task", taskId: "A2", date: TODAY, start: "10:15" } }).filter((x) => x === "A2").length, 1, "枠のあるタスクを二重に出さない");
+});
+
 test("todayTasks: slots が開始の昇順。予定の枠が実績を持つとき、actual が付く", () => {
   const d = mk([task("A", { sessions: [
     plan("S1", TODAY, "15:00", "16:00", { date: TODAY, start: "15:10", end: "15:50" }),

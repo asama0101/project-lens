@@ -4510,6 +4510,17 @@ test("受入 4: 作業中のタスクの編集の窓を開いて Waiting を選�
   assert.ok(paneOnly(h).includes('data-f="status"') && !paneOnly(h).includes("data-waitparty"), paneOnly(h));
 });
 
+test("受入 5: 作業中のタスクを Done にして、今日のただ 1 つの枠を解除しても、「この日の予定」に行と欄が残り、「終了」を押せる", () => {
+  const d = runAt(plData(), { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" });
+  const t = d.tasks.find((x) => x.id === "AA-0002");
+  t.status = "Done";
+  t.sessions = (t.sessions ?? []).filter((s) => s.date !== TODAY && s.actual?.date !== TODAY);
+  const h = tdHtml(d), r = tdTodayRow(h, "AA-0002");
+  assert.ok(r && paneOnly(h).includes('data-f="status" data-id="AA-0002"'), r);
+  const fin = btnOf(tdMainOf(r), "data-runfinish");
+  assert.ok(fin && !fin.includes("disabled"), fin);
+});
+
 test("受入 6: 作業中でない行の状態の札は <span>（button・data-f・data-* の操作の属性を持たない）", () => {
   const h = tdHtml(ckData()), r = tdTodayRow(h, "AA-0007");
   const pill = r.match(/<(\w+) class="pill (?:off|ok|wait|done)"[^>]*>/)?.[0] ?? "";

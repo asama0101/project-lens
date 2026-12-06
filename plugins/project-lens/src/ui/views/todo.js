@@ -281,7 +281,7 @@ const baseCtx = (data, today, opts) => {
 
 /**
  * 「この日の予定」の一覧（<ul>）と、タスクの行が無いときの案内だけ（見出しは呼び出し側）。day の、タスクの行（todayTasks）と会議の行（data.events）を時刻順に並べる（同じ時刻は会議が先）。
- * 完了したタスクと参加しない会議は、最下部の組（組の中も時刻順）。タスクの時刻は、その日の最初の枠の開始（実績がその日なら実績の開始）。
+ * 完了したタスクと参加しない会議は、最下部の組（組の中も時刻順）。タスクの時刻は、その日の最初の枠の開始（実績がその日なら実績の開始。その日の枠が無い作業中のタスクは、作業中の開始）。
  * 参加しない会議は、opts.showSkipped が真か、opts.mtgSkipped（Set。参加しないを押した直後の会議 ID）にあるときだけ出す。
  * opts は renderSideFull と同じ（now・open・col・draft・askDoneForm・retime・actFix・mtgSet・mtgSkipped・highlight・showSkipped・pendingDone）。
  * opts.weekView（週表示の「選んだ日の予定」）なら、案内は「候補をカレンダーへドラッグします」（「今日へ」は無い）
@@ -291,7 +291,7 @@ export function dayPlanHtml(data, today, day, opts) {
   const at = (s) => (s.actual?.date === day ? s.actual.start : s.start);
   const trows = todayTasks(data, day);
   const items = [
-    ...trows.map((r, i) => ({ low: r.task.status === "Done", time: at(r.slots[0]), mtg: 1, i, html: row(data, r, ctx) })),
+    ...trows.map((r, i) => ({ low: r.task.status === "Done", time: r.slots.length ? at(r.slots[0]) : data.running.start, mtg: 1, i, html: row(data, r, ctx) })),
     ...(data.events ?? []).filter((m) => m.date === day && (!m.skip || ctx.showSkipped || ctx.mtgSkipped?.has(m.id)))
       .map((m, i) => ({ low: !!m.skip, time: m.start, mtg: 0, i, html: meetingRow(data, m, ctx) })),
   ].sort((a, b) => a.low - b.low || a.time.localeCompare(b.time) || a.mtg - b.mtg || a.i - b.i);
