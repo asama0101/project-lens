@@ -27,7 +27,7 @@
   <text x="96" y="194" text-anchor="middle" font-size="14" fill="#7c2d12">日／週の 0〜24 時</text>
   <text x="96" y="214" text-anchor="middle" font-size="14" fill="#7c2d12">（日表示で 08:00 から）</text>
   <text x="96" y="234" text-anchor="middle" font-size="14" fill="#7c2d12">ドラッグで枠を置く</text>
-  <text x="96" y="254" text-anchor="middle" font-size="14" fill="#7c2d12">右の領域で完了・催促</text>
+  <text x="96" y="254" text-anchor="middle" font-size="14" fill="#7c2d12">右の領域で開始・催促</text>
 
   <rect x="198" y="96" width="180" height="196" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
   <text x="288" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#0c4a6e">ガントチャート</text>
