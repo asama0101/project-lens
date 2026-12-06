@@ -66,9 +66,32 @@ const mtgFocus = (m) => ` data-focus="meeting:${esc(m.id)}"`;
 
 /** ブロックの右上の小さなボタン（▶ ■ ✕）。押しても、ドラッグ・つまみ・強調は始まらない（app.js が blockPressKind で分ける） */
 const bbtn = (attr, label, sym) => `<button class="bbtn" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${sym}</button>`;
-const startBtn = (target, title, slotId) => `<span class="bbtns">${bbtn(`data-runstart-block="${target}"${slotId ? ` data-slot="${esc(slotId)}"` : ""}`, `「${title}」を開始`, "▶")}</span>`;
+/** ボタンの入れ物。a・b はブロックの描いた区間（分）。data-bspan は、dayBlocks が横のずらし（style）に置き換える仮の印 */
+const bbtnsOpen = (a, b) => `<span class="bbtns" data-bspan="${a}-${b}">`;
+const startBtn = (target, title, a, b, slotId) => `${bbtnsOpen(a, b)}${bbtn(`data-runstart-block="${target}"${slotId ? ` data-slot="${esc(slotId)}"` : ""}`, `「${title}」を開始`, "▶")}</span>`;
 /** 作業中の ■（終了できるときだけ）✕。info は runningInfo */
-const runBtns = (info) => `<span class="bbtns">${info.canFinish ? bbtn("data-runfinish", `「${info.title}」を終了`, "■") : ""}${bbtn("data-runcancel", `「${info.title}」の作業中を取り消す`, "✕")}</span>`;
+const runBtns = (info, a, b) => `${bbtnsOpen(a, b)}${info.canFinish ? bbtn("data-runfinish", `「${info.title}」を終了`, "■") : ""}${bbtn("data-runcancel", `「${info.title}」の作業中を取り消す`, "✕")}</span>`;
+
+/** ボタンの行の高さ（top 1px + 14px）を分にした値。これより短いブロックも、ボタンの重なりは、この長さがあるとして見る（1 時間 88px） */
+const BTN_ROW_MIN = 11;
+/** ずらす 1 段の幅（px）。■ ✕ の 2 つ分の幅 + 間 */
+const BBTN_STEP = 42;
+
+/**
+ * 時間の重なるブロックの ▶ ■ ✕ を、右上隅で横にずらす段（0 はずらさない）。items は、その日のボタンを持つブロックの [{ key, start, end }]（分）。
+ * 開始の早い順（同じなら key の順）に見て、時間の重なる前のブロックが使っていない、いちばん小さい段にする
+ */
+export function bbtnShift(items) {
+  const out = new Map(), seen = [];
+  for (const it of [...items].sort((x, y) => x.start - y.start || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))) {
+    const used = new Set(seen.filter((o) => o.start < it.end && it.start < o.end).map((o) => out.get(o.key)));
+    let k = 0;
+    while (used.has(k)) k++;
+    out.set(it.key, k);
+    seen.push(it);
+  }
+  return out;
+}
 
 const meetingProj = (data, m) => {
   const pname = (data.projects ?? []).find((p) => p.id === m.projectId)?.name;
@@ -96,8 +119,8 @@ function meetingBlock(data, m, full, g, ctx) {
   const gap = m.actual && (m.actual.start !== m.start || m.actual.end !== m.end) ? ` 実績 ${m.actual.start}-${m.actual.end}` : ""; // 予定とずれた実績（参加しない会議に actual が残っているとき）
   const proj = full ? meetingProj(data, m) : "";
   const nw = m.skip ? { cls: "", tag: "" } : nowMark(ctx, m.date, m);
-  const run = ctx.run?.kind === "meeting" && ctx.run.id === m.id && !m.skip ? runBtns(ctx.run) // 作業中の会議は、▶ の代わりに ■ ✕
-    : ctx.btns && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok ? startBtn(`meeting:${esc(m.id)}`, m.title) : ""; // 日表示・今日だけ。始まった・実績の無い会議（作業中を除く）
+  const run = ctx.run?.kind === "meeting" && ctx.run.id === m.id && !m.skip ? runBtns(ctx.run, a, b) // 作業中の会議は、▶ の代わりに ■ ✕
+    : ctx.btns && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok ? startBtn(`meeting:${esc(m.id)}`, m.title, a, b) : ""; // 日表示・今日だけ。始まった・実績の無い会議（作業中を除く）
   return `<div class="blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls}${b - a < SHORT_MIN ? " short" : ""}" data-mtg="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}"><span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>${esc(m.title)}${proj}${run}</div>`;
 }
 
@@ -138,8 +161,8 @@ function sessionBlocks(data, d, full, g, ctx) {
     const focus = lock || isTaskInactive(data, task) ? "" : ` data-focus="task:${esc(s.taskId)}"`; // 行の無い枠（完了・保留のプロジェクトのタスク）には付けない
     const attrs = lock ? `tabindex="0"` : bar ? `tabindex="0"${focus} data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0"${focus} data-dragsess="${esc(s.id)}"`;
     const slot = ctx.btns && !bar && !lock && s.kind === "planned"; // 日表示・今日の、実績の無い予定の枠
-    const run = slot && ctx.run?.kind === "task" && ctx.run.id === s.taskId ? runBtns(ctx.run) // 作業中のタスクの枠は、▶ の代わりに ■ ✕（今日の枠の全部）
-      : slot && canStart(data, { kind: "task", taskId: s.taskId }, ctx.now).ok ? startBtn(`task:${esc(s.taskId)}`, s.title, s.id) : ""; // 開始できるタスク
+    const run = slot && ctx.run?.kind === "task" && ctx.run.id === s.taskId ? runBtns(ctx.run, toMin(t.start), toMin(t.end)) // 作業中のタスクの枠は、▶ の代わりに ■ ✕（今日の枠の全部）
+      : slot && canStart(data, { kind: "task", taskId: s.taskId }, ctx.now).ok ? startBtn(`task:${esc(s.taskId)}`, s.title, toMin(t.start), toMin(t.end), s.id) : ""; // 開始できるタスク
     const plan = bar ? `予定 ${fmtMD(s.date)} ${s.start}-${s.end}` : ""; // 実績のブロックに添える予定の時刻
     const note = bar && len >= PLAN_NOTE_MIN && differs(s, s.actual) ? `<span class="pl">${esc(plan)}</span>` : "";
     const nw = nowMark(ctx, d, t);
@@ -159,14 +182,21 @@ function runningBlock(data, d, g, ctx, carried = false) {
   const today = ctx.now.date, n = toMin(ctx.now.time), st = toMin(info.start);
   const [a, b] = d === info.date && d === today ? [st, n] : d === info.date && d < today ? [st, LAST_END] : d === today && info.date < today ? [0, n] : [null, null];
   if (a === null || b < a) return "";
-  const btns = ctx.btns && d === today && !carried ? runBtns(info) : "";
+  const btns = ctx.btns && d === today && !carried ? runBtns(info, a, b) : "";
   return `<div class="blk run${run.kind === "meeting" ? " rmtg" : ""}" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(info.title)}(${esc(runText(info, today))})">${btns}</div>`;
 }
 
-/** その日の列の中身。影を先に描き（実績のブロックのうしろに出す）、会議・枠のブロック、作業中のブロック（いちばん上）を続ける。■ ✕ を枠・会議のブロックに出したら、作業中のブロックには出さない */
+/**
+ * その日の列の中身。影を先に描き（実績のブロックのうしろに出す）、会議・枠のブロック、作業中のブロック（いちばん上）を続ける。■ ✕ を枠・会議のブロックに出したら、作業中のブロックには出さない。
+ * ボタンの入れ物の仮の印（data-bspan）は、bbtnShift の段だけ左へずらす style に置き換える（段 0 は何も付けない）
+ */
 function dayBlocks(data, d, full, g, ctx) {
   const m = meetingBlocks(data, d, full, g, ctx), s = sessionBlocks(data, d, full, g, ctx);
-  return m.ghosts + s.ghosts + m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
+  const html = m.ghosts + s.ghosts + m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
+  const BSPAN = / data-bspan="(\d+)-(\d+)"/g;
+  const shift = bbtnShift([...html.matchAll(BSPAN)].map((x, key) => ({ key, start: +x[1], end: Math.max(+x[2], +x[1] + BTN_ROW_MIN) })));
+  let i = 0;
+  return html.replace(BSPAN, () => { const k = shift.get(i++); return k ? ` style="right:${2 + k * BBTN_STEP}px"` : ""; });
 }
 
 /** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */

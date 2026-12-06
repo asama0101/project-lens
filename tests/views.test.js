@@ -4521,6 +4521,55 @@ test("受入 19: 今日の予定の枠・会議のブロックが無い作業中
   assert.ok(!blkOf(ah, 'data-actbar="S20"').includes("data-runcancel") && (c7RunBlks(ah)[0] ?? "").includes("data-runcancel"), "実績のブロックには出さず、作業中のブロックに出す");
 });
 
+test("受入 14: 会議の枠の ▶ は、行の会議の「開始」と同じ条件で出る", () => {
+  const same = (name, d, now, day = TODAY) => {
+    const row = dayPlanHtml(d, TODAY, day, { now, showSkipped: true }).includes('data-runstart="meeting:m2"');
+    const blk = renderCalendar(d, TODAY, { view: "day", date: day, now, showSkipped: true }).includes('data-runstart-block="meeting:m2"');
+    assert.equal(blk, row, name);
+    return blk;
+  };
+  assert.equal(same("始まった会議", load(), C7.at("13:30")), true);
+  assert.equal(same("始まる前", load(), C7.at("10:15")), false);
+  const skip = load(); mtgAt(skip, "m2", "13:00", "14:00", { skip: true });
+  assert.equal(same("参加しない", skip, C7.at("13:30")), false);
+  const act = load(); mtgAt(act, "m2", "13:00", "14:00", { actual: { start: "13:00", end: "13:40" } });
+  assert.equal(same("実績あり", act, C7.at("13:50")), false);
+  assert.equal(same("作業中", c7Run(load(), { kind: "meeting", eventId: "m2", date: TODAY, start: "13:00" }), C7.at("13:30")), false);
+  const other = load(); Object.assign(other.events.find((e) => e.id === "m2"), { date: "2026-10-21" });
+  assert.equal(same("今日でない日", other, C7.at("13:30"), "2026-10-21"), false);
+  assert.ok(!c7Cal(load(), C7.at("13:30"), "week").includes('data-runstart-block="meeting:m2"'), "週表示には出さない");
+});
+
+test("bbtnShift: 重ならなければ 0、2 枠が重なれば 0 と 1、3 枠が同時なら 0・1・2（見直し 4）、前の枠と重ならない 3 つ目は 0", () => {
+  const k = (items) => Object.fromEntries(scheduleMod.bbtnShift(items));
+  assert.deepEqual(k([{ key: "a", start: 600, end: 660 }, { key: "b", start: 660, end: 720 }]), { a: 0, b: 0 });
+  assert.deepEqual(k([{ key: "b", start: 630, end: 690 }, { key: "a", start: 600, end: 660 }]), { a: 0, b: 1 }, "開始の早い順");
+  assert.deepEqual(k([{ key: "c", start: 600, end: 660 }, { key: "a", start: 600, end: 660 }, { key: "b", start: 600, end: 660 }]), { a: 0, b: 1, c: 2 }, "同じ開始は key の順");
+  assert.deepEqual(k([{ key: "a", start: 600, end: 630 }, { key: "b", start: 615, end: 660 }, { key: "c", start: 630, end: 700 }]), { a: 0, b: 1, c: 0 }, "a と重ならない c は 0（b の 1 とはずれる）");
+  assert.deepEqual(k([{ key: "a", start: 600, end: 700 }, { key: "b", start: 600, end: 630 }, { key: "c", start: 630, end: 700 }]), { a: 0, b: 1, c: 1 }, "b が終わったあとの c は、b と同じ 1 を使う");
+});
+
+test("受入 14: 時間の重なる 2 枠（会議とタスクの予定の枠）の .bbtns は、片方に right の style があり、right の値が違う", () => {
+  const d = load(); Object.assign(d.tasks.find((t) => t.id === "AB-0002").sessions.find((s) => s.id === "S20"), { start: "13:30", end: "14:30" });
+  const h = c7Cal(d, C7.at("13:30"));
+  const right = (b) => /<span class="bbtns"(?: style="right:(\d+)px")?>/.exec(b);
+  const m = right(blkOf(h, 'data-mtg="m2"')), s = right(blkOf(h, 'data-dragsess="S20"'));
+  assert.ok(m && s, h);
+  assert.equal(m[1], undefined, "先に始まる会議は、ずらさない");
+  assert.equal(s[1], "44", "あとの枠は ■ ✕ の 2 つ分だけ左へ");
+  const apart = c7Cal(load(), C7.at("13:30"));
+  assert.ok(!/class="bbtns" style=/.test(apart), "重ならなければ style を付けない");
+  // 作業中のブロック（今日の予定の枠の無いタスク）の ■ ✕ も、同じ時刻の会議の ▶ と重ならない
+  const run = c7Run(load(), { kind: "task", taskId: "AA-0005", date: TODAY, start: "13:00" });
+  const rh = c7Cal(run, C7.at("13:30"));
+  assert.notEqual(right(blkOf(rh, 'data-mtg="m2"'))?.[1], right(c7RunBlks(rh)[0] ?? "")?.[1], rh);
+  // 5 分の会議（最低 14px で描く）のすぐあとに始まる枠は、時間は重ならないが、ボタンの行が重なるので、ずらす
+  const sh = load(); mtgAt(sh, "m2", "13:00", "13:05");
+  Object.assign(sh.tasks.find((t) => t.id === "AB-0002").sessions.find((s) => s.id === "S20"), { start: "13:05", end: "14:00" });
+  const shh = c7Cal(sh, C7.at("13:30"));
+  assert.notEqual(right(blkOf(shh, 'data-mtg="m2"'))?.[1], right(blkOf(shh, 'data-dragsess="S20"'))?.[1], shh);
+});
+
 /* ---------- 週表示の「選んだ日の予定」（SPEC start-stop。受入 27・28） ---------- */
 const wkPlan = (html) => html.match(/<section class="panel wkplan"[^]*?<\/section>/)?.[0] ?? "";
 const wkS = (d, o = {}) => renderSchedule(d, TODAY, { view: "week", date: TODAY, now: TD_NOW, ...o });

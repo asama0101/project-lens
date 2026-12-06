@@ -1847,6 +1847,17 @@ test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背�
   assert.ok(b && !/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(b), b);
 });
 
+test("受入 14: .bbtns は右上隅（top・right）で、.rz（下端の掴み）より上の層にならない高さで置く", () => {
+  const bb = /#view \.blk \.bbtns\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.ok(/top:/.test(bb) && /right:/.test(bb) && !/bottom:/.test(bb), bb);
+  const zs = [bb, /#view \.bbtns:has\(\[data-runcancel\]\)\{[^}]*\}/.exec(css)?.[0] ?? ""].map((r) => Number(/z-index:(\d+)/.exec(r)?.[1]));
+  // 日表示の枠の掴みは、短い枠（14px）で ▶ ■ ✕ と重なっても、上に出る。週表示（ボタンなし）は日付の見出しの固定（z-index 7）より上に出さないので、日表示（.cal-body）だけ
+  const rz = /#view \.cal-body \.blk \.rz\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.ok(Number(/z-index:(\d+)/.exec(rz)?.[1]) > Math.max(...zs), `${rz} ${zs}`);
+  // いまのブロック（.now）が z-index で重ね合わせの文脈を作ると、中の ▶ ■ ✕ が、あとに描く重なったいまのブロックの下に隠れる（実ブラウザで確かめた）。日表示では作らない
+  assert.match(css, /#view \.cal-body \.blk\.now\{z-index:auto\}/);
+});
+
 test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（週の題と日の題で、左の組の幅をそろえる）", () => {
   const box = /#view \.toolbar \.ttlbox\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.match(box, /min-width:\s*11em/);

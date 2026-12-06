@@ -654,6 +654,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .blk .bbtns{position:absolute;top:1px;right:2px;display:flex;gap:2px;z-index:5}
 /* 作業中のタスクの予定の枠・作業中の会議のブロックの ■ ✕ は、同じ時刻から重なる作業中のブロックの点線より上に出す */
 #view .bbtns:has([data-runcancel]){z-index:7}
+/* 日表示の枠の下端の掴み（.rz）は、ボタン（5・7）より上に出す。最低 14px で描く短い枠では、右上隅のボタンと下端の掴みが重なるので、掴みを覆わない。
+   週表示（ボタンなし）は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
+#view .cal-body .blk .rz{z-index:8}
+/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。作ると、中の ▶ ■ ✕ と掴みが、あとに描く重なったいまのブロックの下に隠れる */
+#view .cal-body .blk.now{z-index:auto}
 #view .bbtn{font:inherit;font-size:9px;line-height:12px;min-width:18px;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface);color:var(--accent);cursor:pointer}
 #view .bbtn:hover,#view .bbtn:focus-visible{background:var(--accent);color:var(--on-accent)}
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */

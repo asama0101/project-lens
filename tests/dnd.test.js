@@ -192,3 +192,10 @@ test("blockPressKind: ブロックの中の ▶ ■ ✕ の押下は button（�
   assert.equal(blockPressKind(at()), null, "行の無いブロック（data-focus なし）");
   assert.equal(BLOCK_BTN, BTN);
 });
+
+test('受入 14: 会議のブロックの ▶ の押下は "button"（ドラッグ・強調を始めない）', () => {
+  // ▶ の要素（data-runstart-block="meeting:…"）とその親の会議のブロック。closestOf は、セレクタのどれかの属性を持つ要素を返す
+  const path = [{ "data-runstart-block": "meeting:m2" }, { class: "blk", "data-focus": "meeting:m2", "data-mtg": "m2" }];
+  const closestOf = (sel) => path.find((el) => sel.split(",").some((s) => { const a = /\[([\w-]+)\]/.exec(s)?.[1]; return a && a in el; })) ?? null;
+  assert.equal(blockPressKind(closestOf), "button");
+});
