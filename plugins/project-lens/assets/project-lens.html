@@ -10,27 +10,30 @@ body{margin:0}
 /* Layout: 上部に画面切替、俯瞰はプロジェクト別のタイムライン（機器ラックのように1案件=1段）＋右にこの週のタスク候補 */
 :root{
   --bg:#F0F3F7; --surface:#FFFFFF; --ink:#16202E; --muted:#5A6678; --line:#D6DDE8; --line-soft:#E8ECF3;
-  --accent:#0B6E8A; --accent-soft:#DCEEF4; --pre:#C2670A; --next:#2E7D32;
-  --ok:#2E7D5B; --warn:#B26B00; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --imp:#6D3FC9; --imp-soft:#EFE8FB;
-  --todo:#8794A8; --meeting:#EBE4F7; --meeting-ink:#43346F; --meeting-edge:#7B5CC4; --free:#E9F4EC; --on-accent:#FFFFFF;
-  --pj-prog-c:#0B6E8A; --pj-prog-bg:#DCEEF4; --pj-prog-bar:#5FA9BF; --pj-hold-c:#2A62A8; --pj-hold-bg:#E1ECFA; --pj-hold-bar:#A9C8EE;
-  --pj-done-c:#2E7D5B; --pj-done-bg:#E1F3EA; --pj-done-bar:#8CCBAB;
+  --accent:#0B6E8A; --accent-soft:#E6F1F5; --act-edge:#064A5E;
+  --warn:#8A5200; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --bad-ink:#A82F2F;
+  --todo:#8794A8; --meeting:repeating-linear-gradient(45deg,#EEF1F5 0 6px,#E1E6ED 6px 12px); --meeting-ink:#3B4656; --meeting-edge:#8A94A6;
+  --meeting-act:repeating-linear-gradient(45deg,#566174 0 6px,#4A5466 6px 12px); --on-accent:#FFFFFF;
+  --pj-prog-c:#0B6E8A; --pj-prog-bg:#E6F1F5; --pj-prog-bar:#5FA9BF; --pj-hold-c:#566174; --pj-hold-bg:#EEF1F5; --pj-hold-bar:#B9C2D0;
+  --pj-done-c:#566174; --pj-done-bg:#EEF1F5; --pj-done-bar:#D6DDE8;
   --f-body:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif; --f-mono:ui-monospace,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
-  --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
-  --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
-  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520;
-  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
-  --pj-done-c:#5CC08F; --pj-done-bg:#14301F; --pj-done-bar:#3F8F67; color-scheme:dark}}
+  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
+  --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
+  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1F2C40 0 6px,#2A3850 6px 12px); --meeting-ink:#C4CDDA; --meeting-edge:#7B889C;
+  --meeting-act:repeating-linear-gradient(45deg,#8A96A9 0 6px,#7E8A9E 6px 12px); --on-accent:#0E1520;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
+  --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
-  --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
-  --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
-  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520;
-  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#8DBBF0; --pj-hold-bg:#1C2D44; --pj-hold-bar:#4A74A8;
-  --pj-done-c:#5CC08F; --pj-done-bg:#14301F; --pj-done-bar:#3F8F67; color-scheme:dark}
+  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
+  --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
+  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1F2C40 0 6px,#2A3850 6px 12px); --meeting-ink:#C4CDDA; --meeting-edge:#7B889C;
+  --meeting-act:repeating-linear-gradient(45deg,#8A96A9 0 6px,#7E8A9E 6px 12px); --on-accent:#0E1520;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
+  --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
 *{box-sizing:border-box}
@@ -72,12 +75,12 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .s-todo{border:2px solid var(--todo);background:transparent}
 .s-prog{background:var(--accent)}
 .s-wait{background:var(--warn-soft);border:2px solid var(--warn)}
-.s-done{background:var(--ok);opacity:.55}
+.s-done{background:var(--todo);opacity:.55}
 .is-late{box-shadow:0 0 0 3px var(--bad-soft);border-color:var(--bad)!important}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
-.pill.late{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.late{background:var(--bad-soft);color:var(--bad-ink);border-color:transparent}
 .pill.wait{background:var(--warn-soft);color:var(--warn);border-color:transparent}
-.pill.ok{color:var(--ok)}
+.pill.ok{color:var(--accent)}
 /* 俯瞰タイムライン */
 .proj-name{font-weight:700;line-height:1.35;display:block;background:none;border:0;padding:0;font-family:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
 .proj-name:hover{color:var(--accent)}
@@ -159,7 +162,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .b-todo{border:2px solid var(--todo);background:transparent}
 .b-prog{background:var(--accent)}
 .b-wait{background:var(--warn-soft);border:2px solid var(--warn)}
-.b-done{background:var(--ok);opacity:.5}
+.b-done{background:var(--todo);opacity:.5}
 .g-due{position:absolute;top:10px;margin-left:8px;font-size:11px;color:var(--muted)}
 .g-lane .gwait-mk{position:absolute;top:13.5px;width:9px;height:9px;margin-left:-4.5px;transform:rotate(45deg);background:var(--warn);pointer-events:none;z-index:2}
 .g-lane .gwait-lab{position:absolute;top:9px;line-height:18px;margin-left:50px;white-space:nowrap;font-size:11px;color:var(--warn);pointer-events:none}
@@ -181,11 +184,11 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .wl-tbl .num{text-align:right;white-space:nowrap}
 .wl-tbl tfoot td{font-weight:700;border-top:1px solid var(--line)}
 .wl-bar{display:flex;height:12px;min-width:2px}
-.wl-bar .t,.sw.wl-t{background:var(--ok)}
+.wl-bar .t,.sw.wl-t{background:var(--accent)}
 .wl-bar .m,.sw.wl-m{background:var(--meeting-edge)}
 .wl-bar.un{opacity:.6}
 .wl-prog{height:12px;min-width:60px;background:var(--line)}
-.wl-prog i{display:block;height:100%;background:var(--ok)}
+.wl-prog i{display:block;height:100%;background:var(--accent)}
 .wl h2{margin:16px 0 8px}
 .wl .banner{margin-top:14px}
 .tbl.edit td[data-l="件名"] .in{min-width:13em}
@@ -209,7 +212,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
 .ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);background:var(--accent-soft);border-radius:5px;font-size:12px;padding:2px 6px;color:var(--accent);pointer-events:none;z-index:5}
 #dragtip{position:fixed;z-index:15;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px;font-size:12px;font-family:var(--f-mono);pointer-events:none;white-space:nowrap}
-.ghost.ng{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+.ghost.ng{border-color:var(--bad);background:var(--bad-soft);color:var(--bad-ink)}
 .blk.task[draggable=true]{cursor:grab}
 label{font-size:13px}
 .pg{padding:6px 0 14px;border-bottom:1px solid var(--line)}.pg:first-child{padding-top:0}.pg:last-of-type{border-bottom:0}
@@ -223,17 +226,17 @@ label{font-size:13px}
 .g-row{display:flex;gap:12px;align-items:stretch;border-bottom:1px solid var(--line-soft)}
 .g-label{position:sticky;left:0;z-index:4;flex:none;width:230px;background:var(--surface)}
 .g-lane{flex:none}
-/* 重要: 左端に太い紫の縦線と、行の薄い紫の背景（期限超過の赤と区別する）。縦線は横スクロールで流れないよう、固定のラベルに付ける */
+/* 重要: 左端に太い青緑の縦線と、行の薄い青緑の背景（期限超過の赤と区別する）。縦線は横スクロールで流れないよう、固定のラベルに付ける */
 .g-row>.g-label{padding-left:9px}
 .mv{cursor:grab;color:var(--muted);user-select:none;margin-right:4px}
 .mv:hover{color:var(--ink)}
 tr.drop-before>td,.g-row.drop-before>.g-label,.g-row.drop-before>.g-lane{box-shadow:inset 0 2px 0 var(--accent)}
 tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow:inset 0 -2px 0 var(--accent)}
-.g-label.imp-high::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--imp)}
-.g-label.imp-high{background:var(--imp-soft)}
-.g-row:has(>.g-label.imp-high){background:var(--imp-soft)} /* :has() 非対応のブラウザでも、上の規則（ラベル）が捨てられないよう、分ける */
+.g-label.imp-high::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent)}
+.g-label.imp-high{background:var(--accent-soft)}
+.g-row:has(>.g-label.imp-high){background:var(--accent-soft)} /* :has() 非対応のブラウザでも、上の規則（ラベル）が捨てられないよう、分ける */
 .imp-key{display:inline-block;height:12px;margin-right:6px;vertical-align:middle}
-.imp-key.hi{width:5px;background:var(--imp)}
+.imp-key.hi{width:5px;background:var(--accent)}
 .g-head{border-bottom:1px solid var(--line);position:relative;z-index:6;background:var(--surface)} /* 日付軸は、下の「固定表示」の節で、枠の外の複製（.gstrip）を sticky にして固定する */
 .g-axis{height:24px;position:relative}
 .g-axis span.yr{font-weight:700;color:var(--ink);border-left-color:var(--ink)}
@@ -243,7 +246,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .gscroll{--vw:100%}
 .g-sumrow .g-lane{height:28px}
 .gsum{top:8px;height:12px;background:var(--line);border-radius:3px;overflow:hidden}
-.gsum u{position:absolute;left:0;top:0;bottom:0;background:var(--ok);opacity:.6;text-decoration:none}
+.gsum u{position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:.6;text-decoration:none}
 .g-sumrow .gbar{top:8px}
 .g-due{position:absolute;top:10px;margin-left:8px;font-size:11px;color:var(--muted);white-space:nowrap}
 @media(max-width:640px){.g-row{display:flex}}
@@ -284,7 +287,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .msrow .in:first-child{flex:1 1 200px;width:auto}
 .blk.task{padding-bottom:6px}
 .blk.task.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
-.blk.task.act{background:color-mix(in srgb,var(--ok) 22%,var(--surface));border:1px solid var(--ok);border-left-width:4px}
+.blk.task.act{background:var(--accent);color:var(--on-accent);border:1px solid var(--act-edge);border-left-width:4px}
 .blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
 .blk .rz::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--ink);opacity:.35}
@@ -335,7 +338,7 @@ tr.hl td{transition:background .3s}
 .blk.mtg.unconf{border-left:4px dashed var(--meeting-edge)}
 .blk .mp{display:block;font-size:11px;opacity:.85}
 .sw.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
-.sw.act{background:color-mix(in srgb,var(--ok) 22%,var(--surface));border:1px solid var(--ok);border-left-width:4px}
+.sw.act{background:var(--accent);border:1px solid var(--act-edge);border-left-width:4px}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
@@ -369,8 +372,8 @@ tr.hl td{transition:background .3s}
 .blk.task.locked{opacity:.55;cursor:default}
 .blk.task.pghost[data-lockghost]{cursor:default}
 /* 会議の実績後: 会議の色の濃いもの。左の実線の縁と ✓ */
-.blk.mtg.act{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
-.sw.mtgact{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
+.blk.mtg.act{background:var(--meeting-act);color:var(--on-accent);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}
+.sw.mtgact{background:var(--meeting-act);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}
 .sw.pghost{background:transparent;border:1px dashed var(--accent);opacity:.7}
 /* 実績のブロックに添える予定の時刻 */
 .blk .pl{display:block;font-family:var(--f-mono);font-size:10px;opacity:.75}
@@ -433,7 +436,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .ib-state{font-size:12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#9AA7B9}
 .ib.open .ib-state{color:var(--muted)}
 .ib-state i{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--bad)}
-.ib-state.on i{background:var(--ok)}
+.ib-state.on i{background:var(--accent)}
 .ib-off .ib-hint{white-space:normal}
 .ib-drawer{max-height:min(68vh,640px);overflow:auto;padding:14px max(16px,env(safe-area-inset-left,0px)) 18px}
 .ib-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}
@@ -454,8 +457,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .ib-ctl label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .ib-act{display:flex;gap:8px;flex-wrap:wrap}
 .pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
-.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
-.pill.done{background:var(--free);color:var(--ok);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad-ink);border-color:transparent}
+.pill.done{background:var(--line-soft);color:var(--muted);border-color:transparent}
 .pill.off{color:var(--muted)}
 
 /* 前のタスクの線と強調(deps.js)。線は gbody に重ねる。強調は、バーにマウスを置いたとき */
@@ -465,14 +468,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .gbody.dep-hide .gdeps{display:none}
 .gbody.dep-focus .gdep{opacity:.25}
 .gbody.dep-focus .gdep.dep-on,.gbody.dep-focus .gdep.dep-out{opacity:1}
-.gbody.dep-focus .gdep.dep-on path{stroke:var(--pre);stroke-width:1.8;opacity:1}
-.gbody.dep-focus .gdep.dep-on polygon{fill:var(--pre);opacity:1}
-.gbody.dep-focus .gdep.dep-out path{stroke:var(--next);stroke-width:1.8;opacity:1}
-.gbody.dep-focus .gdep.dep-out polygon{fill:var(--next);opacity:1}
+.gbody.dep-focus .gdep.dep-on path{stroke:var(--ink);stroke-width:1.8;opacity:1}
+.gbody.dep-focus .gdep.dep-on polygon{fill:var(--ink);opacity:1}
+.gbody.dep-focus .gdep.dep-out path{stroke:var(--muted);stroke-width:1.8;opacity:1}
+.gbody.dep-focus .gdep.dep-out polygon{fill:var(--muted);opacity:1}
 .gbody.dep-focus [data-gt]:not(.dep-self):not(.dep-pre):not(.dep-next){opacity:.35}
 .gbody [data-gt].dep-self{background:var(--accent)!important}
-.gbody [data-gt].dep-pre{background:var(--pre)!important}
-.gbody [data-gt].dep-next{background:var(--next)!important}
+.gbody [data-gt].dep-pre{background:var(--ink)!important}
+.gbody [data-gt].dep-next{background:var(--muted)!important}
 /* ガントチャートの編集の窓(タスク名・バーのクリックで開く)。クリックした位置の近くに固定で置く */
 .tpop{position:fixed;z-index:30;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 72px);overflow:auto;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent);border-radius:8px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:8px}
 .tpop .tp-h{display:flex;align-items:center;gap:8px}
@@ -537,7 +540,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdform .tdaskdone{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
 .tdform .tdaskdone .note{color:var(--ink);font-weight:700}
 .tdlist>li.part{background:var(--accent-soft)}
-.pill.tdone{background:var(--ok);color:#fff;border-color:transparent;font-weight:700}
+.pill.tdone{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:700}
 
 /* 固定表示（ガント・リスト）: 画面のスクロールに対して、CSS の sticky で付ける */
 #view{overflow-anchor:none} /* 描き直しのたびに、ブラウザのスクロール位置の補正(スクロールアンカー)で縦の位置が数 px ずれるのを防ぐ。位置は render が戻す */
@@ -576,9 +579,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .dtt{background:var(--accent);color:var(--on-accent);border-radius:999px;padding:2px 10px}
 .blk.now{z-index:3}
 .blk .nw{color:var(--bad);font-weight:700;margin-right:2px}
+.blk.mtg .nw{color:var(--bad-ink)}
+.blk.act .nw{color:inherit}
 /* ヘッダーの、読み込み中のファイルの札と詳細（views/filechips.js） */
 .filechip{position:static;display:inline-block} /* 詳細は .filebar を基準に絶対配置する。位置（札の真下・画面の内側）と幅は、placeFileInfo（app.js）が決める */
-.filechip .dot{width:8px;height:8px;background:var(--ok)}
+.filechip .dot{width:8px;height:8px;background:var(--accent)}
 .filechip .dot.warn{background:var(--warn)}
 .fileinfo{position:absolute;left:0;top:100%;z-index:30;box-sizing:border-box;width:360px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
 .fileinfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px}
@@ -606,7 +611,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .retime .acfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin-top:4px}
 .retime .acfoot .acbtns{margin-left:auto}
 .danger-zone{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--bad);border-radius:6px;background:var(--bad-soft)}
-.danger-zone .ask{color:var(--bad);max-width:none}
+.danger-zone .ask{color:var(--bad-ink);max-width:none}
 .danger-zone .btn:disabled{opacity:.55}
 
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
@@ -622,8 +627,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .ck-bar{display:block;width:72px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;flex:none}
 #view .ck-bar i{display:block;height:100%;background:var(--accent)}
 #view .ck-n{font-size:11px;font-weight:400;color:var(--muted)}
-#view .ck-n.all{color:var(--ok)}
-#view .ck-meter:has(.ck-n.all) .ck-bar i{background:var(--ok)}
+#view .ck-n.all{color:var(--accent)}
+#view .ck-meter:has(.ck-n.all) .ck-bar i{background:var(--accent)}
 #view .g-label .ck-meter{grid-column:2/-1}
 #view .g-label[data-mvrow] .ck-meter{grid-column:3/-1} /* 画面のガントは 4 列（⠿・ID・名前・×）。名前の下に置く */
 /* ガントのバー: 済みの割合だけ濃く塗る（.gck）。残りは同じ色の薄い色。つまみ（.gh）は塗りより前に描くので、位置は変わらない */
@@ -654,14 +659,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .ask.warn-ck ul{margin:6px 0;padding-left:18px}
 #view .ck-row .gx{opacity:1;position:static;min-width:32px;min-height:32px;color:var(--muted)}
 
-/* リストの重要の印: ガントの imp-high と同じ（左端に太い紫の線と、薄い紫の背景） */
-#view .tbl tr.imp td:first-child{box-shadow:inset 5px 0 0 var(--imp)}
-#view .tbl tr.imp{background:var(--imp-soft)}
+/* リストの重要の印: ガントの imp-high と同じ（左端に太い青緑の線と、薄い青緑の背景） */
+#view .tbl tr.imp td:first-child{box-shadow:inset 5px 0 0 var(--accent)}
+#view .tbl tr.imp{background:var(--accent-soft)}
 
 
-/* スケジュールの重要の印: 枠も期限の行も、紫の太字の件名だけ（線は付けない） */
-#view .blk.imp .ttl{color:var(--imp);font-weight:700}
-#view .impt{color:var(--imp);font-weight:700}
+/* スケジュールの重要の印: 枠は太字の件名だけ、期限の行は青緑の太字の件名だけ（線は付けない） */
+#view .blk.imp .ttl{font-weight:700}
+#view .impt{color:var(--accent);font-weight:700}
 
 /* スケジュールのタスク編集欄（#mtgslot）。会議の入力欄（.mtgform）と同じ、ラベル付きの項目が折り返して並ぶ形。窓（.tpop）は縦のまま */
 /* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・タスク追加・タスクの編集欄。#mtgslot）を積んで固定する（高さは sticky.js が測る。週表示の日付の見出しは、カレンダーの枠の中に固定する）。
@@ -707,7 +712,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 今日のタスクの枠の札（予定・実績・未確認）。色はカレンダーの凡例（.sw.plan・.sw.act・.sw.unconf）と同じ */
 #view .ktag{display:inline-block;font-family:var(--f-body);font-size:11px;font-weight:700;line-height:1.4;border-radius:4px;padding:0 6px;margin-right:4px;color:var(--ink);white-space:nowrap}
 #view .ktag.plan{background:var(--accent-soft);border:1px solid var(--accent)}
-#view .ktag.act{background:color-mix(in srgb,var(--ok) 22%,var(--surface));border:1px solid var(--ok)}
+#view .ktag.act{background:var(--accent);border:1px solid var(--act-edge);color:var(--on-accent)}
 #view .ktag.unconf{background:var(--warn-soft);border:1px dashed var(--warn);color:var(--warn)}
 /* スケジュールの色の凡例は、上の操作の行（週・日の見出しの横）に並べる。入らないときだけ次の行へ折り返す。色の見本は 18×14px（線・点線・塗りは .sw の規則のまま）。現在時刻の見本は線なので、高さ 0 のまま行の中央に置く */
 #view .toolbar .slegend{margin:0 0 0 10px;gap:2px 12px;font-size:12px}
@@ -739,20 +744,20 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .duelate{color:var(--bad);font-weight:700}
 #view .tdlist>li.late{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface));padding-left:8px}
 #view .tdlist>li.late.part{background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
-#view .g-due.lt{color:var(--bad);font-weight:700;font-size:12px}
-#view .latenote{display:block;color:var(--bad);font-weight:700;font-size:11px;white-space:nowrap}
+#view .g-due.lt{color:var(--bad-ink);font-weight:700;font-size:12px}
+#view .latenote{display:block;color:var(--bad-ink);font-weight:700;font-size:11px;white-space:nowrap}
 #view .td-meta .latenote{display:inline;margin-left:4px}
 #view .g-lane .gwait-lab.afterdue{margin-left:130px} /* 期限の日付が「▲ N 日超過」で長くなる分、待ち先の文字を右へずらす */
-/* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景。重要（紫）と重なるときは、紫の帯の内側に赤の帯を並べる。赤の背景を優先する */
+/* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景。重要（青緑）と重なるときは、青緑の帯の内側に赤の帯を並べる。赤の背景を優先する */
 #view .g-label.late-lab{background:var(--bad-soft)}
 #view .g-row:has(>.g-label.late-lab){background:var(--bad-soft)}
 #view .g-label.late-lab::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--bad)}
 #view .g-label.imp-high.late-lab::after{left:5px}
 #view .tbl tr.late{background:var(--bad-soft)}
 #view .tbl tr.late td:first-child{box-shadow:inset 5px 0 0 var(--bad)}
-#view .tbl tr.imp.late td:first-child{box-shadow:inset 5px 0 0 var(--imp),inset 10px 0 0 var(--bad)}
+#view .tbl tr.imp.late td:first-child{box-shadow:inset 5px 0 0 var(--accent),inset 10px 0 0 var(--bad)}
 /* プロジェクトの状態（section の data-pst）: 保留・完了は、見出しの背景を薄い色にする（sticky なので不透明な色）。
-   完了は名前と期間を薄く。合計バーは、保留＝青い斜線の破線の枠、完了＝緑の塗り。
+   完了は名前と期間を薄く。合計バーは、保留＝灰の斜線の破線の枠、完了＝薄い灰の塗り。
    配下のタスクの行は薄くする（遅れ・重要の帯も一緒に）。見出し行・マイルストーン行・全体バー行・日付軸は薄くしない */
 #view section.pg[data-pst="保留"] .pgstick,#view section.pg[data-pst="保留"] .pg-head,#view section.panel[data-pst="保留"] > .pstick{background:var(--pj-hold-bg)}
 #view section.pg[data-pst="完了"] .pgstick,#view section.pg[data-pst="完了"] .pg-head,#view section.panel[data-pst="完了"] > .pstick{background:var(--pj-done-bg)}
@@ -4591,7 +4596,7 @@ const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskH
 
 
 const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done" };
-const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">${esc(t.status)}</span>`;
+const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">${t.status === "Done" ? "✓ " : ""}${esc(t.status)}</span>`;
 
 /** 遅れの札（件名の横・下に置く）。期限超過・回答予定日の超過。色だけでなく文字と日数でも伝える。遅れが無ければ空文字 */
 const lateBadgesHtml = (info) =>
@@ -4683,7 +4688,7 @@ const CLOSED_HIDDEN = "完了したプロジェクトを隠しています。『
 
 const GANTT_WINDOWS = [["m1", "1か月"], ["m3", "3か月"], ["m6", "6か月"], ["y1", "1年"], ["all", "全期間"]];
 
-const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="position:static;display:inline-block;width:22px;height:10px"></i>To Do</span><span><i class="gbar b-prog" style="position:static;display:inline-block;width:22px;height:10px"></i>In Progress</span><span><i class="gbar b-wait" style="position:static;display:inline-block;width:22px;height:10px"></i>Waiting</span><span><i class="gbar b-done" style="position:static;display:inline-block;width:22px;height:10px"></i>Done</span><span><i class="gbar gsum" style="position:static;display:inline-block;width:22px;height:8px"></i>プロジェクト全体</span><span><i class="ms" style="position:static;display:inline-block;transform:rotate(45deg);width:9px;height:9px"></i>マイルストーン</span><span><i class="imp-key hi"></i>重要（行を薄い紫で塗る）</span><span>開始日は、未入力なら前のタスクの期限から</span></div>`;
+const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="position:static;display:inline-block;width:22px;height:10px"></i>To Do</span><span><i class="gbar b-prog" style="position:static;display:inline-block;width:22px;height:10px"></i>In Progress</span><span><i class="gbar b-wait" style="position:static;display:inline-block;width:22px;height:10px"></i>Waiting</span><span><i class="gbar b-done" style="position:static;display:inline-block;width:22px;height:10px"></i>Done</span><span><i class="gbar gsum" style="position:static;display:inline-block;width:22px;height:8px"></i>プロジェクト全体</span><span><i class="ms" style="position:static;display:inline-block;transform:rotate(45deg);width:9px;height:9px"></i>マイルストーン</span><span><i class="imp-key hi"></i>重要（行を薄い青緑で塗る）</span><span>開始日は、未入力なら前のタスクの期限から</span></div>`;
 
 function tools(win, hideDone) {
   const seg = GANTT_WINDOWS.map(([k, l]) => `<button data-gwin="${k}" aria-pressed="${win === k}">${l}</button>`).join("");
@@ -4871,7 +4876,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       } else {
         const name = `<button class="g-name" data-gedit="${esc(t.id)}" title="クリックで編集">${esc(t.title)}</button>`;
         const del = locked ? "" : `<button class="gx" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">×</button>`;
-        const li = lateInfoOf(data, t, today), imp = (isImportantMark(t) ? " imp-high" : "") + (li.overdue || li.lapsed ? " late-lab" : ""); // 重要は紫の帯、遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない // 重要の印。完了したタスクには付けない（isImportantMark）
+        const li = lateInfoOf(data, t, today), imp = (isImportantMark(t) ? " imp-high" : "") + (li.overdue || li.lapsed ? " late-lab" : ""); // 重要は青緑の帯、遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない // 重要の印。完了したタスクには付けない（isImportantMark）
         lab = `<div class="g-label${imp}" data-mvrow="${esc(t.id)}">${opts.filtering || locked ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
       }
       return `<div class="g-row">${lab}<div class="g-lane" ${laneStyle}>${bar}<span class="g-due mono${lateInfoOf(data, t, today).overdue ? " lt" : ""}" style="left:${x(addDays(r.end, 1))}">${fmtMD(t.due)}${lateInfoOf(data, t, today).overdue ? ` ▲ ${lateInfoOf(data, t, today).overdue} 日超過` : ""}</span>${wait}</div></div>`;

@@ -716,9 +716,14 @@ test("app.js: 欄外のクリックで下書きを外さない対象は、カレ
   assert.ok(rzLine && !/actbar|ghost|mact/.test(rzLine), rzLine);
 });
 
-test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。会議の実績後（.blk.mtg.act）は、会議の縁の色を混ぜた濃い背景と、実線の縁。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
+test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。実績（.blk.task.act）は青緑の塗りつぶし、会議の実績後（.blk.mtg.act）は濃い灰の斜線の塗りと、実線の縁。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
   assert.ok(css.includes(".blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}"));
-  assert.ok(css.includes(".blk.mtg.act{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.task.act{background:var(--accent);color:var(--on-accent);border:1px solid var(--act-edge);border-left-width:4px}"));
+  assert.ok(css.includes(".sw.act{background:var(--accent);border:1px solid var(--act-edge);border-left-width:4px}"));
+  assert.ok(css.includes(".blk.mtg.act{background:var(--meeting-act);color:var(--on-accent);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}"));
+  assert.ok(css.includes(".sw.mtgact{background:var(--meeting-act);border:1px solid var(--meeting-ink);border-left:4px solid var(--meeting-ink)}"));
+  assert.equal((css.match(/--meeting:repeating-linear-gradient\(45deg,/g) ?? []).length, 3, "会議は斜線（ライト・ダーク 2 か所）");
+  assert.ok(css.includes(".blk.act .nw{color:inherit}"), "塗りつぶしの上の「いま」は塗りの文字色");
   assert.ok(css.includes(".sw.mtgact{") && css.includes(".sw.pghost{"));
 });
 
@@ -865,8 +870,8 @@ test("app.js: 文字・状態の絞り込み（S.tq・S.tstatus）は、メモ�
   assert.doesNotMatch(src, /savePrefs\([^)]*tq|localStorage[^\n]*tq/, "保存しない");
 });
 
-test("theme.css: スケジュールの重要の枠は、件名の紫の太字だけ（左の線は付けない）", () => {
-  assert.ok(css.includes("#view .blk.imp .ttl{color:var(--imp);font-weight:700}"));
+test("theme.css: スケジュールの重要の枠は、件名の太字だけ（色・左の線は付けない。実績の塗りつぶしの上でも読める）", () => {
+  assert.ok(css.includes("#view .blk.imp .ttl{font-weight:700}"));
   assert.ok(!/\.blk\.imp\{[^}]*box-shadow/.test(css), "左の線（box-shadow）は持たない");
 });
 
@@ -1187,12 +1192,19 @@ test("右の列: S.tdChase は clearSel・週の移動・render() の検証（�
   assert.ok(src.includes('for (const k of ["tf", "tdckadd", "tp", "ch"])'));
 });
 
-test("theme.css: 「重要」は紫（--imp・--imp-soft）で、期限超過の赤（--bad）と区別する。3 つのテーマ定義すべてに変数がある。重要の印に --bad を使わない", () => {
-  assert.equal((css.match(/--imp:#[0-9A-Fa-f]{6}; --imp-soft:#[0-9A-Fa-f]{6};/g) ?? []).length, 3, "ライト・ダーク（自動）・ダーク（指定）");
-  for (const sel of [".g-label.imp-high::before", ".g-label.imp-high{", ".g-row:has(>.g-label.imp-high)", ".imp-key.hi", "#view .tbl tr.imp", "#view .blk.imp .ttl", "#view .impt"]) {
+test("theme.css: 「重要」は青緑（--accent・--accent-soft）の帯と背景で、期限超過の赤（--bad）と区別する。重要の印に --bad を使わない", () => {
+  for (const sel of [".g-label.imp-high::before", ".g-label.imp-high{", ".g-row:has(>.g-label.imp-high)", ".imp-key.hi", "#view .tbl tr.imp", "#view .impt"]) {
     const line = css.split("\n").find((l) => l.includes(sel));
-    assert.ok(line && /var\(--imp(-soft)?\)/.test(line) && !line.includes("var(--bad"), `${sel}: ${line}`);
+    assert.ok(line && /var\(--accent(-soft)?\)/.test(line) && !line.includes("var(--bad"), `${sel}: ${line}`);
   }
+});
+
+test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad）の 3 色相と灰。緑・橙・紫の変数（--ok・--pre・--next・--free・--imp・--imp-soft）は持たない。ライト・ダーク（OS）・ダーク（指定）の 3 か所は、同じ名前の変数を定義する", () => {
+  for (const v of ["--ok", "--pre", "--next", "--free", "--imp", "--imp-soft"]) assert.ok(!new RegExp(`${v}[:)]`).test(css), v);
+  const names = (re) => [...css.match(re)[1].matchAll(/(--[a-z-]+):/g)].map((m) => m[1]).filter((n) => !n.startsWith("--f-")).sort().join(",");
+  const light = names(/:root\{([^}]*)\}/);
+  assert.equal(names(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), light, "ダーク（OS）");
+  assert.equal(names(/:root\[data-theme="dark"\]\{([^}]*)\}/), light, "ダーク（指定）");
 });
 
 test("app.js: render() の先頭で、入力欄のタスクが変わったときだけ S.ckBase を checkBase で作り直し、欄が無ければ null にする。右の列の完了の入力欄は S.tdOpen（モードによらず）", () => {

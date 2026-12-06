@@ -4604,3 +4604,8 @@ test("週表示の注記: 「日付を押すと1日表示に切り替わりま�
   assert.ok(html.includes("日付を押すと1日表示に切り替わります。枠の時刻の変更・実績の修正は、下の「選んだ日の予定」でできます"));
   assert.ok(!html.includes("1日表示の右の列"));
 });
+
+test("statusPill: Done の札は、文字の先頭に ✓ を付ける（完了は灰の札なので、色だけで伝えない）。ほかの状態には付けない", () => {
+  assert.equal(prioModule.statusPill({ status: "Done" }), '<span class="pill done">✓ Done</span>');
+  assert.equal(prioModule.statusPill({ status: "In Progress" }), '<span class="pill ok">In Progress</span>');
+});
