@@ -403,3 +403,9 @@ test("switchPreview: 前の会議に実績が既にある → canSwitch: false�
   const d = base({ events: [M({ confirmed: true, actual: { start: "10:00", end: "10:30" } })], running: mrun("10:00") });
   assert.deepEqual(switchPreview(d, T2, at(D7, "10:45")), { text: "「定例」は、すでに実績があります。先に実績を消すか、取り消してください", canSwitch: false });
 });
+test("受入 8: 2 日以上前の作業中の理由の文に「完了の入力欄」が無く、「取り消してください」がある", () => {
+  const i = runningInfo(base({ running: run(D7, "09:00") }), at("2026-12-09", "08:00"));
+  assert.equal(i.canFinish, false);
+  assert.equal(i.reason, "2 日以上前に開始した作業中です。取り消してください");
+  assert.ok(!i.reason.includes("完了の入力欄"), i.reason);
+});

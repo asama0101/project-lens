@@ -502,8 +502,6 @@ export function confirmSlotsAsPlanned(data, ids, now) {
   return { data: d, count };
 }
 
-const COMPLETE_STATUSES = ["To Do", "In Progress", "Done"];
-
 /**
  * その日の実績を書く。slotId の予定の枠が残っていて、日付が slot.date と同じで、実績が無ければ、その枠の実績にする。
  * そうでなければ、その日の、実績のない予定の枠があれば、最初の枠の実績にする。なければ、実績の枠を足す
@@ -512,48 +510,6 @@ export function recordDayActual(d, task, slot, now, slotId) {
   const own = slotId && (task.sessions ?? []).find((s) => s.id === slotId && s.kind === "planned" && s.date === slot.date && !s.actual);
   const planned = own || (task.sessions ?? []).filter((s) => s.kind === "planned" && s.date === slot.date && !s.actual).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))[0];
   return (planned ? recordSlotActual(d, planned.id, slot, now) : recordActual(d, task.id, slot, now)).data;
-}
-
-/**
- * 完了の入力欄の「今日の分を記録」（チェックリストが残っているとき）: 実績（{ date, start, end }。3 つとも必須）だけを書く。状態・チェック・未来の予定の枠は変えない
- * （To Do・Waiting は、実績の規則で In Progress になる）。完了したタスクは断る。失敗は Error（入力のデータは変わらない）
- */
-export function completeToday(data, taskId, actual, now) {
-  const orig = data.tasks.find((t) => t.id === taskId);
-  if (!orig) throw new Error(`タスク ${taskId} がありません`);
-  refuse(lockReason(data, orig));
-  if (isClosed(orig)) throw new Error("完了したタスクには、今日の分を記録できません");
-  if (!actual?.date || !actual?.start || !actual?.end) throw new Error("実績の日付と開始・終了の時刻を、すべて入れてください");
-  return { data: recordDayActual(data, orig, { date: actual.date, start: actual.start, end: actual.end }, now) };
-}
-
-/**
- * タスクの完了を、実績・状態・チェックでまとめて保存する。失敗は Error（純関数なので、入力のデータは変わらない）。
- * actual: { date, start, end }（3 つとも空・undefined なら実績なし）。status は To Do／In Progress／Done（選んだ状態が優先で、実績による In Progress への自動変更は上書きする）。
- * Done は、未完了のチェック項目が残っていれば Error（チェックするか、削除してから）。Done は、未来の予定の枠を解除する（released は件数）。Done は定例の次回を作る（spawned）。
- */
-export function completeTask(data, taskId, { actual, status }, now) {
-  const orig = data.tasks.find((t) => t.id === taskId);
-  if (!orig) throw new Error(`タスク ${taskId} がありません`);
-  refuse(lockReason(data, orig));
-  if (!COMPLETE_STATUSES.includes(status)) throw new Error("状態は、To Do・In Progress・Done から選んでください");
-  const slot = { date: actual?.date ?? "", start: actual?.start ?? "", end: actual?.end ?? "" };
-  const filled = Object.values(slot).filter(Boolean).length;
-  if (filled !== 0 && filled !== 3) throw new Error("実績の日付と開始・終了の時刻は、すべて入れるか、すべて空にしてください");
-  let d = data;
-  if (filled === 3) d = recordDayActual(d, orig, slot, now);
-  d = updateTask(d, taskId, { status }, now.date);
-  if (status === "Done" && (d.tasks.find((t) => t.id === taskId).checklist ?? []).some((c) => !c.done)) throw new Error("未完了の項目があります。チェックするか、削除してください");
-  let released = 0;
-  if (status === "Done") {
-    const ids = futurePlanned(d, taskId, now);
-    released = ids.length;
-    for (const id of ids) d = removeSession(d, id);
-  }
-  const count = d.tasks.length;
-  if (status === "Done") d = spawnNextRepeat(d, taskId, now.date);
-  const spawned = d.tasks.length > count;
-  return { data: d, statusChanged: status !== orig.status, released, spawned };
 }
 
 /**

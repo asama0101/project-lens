@@ -740,102 +740,11 @@ test("recordSlotActual: 開始が今より後・ほかの実績と重なる・�
   assert.equal(JSON.stringify(d), before);
 });
 
-// ---- タスクの完了をまとめて保存する（completeTask） ----
-const { completeTask } = editMod;
-const ACT = { date: TODAY, start: "09:00", end: "10:00" };
-const NOW = at("10:15");
-
-test("completeTask: 実績つきで Done は、実績の枠・状態・doneAt を保存する。元のデータは変えない", () => {
-  const d = load();
-  task(d, "AA-0004").checklist = [{ id: "c1", text: "a", done: true }, { id: "c2", text: "b", done: true }];
-  const before = JSON.stringify(d);
-  const r = completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW);
-  const t = task(r.data, "AA-0004");
-  assert.deepEqual([t.status, t.doneAt, t.checklist.map((c) => c.done)], ["Done", TODAY, [true, true]]);
-  assert.deepEqual(t.sessions.map((s) => [s.kind, s.start, s.end]), [["actual", "09:00", "10:00"]]);
-  assert.deepEqual([r.statusChanged, r.released, r.spawned], [true, 0, false]);
-  assert.equal(JSON.stringify(d), before);
-  ok(r.data);
-});
-
-test("completeTask: 実績の日付の予定の枠（actual なし）があれば、その枠に書く。なければ実績だけの枠を足す", () => {
-  const d = plan(plan(load(), "AA-0004", { id: "S90", date: TODAY, start: "11:00", end: "12:00" }), "AA-0004", { id: "S91", date: TODAY, start: "08:00", end: "08:30" });
-  const r = completeTask(d, "AA-0004", { actual: ACT, status: "In Progress" }, NOW);
-  assert.equal(task(r.data, "AA-0004").sessions.length, 2);
-  assert.deepEqual(sessOf(r.data, "S91").actual, ACT, "開始の昇順で最初の枠");
-  assert.equal(sessOf(r.data, "S90").actual, undefined);
-  const e = completeTask(plan(load(), "AA-0004", { id: "S92", date: "2026-10-21", start: "09:00", end: "10:00" }), "AA-0004", { actual: ACT, status: "In Progress" }, NOW);
-  assert.deepEqual(task(e.data, "AA-0004").sessions.map((s) => s.kind), ["planned", "actual"]);
-});
-
-test("completeTask: 実績なし（3 つとも空）で Done は、枠を増やさず状態だけ変える", () => {
-  for (const actual of [undefined, { date: "", start: "", end: "" }]) {
-    const r = completeTask(load(), "AA-0004", { actual, status: "Done" }, NOW);
-    assert.deepEqual([task(r.data, "AA-0004").sessions, task(r.data, "AA-0004").status], [[], "Done"]);
-  }
-});
-
-test("completeTask: 状態の選択が優先される（実績を入れても To Do のまま保存すれば To Do）", () => {
-  const r = completeTask(load(), "AA-0004", { actual: ACT, status: "To Do" }, NOW);
-  assert.deepEqual([task(r.data, "AA-0004").status, r.statusChanged, task(r.data, "AA-0004").sessions.length], ["To Do", false, 1]);
-});
-
-test("completeTask: Done で未来の予定の枠を解除する（released）。実績のある枠は残る", () => {
-  for (const status of ["Done"]) {
-    let d = plan(load(), "AA-0004", { id: "S90", date: TODAY, start: "09:00", end: "10:00" });
-    d = plan(d, "AA-0004", { id: "S91", date: "2026-10-22", start: "09:00", end: "10:00" });
-    d = plan(d, "AA-0004", { id: "S92", date: "2026-10-23", start: "09:00", end: "10:00" });
-    const r = completeTask(d, "AA-0004", { actual: { date: "2026-10-20", start: "09:00", end: "10:00" }, status }, NOW);
-    assert.equal(r.released, 2);
-    assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["S90"]);
-  }
-});
-
-test("completeTask: Cancelled は選べない。エラー文は To Do・In Progress・Done から選ぶ形", () => {
-  for (const status of ["Cancelled", "Waiting", "x"]) assert.throws(() => completeTask(load(), "AA-0004", { status }, NOW), /状態は、To Do・In Progress・Done から選んでください/, status);
-});
-
 test("applyStatus・bulkUpdate: Done で未来の予定の枠を解除する", () => {
   const d = plan(load(), "AA-0004", { id: "S90", date: "2026-10-22", start: "09:00", end: "10:00" });
   assert.deepEqual(task(applyStatus(d, "AA-0004", "Done", { future: ["S90"] }, TODAY), "AA-0004").sessions.map((s) => s.id), []);
   const r = bulkUpdate(d, ["AA-0004"], { kind: "status", status: "Done" }, at("10:15"));
   assert.ok(!task(r.data, "AA-0004").sessions.some((s) => s.id === "S90"));
-});
-
-test("completeTask: 定例の Done で次回のタスクが 1 件できる（spawned）", () => {
-  const d = load();
-  task(d, "AA-0004").repeat = { unit: "week" };
-  const r = completeTask(d, "AA-0004", { status: "Done" }, NOW);
-  assert.deepEqual([r.spawned, r.data.tasks.length], [true, d.tasks.length + 1]);
-  assert.equal(completeTask(load(), "AA-0004", { status: "Done" }, NOW).spawned, false);
-});
-
-test("completeTask: Done は、未完了の項目が残れば Error（データは変わらない）。Done 以外・項目なしは止めない", () => {
-  const d = load();
-  task(d, "AA-0004").checklist = [{ id: "c1", text: "a", done: false }, { id: "c2", text: "b", done: true }];
-  const before = JSON.stringify(d);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW), /未完了の項目があります。チェックするか、削除してください/);
-  assert.equal(JSON.stringify(d), before);
-  const checked = editMod.updateChecklistItem(d, "AA-0004", "c1", { done: true });
-  assert.deepEqual(task(completeTask(checked, "AA-0004", { status: "Done" }, NOW).data, "AA-0004").checklist.map((c) => c.done), [true, true]);
-  for (const status of ["In Progress", "To Do"]) assert.equal(task(completeTask(d, "AA-0004", { status }, NOW).data, "AA-0004").status, status);
-  const n = load();
-  task(n, "AA-0004").checklist = [];
-  assert.equal(task(completeTask(n, "AA-0004", { status: "Done" }, NOW).data, "AA-0004").status, "Done");
-  assert.equal(task(completeTask(load(), "AA-0004", { status: "Done" }, NOW).data, "AA-0004").status, "Done", "checklist が無いタスク");
-});
-
-test("completeTask: 失敗は Error で、入力のデータは変わらない", () => {
-  const d = load();
-  task(d, "AA-0005").sessions.push({ id: "S43", date: TODAY, start: "09:30", end: "10:30", kind: "actual" });
-  const before = JSON.stringify(d);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: { date: TODAY, start: "09:00", end: "" }, status: "Done" }, NOW), /時刻/);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: { date: TODAY, start: "11:00", end: "12:00" }, status: "Done" }, NOW), /まだ始まっていない/);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW), /重なっています/);
-  assert.throws(() => completeTask(d, "AA-0004", { status: "Waiting" }, NOW), /状態/);
-  assert.throws(() => completeTask(d, "AA-0004", { status: "Nope" }, NOW), /状態/);
-  assert.throws(() => completeTask(d, "ZZ-9999", { status: "Done" }, NOW), /ZZ-9999 がありません/);
-  assert.equal(JSON.stringify(d), before);
 });
 
 test("markChased: since が今日、expected が今日 + days。待ち先は変えず、元の data は変えない", () => {
@@ -1111,9 +1020,6 @@ test("閉じたプロジェクト: タスクを直す関数は、lockReason の�
     checkAllChecklist: (x, id) => checkAllChecklist(x, id),
     deleteTask: (x, id) => deleteTask(x, id),
     recordActual: (x, id) => recordActual(x, id, SLOT, NOW20),
-    completeToday: (x, id) => editMod.completeToday(x, id, SLOT, NOW20),
-    completeTask: (x, id) => completeTask(x, id, { status: "To Do" }, NOW20),
-    completeTaskWithActual: (x, id) => completeTask(x, id, { actual: SLOT, status: "In Progress" }, NOW20),
     applyStatus: (x, id) => applyStatus(x, id, "To Do", {}, TODAY),
   };
   for (const [name, op] of Object.entries(ops)) {
@@ -1271,41 +1177,4 @@ test("moveProjectTo: 完了のプロジェクトも動かせる。ないプロ�
   }
   assert.throws(() => moveProjectTo(load(), "ZZ", { beforeId: null }), /プロジェクト ZZ がありません/);
   assert.throws(() => moveProjectTo(load(), "AA", { beforeId: "ZZ" }), /プロジェクト ZZ がありません/);
-});
-
-const pastDayData = () => {
-  const d = load();
-  task(d, "AA-0004").checklist = [];
-  task(d, "AA-0004").sessions = [];
-  for (const [id, date, start, end] of [["P1", "2026-10-19", "13:00", "14:00"], ["P2", "2026-10-20", "09:00", "10:00"], ["P3", "2026-10-20", "15:00", "16:00"], ["P4", "2026-10-21", "13:00", "14:00"]]) plan(d, "AA-0004", { id, date, start, end });
-  return d;
-};
-
-test("completeTask: 過去の日の完了は、実績が見ている日の日付に入り、解除するのは今より後の予定の枠だけ（過去・今日の始まった枠・今日の後の枠・未来の枠）", () => {
-  const d = pastDayData(), now = { date: "2026-10-20", time: "10:20" };
-  const r = completeTask(d, "AA-0004", { actual: { date: "2026-10-19", start: "13:00", end: "14:00" }, status: "Done" }, now);
-  assert.equal(r.released, 2);
-  assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["P1", "P2"]);
-  assert.deepEqual(sessOf(r.data, "P1").actual, { date: "2026-10-19", start: "13:00", end: "14:00" });
-  assert.equal(task(r.data, "AA-0004").status, "Done");
-});
-
-test("completeToday: 過去の日の実績は、その日の日付で入る。予定の枠は解除しない", () => {
-  const r = editMod.completeToday(pastDayData(), "AA-0004", { date: "2026-10-19", start: "13:00", end: "14:00" }, { date: "2026-10-20", time: "10:20" });
-  assert.equal(sessOf(r.data, "P1").actual.date, "2026-10-19");
-  assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["P1", "P2", "P3", "P4"]);
-  assert.equal(task(r.data, "AA-0004").status, "In Progress");
-});
-
-test("completeToday: To Do・Waiting は In Progress になる（Waiting の待ち先は外れる）。In Progress はそのまま。予定の枠が無くても実績の枠を足す", () => {
-  const slot = { date: "2026-10-20", start: "08:00", end: "09:00" }, now = { date: "2026-10-20", time: "10:20" };
-  for (const [from, extra] of [["To Do", {}], ["Waiting", { waitingOn: { party: "取引先", since: "2026-10-10", expected: "2026-10-25" } }], ["In Progress", {}]]) {
-    const d = load();
-    Object.assign(task(d, "AA-0004"), { status: from, checklist: [{ id: "c1", text: "a", done: true }, { id: "c2", text: "b", done: false }], sessions: [], ...extra });
-    const r = editMod.completeToday(d, "AA-0004", slot, now), t = task(r.data, "AA-0004");
-    assert.equal(t.status, "In Progress", from);
-    assert.ok(!t.waitingOn, `${from}: 待ち先は外れる`);
-    assert.ok(t.sessions.some((s) => s.kind === "actual" && s.start === "08:00" && s.end === "09:00"), from);
-    assert.equal(task(d, "AA-0004").status, from, "入力は変えない");
-  }
 });

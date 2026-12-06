@@ -520,14 +520,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdchase{border-color:var(--warn);background:var(--warn-soft)}
 .tdchase h2{color:var(--warn)}
 .tdchase .tdlist>li{background:var(--surface);border-color:var(--warn)}
-.tf-cks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex-basis:100%}
-.tf-cks .ckedit{flex:1 1 100%}
-/* 完了の入力欄: 時刻の部品と結果の 1 行は 1 行ずつ。保存とキャンセルは右。「Done にしますか」の確認は、その下の帯 */
-.tdform .tfield{flex-basis:100%}
-.tdform .tdout{flex-basis:100%;margin:0;color:var(--ink)}
-.tdform .tdbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
-.tdform .tdaskdone{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
-.tdform .tdaskdone .note{color:var(--ink);font-weight:700}
 
 /* 固定表示（ガント・リスト）: 画面のスクロールに対して、CSS の sticky で付ける */
 #view{overflow-anchor:none} /* 描き直しのたびに、ブラウザのスクロール位置の補正(スクロールアンカー)で縦の位置が数 px ずれるのを防ぐ。位置は render が戻す */

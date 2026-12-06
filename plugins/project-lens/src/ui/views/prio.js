@@ -1,7 +1,5 @@
 // 行の部品（札・枠の時間・Done の確認・プロジェクトの完了の確認）と、今日のタスクの id（todayTaskIds）。スケジュール画面の右の列は todo.js の renderSideFull
-import { sessionKind, futurePlanned } from "../../core/sessions.js";
-import { allChecked, checklistOf } from "../../core/checklist.js";
-import { checklistEditorHtml } from "./checklist.js";
+import { sessionKind } from "../../core/sessions.js";
 import { isClosed } from "../../core/schema.js";
 import { esc, fmtMD, overText } from "../common.js";
 
@@ -41,23 +39,6 @@ export function doneAskHtml(pd) {
     return `<div class="ask warn-ck" role="alert" style="max-width:none"><b>チェックリストに、未完了の項目が ${pd.open.length} 件あります。</b><ul>${pd.open.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><div class="muted">不要な項目は、削除してから ${esc(pd.status)} にできます。</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn" data-ckall="${id}">残りをすべてチェックして ${esc(pd.status)} にする</button><button class="btn" data-doneno>やめる</button></div></div>`;
   }
   return `<div class="ask" style="max-width:none">このタスクの未来の予定の枠 ${pd.n} 件を解除して ${esc(pd.status)} にします。<div style="display:flex;gap:6px;margin-top:4px"><button class="btn danger" data-doneok="${id}">解除して ${esc(pd.status)} にする</button><button class="btn" data-doneno>やめる</button></div></div>`;
-}
-
-/** 実績のあとの Done の確認（ask は { id } か null）の対象のタスク。未チェックが無い（項目なしを含む）、完了していないタスクだけ。なければ null */
-export function actAskTask(data, ask) {
-  const t = ask && data.tasks.find((x) => x.id === ask.id);
-  return t && !isClosed(t) && allChecked(t) ? t : null;
-}
-
-/**
- * 実績を保存したあとの「Done にしますか？」（ask は { id } か null）。未チェックが無い（チェックリストなしを含む）、完了していないタスクのときだけ出す。
- * チェックリストがあれば、その編集欄（項目の追加欄つき）を中に出す。項目を足す・チェックを外すと、未チェックが残るので、この確認は消える
- */
-export function actAskHtml(data, ask, now) {
-  const t = actAskTask(data, ask);
-  if (!t) return "";
-  const id = esc(t.id), n = futurePlanned(data, t.id, now).length, hasList = checklistOf(t).length > 0;
-  return `<div class="ask" role="alert" style="max-width:none"><b>「${esc(t.title)}」の実績を保存しました。</b> ${hasList ? "チェックリストはすべて済みです。" : "チェックリストはありません。"}Done にしますか？${n ? `<div class="muted">Done にすると、未来の予定の枠 ${n} 件を解除します。</div>` : ""}${hasList ? `<div class="muted">続けるなら、項目を足せます（足すと、この確認は閉じます）。</div>${checklistEditorHtml(t)}` : ""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-actdone="${id}">Done にする</button><button class="btn" data-actkeep>続ける</button></div></div>`;
 }
 
 /** プロジェクトの完了の確認（画面の先頭）。ask: { projectId, to: "完了" } */

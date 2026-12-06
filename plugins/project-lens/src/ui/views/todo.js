@@ -1,4 +1,4 @@
-// スケジュール画面の右の列の完全版（renderSideFull）: 「この日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に 1 つの枠に）、Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の完了・「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tf*・data-tp*）。
+// スケジュール画面の右の列の完全版（renderSideFull）: 「この日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に 1 つの枠に）、Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
 // タスク追加の入力欄と、予定変更の欄（retimeForm）・実績修正の欄（actualFixForm）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 「この日の予定」の行のボタン・欄の属性（結線は app.js）:
 //   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。行の下の作業中の欄 .runpane の中）
@@ -11,12 +11,11 @@ import { addDays, toMin, toHHMM } from "../../core/dates.js";
 import { rankTasks, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { weekTasks, todayTasks, chaseTasks } from "../../core/week.js";
-import { futurePlanned, actualSlots } from "../../core/sessions.js";
+import { actualSlots } from "../../core/sessions.js";
 import { isClosed, lockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
 import { canStart, runningInfo } from "../running.js";
-import { parseClock } from "../../core/timefield.js";
-import { allChecked, checklistCount, checklistOf } from "../../core/checklist.js";
+import { checklistOf } from "../../core/checklist.js";
 import { esc, fmtMD, wdJa, overText, dateInputHtml, suggestWaitHtml, projectChoices } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
 import { checklistEditorHtml } from "./checklist.js";
@@ -78,12 +77,10 @@ export const actualFixForm = (s, { lock = null } = {}) => {
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
 export const planDefault = (now, day = now.date) => ({ start: day === now.date ? urgentDefaultStart(now) : "08:00", minutes: 60 });
 
-/** 見ている日が未来のとき、完了・実績を外すを押せなくする理由（閉じたプロジェクトの読み取り専用と同じ作法: disabled・title・行の注記） */
+/** 見ている日が未来のとき、実績修正を押せなくする理由（閉じたプロジェクトの読み取り専用と同じ作法: disabled・title・行の注記） */
 const FUTURE_REASON = "まだ始まっていない日です";
 /** 見ている日の呼び名（文言用）: 今日なら「今日」、それ以外は「この日」 */
 const dayLabelOf = (ctx) => (ctx.viewDay === ctx.today ? "今日" : "この日");
-/** 作業中のタスクの「完了」を押せなくする理由 */
-const RUN_REASON = "作業中です。先に終了するか、取り消してください";
 /** 作業中の印の文: 開始の日が今日なら「作業中 09:00〜」、ほかは「12/6 23:00 から作業中」 */
 export const runText = (run, today) => (run.date === today ? `作業中 ${run.start}〜` : `${fmtMD(run.date)} ${run.start} から作業中`);
 /** 作業中の行の「終了」（runbtns）。終了できないとき（runningInfo の canFinish が偽）は、「終了」を押せなくして理由を title に出す。「取り消す」は行の下の欄（runPaneHtml） */
@@ -143,47 +140,11 @@ function chaseRow(data, r, chase) {
 const progress = (r) => (r.checked ? `${r.checked.done}/${r.checked.total}` : "—");
 
 /**
- * 完了の入力欄の結果の 1 行。チェックリストが全部済み（項目なしを含む）なら Done、残りがあれば今日の分（dayLabel の分）の実績だけ。
- * span は正しい実績の時刻（{ start, end }）か null（開始が空・入力が正しくない）。app.js も、時刻を入れるたびに、これで書き直す
- */
-export function completeOutcome(t, span, dayLabel) {
-  const time = span ? `${span.start}–${span.end}（${toMin(span.end) - toMin(span.start)} 分）` : "";
-  if (allChecked(t)) return `→ このタスクは Done になります。${time ? `実績 ${time}を保存し、` : ""}未来の予定の枠があれば解除します`;
-  const c = checklistCount(t);
-  return `→ ${dayLabel}の分の実績 ${time || "（開始・終了を正しく入れると出ます）"}だけ記録します。状態は、実績の規則どおり（To Do・Waiting は In Progress になります）。チェック ${c.done}/${c.total}`;
-}
-
-/**
- * 完了の入力欄（1 つ）。チェックリスト（押すとすぐ保存。app.js）・日付・実績の時刻の部品・結果の 1 行・保存とキャンセル。
- * 種類は allChecked(t) で決める: 真なら Done（「Done にして保存」。開始を空にすると実績なし）、偽なら今日の分の実績だけ（「今日の分を記録」。開始・終了は必須）。
- * 初期値は、日付が day、時刻がその日のそのタスクの、始まった予定の枠（actual なし）の時刻（なければ空）。下書き（key が同じ）があれば、その値。
- * askDone が真なら、保存ボタンの下に「Done にしますか（未来の予定の枠 N 件も解除します）」の確認を出す（N が 0 ならかっこの文は出さない）
- */
-function completeForm(data, t, day, todayDate, now, draft, askDone) {
-  const dr = draft?.key === t.id ? draft : null, id = esc(t.id);
-  const dayLabel = day === todayDate ? "今日" : "この日"; // 見ている日（day）が今日以外のとき「この日」
-  const started = (s) => s.date < now.date || (s.date === now.date && s.start <= now.time); // 始まっていない枠の時刻は、実績に入れられないので初期値にしない
-  const plan = (t.sessions ?? []).filter((s) => s.kind === "planned" && s.date === day && !s.actual && started(s)).sort((a, b) => a.start.localeCompare(b.start))[0];
-  const start = dr ? dr.start : plan?.start ?? "", end = dr ? dr.end : plan?.end ?? "";
-  const s = parseClock(start), e = parseClock(end), span = s && e && toMin(e) > toMin(s) ? { start: s, end: e } : null;
-  const done = allChecked(t), n = futurePlanned(data, t.id, now).length;
-  const ask = askDone ? `<div class="tdaskdone" role="group" aria-label="Done の確認"><span class="note">Done にしますか${n ? `（未来の予定の枠 ${n} 件も解除します）` : ""}</span><button class="btn primary" data-tddoneok="${id}">Done にする</button><button class="btn" data-tddoneno>やめる</button></div>` : "";
-  return `<div class="actform tdform" role="group" aria-label="完了の入力">
-    <div class="tf-cks">${checklistEditorHtml(t)}${checklistCount(t).open ? `<button class="btn" data-tdckall="${id}">残りをすべてチェック</button>` : ""}</div>
-    <label>日付${dateInputHtml({ value: dr ? dr.date : day, attrs: 'data-tf="date"', label: "実績の日付" })}</label>
-    ${timeFieldHtml({ attr: "tf", start, end, allowEmptyStart: done, note: done ? "開始を空にすると、実績なしで Done にします" : "" })}
-    <p class="note tdout" data-tdout>${esc(completeOutcome(t, span, dayLabel))}</p>
-    <div class="tdbtns"><button class="btn primary" data-tdsave="${id}">${done ? "Done にして保存" : `${dayLabel}の分を記録`}</button><button class="btn" data-tdcancel>キャンセル</button></div>
-    ${ask}
-  </div>`;
-}
-
-/**
- * 一覧の 1 行（この日の予定と候補で共通）。r.slots があれば（この日の予定）、その日の枠の時刻と札を足す。完了の入力欄は、開いた組（ctx.col）の行にだけ出す。「今日へ」とその入力欄、「この日の予定」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
- * ctx.plain（週表示の候補）なら、未完了の行はカレンダーへのドラッグ（data-dragtask）だけ。「今日へ」・完了・件名の編集・入力欄は出さない。
+ * 一覧の 1 行（この日の予定と候補で共通）。r.slots があれば（この日の予定）、その日の枠の時刻と札を足す。「今日へ」とその入力欄、「この日の予定」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
+ * ctx.plain（週表示の候補）なら、未完了の行はカレンダーへのドラッグ（data-dragtask）だけ。「今日へ」・件名の編集・入力欄は出さない。
  * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。この日の予定の行は、枠ごとに「予定変更」（予定の枠。data-rtopen）と「実績修正」（実績のある枠。data-actfix）を付け、ctx.retime・ctx.actFix の枠の下に、その欄を出す。
- * 見ている日が今日の行は、「開始」（canStart）か、作業中のタスクなら「終了」と、行の下の作業中の欄（runPaneHtml。「取り消す」はこの中）。作業中のタスクは「完了」を押せず、完了の入力欄を出さない。
- * 作業中の行（running）は、札（作業中の印も）と理由を 2 行目（td-pills）へ移し、1 行目は件名（「…」で縮む）とボタンだけにする（「終了」が次の行へ落ちないように）。
+ * 見ている日が今日の行は、「開始」（canStart）か、作業中のタスクなら「終了」と、行の下の作業中の欄（runPaneHtml。「取り消す」はこの中）。
+ * 作業中の行（running）は、札（作業中の印も）を 2 行目（td-pills）へ移し、1 行目は件名（「…」で縮む）とボタンだけにする（「終了」が次の行へ落ちないように）。
  * 未来の予定の枠を解除する確認（pendingDone）も、この日の予定の行に出す（行の「編集」の窓を開いているタスクは、その窓の状態の欄に、作業中の欄のある行は、その欄の中に出す）
  */
 function row(data, r, ctx, why = []) {
@@ -191,16 +152,14 @@ function row(data, r, ctx, why = []) {
   const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
   const done = t.status === "Done";
   const run = r.slots && data.running?.kind === "task" && data.running.taskId === t.id ? data.running : null; // 作業中のタスクの行
-  const open = ctx.open === t.id && ctx.openCol === ctx.col && !run;
   const canPlan = ctx.col === "week" && !ctx.plain && !isClosed(t), planOpen = canPlan && ctx.plan?.key === t.id;
   const rtSlot = r.slots ? r.slots.find((s) => s.id === ctx.retime) : null;
   const afSlot = r.slots ? r.slots.find((s) => s.id === ctx.actFix) : null;
   const pane = !!run && ctx.day === ctx.today; // 作業中の欄（runPaneHtml）を出す行
-  const still = !open && !planOpen && !rtSlot && !afSlot && !pane; // 入力欄を開いた行（作業中の欄を含む）は、欄の文字を選べるよう動かさない
+  const still = !planOpen && !rtSlot && !afSlot && !pane; // 入力欄を開いた行（作業中の欄を含む）は、欄の文字を選べるよう動かさない
   const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「この日の予定」へドラッグして「今日へ」。カレンダーへも
   const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は記録済み」（保存する値は持たない）
   const future = !!r.slots && ctx.day > ctx.today, off = future ? ` disabled title="${FUTURE_REASON}"` : "";
-  const doneOff = off || (run ? ` disabled title="${RUN_REASON}"` : "");
   const late = lateInfoOf(data, t, ctx.today);
   const dayLabel = dayLabelOf(ctx);
   const isToday = !!r.slots && ctx.day === ctx.today;
@@ -212,19 +171,18 @@ function row(data, r, ctx, why = []) {
   const act = afSlot?.actual ? { date: afSlot.actual.date ?? afSlot.date, start: afSlot.actual.start, end: afSlot.actual.end } : afSlot && { date: afSlot.date, start: afSlot.start, end: afSlot.end };
   const focus = r.slots && ctx.highlight === `task:${t.id}`;
   const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
-  const runWhy = run && !done ? `<span class="note tdwhy">${RUN_REASON}</span>` : "";
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
-    <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone || run ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${doneOff}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
-    ${run ? `<div class="td-pills">${pills}${runWhy}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
+    <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
+    ${run ? `<div class="td-pills">${pills}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s)).join("")}</div>` : ""}${pane ? runPaneHtml(data, { kind: "task", task: t }, ctx) : ""}
     ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && !pane && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
-    ${open ? completeForm(data, t, ctx.day, ctx.today, ctx.now, ctx.draft, ctx.askDoneForm?.id === t.id) : planOpen ? planForm(t, ctx.plan, dayLabel) : ""}
+    ${planOpen ? planForm(t, ctx.plan, dayLabel) : ""}
   </li>`;
 }
 
-/** スケジュールの右の列の「この日の予定に登録済み」の短い行。今日の枠・完了・編集は「この日の予定」の行にあるので、二重に出さない（✓・件名・「もう 1 枠入れる」とその入力欄だけ） */
+/** スケジュールの右の列の「この日の予定に登録済み」の短い行。今日の枠・編集は「この日の予定」の行にあるので、二重に出さない（✓・件名・「もう 1 枠入れる」とその入力欄だけ） */
 function regdRow(data, r, ctx) {
   const t = r.task, id = esc(t.id);
   const proj = esc(data.projects.find((p) => p.id === t.projectId)?.name ?? "プロジェクトなし");
@@ -275,15 +233,15 @@ function meetingRow(data, m, ctx) {
 
 /** 行の部品に渡す状態（候補とこの日の予定で共通）。opts は renderSideFull と同じ */
 const baseCtx = (data, today, opts) => {
-  const { now, open = null, col = "week", draft = null, plan = null, pendingWait = null, pendingDone = null, askDoneForm = null, retime = null, actFix = null, mtgSet = null, mtgSkipped = null, highlight = null, showSkipped = false } = opts;
-  return { plain: false, today, open, openCol: col, draft, askDoneForm, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  const { now, plan = null, pendingWait = null, pendingDone = null, retime = null, actFix = null, mtgSet = null, mtgSkipped = null, highlight = null, showSkipped = false } = opts;
+  return { plain: false, today, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
 };
 
 /**
  * 「この日の予定」の一覧（<ul>）と、タスクの行が無いときの案内だけ（見出しは呼び出し側）。day の、タスクの行（todayTasks）と会議の行（data.events）を時刻順に並べる（同じ時刻は会議が先）。
  * 完了したタスクと参加しない会議は、最下部の組（組の中も時刻順）。タスクの時刻は、その日の最初の枠の開始（実績がその日なら実績の開始。その日の枠が無い作業中のタスクは、作業中の開始）。
  * 参加しない会議は、opts.showSkipped が真か、opts.mtgSkipped（Set。参加しないを押した直後の会議 ID）にあるときだけ出す。
- * opts は renderSideFull と同じ（now・open・col・draft・askDoneForm・retime・actFix・mtgSet・mtgSkipped・highlight・showSkipped・pendingDone）。
+ * opts は renderSideFull と同じ（now・retime・actFix・mtgSet・mtgSkipped・highlight・showSkipped・pendingDone）。
  * opts.weekView（週表示の「選んだ日の予定」）なら、案内は「候補をカレンダーへドラッグします」（「今日へ」は無い）
  */
 export function dayPlanHtml(data, today, day, opts) {
@@ -298,9 +256,6 @@ export function dayPlanHtml(data, today, day, opts) {
   const guide = opts.weekView ? "候補をカレンダーへドラッグします" : `候補から「${dayLabelOf(ctx)}へ」を押すか、カレンダーへドラッグします`;
   return (items.length ? `<ul class="tdlist">${items.map((x) => x.html).join("")}</ul>` : "") + (trows.length ? "" : `<p class="muted">この日に予定のあるタスクはありません。${guide}。</p>`);
 }
-
-/** 完了の入力欄の下書き → completeTask の入力（状態はいつも Done）。開始が空なら、日付・終了が入っていても実績は送らない（長さ・終了は無視する）。開始があって終了が空なら送って、completeTask の検査で止める */
-export const completeInput = (dr) => ({ actual: dr.start ? { date: dr.date, start: dr.start, end: dr.end } : undefined, status: "Done" });
 
 /**
  * 右の列の中身: 週の候補の一覧（list）・今日の行の一覧（tlist）・催促の組（chasePanel）・週の移動（nav）。opts は renderSideFull と同じ。
@@ -334,14 +289,10 @@ function todoParts(data, today, opts) {
 
 /**
  * スケジュール画面の右の列（完全版）: 「この日の予定」（dayPlanHtml。見ている日のタスクの行と会議の行。ドロップ先）・「催促」・「この週のタスク候補」（登録済みの組・完了の組。週の移動は無い）。催促の帯 → 2 列（この日の予定・候補）の並び。
- * 入力欄は data-td*・data-tf・data-tp・data-ch（結線は app.js）
+ * 入力欄は data-td*・data-tp・data-ch（結線は app.js）
  * @param opts.week  候補の週の月曜日
- * @param opts.day   見ている日（省略は today）。「この日の予定」・登録済みの組・「この日へ」の文言と入力欄の初期値・完了の入力欄の日付は、この日。催促・候補の並びと理由は today の基準
+ * @param opts.day   見ている日（省略は today）。「この日の予定」・登録済みの組・「この日へ」の文言と入力欄の初期値は、この日。催促・候補の並びと理由は today の基準
  * @param opts.now   {date, time} 未来の予定の枠の判定
- * @param opts.open  完了の入力欄を開いているタスクの ID か null
- * @param opts.col   入力欄を開いた組（"today" か "week"。省略は "week"）。この組の行にだけ出す
- * @param opts.draft 完了の入力欄の下書き（{ key: タスクの ID, date, start, end }）か null
- * @param opts.askDoneForm 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }）か null
  * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。候補の行にだけ出す
  * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
  * @param opts.retime 「予定変更」を開いている枠の ID か null

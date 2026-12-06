@@ -59,7 +59,7 @@ export function runningInfo(data, now) {
     [id, title] = [run.taskId, t?.title ?? "（削除されたタスク）"];
     if (!t) reason = "削除されたタスクです";
     else if (lockReason(data, t)) reason = lockReason(data, t);
-    else if (days >= 2) reason = "2 日以上前に開始した作業中です。完了の入力欄から入れ直してください";
+    else if (days >= 2) reason = "2 日以上前に開始した作業中です。取り消してください";
     else if (days < 0) reason = "開始の日が今日より後です";
   }
   return { kind: run.kind, id, title, date: run.date, start: run.start, canFinish: !reason, reason };
