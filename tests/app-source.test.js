@@ -1975,10 +1975,10 @@ test("受入 7: placeTlCard は cardPlace を使い、描き直し・.tl-scroll 
   assert.ok(rz.slice(0, 500).includes("placeTlCard();"), "resize で呼ぶ");
 });
 
-test("theme.css: 浮かぶカードの層（.tl-cards）は時間軸の上に重ね、カード（.tlcard）だけが押せる", () => {
+test("theme.css: 浮かぶカードの層（.tl-cards）は時間軸の上に重ね、カード（.tlcard）だけが押せる。カードの幅の上限は、時刻のレール（44px）を除いた時間軸の幅（狭い時間軸で右へはみ出さない）", () => {
   const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(sel)) ?? "";
   assert.equal(rule(".sday .tl-cards{"), ".sday .tl-cards{position:absolute;inset:0;pointer-events:none;z-index:2}");
-  assert.equal(rule(".sday .tlcard{"), ".sday .tlcard{position:absolute;width:520px;max-width:100%;pointer-events:auto;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}");
+  assert.equal(rule(".sday .tlcard{"), ".sday .tlcard{position:absolute;width:520px;max-width:calc(100% - 44px);pointer-events:auto;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}");
 });
 
 test("受入 11: 日表示では、Done・閉じたプロジェクトのタスクの枠の予定変更・実績修正を閉じない（浮かぶカードを読み取り専用で開く）。週表示は、いまのまま閉じる", () => {
@@ -1990,4 +1990,24 @@ test("受入 11: 日表示では、Done・閉じたプロジェクトのタス�
 test("受入 13: 開いたときの 08:00 は、日表示では時刻のレール（.tl-rail。高さは 24 時間ちょうど）で測る（横のスクロールバーの分だけ高い .cal-grid では測らない）", () => {
   const f = fnSource("scrollToMorning");
   assert.ok(f.includes('view.querySelector(".tl-rail, .week .hrs")') && !f.includes(".cal-grid"), f);
+});
+
+test("受入 16: tl- の class を含む規則は、すべて .sday か #view .sday で始まる（日表示の新しい CSS は、週表示に漏らさない）", () => {
+  const sels = css.replace(/\/\*[\s\S]*?\*\//g, "").split(/\r?\n/).flatMap((l) => [...l.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())).flatMap((s) => s.split(",").map((x) => x.trim()));
+  const tl = sels.filter((s) => /\.tl-/.test(s));
+  assert.ok(tl.length > 20, "tl- の規則を拾えている: " + tl.length);
+  for (const s of tl) assert.ok(s.startsWith(".sday ") || s.startsWith("#view .sday "), s);
+});
+
+test("受入 16: main からの theme.css の差分に、週表示の規則（.week・.cal.wk・.wkplan）を含む行が無い", async () => {
+  const { execSync } = await import("node:child_process");
+  const diff = execSync("git diff main -- plugins/project-lens/src/ui/theme.css", { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+  const changed = diff.split(/\r?\n/).filter((l) => /^[-+](?![-+])/.test(l));
+  assert.deepEqual(changed.filter((l) => /\.week|\.cal\.wk|\.wkplan/.test(l)), []);
+});
+
+test("受入 15: 日表示の押せる件名（button.tl-ttl）は、3em より縮めない（216px の列でも押せる。SPEC の縮め方の例外）。会議の件名（span）は 0 まで縮む", () => {
+  const lines = css.split(/\r?\n/);
+  assert.ok(lines.some((l) => l.startsWith("#view .sday .tl-row>button.tl-ttl{min-width:3em}")));
+  assert.ok(lines.includes("#view .sday .tl-row>.tl-ttl{flex-shrink:1000}"), "件名を先に縮める規則は残す");
 });

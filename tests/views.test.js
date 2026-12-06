@@ -3704,6 +3704,13 @@ test("renderSchedule(week): 今日の枠のあるタスクの窓を開いたと�
   assert.equal(count(html, /data-doneok="AA-0005"/g), 1, "窓の中に 1 つ（右の列の行と二重にしない）");
 });
 
+test("renderSchedule(day): 見ている日に枠のあるタスクの窓でも、Done の確認（未来の枠の解除）は窓の中に 1 つ出る（日表示にはそのタスクの行が無い）", () => {
+  const { d } = withToday();
+  assert.ok(todayTaskIds(d, TODAY).includes("AA-0005"), "前提: 今日に枠がある");
+  const html = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, tpop: { id: "AA-0005", x: 0, y: 0 }, pendingDone: { id: "AA-0005", status: "Done", n: 1, future: ["S3"] } });
+  assert.equal(count(html, /data-doneok="AA-0005"/g), 1);
+});
+
 // ---- 日表示の配置（1 日の列と右の領域） ----
 test("renderSchedule(day): 操作の行・入力欄が全幅の上、その下に 1 日の列（#calslot）と右の領域（dayright）が並ぶ。取っ手は無い", () => {
   const h = sched(load());
@@ -5116,4 +5123,15 @@ test("受入 13: 枠も会議も無い日は .tl-empty の案内（今日は「�
   mtg.events = [{ id: "M1", title: "定例", date: TODAY, start: "10:00", end: "11:00", source: "manual" }];
   assert.ok(!cal(mtg, TODAY).includes("tl-empty"), "会議がある日");
   assert.ok(!renderCalendar(empty, TODAY, { view: "week", date: TODAY, now: TD_NOW }).includes("tl-empty"), "週表示には出ない");
+});
+
+test("受入 13: 休みの日（土日・休み）は、枠も会議も無くても .tl-empty の案内を出さず、休みの案内（作業枠は置けません）だけ", () => {
+  const empty = tdData();
+  empty.tasks.forEach((t) => { t.sessions = []; });
+  empty.settings = { ...empty.settings, holidays: [{ date: "2026-10-21", kind: "有給" }] };
+  for (const date of ["2026-10-24", "2026-10-21"]) { // 土曜・手動の休み（水曜）
+    const html = renderCalendar(empty, TODAY, { view: "day", date, now: TD_NOW });
+    assert.ok(html.includes("作業枠は置けません"), date);
+    assert.ok(!html.includes("tl-empty"), date);
+  }
 });

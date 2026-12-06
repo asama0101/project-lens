@@ -5,7 +5,7 @@ import { offDayChecker } from "../../core/holidays.js";
 import { sessionKind, allSessions, actualSlots, LAST_END } from "../../core/sessions.js";
 import { isClosed, isTaskLocked, isTaskInactive, lockReason, editLockReason } from "../../core/schema.js";
 import { esc, fmtMD, wdJa, STATUS_UI } from "../common.js";
-import { todayTaskIds, statusPill, lateBadgesHtml } from "./prio.js";
+import { statusPill, lateBadgesHtml } from "./prio.js";
 import { statusCellHtml } from "./project.js";
 import { renderTaskPop } from "./taskpop.js";
 import { lateInfoOf } from "../../core/metrics.js";
@@ -358,7 +358,7 @@ export function renderCalendar(data, today, opts) {
     const offKinds = data.settings?.countWeekendsAndHolidays === true ? "休み" : "土日・日本の祝日・休み"; // 土日祝を営業日に数える設定のときは、手動の休みだけが休みの日
     const offNote = isOff(date) ? `<p class="note" style="margin:0 0 8px">この日は休みです（${offKinds}）。作業枠は置けません。設定タブの「営業日として扱う日」に指定すると置けます。</p>` : "";
     const { html, max, n } = dayBlocks(data, date, g, ctx); // 時刻のレールは左に固定し、時間軸（.dz）だけを、外側の .tl-scroll で横にスクロールする
-    const empty = n ? "" : `<p class="note tl-empty">この日に予定はありません。候補から「${date === ctx.now.date ? "今日" : "この日"}へ」を押すか、時間軸へドラッグします。</p>`; // 会議も枠も無い日の案内
+    const empty = n || offNote ? "" : `<p class="note tl-empty">この日に予定はありません。候補から「${date === ctx.now.date ? "今日" : "この日"}へ」を押すか、時間軸へドラッグします。</p>`; // 会議も枠も無い日の案内（休みの日は、作業枠を置けないので出さず、休みの案内だけ）
     cal = `${offNote}${empty}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards">${tlCardHtml(data, opts.side ?? {}, ctx.now)}</div></div>`; // 浮かぶカードは、時間軸（.tl-scroll）の外の重ね層（.tl-cards）に置く
   }
   return cal;
@@ -405,7 +405,7 @@ export function renderSchedule(data, today, opts) {
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="chip-btn pref" data-sskip aria-pressed="${opts.showSkipped === true}" title="「参加しない」にした会議を、カレンダーに出したり隠したりします">参加しない会議</button><div class="seg" role="group" aria-label="表示"><button data-sview="week" aria-pressed="${view === "week"}">週</button><button data-sview="day" aria-pressed="${view === "day"}">日</button></div></div></div>
     <div class="summary"><span>実績 <b class="mono">${hours.toFixed(1)}時間</b></span><span>予定 <b class="mono">${planned}件</b></span>${unconf ? `<span class="pill wait">未確認 ${unconf}件（作業枠 ${unconfS}・会議 ${unconfM}）</span>` : ""}${bulkBtn}</div>`;
   const pt = opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null; // 右の列の「編集」で開く窓（ガントと同じ。ID は出さない）
-  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds: view === "week" ? new Set() : new Set(todayTaskIds(data, date)) }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
+  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds: new Set() }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
   const sideOpts = { ...opts.side, now, showSkipped: opts.showSkipped === true, pendingWait: opts.tpop?.id === opts.pendingWait ? null : opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }; // 窓を開いているタスクの確認（待ち先の入力も）は、窓の中に出す（行・作業中の欄と二重にしない）
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
