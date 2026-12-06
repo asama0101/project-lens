@@ -4045,7 +4045,7 @@ test("受入 15: 週表示の「選んだ日の予定」（dayPlanHtml の weekV
   assert.ok(r2Of(r).includes("data-retimesave") && r2Of(r).includes("data-retimecancel") && r2Of(r).includes("data-delsess"));
 });
 
-test("受入 25: 会議の行。件名・時刻・プロジェクト名・実績。ボタンの組み合わせ（始まった・実績あり・始まっていない）", () => {
+test("受入 25: 会議の行。件名・時刻・プロジェクト名・実績。ボタンの組み合わせ（始まった・実績あり・始まっていない。始まっていない今日の会議も「開始」は出る）", () => {
   const html = tdHtml(plData());
   const m1 = mtgRow(html, "M1");
   for (const s of ["定例", "10:00–11:00", "案件X"]) assert.ok(m1.includes(s), s);
@@ -4054,7 +4054,7 @@ test("受入 25: 会議の行。件名・時刻・プロジェクト名・実績
   const m3 = mtgRow(html, "M3");
   assert.ok(m3.includes("実績 09:00–09:20") && !m3.includes("data-runstart") && m3.includes('data-mtgfix="M3"'), m3);
   const m2 = mtgRow(html, "M2");
-  assert.ok(!m2.includes("data-runstart") && !m2.includes("data-mtgfix") && m2.includes('data-mtgskip="M2"') && m2.includes('data-mtgset="M2"'), m2);
+  assert.ok(btnOf(m2, 'data-runstart="meeting:M2"').includes(">開始<") && !m2.includes("data-mtgfix") && m2.includes('data-mtgskip="M2"') && m2.includes('data-mtgset="M2"'), m2);
   assert.ok(m2.includes("プロジェクト未設定"), m2);
   const past = mtgRow(tdHtml(plData(), { day: TODAY, now: { date: "2026-10-21", time: "09:00" } }), "M2");
   assert.ok(!past.includes("data-runstart") && past.includes('data-mtgfix="M2"'), "今日でない日（過去）の会議は、開始なし・実績修正あり");
@@ -4399,14 +4399,14 @@ test("受入 9: サマリーの実績の時間は、作業中のブロックを�
   }
 });
 
-test("受入 19・22: ▶ は日表示・今日のタイムスケジュールの、実績の無い予定の枠（開始できるタスク）と、始まった会議に出る。■ ✕ は作業中のタスクの予定の枠に出る。週表示・今日でない日・実績のブロックには出ない", () => {
+test("受入 19・22: ▶ は日表示・今日のタイムスケジュールの、実績の無い予定の枠（開始できるタスク）と、実績の無い会議（始まる前でも）に出る。■ ✕ は作業中のタスクの予定の枠に出る。週表示・今日でない日・実績のブロックには出ない", () => {
   const d = load();
   const day = c7Cal(d, C7.at("13:30"));
   const s20 = blkOf(day, 'data-dragsess="S20"');
   assert.ok(s20.includes('data-runstart-block="task:AB-0002" data-slot="S20"'), s20);
   assert.ok(blkOf(day, 'data-mtg="m2"').includes('data-runstart-block="meeting:m2"'), "始まった会議（実績なし）");
   assert.ok(!blkOf(day, 'data-mtg="m1"').includes("data-runstart-block"), "確認済みの会議には出ない");
-  assert.ok(!blkOf(c7Cal(d, C7.at("10:15")), 'data-mtg="m2"').includes("data-runstart-block"), "始まっていない会議");
+  assert.ok(blkOf(c7Cal(d, C7.at("10:15")), 'data-mtg="m2"').includes("data-runstart-block"), "始まっていない会議も出る（開始できる）");
   assert.ok(!c7Cal(d, C7.at("13:30"), "week").includes("data-runstart-block"), "週表示には出ない");
   assert.ok(!c7Cal(d, C7.at("13:30"), "day", "2026-10-21").includes("data-runstart-block"), "今日でない日");
   // 実績のブロック・作業中のタスクの枠・完了したタスク・閉じたプロジェクトには出ない
@@ -4524,7 +4524,7 @@ test("受入 14: 会議の枠の ▶ は、行の会議の「開始」と同じ�
     return blk;
   };
   assert.equal(same("始まった会議", load(), C7.at("13:30")), true);
-  assert.equal(same("始まる前", load(), C7.at("10:15")), false);
+  assert.equal(same("始まる前", load(), C7.at("10:15")), true);
   const skip = load(); mtgAt(skip, "m2", "13:00", "14:00", { skip: true });
   assert.equal(same("参加しない", skip, C7.at("13:30")), false);
   const act = load(); mtgAt(act, "m2", "13:00", "14:00", { actual: { start: "13:00", end: "13:40" } });

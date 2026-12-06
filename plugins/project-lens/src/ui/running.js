@@ -73,7 +73,7 @@ export function canStart(data, target, now) {
   const run = data.running;
   if (target.kind === "meeting") {
     const m = data.events.find((e) => e.id === target.eventId);
-    if (!m || m.date !== now.date || m.start > now.time || m.skip || m.confirmed === true || m.actual) return { ok: false, reason: "開始できない会議です" };
+    if (!m || m.date !== now.date || m.skip || m.confirmed === true || m.actual) return { ok: false, reason: "開始できない会議です" };
     if (run?.kind === "meeting" && run.eventId === m.id) return { ok: false, reason: "作業中です" };
     return { ok: true };
   }
@@ -120,7 +120,7 @@ export function finishRunning(data, floored, { expect }) {
   if (run.kind === "meeting") {
     const m = data.events.find((e) => e.id === run.eventId);
     if (m.confirmed === true || m.actual) throw new Error(`「${m.title}」に実績が既にあります`);
-    // 会議は始まってから開始できるので、押した時刻は予定の開始より前にならない。予定の開始と同じ 15 分の区切りの中だけ、切り下げで前になった分を未来の会議と見なさない
+    // 会議は始まる前でも開始できる。予定の開始と同じ 15 分の区切りの中だけ、切り下げで前になった分を未来の会議と見なさない
     const now = { date: floored.date, time: floored.time >= floorQuarter(m.start) && floored.time < m.start ? m.start : floored.time };
     for (const s of spans) d = setMeetingActual(d, m.id, s, now);
   } else {

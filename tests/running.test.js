@@ -109,11 +109,11 @@ test("canStart: 今日に枠のある未完了のタスクだけ開始できる"
   assert.equal(canStart(base({ sessions: today, running: run(D7, "09:00") }), t, now).ok, false); // 作業中のタスク
   assert.equal(canStart(base({ sessions: today, running: { ...run(D7, "09:00"), taskId: "T2" } }), t, now).ok, true); // ほかの作業中は切り替え
 });
-test("canStart: 会議は今日の、始まった・参加しない会議でない・実績の無い会議だけ", () => {
+test("canStart: 会議は今日の、参加しない会議でない・実績の無い会議だけ（始まる前でも開始できる）", () => {
   const m = { id: "m1", date: D7, start: "10:00", end: "11:00", title: "定例", skip: false };
   const t = { kind: "meeting", eventId: "m1" }, now = at(D7, "10:07");
   assert.equal(canStart(base({ events: [m] }), t, now).ok, true);
-  assert.equal(canStart(base({ events: [m] }), t, at(D7, "09:59")).ok, false);
+  assert.equal(canStart(base({ events: [m] }), t, at(D7, "09:59")).ok, true); // 始まる前でも開始できる（タスクと同じ）
   assert.equal(canStart(base({ events: [{ ...m, skip: true }] }), t, now).ok, false);
   assert.equal(canStart(base({ events: [{ ...m, confirmed: true, actual: { start: "10:00", end: "10:30" } }] }), t, now).ok, false);
   assert.equal(canStart(base({ events: [{ ...m, date: D8 }] }), t, at(D7, "12:00")).ok, false); // 今日の会議でない
@@ -281,6 +281,15 @@ test("finishRunning: 会議 10:00 開始・10:50 終了 → 10:00〜10:45 の実
 test("finishRunning: 会議 10:00 開始・10:05 終了 → 09:45〜10:00（予定の開始より前になる）", () => {
   const r = fin(base({ events: [M()], running: mrun("10:00") }), at(D7, floorQuarter("10:05")));
   assert.deepEqual(mtg(r.data).actual, { start: "09:45", end: "10:00" });
+});
+test("会議を予定の開始より前に開始（07:40 → 07:30）し、08:10 に終了（08:00）→ 07:30〜08:00 の実績、確認済み", () => {
+  const m = M({ start: "08:00", end: "09:00" }), d0 = base({ events: [m] }), tg = { kind: "meeting", eventId: "m1" };
+  assert.equal(canStart(d0, tg, at(D7, "07:40")).ok, true);
+  const st = startRunning(d0, tg, at(D7, floorQuarter("07:40")), { expect: null });
+  assert.deepEqual(st.running, mrun("07:30"));
+  const r = fin(st, at(D7, floorQuarter("08:10")));
+  assert.deepEqual([mtg(r.data).actual, mtg(r.data).confirmed], [{ start: "07:30", end: "08:00" }, true]);
+  assert.equal("running" in r.data, false);
 });
 test("finishRunning: 会議に実績が既にある → Error、running は残り、データは同じ", () => {
   for (const extra of [{ confirmed: true, actual: { start: "10:00", end: "10:30" } }, { confirmed: true }]) {

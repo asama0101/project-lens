@@ -120,7 +120,7 @@ function meetingBlock(data, m, full, g, ctx) {
   const proj = full ? meetingProj(data, m) : "";
   const nw = m.skip ? { cls: "", tag: "" } : nowMark(ctx, m.date, m);
   const run = ctx.run?.kind === "meeting" && ctx.run.id === m.id && !m.skip ? runBtns(ctx.run, a, b) // 作業中の会議は、▶ の代わりに ■ ✕
-    : ctx.btns && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok ? startBtn(`meeting:${esc(m.id)}`, m.title, a, b) : ""; // 日表示・今日だけ。始まった・実績の無い会議（作業中を除く）
+    : ctx.btns && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok ? startBtn(`meeting:${esc(m.id)}`, m.title, a, b) : ""; // 日表示・今日だけ。実績の無い会議（始まる前でも出す。作業中を除く）
   return `<div class="blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls}${b - a < SHORT_MIN ? " short" : ""}" data-mtg="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}"><span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>${esc(m.title)}${proj}${run}</div>`;
 }
 
