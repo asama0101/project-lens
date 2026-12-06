@@ -1,15 +1,15 @@
 // スケジュール画面（週／日）。位置と高さは 1 日（00:00〜24:00）に対する % で表し、カレンダーの高さは CSS で決める。
-import { addDays, toMin, weekday, isTime } from "../../core/dates.js";
+import { addDays, toMin, weekday } from "../../core/dates.js";
 import { meetingKind, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { offDayChecker } from "../../core/holidays.js";
 import { sessionKind, allSessions, actualSlots, LAST_END } from "../../core/sessions.js";
 import { isImportantMark, isClosed, isTaskLocked, isTaskInactive, lockReason } from "../../core/schema.js";
 import { esc, fmtMD, wdJa, STATUS_UI, dateInputHtml } from "../common.js";
-import { timeFieldHtml, actualBarHtml } from "../timefield.js";
+import { timeFieldHtml } from "../timefield.js";
 import { todayTaskIds } from "./prio.js";
 import { statusCellHtml } from "./project.js";
-import { renderTaskEditPanel } from "./taskpop.js";
+import { renderTaskPop } from "./taskpop.js";
 import { checklistEditorHtml } from "./checklist.js";
 import { lateInfoOf } from "../../core/metrics.js";
 import { urgentForm, retimeForm, renderSideFull, renderWeekSide } from "./todo.js";
@@ -26,14 +26,14 @@ export function snapStart(minutes, durationMin) {
 }
 
 /** 選んだ枠と編集欄（タスク・削除の確認）の状態の鍵。選んでいなければ null */
-export const selectionKey = (selSess, taskEdit) => (selSess ? `${selSess}|${taskEdit?.id ?? ""}|${taskEdit?.askDel ? 1 : 0}` : null);
+export const selectionKey = (selSess) => selSess ?? null;
 /**
  * 作業枠を選んだときの選択と編集欄（id が null・無い枠・完了したプロジェクトのタスクの枠なら両方外す）
  */
 export function sessionSelection(data, id) {
   const s = id ? allSessions(data).find((x) => x.id === id) : null;
-  if (!s || isTaskLocked(data, s)) return { selSess: null, taskEdit: null }; // 完了したプロジェクトのタスクの枠は、選べない（allSessions の枠は、タスクの projectId を持つ）
-  return { selSess: id, taskEdit: { id: s.taskId, askDel: false } };
+  if (!s || isTaskLocked(data, s)) return { selSess: null }; // 完了したプロジェクトのタスクの枠は、選べない（allSessions の枠は、タスクの projectId を持つ）
+  return { selSess: id };
 }
 /** 選んだ枠を見える位置へ出すか: 選択か編集欄が、この描き直しで開いた・変わったときだけ（同じ選択のままの描き直しでは、ページを動かさない） */
 export const revealSelection = (prevKey, key) => key != null && key !== prevKey;
@@ -177,12 +177,9 @@ function actualBox({ note = "", date, start, end, attr, buttons, extra = "", pla
   const dateHtml = date.editable ? `<label>日付${dateInputHtml({ value: date.value, attrs: 'data-ac="date"', label: "実績の日付" })}</label>` : `<span class="acdt">日付<b>${esc(fmtMD(date.value))}(${wdJa(date.value)})</b></span>`;
   const btns = buttons.map(([a, label, cls = ""]) => `<button class="btn${cls}" ${a}>${label}</button>`).join("");
   const head = `${note ? `<span class="note" style="flex-basis:100%;margin:0">${note}</span>` : ""}<span class="aclb">実績</span>${dateHtml}`;
-  if (attr === "ac") { // 時刻の部品（開始・長さ・終了）。結果のバーは、入力のたびに updateActualBar が描き直す
-    const ok = isTime(start) && isTime(end) && start < end;
-    const bar = ok ? actualBarHtml({ plan: { start: plan.start, end: plan.end }, act: { start, end } }) : "";
+  if (attr === "ac") { // 時刻の部品（開始・長さ・終了）
     return `<div class="actform" role="group" aria-label="実績の入力">
     ${head}<div class="acrow">${timeFieldHtml({ attr, start, end })}<button type="button" class="btn sm" data-acplan data-plan-start="${esc(plan.start)}" data-plan-len="${toMin(plan.end) - toMin(plan.start)}">予定どおり</button></div>
-    <div class="acbarwrap" data-acbar data-plan-start="${esc(plan.start)}" data-plan-end="${esc(plan.end)}">${bar}</div>
     ${extra}<div class="acfoot">${danger}<div class="acbtns">${btns}</div></div>
   </div>`;
   }
@@ -320,8 +317,8 @@ export function renderCalendar(data, today, opts) {
  * @param opts.view      "week" | "day"
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
- * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.urgentDraft 追加中のタスクの下書き / opts.taskEdit 編集欄を開いているタスク { id, askDel } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
- * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は week だけ読む） { week, open, col, draft, askDoneForm, plan, chase, editCol, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）。編集欄（opts.taskEdit）は、枠を選んでいない間だけ行の下に出す
+ * @param opts.selSess   選択中の枠 ID / opts.selMtg 選択中の会議 ID / opts.urgentDraft 追加中のタスクの下書き / opts.tpop 右の列の「編集」で開く窓 { id, x, y, askDel } / opts.actDraft 実績の入力欄の下書き { key, task, date, start, end }
+ * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は week だけ読む） { week, open, col, draft, askDoneForm, plan, chase, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）。編集欄（opts.taskEdit）は、枠を選んでいない間だけ行の下に出す
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない。選択中の会議だけは、隠さない）
  * @param opts.showDue   false なら週表示の期限の行を閉じる（既定は開く）
  */
@@ -347,15 +344,15 @@ export function renderSchedule(data, today, opts) {
   const nav = `<div class="toolbar"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn" data-nav="${-step}" aria-label="前へ">←</button><button class="btn" data-nav="${step}" aria-label="次へ">→</button><button class="btn" data-sgoto>今日</button><strong class="${view === "day" && date === today ? "dtt" : ""}" style="margin-left:6px">${title}</strong>${legendHtml(opts.showSkipped === true)}</div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="chip-btn pref" data-sskip aria-pressed="${opts.showSkipped === true}" title="「参加しない」にした会議を、カレンダーに出したり隠したりします">参加しない会議</button><div class="seg" role="group" aria-label="表示"><button data-sview="week" aria-pressed="${view === "week"}">週</button><button data-sview="day" aria-pressed="${view === "day"}">日</button></div></div></div>
     <div class="summary"><span>実績 <b class="mono">${hours.toFixed(1)}時間</b></span><span>予定 <b class="mono">${planned}件</b></span>${unconf ? `<span class="pill wait">未確認 ${unconf}件（作業枠 ${unconfS}・会議 ${unconfM}）</span>` : ""}${bulkBtn}</div>`;
-  const et = selSess && opts.taskEdit ? data.tasks.find((t) => t.id === opts.taskEdit.id) : null; // 編集欄は、表示中の枠を選んでいる間だけ出す（枠を選ぶと、そのタスクの編集欄になる）
   const mtgCtx = { selMtg: selMtg?.id, actDraft: opts.actDraft, now };
-  const editPanel = et ? renderTaskEditPanel(data, opts.taskEdit, statusCellHtml(et, { ...opts, todayIds: view === "week" ? new Set() : new Set(todayTaskIds(data, date)) }, lateInfoOf(data, et, today).overdue > 0, { lock: lockReason(data, et) })) : "";
+  const pt = opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null; // 右の列の「編集」で開く窓（ガントと同じ。ID は出さない）
+  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds: view === "week" ? new Set() : new Set(todayTaskIds(data, date)) }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
-    : renderSideFull(data, today, { ...opts.side, week: weekStartOf(date), day: date, now, edit: selSess ? null : opts.taskEdit, pendingWait: opts.pendingWait, pendingDone: opts.pendingDone });
-  const head = `<div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, draft: opts.actDraft, today, now, askClearAct: opts.askClearAct })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess, { askDel: opts.askDelSess === selSess.id, lock: lockReason(data, data.tasks.find((t) => t.id === selSess.taskId)) }) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}${editPanel}</div>`;
+    : renderSideFull(data, today, { ...opts.side, week: weekStartOf(date), day: date, now, pendingWait: opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }); // 窓を開いているタスクの確認は、窓の中に出す（行と二重にしない）
+  const head = `<div class="stop">${nav}</div><div id="mtgslot">${actualForm(data, { selSess: selSess?.id ?? null, draft: opts.actDraft, today, now, askClearAct: opts.askClearAct })}${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${delAsk(selSess, opts.askDelSess)}${selSess ? retimeForm(selSess, { askDel: opts.askDelSess === selSess.id, lock: lockReason(data, data.tasks.find((t) => t.id === selSess.taskId)) }) : ""}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
-  if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>`;
-  return `<div class="cols"><section class="panel">${head}${cal}${todayTotalsHtml(data, today)}</section>${side}</div>`;
+  if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>${pop}`;
+  return `<div class="cols"><section class="panel">${head}${cal}${todayTotalsHtml(data, today)}</section>${side}</div>${pop}`;
 }
 

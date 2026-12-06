@@ -11,8 +11,6 @@ import { allChecked, checklistCount } from "../../core/checklist.js";
 import { esc, fmtMD, overText, dateInputHtml, suggestWaitHtml, projectChoices } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
 import { checklistEditorHtml } from "./checklist.js";
-import { renderTaskEditPanel } from "./taskpop.js";
-import { statusCellHtml } from "./project.js";
 import { lateInfoOf } from "../../core/metrics.js";
 
 const SLOT_STEP = 15;
@@ -141,7 +139,7 @@ function completeForm(data, t, day, todayDate, now, draft, askDone) {
  * 一覧の 1 行（今日のタスクと候補で共通）。r.slots があれば（今日のタスク）、今日の枠の時刻と札を足す。完了の入力欄は、開いた組（ctx.col）の行にだけ出す。「今日へ」とその入力欄、「今日のタスク」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
  * ctx.plain（週表示の候補）なら、未完了の行はカレンダーへのドラッグ（data-dragtask）だけ。「今日へ」・完了・編集・入力欄は出さない。
  * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。今日の行は、各枠に「時刻を直す」（data-rtopen）を付け、ctx.retime の枠の下に、時刻を直す欄を出す。
- * 未来の予定の枠を解除する確認（pendingDone）も、今日の行に出す（スケジュールの編集欄は、今日のタスクの確認を右の列に任せる。行の編集欄を開いていれば、その状態の欄に出る）
+ * 未来の予定の枠を解除する確認（pendingDone）も、今日の行に出す（行の「編集」の窓を開いているタスクは、その窓の状態の欄に出す）
  */
 function row(data, r, ctx, why = []) {
   const t = r.task, id = esc(t.id);
@@ -149,9 +147,8 @@ function row(data, r, ctx, why = []) {
   const done = t.status === "Done";
   const open = ctx.open === t.id && ctx.openCol === ctx.col;
   const canPlan = ctx.col === "week" && !ctx.plain && !isClosed(t), planOpen = canPlan && ctx.plan?.key === t.id;
-  const editing = ctx.edit?.id === t.id && ctx.editCol === ctx.col;
   const rtSlot = r.slots ? r.slots.find((s) => s.id === ctx.retime) : null;
-  const still = !open && !planOpen && !editing && !rtSlot; // 入力欄を開いた行は、欄の文字を選べるよう動かさない
+  const still = !open && !planOpen && !rtSlot; // 入力欄を開いた行は、欄の文字を選べるよう動かさない
   const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「今日のタスク」へドラッグして「今日へ」。カレンダーへも
   const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は記録済み」（保存する値は持たない）
   const future = !!r.slots && ctx.day > ctx.today, off = future ? ` disabled title="${FUTURE_REASON}"` : "";
@@ -166,14 +163,13 @@ function row(data, r, ctx, why = []) {
     return `<button class="btn tdactclear" data-tdunplan="${id}" aria-label="${esc(s.start)} の枠を外す">外す</button>`;
   };
   return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}"${drag} data-tdrow="${id}">
-    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は記録済み</span>` : ""}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${off}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}${ctx.plain ? "" : `<button class="btn" data-tdedit="${id}" data-tdcol="${ctx.col}" aria-expanded="${editing}">編集</button>`}</div>
+    <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${todayDone ? `<span class="pill tdone">${dayLabel}の分は記録済み</span>` : ""}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${off}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}${ctx.plain ? "" : `<button class="btn" data-gedit="${id}" aria-haspopup="dialog">編集</button>`}</div>
     ${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + (s.kind === "actual" || s.actual ? `<button class="btn tdactclear" data-tdactclear="${esc(s.id)}" aria-label="${esc(s.actual?.start ?? s.start)} の実績を外す"${off}>実績を外す</button>` : "") + unplanBtn(s) + rtBtn(s)).join("")}</div>` : ""}
-    ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }, { askDel: ctx.askDel === rtSlot.id, lock: lockReason(data, t) }) : ""}${r.slots && !editing && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
+    ${rtSlot ? retimeForm({ ...rtSlot, title: t.title }, { askDel: ctx.askDel === rtSlot.id, lock: lockReason(data, t) }) : ""}${r.slots && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
     ${open ? completeForm(data, t, ctx.day, ctx.today, ctx.now, ctx.draft, ctx.askDoneForm?.id === t.id) : planOpen ? planForm(t, ctx.plan, dayLabel) : ""}
-    ${editing ? renderTaskEditPanel(data, ctx.edit, statusCellHtml(t, ctx.statusOpts, lateInfoOf(data, t, ctx.today).overdue > 0)) : ""}
   </li>`;
 }
 
@@ -196,9 +192,9 @@ export const completeInput = (dr) => ({ actual: dr.start ? { date: dr.date, star
  * 登録済みの組は短い行（regdRow）にする。opts.plain（週表示）なら、登録済みの組に分けず、候補の行はドラッグだけの簡素な行にする
  */
 function todoParts(data, today, opts) {
-  const { plain = false, week, now, open = null, col = "week", draft = null, plan = null, chase = null, edit = null, editCol = null, pendingWait = null, pendingDone = null, askDoneForm = null, retime = null, askDel = null, askUnplan = null } = opts;
+  const { plain = false, week, now, open = null, col = "week", draft = null, plan = null, chase = null, pendingWait = null, pendingDone = null, askDoneForm = null, retime = null, askDel = null, askUnplan = null } = opts;
   const weekEnd = addDays(week, 6);
-  const base = { plain, today, open, openCol: col, draft, askDoneForm, plan, now, actuals: actualSlots(data), edit, editCol, retime, askDel, askUnplan, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  const base = { plain, today, open, openCol: col, draft, askDoneForm, plan, now, actuals: actualSlots(data), retime, askDel, askUnplan, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
   const day = opts.day ?? today; // 見ている日（省略は今日）
   const ctx = { ...base, col: "week", day: today >= week && today <= weekEnd ? today : week, viewDay: day };
   const dayCtx = { ...base, col: "today", day, viewDay: day };

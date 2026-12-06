@@ -1,5 +1,5 @@
 // 入力欄の時刻の部品の純関数（開始・長さ・終了の連動、期限のボタンの日付）。画面は持たない。
-import { addDays, weekday, toMin, toHHMM, isTime } from "./dates.js";
+import { toMin, toHHMM, isTime } from "./dates.js";
 import { MIN_LEN, LAST_END } from "./sessions.js";
 
 
@@ -68,10 +68,4 @@ export function relink(state, edited) {
     }
   }
   return out;
-}
-
-/** 期限のボタンの日付。friday は今日より後の最初の金曜、nextTuesday は次の月曜（今日より後）の翌日 */
-export function quickDates(todayDate) {
-  const after = (wd) => addDays(todayDate, ((wd - weekday(todayDate) + 6) % 7) + 1);
-  return { today: todayDate, tomorrow: addDays(todayDate, 1), friday: after(5), nextTuesday: addDays(after(1), 1) };
 }

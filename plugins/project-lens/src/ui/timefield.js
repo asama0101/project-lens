@@ -2,7 +2,6 @@
 // 値の変換は純関数（applyEdit・applyStep・readValues）に置き、DOM の部分は薄く保つ。
 import { esc } from "./common.js";
 import { parseClock, parseLength, stepLength, relink } from "../core/timefield.js";
-import { toMin } from "../core/dates.js";
 
 const isEmpty = (s) => String(s ?? "").trim() === "";
 const clean = (r) => ({ start: r.start, len: r.len, end: r.end });
@@ -67,37 +66,6 @@ export function timeFieldHtml({ attr, start, end, len, allowEmptyStart = false, 
     `</div>`;
 }
 
-// ---- 実績の結果のバー（軸 8:00〜20:00 で固定。予定を破線、実績を実線）----
-const AX0 = 8 * 60, AX1 = 20 * 60;
-const pct = (m) => Math.min(100, Math.max(0, ((m - AX0) / (AX1 - AX0)) * 100));
-const hm = (t) => String(+t.slice(0, 2)) + t.slice(2); // 07:00 → 7:00
-
-/** バーの 1 行。軸の外は、端に「◀ 7:00」「21:00 ▶」の印を出す */
-function barRow(label, cls, span) {
-  const s = toMin(span.start), e = toMin(span.end), l = pct(s), r = pct(e);
-  return `<div class="acbar-row"><span class="acbar-lb">${label}</span><span class="acbar-track">` +
-    `<i class="acbar-seg ${cls}" style="left:${l.toFixed(2)}%;width:${Math.max(r - l, 0.8).toFixed(2)}%"></i>` +
-    (s < AX0 ? `<b class="acbar-out l">◀ ${hm(span.start)}</b>` : "") + (e > AX1 ? `<b class="acbar-out r">${hm(span.end)} ▶</b>` : "") +
-    `</span></div>`;
-}
-
-/** 結果のバーと差の文。plan・act は { start, end }（"HH:MM"）。入力の値が正しいときだけ呼ぶ */
-export function actualBarHtml({ plan, act }) {
-  const len = toMin(act.end) - toMin(act.start), diff = len - (toMin(plan.end) - toMin(plan.start));
-  const cmp = diff === 0 ? "長さは同じ" : `予定より ${Math.abs(diff)} 分${diff > 0 ? "長い" : "短い"}`;
-  const ticks = [8, 10, 12, 14, 16, 18, 20].map((h) => `<span style="left:${pct(h * 60).toFixed(2)}%">${h}</span>`).join("");
-  return `<div class="acbar" role="img" aria-label="予定と実績の長さの比べ"><div class="acbar-axis">${ticks}</div>${barRow("予定", "plan", plan)}${barRow("実績", "act", act)}</div>` +
-    `<div class="acsum">${esc(act.start)} → ${esc(act.end)}（${len} 分） ・ ${cmp}</div>`;
-}
-
-/** 実績の入力欄（.actform）のバーを、いまの入力の値で描き直す。値が正しくない・空のときは消す */
-export function updateActualBar(form) {
-  const wrap = form.querySelector("[data-acbar]");
-  if (!wrap) return;
-  const r = readTimeField(form, "ac");
-  wrap.innerHTML = r.error || !r.start || !r.end ? "" : actualBarHtml({ plan: { start: wrap.dataset.planStart, end: wrap.dataset.planEnd }, act: { start: r.start, end: r.end } });
-}
-
 // ---- DOM（薄い部分）----
 const KEYS = ["start", "len", "end"];
 const field = (box, key) => box.querySelector(`[data-${box.dataset.tfattr}="${key}"]`);
@@ -117,8 +85,6 @@ function show(box, { values, error }, skip, invalid) {
     else el.removeAttribute("aria-invalid");
   }
   box.querySelector("[data-tf-err]").textContent = error ?? "";
-  const form = box.closest(".actform");
-  if (form) updateActualBar(form);
 }
 
 export function readTimeField(boxEl, attr) {

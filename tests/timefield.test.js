@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MIN_LEN } from "../plugins/project-lens/src/core/sessions.js";
-import { parseClock, parseLength, stepLength, relink, quickDates } from "../plugins/project-lens/src/core/timefield.js";
+import { parseClock, parseLength, stepLength, relink } from "../plugins/project-lens/src/core/timefield.js";
 
 test("relink: 編集した欄が正しく兄弟の欄が不正なら、黙って何も変えない", () => {
   const r = relink({ start: "09:00", len: "abc", end: "10:00" }, "start");
@@ -60,13 +60,6 @@ test("relink: エラー", () => {
   const short = relink({ start: "09:00", len: "30", end: "09:10" }, "end");
   assert.equal(short.error, "長さは 15 分以上にしてください");
   assert.equal(short.len, "10");
-});
-
-test("quickDates: 期限のボタンの日付", () => {
-  assert.deepEqual(quickDates("2026-10-20"), { today: "2026-10-20", tomorrow: "2026-10-21", friday: "2026-10-23", nextTuesday: "2026-10-27" });
-  assert.equal(quickDates("2026-10-23").friday, "2026-10-30");
-  assert.equal(quickDates("2026-10-19").nextTuesday, "2026-10-27");
-  assert.equal(quickDates("2026-10-24").friday, "2026-10-30");
 });
 
 test("全角の数字・記号（IME）も受ける: ９：３０・９０・１：３０・１．５ｈ", () => {
