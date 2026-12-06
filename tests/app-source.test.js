@@ -700,13 +700,13 @@ test("theme.css: カレンダーの高さは固定（日・週とも 1 時間 88
   assert.ok(css.includes("#view .cal .blk.short .tm{display:inline;margin-right:4px}"));
 });
 
-test("app.js: 作業枠のブロック（data-dragsess・data-actbar・data-ghost）の押下は、枠を選ばない。選択の状態・規則と、タスクの編集欄・枠の実績の入力欄は持たない", () => {
+test("app.js: 作業枠のブロック（data-dragsess・data-actbar）の押下は、枠を選ばない。選択の状態・規則と、タスクの編集欄・枠の実績の入力欄は持たない", () => {
   assert.ok(!src.includes("data-tedit-open") && !src.includes("teditOpen") && !src.includes("data-tedit-close"), "「タスクを編集」のボタン・編集欄の「閉じる」は持たない");
   for (const old of ["selSess", "selectSession", "sessionSelection", "selectionKey", "revealSelection", "askClearAct", "deleteSelected", "actualFormTask", "data-actsave", "data-askclear", 'q("[data-actclear]")', "data-acclose"]) assert.ok(!src.includes(old), old);
-  assert.ok(!src.includes('q("[data-dragsess],[data-actbar],[data-ghost]")'), "枠を押したときの選択の処理は無い");
+  assert.ok(!src.includes('q("[data-dragsess],[data-actbar]")'), "枠を押したときの選択の処理は無い");
 });
 
-test("app.js: 欄外のクリックで下書きを外さない対象は、カレンダーのブロック（.blk。作業枠・会議とも）から始まる。ドラッグ・下端のサイズ変更の始まりに、実績のブロック・枠の影は入れない", () => {
+test("app.js: 欄外のクリックで下書きを外さない対象は、カレンダーのブロック（.blk。作業枠・会議とも）から始まる。ドラッグ・下端のサイズ変更の始まりに、実績のブロックは入れない", () => {
   assert.match(src, /!q\("\.blk,/);
   const dragLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-dragtask]")'));
   assert.ok(dragLine && !/actbar|ghost|mact/.test(dragLine), dragLine);
@@ -714,8 +714,8 @@ test("app.js: 欄外のクリックで下書きを外さない対象は、カレ
   assert.ok(rzLine && !/actbar|ghost|mact/.test(rzLine), rzLine);
 });
 
-test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。実績（.blk.task.act・会議の .blk.mtg.act）は、この日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名も時刻も灰（--muted））。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
-  assert.ok(css.includes(".blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}"));
+test("theme.css: 実績（.blk.task.act・会議の .blk.mtg.act）は、この日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名も時刻も灰（--muted））。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
+  assert.ok(!css.includes("pghost"), "実績とずれた予定の影の規則は無い");
   assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
   assert.ok(css.includes(".sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
   assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
@@ -724,16 +724,13 @@ test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠�
   assert.ok(!/.(blk.(task|mtg).act|sw.(act|mtgact)){[^}]*(--on-accent|background:var(--(accent|meeting-act)))/.test(css), "実績のブロック・見本に、塗りつぶしと白の文字は残さない");
   assert.equal((css.match(/--meeting:#[0-9A-F]{6};/g) ?? []).length, 3, "会議は単色（ライト・ダーク 2 か所）");
   assert.ok(css.includes(".blk.act .nw{color:inherit}"), "実績の上の「いま」はブロックの文字色");
-  assert.ok(css.includes(".sw.mtgact{") && css.includes(".sw.pghost{"));
+  assert.ok(css.includes(".sw.mtgact{"));
 });
 
-test("theme.css・schedule.js: 予定の影の class は、ドラッグの見本（.ghost。pointer-events:none）と別の名前（pghost）。影の規則は pointer-events:none を持たない（押して選べる）。ドラッグの見本の .ghost の規則はそのまま", () => {
+test("schedule.js・theme.css: 実績とずれた予定の影（pghost）・凡例の「実績とずれた予定」は持たない。ドラッグの見本の .ghost の規則はそのまま", () => {
   const sc = readFileSync(new URL("../plugins/project-lens/src/ui/views/schedule.js", import.meta.url), "utf8");
-  assert.ok(!/class="[^"]*\bghost\b/.test(sc) && !/\bsw ghost\b/.test(sc) && !/\$\{kind\} ghost"/.test(sc), "schedule.js の class に ghost を使わない");
-  const rules = css.match(/[^{}]*\bpghost\b[^{}]*\{[^}]*\}/g) ?? [];
-  assert.ok(rules.length >= 2, rules.join("\n"));
-  for (const r of rules) assert.ok(!/pointer-events\s*:\s*none/.test(r), r);
-  assert.ok(!/(^|[}\s,])\.blk[^{]*\.ghost\b|\.sw\.ghost\b/.test(css), "影・凡例の規則に .ghost を使わない");
+  assert.ok(!/pghost|data-ghost|data-mghost|data-lockghost|実績とずれた/.test(sc), "schedule.js に影は無い");
+  assert.ok(!/class="[^"]*ghost/.test(sc), "schedule.js の class に ghost を使わない");
   assert.ok(css.includes(".ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);background:var(--accent-soft);border-radius:5px;font-size:12px;padding:2px 6px;color:var(--accent);pointer-events:none;z-index:5}"), "ドラッグの見本の規則はそのまま");
 });
 

@@ -342,17 +342,12 @@ tr.hl td{transition:background .3s}
 .sw.mtg{background:var(--meeting);border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}
 .blk.mtg[draggable=true]{cursor:grab}
 .blk.task,.blk.mtg{min-height:16px}
-/* 実績とずれた予定の影（class pghost。ドラッグの見本の .ghost とは別。押して選べる）: 薄い点線の枠（予定の色）。背景は透明。実績のブロックより先に描き、うしろに出す。ドラッグ・伸縮なし */
-.blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}
-.blk.mtg.pghost{border-color:var(--meeting-edge)}
-/* 完了したプロジェクトのタスクの枠（class locked・影は data-lockghost）: 表示だけ。薄さは、右の列の完了の行（.tdlist>li.closed）と同じ */
+/* 完了したプロジェクト・Done のタスクの枠（class locked）: 表示だけ。薄さは、右の列の完了の行（.tdlist>li.closed）と同じ */
 .blk.task.locked{opacity:.55;cursor:default}
-.blk.task.pghost[data-lockghost]{cursor:default}
 /* 実績（タスク・会議）: この日の予定の記録済みの行と同じ、グレーの背景と左の 6px の帯（タスクは青緑・会議は緑）と ✓。ほかの辺は細い線。時刻の行は灰 */
 .blk.mtg.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
 .sw.mtgact{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
 .blk.act .tm{color:var(--muted);opacity:1}
-.sw.pghost{background:transparent;border:1px dashed var(--accent);opacity:.7}
 /* 実績のブロックに添える予定の時刻 */
 .blk .pl{display:block;font-family:var(--f-mono);font-size:10px;opacity:.75}
 .hour{height:0}

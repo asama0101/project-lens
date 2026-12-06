@@ -45,18 +45,12 @@ const nowMark = (ctx, d, span) => {
 
 /** 実績の区間が予定の区間と違うか（違うときだけ、予定の時刻に影を描く） */
 const differs = (p, a) => a.start !== p.start || a.end !== p.end || (a.date ?? p.date) !== p.date;
-/** 実績とずれた予定の影（薄い点線の枠。ドラッグ・伸縮なし。押しても何も開かない）。attr は data-ghost / data-mghost */
-const ghostHtml = (kind, attr, id, span, title, g, focus = "") =>
-  `<div class="blk ${kind} pghost" ${attr}="${esc(id)}"${focus} style="top:${g.tp(toMin(span.start))};height:${g.ht(toMin(span.start), toMin(span.end))}" title="${esc(title)}(予定)"><span class="tm">予定 ${esc(span.start)}-${esc(span.end)}</span></div>`;
-
-/** 会議のブロック。確認済み（confirmed: true）で actual を持つ会議（参加しない会議を除く）は、実績の時刻に 1 つ（data-mact）と、時刻が違うときだけ予定の時刻の影。ghosts は影、html はブロック */
+/** 会議のブロック。確認済み（confirmed: true）で actual を持つ会議（参加しない会議を除く）は、実績の時刻に 1 つ（data-mact）。html はブロック */
 function meetingBlocks(data, d, full, g, ctx) {
-  const out = { ghosts: "", html: "" };
+  const out = { html: "" };
   for (const m of (data.events ?? []).filter((m) => m.date === d && (ctx.showSkipped || !m.skip))) {
-    if (!m.skip && m.confirmed === true && m.actual) {
-      if (differs(m, m.actual)) out.ghosts += ghostHtml("mtg", "data-mghost", m.id, m, m.title, g, mtgFocus(m));
-      out.html += meetingActualBlock(data, m, full, g, ctx);
-    } else out.html += meetingBlock(data, m, full, g, ctx);
+    if (!m.skip && m.confirmed === true && m.actual) out.html += meetingActualBlock(data, m, full, g, ctx);
+    else out.html += meetingBlock(data, m, full, g, ctx);
   }
   return out;
 }
@@ -137,15 +131,13 @@ const PLAN_NOTE_MIN = 60;
 
 /**
  * その日の描く要素: 実績を持たない枠のブロック（予定の日付がその日）と、実績を持つ予定の枠の実績のブロック（actual.date がその日。ドラッグ・サイズ変更なし）。
- * 実績を持つ予定の枠の予定の区間は、実績と違うときだけ、予定の日付の列に影（ghosts）で描く。影は重なりの判定に入れない。
  * 実績の側（実績だけの枠・実績のブロック）と、実績を持たない予定の枠が重なるときは、予定を左半分・実績を右半分に並べる（重ならなければ全幅）。
  * 各ブロックの t は、描いた区間（実績のブロックなら実績の区間）
  */
 function sessionBlocks(data, d, full, g, ctx) {
   const all = allSessions(data);
   const withAct = (s) => s.kind === "planned" && s.actual;
-  // 完了したプロジェクトのタスクの枠（isTaskLocked。枠はタスクの projectId を持つ）: 薄く出し（locked）、ドラッグ・つまみ・選ぶ属性を付けない
-  const ghosts = all.filter((s) => withAct(s) && s.date === d && differs(s, s.actual)).map((s) => ghostHtml("task", editLockReason(data, data.tasks.find((x) => x.id === s.taskId)) ? "data-lockghost" : "data-ghost", s.id, s, s.title, g)).join("");
+  // 完了したプロジェクト・Done のタスクの枠（editLockReason）: 薄く出し（locked）、ドラッグ・つまみ・選ぶ属性を付けない
   const items = all.flatMap((s) => [
     ...(!withAct(s) && s.date === d ? [{ s, t: s, bar: false, isAct: s.kind === "actual" }] : []),
     ...(withAct(s) && s.actual.date === d ? [{ s, t: s.actual, bar: true, isAct: true }] : []),
@@ -168,7 +160,7 @@ function sessionBlocks(data, d, full, g, ctx) {
     const nw = nowMark(ctx, d, t);
     return `<div class="blk task ${c}${short}${nw.cls}${lock ? " locked" : ""}" ${attrs} style="top:${g.tp(toMin(t.start))};height:${g.ht(toMin(t.start), toMin(t.end))}${side}" title="${esc(s.title)}(${KIND_JA[c]})${bar ? ` ${esc(plan)}` : ""}${lock ? ` ${esc(lock)}` : ""}"><span class="tm">${nw.tag}${bar ? "実績 " : ""}${esc(t.start)}-${esc(t.end)}${c === "act" ? " ✓" : c === "unconf" ? " 未確認" : ""}</span><span class="ttl">${esc(s.title)}</span>${st}${note}${run}${bar || lock ? "" : `<i class="rz" data-rz="${esc(s.id)}" aria-label="終了時刻を変更"></i>`}</div>`;
   }).join("");
-  return { ghosts, html };
+  return { html };
 }
 
 /**
@@ -187,12 +179,12 @@ function runningBlock(data, d, g, ctx, carried = false) {
 }
 
 /**
- * その日の列の中身。影を先に描き（実績のブロックのうしろに出す）、会議・枠のブロック、作業中のブロック（いちばん上）を続ける。■ ✕ を枠・会議のブロックに出したら、作業中のブロックには出さない。
+ * その日の列の中身。会議・枠のブロック、作業中のブロック（いちばん上）を続ける。■ ✕ を枠・会議のブロックに出したら、作業中のブロックには出さない。
  * ボタンの入れ物の仮の印（data-bspan）は、bbtnShift の段だけ左へずらす style に置き換える（段 0 は何も付けない）
  */
 function dayBlocks(data, d, full, g, ctx) {
   const m = meetingBlocks(data, d, full, g, ctx), s = sessionBlocks(data, d, full, g, ctx);
-  const html = m.ghosts + s.ghosts + m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
+  const html = m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
   const BSPAN = / data-bspan="(\d+)-(\d+)"/g;
   const shift = bbtnShift([...html.matchAll(BSPAN)].map((x, key) => ({ key, start: +x[1], end: Math.max(+x[2], +x[1] + BTN_ROW_MIN) })));
   let i = 0;
@@ -230,8 +222,8 @@ const bulkActAsk = (data, now, open) => {
   return `<div class="ask" role="alert" style="max-width:none">${note(`今日の未確認の作業枠 ${n} 件を、予定どおりの実績にします`)}<ul style="margin:4px 0;padding-left:1.4em">${targets.map((x) => `<li class="mono">${x.start}–${x.end} ${esc(x.title)}</li>`).join("")}</ul>${state}${excluded ? note(`対象外 ${excluded} 件（完了したタスク・完了したプロジェクトのタスクの枠）`) : ""}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn primary" data-bulkactok>${n} 件を予定どおりの実績にする</button><button class="btn" data-bulkactno>やめる</button></div></div>`;
 };
 
-/** 色の凡例（上の操作の行に置く）。枠・会議それぞれの予定・実績と、両方に共通の未確認（同じ琥珀の点線）と、実績とずれた予定の影。現在時刻の線、参加しない会議の印（最後。出さないときは見えなくして場所だけ残す。切り替えで凡例の幅が変わり、上の操作の行が折り返すのを防ぐ） */
-const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定・会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span><span><i class="sw pghost"></i>実績とずれた予定</span><span><i class="sw now"></i>現在時刻</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : '<span style="visibility:hidden" aria-hidden="true"><i class="sw skipsw"></i>参加しない会議</span>'}</div>`;
+/** 色の凡例（上の操作の行に置く）。枠・会議それぞれの予定・実績と、両方に共通の未確認（同じ琥珀の点線）。現在時刻の線、参加しない会議の印（最後。出さないときは見えなくして場所だけ残す。切り替えで凡例の幅が変わり、上の操作の行が折り返すのを防ぐ） */
+const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定・会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span><span><i class="sw now"></i>現在時刻</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : '<span style="visibility:hidden" aria-hidden="true"><i class="sw skipsw"></i>参加しない会議</span>'}</div>`;
 
 /** 現在時刻の赤い線。その日が今日のときだけ（日表示・週表示で共通） */
 const nowLineHtml = (d, g, ctx) => d === ctx.now.date && toMin(ctx.now.time) >= g.h0 && toMin(ctx.now.time) <= g.h0 + g.span ? `<span class="nowline" style="top:${g.tp(toMin(ctx.now.time))}" title="現在 ${ctx.now.time}"></span>` : "";
