@@ -4512,13 +4512,14 @@ const { checklistEditorHtml } = (() => {
 
 
 
-/** lock: 完了したプロジェクトのタスクの理由（lockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない */
-function checklistEditorHtml(t, { lock = null } = {}) {
+/** lock: 編集できない理由（editLockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない。
+ *  ticks: 作業中の欄（.runpane）で、Done のタスクのチェックだけは押せるようにする（lock があっても、チェックは disabled にしない） */
+function checklistEditorHtml(t, { lock = null, ticks = false } = {}) {
   const id = esc(t.id);
-  const off = lockAttr(lock);
+  const off = lockAttr(lock), tickOff = ticks ? "" : off;
   const rows = checklistOf(t).map((c) => {
     const key = `${id}|${esc(c.id)}`;
-    return `<div class="ck-row" data-ckid="${esc(c.id)}">${lock ? "" : `<span class="mv" draggable="true" data-ckmv="${key}" title="ドラッグで並べ替え" aria-label="${esc(c.text)} を並べ替え">⠿</span>`}<input type="checkbox" data-ckdone="${key}"${c.done ? " checked" : ""} aria-label="済み"${off}><input class="in${c.done ? " done" : ""}" data-cktext="${key}" value="${esc(c.text)}" aria-label="項目"${off}>${lock ? "" : `<button class="gx" data-ckdel="${key}" aria-label="${esc(c.text)} を削除">×</button>`}</div>`;
+    return `<div class="ck-row" data-ckid="${esc(c.id)}">${lock ? "" : `<span class="mv" draggable="true" data-ckmv="${key}" title="ドラッグで並べ替え" aria-label="${esc(c.text)} を並べ替え">⠿</span>`}<input type="checkbox" data-ckdone="${key}"${c.done ? " checked" : ""} aria-label="済み"${tickOff}><input class="in${c.done ? " done" : ""}" data-cktext="${key}" value="${esc(c.text)}" aria-label="項目"${off}>${lock ? "" : `<button class="gx" data-ckdel="${key}" aria-label="${esc(c.text)} を削除">×</button>`}</div>`;
   }).join("");
   return `<div class="ckedit" data-ckbox="${id}"><div class="ck-head"><b>チェックリスト</b> ${checkMeterHtml(t)}</div>${rows}<div class="ck-add"><input class="in" data-ckadd="${id}" data-enter="ckadd" placeholder="項目を追加（Enter で追加）" aria-label="項目を追加"${off}></div></div>`;
 }
@@ -4767,7 +4768,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       const ui = STATUS_UI[t.status] ?? STATUS_UI["To Do"];
       const hasPre = (t.predecessors ?? []).length > 0;
       const gt = ` data-gt="${esc(t.id)}"${hasPre ? ` data-pre="${esc(t.predecessors.join(" "))}"` : ""}`;
-      const locked = isTaskLocked(data, t); // 完了したプロジェクトのタスク: ドラッグ・つまみ・⠿・× を出さない（data-gt は残し、クリックで読み取り専用の窓を開く）
+      const locked = !!editLockReason(data, t); // 完了したプロジェクト・Done のタスク: ドラッグ・つまみ・⠿ を出さない（data-gt は残し、クリックで読み取り専用の窓を開く）
       const drag = locked ? "" : " gdrag";
       const handles = locked ? "" : `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
       const label = `${esc(t.id)} ${esc(t.title)} ${fmtMD(r.start)}〜${fmtMD(r.end)}`;
@@ -4795,8 +4796,9 @@ function renderGantt(data, projectIds, today, opts = {}) {
       if (askDel === t.id) {
         lab = `<div class="g-label"><span class="id">${esc(t.id)}</span><div class="ask" style="grid-column:2/-1">${dependents.length ? `次のタスク ${esc(dependents.join(", "))} の前のタスクから外れます。` : "このタスクを削除します。"}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn danger" data-delyes="${esc(t.id)}">削除する</button><button class="btn" data-delno>やめる</button></div></div></div>`;
       } else {
+        // × は、完了したプロジェクトのタスクだけ出さない（Done のタスクは削除できる）
         const name = `<button class="g-name" data-gedit="${esc(t.id)}" title="クリックで編集">${esc(t.title)}</button>`;
-        const del = locked ? "" : `<button class="gx" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">×</button>`;
+        const del = isTaskLocked(data, t) ? "" : `<button class="gx" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">×</button>`;
         const li = lateInfoOf(data, t, today), lateLab = li.overdue || li.lapsed ? " late-lab" : ""; // 遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない
         lab = `<div class="g-label${lateLab}" data-mvrow="${esc(t.id)}">${opts.filtering || locked ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
       }
@@ -5223,9 +5225,9 @@ const { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop } = (() => {
 
 
 /** 前のタスクの足し方（選択。上）と外し方（選んだ札の ×。下）。リストの編集欄と共用。ids が false なら ID を出さず件名で出す（スケジュールの編集欄）。
- *  完了したプロジェクトのタスクは、選択を disabled にし、札の × を出さない（札は読める） */
+ *  完了したプロジェクトのタスク・Done のタスクは、選択を disabled にし、札の × を出さない（札は読める） */
 function predEditHtml(data, t, { ids = true } = {}) {
-  const lock = lockReason(data, t);
+  const lock = editLockReason(data, t);
   const label = (id) => (ids ? id : data.tasks.find((u) => u.id === id)?.title ?? id);
   const chips = (t.predecessors ?? []).map((id) => `<span class="chip">${esc(label(id))}${lock ? "" : `<button data-rmpre="${esc(t.id)}|${esc(id)}" aria-label="${esc(id)} を前のタスクから外す">×</button>`}</span>`).join("");
   const cand = predecessorCandidates(data, t.id).map((id) => data.tasks.find((u) => u.id === id));
@@ -5238,17 +5240,18 @@ function predEditHtml(data, t, { ids = true } = {}) {
 function startInputHtml(data, t) {
   const derived = !t.start && (t.predecessors ?? []).length > 0;
   const hint = derived ? ` <small class="muted" title="開始日を指定していないので、前のタスクの期限から決まります">前のタスクから</small>` : "";
-  return `${dateInputHtml({ value: t.start || (derived ? taskStart(data, t.id) : ""), attrs: `data-f="start" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の開始日"${lockAttr(lockReason(data, t))}`, label: "開始日" })}${hint}`;
+  return `${dateInputHtml({ value: t.start || (derived ? taskStart(data, t.id) : ""), attrs: `data-f="start" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の開始日"${lockAttr(editLockReason(data, t))}`, label: "開始日" })}${hint}`;
 }
 
 /**
  * 編集の項目 1 つの入力部分（ラベルは含まない）。窓とスケジュールの編集欄が共用する。リストの「繰り返し」の列も使う。
  * name = title|projectId|start|due|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
- * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）
+ * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）。
+ * Done のタスクは、メモ以外の項目が disabled（メモは編集できる）
  */
 function taskFieldHtml(data, t, name, { ids = true } = {}) {
   const id = esc(t.id);
-  const lock = lockReason(data, t);
+  const lock = name === "memo" ? lockReason(data, t) : editLockReason(data, t);
   const attrs = `data-f="${name}" data-id="${id}"${lockAttr(lock)}`;
   switch (name) {
     case "title": return `<input class="in" ${attrs} value="${esc(t.title)}">`;
@@ -5272,7 +5275,7 @@ function taskFieldHtml(data, t, name, { ids = true } = {}) {
  */
 function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
   const f = (name) => taskFieldHtml(data, t, name, { ids });
-  const lock = lockReason(data, t);
+  const lock = editLockReason(data, t);
   const field = (label, inner) => `<label class="tp-f"><span class="muted">${label}</span>${inner}</label>`;
   const waiting = t.status === "Waiting" ? `<div class="tp-r">${field("待ち先", f("party"))}${field("回答予定日", f("expected"))}</div>` : "";
   return `${field("件名", f("title"))}
@@ -5296,11 +5299,11 @@ function renderTaskPop(data, pop, statusHtml, { ids = true } = {}) {
   const t = data.tasks.find((x) => x.id === pop.id);
   if (!t) return "";
   const id = esc(t.id);
-  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、開けるが読み取り専用（説明を出し、削除は disabled）
+  const lock = editLockReason(data, t), delLock = lockReason(data, t); // 完了したプロジェクト・Done のタスクは、開けるが読み取り専用（説明を出す）。削除が disabled になるのは、完了したプロジェクトだけ
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
     <div class="tp-h">${ids ? `<b class="mono">${id}</b>` : ""}<span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
     ${taskFieldsHtml(data, t, { statusHtml, ids })}
-    <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button>${pop.askDel ? `<span class="ask">このタスクと、予定の枠・実績を削除します</span><button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tpopdelno>やめる</button>` : `<button class="btn danger" data-del="${id}"${lockAttr(lock)}>削除</button>`}</div>
+    <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button>${pop.askDel ? `<span class="ask">このタスクと、予定の枠・実績を削除します</span><button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tpopdelno>やめる</button>` : `<button class="btn danger" data-del="${id}"${lockAttr(delLock)}>削除</button>`}</div>
   </div>`;
 }
 
@@ -5370,28 +5373,29 @@ function renderList(data, p, today, opts) {
   const heads = ["", "ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "チェック", "前のタスク", "待ち先", "繰り返し", "メモ", ""];
   const cols = heads.length; // 全幅の行（グループ・チェックリスト・確認）の colspan
   const rowOf = (t) => {
-    const lock = lockReason(data, t), off = lockAttr(lock); // 完了したプロジェクトのタスクは、行の入力欄・ボタンをすべて disabled、⠿ を出さない
+    const tlock = lockReason(data, t), toff = lockAttr(tlock); // 完了したプロジェクトのタスクは、行の入力欄・ボタンをすべて disabled、⠿ を出さない。状態・メモ・削除・選択は、こちらだけを見る（Done のタスクでも使える）
+    const lock = editLockReason(data, t), off = lockAttr(lock); // Done のタスクは、状態・メモ・削除・選択以外の入力欄を disabled、⠿ を出さない
     const needParty = t.status === "Waiting" && !t.waitingOn?.party ? `<span class="pill wait">待ち先を入力</span>` : "";
     const dependents = data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id);
     const delAsk = opts.askDel === t.id
       ? `<div class="ask" style="max-width:none">${dependents.length ? `次のタスク ${esc(dependents.join(", "))} の前のタスクから外れます。` : "このタスクを削除します。"}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn danger" data-delyes="${esc(t.id)}">削除する</button><button class="btn" data-delno>やめる</button></div></div>`
       : "";
-    const delCell = `<button class="btn" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除"${off}>削除</button>`; // 確認は、狭い欄に入れず、全幅の行（askrow）に出す
+    const delCell = `<button class="btn" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除"${toff}>削除</button>`; // 確認は、狭い欄に入れず、全幅の行（askrow）に出す
     const li = lateInfoOf(data, t, today), late = li.overdue > 0;
     const rowCls = li.overdue || li.lapsed ? "late" : "";
-    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"${off}></td><td class="id" data-l="ID">${opts.filtering || lock ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
+    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"${toff}></td><td class="id" data-l="ID">${opts.filtering || lock ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
       <td data-l="${esc(labels.group)}"><input class="in gi" data-f="group" data-id="${esc(t.id)}" value="${esc(t.group ?? "")}" aria-label="${esc(t.id)} の${esc(labels.group)}"${off}></td>
       <td data-l="${esc(labels.subgroup)}"><input class="in gi" data-f="subgroup" data-id="${esc(t.id)}" value="${esc(t.subgroup ?? "")}" aria-label="${esc(t.id)} の${esc(labels.subgroup)}"${off}></td>
       <td data-l="件名"><input class="in" id="f-${esc(t.id)}-t" data-f="title" data-id="${esc(t.id)}" value="${esc(t.title)}" aria-label="${esc(t.id)} の件名"${off}></td>
       <td data-l="プロジェクト"><select class="in sm" data-f="projectId" data-id="${esc(t.id)}" aria-label="${esc(t.id)} のプロジェクト"${off}>${projectChoices(data, t.projectId).map(([v, l]) => `<option value="${esc(v)}"${v === (t.projectId ?? "") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>${suggestWaitHtml(data, t)}</td>
-      <td data-l="状態">${statusCellHtml(t, opts, late, { inline: false, lock })}</td>
+      <td data-l="状態">${statusCellHtml(t, opts, late, { inline: false, lock: tlock })}</td>
       <td data-l="開始">${startInputHtml(data, t)}</td>
       <td data-l="期限">${dateInputHtml({ value: t.due, attrs: `data-f="due" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の期限"${off}`, label: "期限" })}${li.overdue ? `<span class="latenote">▲ ${li.overdue} 日超過</span>` : ""}</td>
       <td data-l="チェック">${checkCell(t, opts, lock)}</td>
       <td data-l="前のタスク">${predEditHtml(data, t)}</td>
       <td data-l="待ち先"><input class="in" data-f="party" data-id="${esc(t.id)}" value="${esc(t.waitingOn?.party ?? "")}" placeholder="${t.status === "Waiting" ? "ベンダー・部署名" : "—"}" ${lock || t.status === "Waiting" ? "" : "disabled"} aria-label="${esc(t.id)} の待ち先"${off}>${needParty}${dateInputHtml({ value: t.waitingOn?.expected ?? "", cls: "in sm", attrs: `data-f="expected" data-id="${esc(t.id)}"${lock ? off : ` title="回答予定日" ${t.status === "Waiting" && t.waitingOn?.party ? "" : "disabled"}`} aria-label="${esc(t.id)} の回答予定日"`, label: "回答予定日" })}${li.lapsed ? `<span class="latenote">${overText(li.lapsed)}</span>` : ""}</td>
       <td data-l="繰り返し">${taskFieldHtml(data, t, "repeat")}</td>
-      <td data-l="メモ"><input class="in" data-f="memo" data-id="${esc(t.id)}" value="${esc(t.memo ?? "")}" placeholder="メモ" aria-label="${esc(t.id)} のメモ"${off}></td>
+      <td data-l="メモ"><input class="in" data-f="memo" data-id="${esc(t.id)}" value="${esc(t.memo ?? "")}" placeholder="メモ" aria-label="${esc(t.id)} のメモ"${toff}></td>
       <td data-l="">${delCell}</td></tr>${(() => { const ask = askHtml(t, opts) + delAsk; return ask ? `<tr class="askrow"><td colspan="${cols}"><div class="askwrap">${ask}</div></td></tr>` : ""; })()}${opts.checkOpen?.has(t.id) ? `<tr class="ck-tr" data-ckpanel="${esc(t.id)}"><td colspan="${cols}">${checklistEditorHtml(t, { lock })}</td></tr>` : ""}`;
   };
   // (大項目, 中項目) ごとに見出し行を入れて並べる。「＋」はそのグループへ追加する入口なので、0 件でも「（なし）」を出す
@@ -5587,7 +5591,7 @@ const runBtnsHtml = (data, now) => {
 function runPaneHtml(data, item, ctx) {
   const t = item.kind === "task" ? item.task : null;
   const status = t ? statusCellHtml(t, { pendingWait: ctx.statusOpts.pendingWait, pendingDone: ctx.statusOpts.pendingDone, todayIds: new Set() }, false, { inline: true, lock: lockReason(data, t) }) : "";
-  const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: lockReason(data, t) }) : ""}<div class="rp-status">${status}</div>` : "";
+  const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: editLockReason(data, t), ticks: !lockReason(data, t) }) : ""}<div class="rp-status">${status}</div>` : "";
   return `<div class="runpane" role="group" aria-label="作業中">${body}<button class="btn" data-runcancel>取り消す</button></div>`;
 }
 
@@ -5658,7 +5662,7 @@ function row(data, r, ctx, why = []) {
   const slotBtns = (s) => // 予定の枠は「予定変更」、実績のある枠（予定の枠の実績・実績だけの枠）は「実績修正」
     (s.kind === "planned" ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
     (s.kind === "actual" || s.actual ? `<button class="btn tdrt" data-actfix="${esc(s.id)}" aria-expanded="${s.id === ctx.actFix}" aria-label="${esc(s.actual?.start ?? s.start)} の実績修正"${off}>実績修正</button>` : "");
-  const lock = lockReason(data, t);
+  const lock = editLockReason(data, t);
   const slotLine = (s) => { // その枠の時刻の行。予定変更・実績修正を開いた枠は、その場入力に置き換える
     if (s === rtSlot) return retimeForm(s, { lock });
     if (s !== afSlot) return slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
@@ -5971,7 +5975,7 @@ function sessionBlocks(data, d, full, g, ctx) {
   const all = allSessions(data);
   const withAct = (s) => s.kind === "planned" && s.actual;
   // 完了したプロジェクトのタスクの枠（isTaskLocked。枠はタスクの projectId を持つ）: 薄く出し（locked）、ドラッグ・つまみ・選ぶ属性を付けない
-  const ghosts = all.filter((s) => withAct(s) && s.date === d && differs(s, s.actual)).map((s) => ghostHtml("task", isTaskLocked(data, s) ? "data-lockghost" : "data-ghost", s.id, s, s.title, g)).join("");
+  const ghosts = all.filter((s) => withAct(s) && s.date === d && differs(s, s.actual)).map((s) => ghostHtml("task", editLockReason(data, data.tasks.find((x) => x.id === s.taskId)) ? "data-lockghost" : "data-ghost", s.id, s, s.title, g)).join("");
   const items = all.flatMap((s) => [
     ...(!withAct(s) && s.date === d ? [{ s, t: s, bar: false, isAct: s.kind === "actual" }] : []),
     ...(withAct(s) && s.actual.date === d ? [{ s, t: s.actual, bar: true, isAct: true }] : []),
@@ -5983,10 +5987,10 @@ function sessionBlocks(data, d, full, g, ctx) {
     const st = full ? ` <span class="stt">${STATUS_JA[task.status] ?? ""}</span>` : "";
     const len = toMin(t.end) - toMin(t.start);
     const short = len < SHORT_MIN ? " short" : "";
-    const lock = lockReason(data, task);
+    const plock = lockReason(data, task), lock = editLockReason(data, task); // 完了したプロジェクト・Done のタスクの枠は、ドラッグ・つまみ・選ぶ属性なし。作業中の ■ ✕ を出すのは、完了したプロジェクトでないときだけ
     const focus = lock || isTaskInactive(data, task) ? "" : ` data-focus="task:${esc(s.taskId)}"`; // 行の無い枠（完了・保留のプロジェクトのタスク）には付けない
     const attrs = lock ? `tabindex="0"` : bar ? `tabindex="0"${focus} data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0"${focus} data-dragsess="${esc(s.id)}"`;
-    const slot = ctx.btns && !bar && !lock && s.kind === "planned"; // 日表示・今日の、実績の無い予定の枠
+    const slot = ctx.btns && !bar && !plock && s.kind === "planned"; // 日表示・今日の、実績の無い予定の枠
     const run = slot && ctx.run?.kind === "task" && ctx.run.id === s.taskId ? runBtns(ctx.run, toMin(t.start), toMin(t.end)) // 作業中のタスクの枠は、▶ の代わりに ■ ✕（今日の枠の全部）
       : slot && canStart(data, { kind: "task", taskId: s.taskId }, ctx.now).ok ? startBtn(`task:${esc(s.taskId)}`, s.title, toMin(t.start), toMin(t.end), s.id) : ""; // 開始できるタスク
     const plan = bar ? `予定 ${fmtMD(s.date)} ${s.start}-${s.end}` : ""; // 実績のブロックに添える予定の時刻
@@ -7458,9 +7462,10 @@ function dropStaleAsk() {
 function dropLockedStates() {
   if (!S.data) return;
   const tl = (id) => { const t = id ? S.data.tasks.find((x) => x.id === id) : null; return !!t && isTaskLocked(S.data, t); };
+  const te = (id) => { const t = id ? S.data.tasks.find((x) => x.id === id) : null; return !!t && !!editLockReason(S.data, t); }; // Done のタスクも含む（Done にするときの確認・削除の確認・待ち先は、Done にする流れなので除く）
   const pc = (pid) => isProjectClosed(S.data.projects.find((p) => p.id === pid));
-  if (tl(S.tdPlan?.key)) S.tdPlan = null;
-  if (tl(S.tdChase?.key)) S.tdChase = null;
+  if (te(S.tdPlan?.key)) S.tdPlan = null;
+  if (te(S.tdChase?.key)) S.tdChase = null;
   if (sessLocked(S.rtOpen)) S.rtOpen = null;
   if (sessLocked(S.actFix)) S.actFix = null;
   if (tl(S.pendingDone?.id)) S.pendingDone = null;
@@ -7701,11 +7706,11 @@ function onChange(el) {
   if (el.dataset.ckdone !== undefined) {
     const [tid, iid] = el.dataset.ckdone.split("|"), done = el.checked;
     const before = S.data.tasks.find((t) => t.id === tid);
-    if (!apply((d) => updateChecklistItem(d, tid, iid, { done }))) return;
+    const inForm = !!el.closest(".runpane"); // 作業中の欄（.runpane）のチェックだけは、Done のタスクでも押せる（updateChecklistItem の running）。apply で描き直したあとも、外れた古い要素の祖先で見分けられる
+    if (!apply((d) => updateChecklistItem(d, tid, iid, { done }, { running: inForm }))) return;
     if (!done) { S.ckKept.delete(tid); return; } // 外したら、「続ける」の記録を消す（最後のチェックを入れ直すと、また確認する）
     // 最後のチェックを入れたら「Done にしますか？」。作業中の欄（.runpane）では出さない
     const c = clock();
-    const inForm = !!el.closest(".runpane"); // apply で描き直したあとも、外れた古い要素の祖先で見分けられる
     if (!inForm && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
       const { future } = planDone(S.data, tid, "Done", c);
       S.pendingDone = { id: tid, status: "Done", stage: "last", n: future.length, future, open: [], checkAll: false };
@@ -7747,7 +7752,7 @@ let ghost = null, drag = null;
 const minAtEl = (y, el) => { const g = calendarGeometry(), r = el.getBoundingClientRect(); return g.h0 + ((y - r.top) / r.height) * g.span; };
 const findSession = (id) => allSessions(S.data).find((s) => s.id === id);
 /** 枠が、完了したプロジェクトのタスクのものか（枠はタスクの projectId を持つ）。ドラッグ・つまみ・選択の安全網 */
-const sessLocked = (id) => { const s = id ? findSession(id) : null; return !!s && isTaskLocked(S.data, s); };
+const sessLocked = (id) => { const s = id ? findSession(id) : null; const t = s && S.data.tasks.find((x) => x.id === s.taskId); return !!t && !!editLockReason(S.data, t); };
 
 /** ドロップ先の判定(データは変えない): { st, end, error?, warning, next, msg }。落とし先の読み取りだけここで行い、判断は dnd.js */
 const planDrop = (dz, clientY) => planDropAt(S.data, drag, { date: dz.dataset.date, at: minAtEl(clientY, dz) }, clock());
@@ -7998,7 +8003,7 @@ view.addEventListener("mousedown", (e) => {
     p = S.data.projects.find((x) => x.id === pid); mIdx = +i; s = en = idx(p.milestones[mIdx].date); mode = "r";
   }
   // 完了したプロジェクト（描画はドラッグの入口を出さない。ここは安全網）: タスクのバーは動かさず、クリックで窓だけ開く。◆・全体バーは始めない
-  const locked = kind === "t" && isTaskLocked(S.data, t);
+  const locked = kind === "t" && !!editLockReason(S.data, t);
   if (kind !== "t" && lockReasonOfProject(p)) return;
   e.preventDefault();
   const gbody = tg.closest(".gbody");

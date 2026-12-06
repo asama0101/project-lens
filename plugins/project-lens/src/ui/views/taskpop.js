@@ -3,14 +3,14 @@
 // 窓を閉じる ×: data-tpopclose / 窓: data-tpop。「リストで開く」は data-goto、削除は data-del（ガントは行の上の確認、スケジュールは窓の中の確認）
 import { esc, fmtMD, dateInputHtml, lockAttr, lockNoteHtml, projectChoices } from "../common.js";
 import { taskStart } from "../../core/metrics.js";
-import { lockReason } from "../../core/schema.js";
+import { lockReason, editLockReason } from "../../core/schema.js";
 import { predecessorCandidates } from "../edit.js";
 import { checklistEditorHtml } from "./checklist.js";
 
 /** 前のタスクの足し方（選択。上）と外し方（選んだ札の ×。下）。リストの編集欄と共用。ids が false なら ID を出さず件名で出す（スケジュールの編集欄）。
- *  完了したプロジェクトのタスクは、選択を disabled にし、札の × を出さない（札は読める） */
+ *  完了したプロジェクトのタスク・Done のタスクは、選択を disabled にし、札の × を出さない（札は読める） */
 export function predEditHtml(data, t, { ids = true } = {}) {
-  const lock = lockReason(data, t);
+  const lock = editLockReason(data, t);
   const label = (id) => (ids ? id : data.tasks.find((u) => u.id === id)?.title ?? id);
   const chips = (t.predecessors ?? []).map((id) => `<span class="chip">${esc(label(id))}${lock ? "" : `<button data-rmpre="${esc(t.id)}|${esc(id)}" aria-label="${esc(id)} を前のタスクから外す">×</button>`}</span>`).join("");
   const cand = predecessorCandidates(data, t.id).map((id) => data.tasks.find((u) => u.id === id));
@@ -23,17 +23,18 @@ export function predEditHtml(data, t, { ids = true } = {}) {
 export function startInputHtml(data, t) {
   const derived = !t.start && (t.predecessors ?? []).length > 0;
   const hint = derived ? ` <small class="muted" title="開始日を指定していないので、前のタスクの期限から決まります">前のタスクから</small>` : "";
-  return `${dateInputHtml({ value: t.start || (derived ? taskStart(data, t.id) : ""), attrs: `data-f="start" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の開始日"${lockAttr(lockReason(data, t))}`, label: "開始日" })}${hint}`;
+  return `${dateInputHtml({ value: t.start || (derived ? taskStart(data, t.id) : ""), attrs: `data-f="start" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の開始日"${lockAttr(editLockReason(data, t))}`, label: "開始日" })}${hint}`;
 }
 
 /**
  * 編集の項目 1 つの入力部分（ラベルは含まない）。窓とスケジュールの編集欄が共用する。リストの「繰り返し」の列も使う。
  * name = title|projectId|start|due|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
- * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）
+ * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）。
+ * Done のタスクは、メモ以外の項目が disabled（メモは編集できる）
  */
 export function taskFieldHtml(data, t, name, { ids = true } = {}) {
   const id = esc(t.id);
-  const lock = lockReason(data, t);
+  const lock = name === "memo" ? lockReason(data, t) : editLockReason(data, t);
   const attrs = `data-f="${name}" data-id="${id}"${lockAttr(lock)}`;
   switch (name) {
     case "title": return `<input class="in" ${attrs} value="${esc(t.title)}">`;
@@ -57,7 +58,7 @@ export function taskFieldHtml(data, t, name, { ids = true } = {}) {
  */
 function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
   const f = (name) => taskFieldHtml(data, t, name, { ids });
-  const lock = lockReason(data, t);
+  const lock = editLockReason(data, t);
   const field = (label, inner) => `<label class="tp-f"><span class="muted">${label}</span>${inner}</label>`;
   const waiting = t.status === "Waiting" ? `<div class="tp-r">${field("待ち先", f("party"))}${field("回答予定日", f("expected"))}</div>` : "";
   return `${field("件名", f("title"))}
@@ -81,10 +82,10 @@ export function renderTaskPop(data, pop, statusHtml, { ids = true } = {}) {
   const t = data.tasks.find((x) => x.id === pop.id);
   if (!t) return "";
   const id = esc(t.id);
-  const lock = lockReason(data, t); // 完了したプロジェクトのタスクは、開けるが読み取り専用（説明を出し、削除は disabled）
+  const lock = editLockReason(data, t), delLock = lockReason(data, t); // 完了したプロジェクト・Done のタスクは、開けるが読み取り専用（説明を出す）。削除が disabled になるのは、完了したプロジェクトだけ
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
     <div class="tp-h">${ids ? `<b class="mono">${id}</b>` : ""}<span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
     ${taskFieldsHtml(data, t, { statusHtml, ids })}
-    <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button>${pop.askDel ? `<span class="ask">このタスクと、予定の枠・実績を削除します</span><button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tpopdelno>やめる</button>` : `<button class="btn danger" data-del="${id}"${lockAttr(lock)}>削除</button>`}</div>
+    <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button>${pop.askDel ? `<span class="ask">このタスクと、予定の枠・実績を削除します</span><button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tpopdelno>やめる</button>` : `<button class="btn danger" data-del="${id}"${lockAttr(delLock)}>削除</button>`}</div>
   </div>`;
 }

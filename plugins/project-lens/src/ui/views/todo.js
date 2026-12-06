@@ -12,7 +12,7 @@ import { rankTasks, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { weekTasks, todayTasks, chaseTasks } from "../../core/week.js";
 import { actualSlots } from "../../core/sessions.js";
-import { isClosed, lockReason } from "../../core/schema.js";
+import { isClosed, lockReason, editLockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
 import { canStart, runningInfo } from "../running.js";
 import { checklistOf } from "../../core/checklist.js";
@@ -102,7 +102,7 @@ const runBtnsHtml = (data, now) => {
 function runPaneHtml(data, item, ctx) {
   const t = item.kind === "task" ? item.task : null;
   const status = t ? statusCellHtml(t, { pendingWait: ctx.statusOpts.pendingWait, pendingDone: ctx.statusOpts.pendingDone, todayIds: new Set() }, false, { inline: true, lock: lockReason(data, t) }) : "";
-  const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: lockReason(data, t) }) : ""}<div class="rp-status">${status}</div>` : "";
+  const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: editLockReason(data, t), ticks: !lockReason(data, t) }) : ""}<div class="rp-status">${status}</div>` : "";
   return `<div class="runpane" role="group" aria-label="作業中">${body}<button class="btn" data-runcancel>取り消す</button></div>`;
 }
 
@@ -173,7 +173,7 @@ function row(data, r, ctx, why = []) {
   const slotBtns = (s) => // 予定の枠は「予定変更」、実績のある枠（予定の枠の実績・実績だけの枠）は「実績修正」
     (s.kind === "planned" ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
     (s.kind === "actual" || s.actual ? `<button class="btn tdrt" data-actfix="${esc(s.id)}" aria-expanded="${s.id === ctx.actFix}" aria-label="${esc(s.actual?.start ?? s.start)} の実績修正"${off}>実績修正</button>` : "");
-  const lock = lockReason(data, t);
+  const lock = editLockReason(data, t);
   const slotLine = (s) => { // その枠の時刻の行。予定変更・実績修正を開いた枠は、その場入力に置き換える
     if (s === rtSlot) return retimeForm(s, { lock });
     if (s !== afSlot) return slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);

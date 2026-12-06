@@ -1489,7 +1489,7 @@ test("theme.css: プロジェクトの状態の色。9 の変数が、ライト�
 
 test("app.js: ガントのドラッグは、閉じたプロジェクトのタスクのバー・◆・全体バーでは始めない（安全網）。moveMilestone の例外も通知にする", () => {
   const md = src.slice(src.indexOf("/* ---------- ガント上のドラッグで日付を変更"), src.indexOf("/* ---------- キーボード"));
-  assert.match(md, /const locked = kind === "t" && isTaskLocked\(S\.data, t\)/, "閉じたプロジェクトのタスクは、動かさない（クリックで窓は開く）");
+  assert.match(md, /const locked = kind === "t" && !!editLockReason\(S\.data, t\)/, "閉じたプロジェクト・Done のタスクは、動かさない（クリックで窓は開く）");
   assert.match(md, /if \(locked\) return;/, "mousemove で動かさない");
   assert.match(md, /if \(kind !== "t" && lockReasonOfProject\(p\)\) return;/, "◆・全体バーは始めない");
   assert.match(md, /try \{ result = \{ data: moveMilestone\(S\.data, pid, mIdx, dd\) \}; \} catch \(err\) \{ result = \{ error: err\.message \}; \}/);

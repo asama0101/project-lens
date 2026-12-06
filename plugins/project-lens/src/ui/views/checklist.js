@@ -4,13 +4,14 @@
 import { checklistOf } from "../../core/checklist.js";
 import { esc, checkMeterHtml, lockAttr } from "../common.js";
 
-/** lock: 完了したプロジェクトのタスクの理由（lockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない */
-export function checklistEditorHtml(t, { lock = null } = {}) {
+/** lock: 編集できない理由（editLockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない。
+ *  ticks: 作業中の欄（.runpane）で、Done のタスクのチェックだけは押せるようにする（lock があっても、チェックは disabled にしない） */
+export function checklistEditorHtml(t, { lock = null, ticks = false } = {}) {
   const id = esc(t.id);
-  const off = lockAttr(lock);
+  const off = lockAttr(lock), tickOff = ticks ? "" : off;
   const rows = checklistOf(t).map((c) => {
     const key = `${id}|${esc(c.id)}`;
-    return `<div class="ck-row" data-ckid="${esc(c.id)}">${lock ? "" : `<span class="mv" draggable="true" data-ckmv="${key}" title="ドラッグで並べ替え" aria-label="${esc(c.text)} を並べ替え">⠿</span>`}<input type="checkbox" data-ckdone="${key}"${c.done ? " checked" : ""} aria-label="済み"${off}><input class="in${c.done ? " done" : ""}" data-cktext="${key}" value="${esc(c.text)}" aria-label="項目"${off}>${lock ? "" : `<button class="gx" data-ckdel="${key}" aria-label="${esc(c.text)} を削除">×</button>`}</div>`;
+    return `<div class="ck-row" data-ckid="${esc(c.id)}">${lock ? "" : `<span class="mv" draggable="true" data-ckmv="${key}" title="ドラッグで並べ替え" aria-label="${esc(c.text)} を並べ替え">⠿</span>`}<input type="checkbox" data-ckdone="${key}"${c.done ? " checked" : ""} aria-label="済み"${tickOff}><input class="in${c.done ? " done" : ""}" data-cktext="${key}" value="${esc(c.text)}" aria-label="項目"${off}>${lock ? "" : `<button class="gx" data-ckdel="${key}" aria-label="${esc(c.text)} を削除">×</button>`}</div>`;
   }).join("");
   return `<div class="ckedit" data-ckbox="${id}"><div class="ck-head"><b>チェックリスト</b> ${checkMeterHtml(t)}</div>${rows}<div class="ck-add"><input class="in" data-ckadd="${id}" data-enter="ckadd" placeholder="項目を追加（Enter で追加）" aria-label="項目を追加"${off}></div></div>`;
 }

@@ -1043,9 +1043,10 @@ function dropStaleAsk() {
 function dropLockedStates() {
   if (!S.data) return;
   const tl = (id) => { const t = id ? S.data.tasks.find((x) => x.id === id) : null; return !!t && isTaskLocked(S.data, t); };
+  const te = (id) => { const t = id ? S.data.tasks.find((x) => x.id === id) : null; return !!t && !!editLockReason(S.data, t); }; // Done のタスクも含む（Done にするときの確認・削除の確認・待ち先は、Done にする流れなので除く）
   const pc = (pid) => isProjectClosed(S.data.projects.find((p) => p.id === pid));
-  if (tl(S.tdPlan?.key)) S.tdPlan = null;
-  if (tl(S.tdChase?.key)) S.tdChase = null;
+  if (te(S.tdPlan?.key)) S.tdPlan = null;
+  if (te(S.tdChase?.key)) S.tdChase = null;
   if (sessLocked(S.rtOpen)) S.rtOpen = null;
   if (sessLocked(S.actFix)) S.actFix = null;
   if (tl(S.pendingDone?.id)) S.pendingDone = null;
@@ -1286,11 +1287,11 @@ function onChange(el) {
   if (el.dataset.ckdone !== undefined) {
     const [tid, iid] = el.dataset.ckdone.split("|"), done = el.checked;
     const before = S.data.tasks.find((t) => t.id === tid);
-    if (!apply((d) => updateChecklistItem(d, tid, iid, { done }))) return;
+    const inForm = !!el.closest(".runpane"); // 作業中の欄（.runpane）のチェックだけは、Done のタスクでも押せる（updateChecklistItem の running）。apply で描き直したあとも、外れた古い要素の祖先で見分けられる
+    if (!apply((d) => updateChecklistItem(d, tid, iid, { done }, { running: inForm }))) return;
     if (!done) { S.ckKept.delete(tid); return; } // 外したら、「続ける」の記録を消す（最後のチェックを入れ直すと、また確認する）
     // 最後のチェックを入れたら「Done にしますか？」。作業中の欄（.runpane）では出さない
     const c = clock();
-    const inForm = !!el.closest(".runpane"); // apply で描き直したあとも、外れた古い要素の祖先で見分けられる
     if (!inForm && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
       const { future } = planDone(S.data, tid, "Done", c);
       S.pendingDone = { id: tid, status: "Done", stage: "last", n: future.length, future, open: [], checkAll: false };
@@ -1332,7 +1333,7 @@ let ghost = null, drag = null;
 const minAtEl = (y, el) => { const g = calendarGeometry(), r = el.getBoundingClientRect(); return g.h0 + ((y - r.top) / r.height) * g.span; };
 const findSession = (id) => allSessions(S.data).find((s) => s.id === id);
 /** 枠が、完了したプロジェクトのタスクのものか（枠はタスクの projectId を持つ）。ドラッグ・つまみ・選択の安全網 */
-const sessLocked = (id) => { const s = id ? findSession(id) : null; return !!s && isTaskLocked(S.data, s); };
+const sessLocked = (id) => { const s = id ? findSession(id) : null; const t = s && S.data.tasks.find((x) => x.id === s.taskId); return !!t && !!editLockReason(S.data, t); };
 
 /** ドロップ先の判定(データは変えない): { st, end, error?, warning, next, msg }。落とし先の読み取りだけここで行い、判断は dnd.js */
 const planDrop = (dz, clientY) => planDropAt(S.data, drag, { date: dz.dataset.date, at: minAtEl(clientY, dz) }, clock());
@@ -1583,7 +1584,7 @@ view.addEventListener("mousedown", (e) => {
     p = S.data.projects.find((x) => x.id === pid); mIdx = +i; s = en = idx(p.milestones[mIdx].date); mode = "r";
   }
   // 完了したプロジェクト（描画はドラッグの入口を出さない。ここは安全網）: タスクのバーは動かさず、クリックで窓だけ開く。◆・全体バーは始めない
-  const locked = kind === "t" && isTaskLocked(S.data, t);
+  const locked = kind === "t" && !!editLockReason(S.data, t);
   if (kind !== "t" && lockReasonOfProject(p)) return;
   e.preventDefault();
   const gbody = tg.closest(".gbody");

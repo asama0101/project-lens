@@ -219,7 +219,7 @@ test("見出しの並び替え: ガント・リストの見出し行に「⠿」
   for (const view of ["gantt", "list"]) {
     const html = renderProjects(d, TODAY, { filter: "AA", view, window: "m6" });
     assert.deepEqual(secHandles(html), want, view);
-    assert.equal(count(html, /data-mvh="/g), proj.length, `${view}: タスクの ⠿ はタスクの数のまま`);
+    assert.equal(count(html, /data-mvh="/g), proj.filter((t) => t.status !== "Done").length, `${view}: タスクの ⠿ は Done でないタスクの数のまま`);
     assert.match(html, /<span class="mv" draggable="true" data-mvsec="[^"]+"[^>]*>⠿<\/span>/, view);
   }
 });
@@ -1327,6 +1327,7 @@ test("renderGantt: 開始が期限と同じ日のタスクと、前のタスク�
   const a1 = d.tasks.find((t) => t.id === "AA-0001");
   a1.start = a1.due; a1.predecessors = [];
   const a2 = d.tasks.find((t) => t.id === "AA-0002");
+  for (const t of [a1, a2]) Object.assign(t, { status: "In Progress", doneAt: null }); // Done のバーには、つまみを付けない
   a2.start = null; a2.predecessors = ["AA-0001"]; a2.due = a1.due;
   const html = gantt(d, ["AA"]);
   const span = +/data-span="(\d+)"/.exec(html)[1];
@@ -1501,7 +1502,7 @@ test("タスクの並べ替え: 編集画面のリストとガントに「⠿」
   const edit = gantt(d, ["AA"]);
   const proj = d.tasks.filter((t) => t.projectId === "AA");
   for (const [name, html] of [["リスト", list], ["ガント", edit]]) {
-    assert.equal(count(html, /data-mvh="/g), proj.length, `${name}: タスクごとに 1 つのハンドル`);
+    assert.equal(count(html, /data-mvh="/g), proj.filter((t) => t.status !== "Done").length, `${name}: Done でないタスクごとに 1 つのハンドル`);
     assert.equal(count(html, /data-mvrow="/g), proj.length, `${name}: 行の落とし先`);
     assert.ok(count(html, /data-mvgrp="AA"/g) >= 4, `${name}: セクションの見出し（設計・調達・構築×2 と （なし））`);
   }
@@ -1919,7 +1920,7 @@ test("renderCalendar: 古いデータの important: true でも、枠に imp、�
     const html = renderSchedule(d, TODAY, { view, date: TODAY, now: NOW });
     const blk = (id) => html.match(new RegExp(`<div class="blk task [^"]*"[^>]*data-dragsess="${id}"`))[0];
     assert.doesNotMatch(blk("S10"), /\bimp\b/, `${view}: 未完了の枠にも付けない`);
-    assert.doesNotMatch(blk("S11"), /\bimp\b/, `${view}: Done の枠には付けない`);
+    for (const b of html.matchAll(/<div class="blk task [^"]*\blocked\b[^"]*"/g)) assert.doesNotMatch(b[0], /\bimp\b/, `${view}: Done の枠（読み取り専用）には付けない`);
     assert.match(html, /data-dragsess="S10"[^>]*><span class="tm">[^<]*<\/span><span class="ttl">/, `${view}: 件名は span.ttl に入り、時刻 .tm の外にある`);
   }
   const wk = renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW });
@@ -3376,6 +3377,7 @@ test("閉じたプロジェクトのリスト: タスクの入力欄・選択・
 
 test("進行中のプロジェクトのリストは今まで通り（理由の title・説明なし、⠿・＋ あり、待ち先以外の data-f は disabled なし）", () => {
   const d = load();
+  for (const t of d.tasks) if (t.status === "Done") Object.assign(t, { status: "In Progress", doneAt: null }); // Done のタスクは読み取り専用なので、ここでは使わない
   d.tasks.find((t) => t.id === "AA-0003").waitingOn = { party: "ベンダーX", since: "2026-10-09", expected: "2026-10-15" };
   const html = renderProjects(d, TODAY, { view: "list", filter: "AA", checkOpen: new Set(["AA-0005"]) });
   assert.ok(!html.includes("編集できません"));
@@ -3409,7 +3411,7 @@ test("閉じたプロジェクトの「すべて」（完了を表示）: 閉じ
   assert.ok(html.includes('data-gopen="AB"') && !html.includes('data-gopen="AA"'));
   assert.ok(html.includes('data-del="AB-0001"') && !html.includes('data-del="AA-0001"'));
   const list = renderProjects(closedAA(), TODAY, { view: "list", filter: "all", showClosed: true });
-  assert.ok(!isOff(tagsWith(list, 'data-f="title" data-id="AB-0001"')[0]));
+  assert.ok(!isOff(tagsWith(list, 'data-f="title" data-id="AB-0002"')[0]));
   assert.ok(isOff(tagsWith(list, 'data-f="title" data-id="AA-0001"')[0]));
 });
 
@@ -4036,13 +4038,13 @@ test("受入 13: 実績の無い予定の枠に「実績修正」は無く、act
   assert.ok(!f.includes('data-inl="af"') && f.includes('data-rtopen="S2"'), f);
 });
 
-test("受入 5: Done の行の「実績修正」は押せ、開くと保存も押せる（いまのまま）", () => {
+test("受入 5: Done の行の「実績修正」は開けるが、保存・入力欄は押せない（Done は読み取り専用）", () => {
   const d = plData();
   d.tasks.find((t) => t.id === "AA-0007").sessions[0].actual = { date: TODAY, start: "07:00", end: "07:20" };
   const r = tdTodayRow(tdHtml(d), "AA-0007");
   assert.ok(btnOf(r, 'data-actfix="S8"') && !btnOf(r, 'data-actfix="S8"').includes("disabled"), r);
   const f = tdTodayRow(tdHtml(d, { actFix: "S8" }), "AA-0007");
-  assert.ok(btnOf(f, 'data-actfixsave="S8"') && !btnOf(f, 'data-actfixsave="S8"').includes("disabled"), f);
+  assert.ok(btnOf(f, 'data-actfixsave="S8"').includes("disabled") && f.includes("Done のタスクは編集できません"), f);
 });
 
 test("受入 15: 週表示の「選んだ日の予定」（dayPlanHtml の weekView）でも、その場入力が同じ形", () => {
@@ -4689,4 +4691,80 @@ test("受入 8: 2 日以上前の作業中の行は「終了」が disabled で�
   const cancel = btnOf(paneOf(r), "data-runcancel");
   assert.ok(cancel.includes(">取り消す<") && !cancel.includes("disabled"), r);
   assert.ok(!r.includes("完了の入力欄"), r);
+});
+
+/* ---------- Done のタスクの読み取り専用（メモ・状態・削除と、作業中の欄のチェックは使える） ---------- */
+const LOCK_D = "Done のタスクは編集できません。状態を戻すと編集できます（メモと削除はできます）";
+
+test("Done のタスクの窓（renderTaskPop）: メモ以外の入力欄・チェックリスト・前のタスクは disabled で理由を出し、メモ・状態（statusHtml）・削除は使える", () => {
+  const d = load();
+  const html = renderProjects(d, TODAY, { view: "gantt", filter: "AA", tpop: { id: "AA-0001", x: 10, y: 10 } });
+  const pop = html.slice(html.indexOf("data-tpop "));
+  assert.ok(pop.includes(`lock-note">${LOCK_D}`), "窓に説明");
+  for (const tag of tagsWith(pop, "data-f=")) {
+    if (/data-f="(memo|status)"/.test(tag)) assert.ok(!isOff(tag), tag);
+    else assert.ok(isOff(tag) && tag.includes(`title="${LOCK_D}"`), tag);
+  }
+  assert.ok(tagsWith(pop, 'data-f="memo"').length === 1 && tagsWith(pop, 'data-f="status"').length === 1);
+  for (const a of ["data-ckdone=", "data-cktext=", "data-ckadd=", "data-addpre="]) for (const tag of tagsWith(pop, a)) assert.ok(isOff(tag), tag);
+  assert.ok(!pop.includes("data-ckmv=") && !pop.includes("data-ckdel="));
+  assert.ok(!isOff(tagsWith(pop, 'data-del="AA-0001"')[0]), "削除は押せる");
+});
+
+test("Done のタスクのリストの行: メモ・状態・削除・選択は使え、ほかは disabled（理由つき）。⠿ を出さない。進行中の行は変わらない", () => {
+  const list = renderProjects(load(), TODAY, { view: "list", filter: "AA" });
+  const row = (id) => list.slice(list.indexOf(`data-row="${id}"`), list.indexOf("</tr>", list.indexOf(`data-row="${id}"`)));
+  const r = row("AA-0001");
+  for (const a of ['data-f="memo"', 'data-f="status"', 'data-del="AA-0001"', 'data-bksel="AA-0001"']) assert.ok(!isOff(tagsWith(r, a)[0]), a);
+  for (const a of ['data-f="title"', 'data-f="due"', 'data-f="group"', 'data-f="projectId"', 'data-f="repeat"', 'data-f="start"']) assert.ok(isOff(tagsWith(r, a)[0]) && tagsWith(r, a)[0].includes(LOCK_D), a);
+  assert.ok(!r.includes("data-mvh="));
+  const o = row("AA-0005");
+  assert.ok(o.includes("data-mvh=") && !tagsWith(o, "data-f=").some((t) => isOff(t) && !/data-f="(party|expected)"/.test(t)), o);
+});
+
+test("Done のタスクのガント: バーに gdrag・つまみ・⠿ を付けず、削除の × とクリックで窓は残す。進行中のバーは変わらない", () => {
+  const html = gantt(load(), ["AA"]);
+  const row = (id) => html.split('<div class="g-row">').find((r) => r.includes(`data-gt="${id}"`)).split('<div class="g-row g-grp">')[0];
+  const r = row("AA-0001");
+  for (const s of ["gdrag", "data-gh=", "data-mvh=", "ドラッグで"]) assert.ok(!r.includes(s), s);
+  assert.ok(r.includes('data-del="AA-0001"') && r.includes('data-gedit="AA-0001"'));
+  const o = row("AA-0005");
+  for (const s of ["gdrag", "data-gh=", "data-mvh="]) assert.ok(o.includes(s), s);
+});
+
+test("checklistEditorHtml: lock があっても ticks なら、チェックだけ押せる（文言・追加は disabled のまま）", () => {
+  const t = load().tasks.find((x) => x.id === "AA-0005");
+  const h = checklistEditorHtml(t, { lock: LOCK_D, ticks: true });
+  assert.ok(tagsWith(h, "data-ckdone=").length > 0 && tagsWith(h, "data-ckdone=").every((x) => !isOff(x)));
+  assert.ok(tagsWith(h, "data-cktext=").every(isOff) && tagsWith(h, "data-ckadd=").every(isOff));
+  assert.ok(!h.includes("data-ckmv=") && !h.includes("data-ckdel="));
+  assert.ok(tagsWith(checklistEditorHtml(t, { lock: LOCK_D }), "data-ckdone=").every(isOff), "ticks なしは、チェックも disabled");
+});
+
+test("作業中の Done のタスク: 欄のチェックと状態の select は押せ、文言・追加は disabled。行の「編集」の窓・予定変更・実績修正は読み取り専用", () => {
+  const d = ckData();
+  Object.assign(d.tasks.find((t) => t.id === "AA-0002"), { status: "Done", doneAt: TODAY });
+  const r = tdTodayRow(tdHtml(d), "AA-0002"), pane = paneOf(r);
+  assert.ok(pane, r);
+  assert.ok(tagsWith(pane, "data-ckdone=").length === 2 && tagsWith(pane, "data-ckdone=").every((x) => !isOff(x)), pane);
+  assert.ok(tagsWith(pane, "data-cktext=").every(isOff) && tagsWith(pane, "data-ckadd=").every(isOff));
+  assert.ok(!isOff(tagsWith(pane, 'data-f="status"')[0]), "状態は選べる");
+  assert.ok(pane.includes("data-runcancel") && r.includes("data-runfinish"), "取り消す・終了");
+  const rt = tdTodayRow(tdHtml(d, { retime: "S8" }), "AA-0002");
+  assert.ok(!rt.includes('data-retimesave="S8"') || isOff(btnOf(rt, 'data-retimesave="S8"')), rt);
+});
+
+test("renderCalendar: Done のタスクの枠は薄く（locked）出し、ドラッグ・つまみを持たない", () => {
+  const d = ckData();
+  Object.assign(d.tasks.find((t) => t.id === "AA-0002"), { status: "Done", doneAt: TODAY });
+  const html = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW });
+  assert.ok(!html.includes('data-dragsess="S2"') && !html.includes('data-rz="S2"'), "S2 は AA-0002 の枠");
+});
+
+test("app.js: チェックの変更は、作業中の欄（.runpane）のときだけ running を渡す。ドラッグ・枠の安全網は editLockReason で見る", () => {
+  const app = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
+  assert.match(app, /const inForm = !!el\.closest\("\.runpane"\);/);
+  assert.match(app, /updateChecklistItem\(d, tid, iid, \{ done \}, \{ running: inForm \}\)/);
+  assert.match(app, /const sessLocked = .*editLockReason\(S\.data, t\)/);
+  assert.match(app, /const te = .*editLockReason/);
 });

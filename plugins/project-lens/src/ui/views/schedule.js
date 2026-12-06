@@ -3,7 +3,7 @@ import { addDays, toMin, weekday } from "../../core/dates.js";
 import { meetingKind, meetingActualSpan } from "../../core/schedule.js";
 import { offDayChecker } from "../../core/holidays.js";
 import { sessionKind, allSessions, actualSlots, LAST_END } from "../../core/sessions.js";
-import { isClosed, isTaskLocked, isTaskInactive, lockReason } from "../../core/schema.js";
+import { isClosed, isTaskLocked, isTaskInactive, lockReason, editLockReason } from "../../core/schema.js";
 import { esc, fmtMD, wdJa, STATUS_UI } from "../common.js";
 import { todayTaskIds } from "./prio.js";
 import { statusCellHtml } from "./project.js";
@@ -145,7 +145,7 @@ function sessionBlocks(data, d, full, g, ctx) {
   const all = allSessions(data);
   const withAct = (s) => s.kind === "planned" && s.actual;
   // 完了したプロジェクトのタスクの枠（isTaskLocked。枠はタスクの projectId を持つ）: 薄く出し（locked）、ドラッグ・つまみ・選ぶ属性を付けない
-  const ghosts = all.filter((s) => withAct(s) && s.date === d && differs(s, s.actual)).map((s) => ghostHtml("task", isTaskLocked(data, s) ? "data-lockghost" : "data-ghost", s.id, s, s.title, g)).join("");
+  const ghosts = all.filter((s) => withAct(s) && s.date === d && differs(s, s.actual)).map((s) => ghostHtml("task", editLockReason(data, data.tasks.find((x) => x.id === s.taskId)) ? "data-lockghost" : "data-ghost", s.id, s, s.title, g)).join("");
   const items = all.flatMap((s) => [
     ...(!withAct(s) && s.date === d ? [{ s, t: s, bar: false, isAct: s.kind === "actual" }] : []),
     ...(withAct(s) && s.actual.date === d ? [{ s, t: s.actual, bar: true, isAct: true }] : []),
@@ -157,10 +157,10 @@ function sessionBlocks(data, d, full, g, ctx) {
     const st = full ? ` <span class="stt">${STATUS_JA[task.status] ?? ""}</span>` : "";
     const len = toMin(t.end) - toMin(t.start);
     const short = len < SHORT_MIN ? " short" : "";
-    const lock = lockReason(data, task);
+    const plock = lockReason(data, task), lock = editLockReason(data, task); // 完了したプロジェクト・Done のタスクの枠は、ドラッグ・つまみ・選ぶ属性なし。作業中の ■ ✕ を出すのは、完了したプロジェクトでないときだけ
     const focus = lock || isTaskInactive(data, task) ? "" : ` data-focus="task:${esc(s.taskId)}"`; // 行の無い枠（完了・保留のプロジェクトのタスク）には付けない
     const attrs = lock ? `tabindex="0"` : bar ? `tabindex="0"${focus} data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0"${focus} data-dragsess="${esc(s.id)}"`;
-    const slot = ctx.btns && !bar && !lock && s.kind === "planned"; // 日表示・今日の、実績の無い予定の枠
+    const slot = ctx.btns && !bar && !plock && s.kind === "planned"; // 日表示・今日の、実績の無い予定の枠
     const run = slot && ctx.run?.kind === "task" && ctx.run.id === s.taskId ? runBtns(ctx.run, toMin(t.start), toMin(t.end)) // 作業中のタスクの枠は、▶ の代わりに ■ ✕（今日の枠の全部）
       : slot && canStart(data, { kind: "task", taskId: s.taskId }, ctx.now).ok ? startBtn(`task:${esc(s.taskId)}`, s.title, toMin(t.start), toMin(t.end), s.id) : ""; // 開始できるタスク
     const plan = bar ? `予定 ${fmtMD(s.date)} ${s.start}-${s.end}` : ""; // 実績のブロックに添える予定の時刻
