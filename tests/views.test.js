@@ -3985,7 +3985,7 @@ test("受入 9: 実績修正（タスク）も同じ形（data-af。1 行目に�
   assert.match(r1, /data-af="start"[^>]*value="09:00"/);
   assert.match(r1, /data-af="len"[^>]*value="25"/);
   assert.match(r1, /data-af="end"[^>]*value="09:25"/);
-  assert.ok(btnOf(r2, 'data-actfixsave="S2"').includes(">保存<") && btnOf(r2, "data-actfixcancel").includes(">キャンセル<") && r2.includes('<details class="inlmore">'), r2);
+  assert.ok(btnOf(r2, 'data-actfixsave="S2"').includes(">保存<") && btnOf(r2, "data-actfixcancel").includes(">キャンセル<") && !r2.includes("inlmore"), r2);
   const only = tdTodayRow(tdHtml(d, { actFix: "S9" }), "AA-0002");
   assert.match(r1Of(only), /data-af="start"[^>]*value="08:00"/);
 });
@@ -3996,24 +3996,24 @@ test("受入 9: 会議の実績修正は、.td-meta の時刻の行を置き換�
   assert.ok(!r1.includes('data-af="date"') && r1.includes("10/20("), r1);
   assert.match(r1, /data-af="start"[^>]*value="09:00"/);
   assert.match(r1, /data-af="end"[^>]*value="09:20"/);
-  assert.ok(btnOf(r2, 'data-mtgfixsave="M3"').includes(">保存<") && btnOf(r2, "data-actfixcancel").includes(">キャンセル<") && r2.includes('<details class="inlmore">'), r2);
+  assert.ok(btnOf(r2, 'data-mtgfixsave="M3"').includes(">保存<") && btnOf(r2, "data-actfixcancel").includes(">キャンセル<") && !r2.includes("inlmore"), r2);
   assert.ok(mtgRow(tdHtml(plData()), "M3").includes('<div class="td-meta">'), "閉じていれば時刻の行");
 });
 
-test("受入 12: 「⋯」の中身。予定変更は「この日から外す」「この枠を削除」、実績修正は「実績を外す」、会議は実績があるときだけ「実績を消す」。どれも確認を持たない", () => {
+test("受入 12: 「⋯」の中身は、予定変更の「この日から外す」「この枠を削除」だけ。実績修正は「⋯」を持たず、保存・キャンセルの横に「実績を外す」（会議は実績があるときだけ「実績を消す」）。どれも確認を持たない", () => {
   const d = plData();
   plS2(d).actual = { date: TODAY, start: "09:00", end: "09:25" };
   const rt = moreOf(tdTodayRow(tdHtml(plData(), { retime: "S2" }), "AA-0002"));
   assert.ok(btnOf(rt, 'data-unday="S2"').includes(">この日から外す<") && btnOf(rt, 'data-delsess="S2"').includes(">この枠を削除<"), rt);
   assert.equal(count(rt, /<button/g), 2, rt);
-  const af = moreOf(tdTodayRow(tdHtml(d, { actFix: "S2" }), "AA-0002"));
-  assert.ok(btnOf(af, 'data-actremove="S2"').includes(">実績を外す<"), af);
-  assert.equal(count(af, /<button/g), 1, af);
-  const mtg = moreOf(mtgRow(tdHtml(plData(), { actFix: "m:M3" }), "M3"));
-  assert.ok(btnOf(mtg, 'data-mtgclear="M3"').includes(">実績を消す<"), mtg);
-  assert.equal(count(mtg, /<button/g), 1, mtg);
+  const afRow = tdTodayRow(tdHtml(d, { actFix: "S2" }), "AA-0002"), af = r2Of(afRow);
+  assert.ok(!afRow.includes("inlmore") && btnOf(af, 'data-actremove="S2"').includes(">実績を外す<"), af);
+  assert.ok(af.indexOf("data-actfixsave") < af.indexOf("data-actfixcancel") && af.indexOf("data-actfixcancel") < af.indexOf("data-actremove"), "保存・キャンセル・実績を外す の順");
+  const mrow = mtgRow(tdHtml(plData(), { actFix: "m:M3" }), "M3"), mtg = r2Of(mrow);
+  assert.ok(!mrow.includes("inlmore") && btnOf(mtg, 'data-mtgclear="M3"').includes(">実績を消す<"), mtg);
+  assert.ok(mtg.indexOf("data-mtgfixsave") < mtg.indexOf("data-actfixcancel") && mtg.indexOf("data-actfixcancel") < mtg.indexOf("data-mtgclear"), "保存・キャンセル・実績を消す の順");
   const none = mtgRow(tdHtml(plData(), { actFix: "m:M1" }), "M1");
-  assert.ok(none.includes('data-inl="af"') && !none.includes("data-mtgclear") && !none.includes("inlmore"), "実績の無い会議は、「⋯」に消すものが無い（「⋯」を出さない）");
+  assert.ok(none.includes('data-inl="af"') && !none.includes("data-mtgclear") && !none.includes("inlmore"), "実績の無い会議は、実績を消すボタンも「⋯」も出さない");
   for (const m of [rt, af, mtg]) for (const x of NO_ASK) assert.ok(!m.includes(x), x);
 });
 

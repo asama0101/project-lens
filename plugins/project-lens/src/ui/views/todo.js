@@ -3,8 +3,8 @@
 // 「この日の予定」の行のボタン・欄の属性（結線は app.js）:
 //   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。行の下の作業中の欄 .runpane の中）
 //   予定変更 data-rtopen="<枠 ID>"（その枠の時刻の行が retimeForm に変わる: data-rt=date|start|len|end・data-retimesave・data-retimecancel、「⋯」の中に この日から外す data-unday="<枠 ID>"・この枠を削除 data-delsess="<枠 ID>"（どちらも確認なし。押すとすぐ消す））
-//   実績修正（タスク）data-actfix="<枠 ID>"（その枠の時刻の行が actualFixForm に変わる: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、「⋯」の中に 実績を外す data-actremove="<枠 ID>"）
-//   実績修正（会議）data-mtgfix="<会議 ID>"（会議の行の時刻の行が変わる: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、「⋯」の中に 実績を消す data-mtgclear="<会議 ID>"）
+//   実績修正（タスク）data-actfix="<枠 ID>"（その枠の時刻の行が actualFixForm に変わる: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、その横に 実績を外す data-actremove="<枠 ID>"）
+//   実績修正（会議）data-mtgfix="<会議 ID>"（会議の行の時刻の行が変わる: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、その横に 実績を消す data-mtgclear="<会議 ID>"）
 //   参加しない data-mtgskip="<会議 ID>"、参加に戻す data-mtgunskip="<会議 ID>"、会議の設定 data-mtgset="<会議 ID>"（欄: <select data-mt="projectId" data-mtid="<会議 ID>">）
 //   行を引く属性: タスクの行 data-tdrow、会議の行 data-mtgrow
 import { addDays, toMin, toHHMM } from "../../core/dates.js";
@@ -69,17 +69,17 @@ export const retimeForm = (s, { lock = null } = {}) => {
 };
 
 /**
- * 「実績修正」のその場入力（行の、その枠の時刻の行に置く。会議は、会議の行の時刻の行）。日付・時刻の部品（data-af）・「保存」「キャンセル」と、「⋯」に「実績を外す」（確認なし。押すとすぐ外す）。
+ * 「実績修正」のその場入力（行の、その枠の時刻の行に置く。会議は、会議の行の時刻の行）。日付・時刻の部品（data-af）・「保存」「キャンセル」「実績を外す」（確認なし。押すとすぐ外す。「⋯」は持たない）。
  * s は { id, kind, date, start, end }（実績の日付・時刻）。kind は実際の枠の種別（"planned" は予定の枠の実績、"actual" は実績だけの枠）。
- * kind が "meeting" なら会議: 日付は会議の日で固定（文字）、s.has（実績あり）のときだけ「⋯」に「実績を消す」（確認なし。実績が無ければ「⋯」を出さない）。
+ * kind が "meeting" なら会議: 日付は会議の日で固定（文字）、s.has（実績あり）のときだけ「保存」「キャンセル」の横に「実績を消す」（確認なし。実績が無ければ出さない）。
  * opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
  */
 export const actualFixForm = (s, { lock = null } = {}) => {
   const id = esc(s.id), mtg = s.kind === "meeting", dis = lock ? ` disabled title="${esc(lock)}"` : "";
   const date = mtg ? `<span class="inl-day">${esc(fmtMD(s.date))}(${wdJa(s.date)})</span>` : inlDate("af", s.date, lock);
   const btns = `<button class="btn sm primary" ${mtg ? "data-mtgfixsave" : "data-actfixsave"}="${id}"${dis}>保存</button><button class="btn sm" data-actfixcancel>キャンセル</button>`;
-  const menu = mtg && !s.has ? "" : `<button type="button" class="btn danger" ${mtg ? "data-mtgclear" : "data-actremove"}="${id}"${dis}>${mtg ? "実績を消す" : "実績を外す"}</button>`;
-  return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: s.start, end: s.end, disabled: !!lock }), btns, menu, lock);
+  const clear = mtg && !s.has ? "" : `<button type="button" class="btn sm danger" ${mtg ? "data-mtgclear" : "data-actremove"}="${id}"${dis}>${mtg ? "実績を消す" : "実績を外す"}</button>`;
+  return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: s.start, end: s.end, disabled: !!lock }), btns + clear, "", lock);
 };
 
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
