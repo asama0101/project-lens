@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { timeFieldHtml, writeTargets, applyEdit, applyStep, normalizeClocks, readValues } from "../plugins/project-lens/src/ui/timefield.js";
+import { timeFieldHtml, writeTargets, applyEdit, applyStep, normalizeClocks, readValues, readTimeField } from "../plugins/project-lens/src/ui/timefield.js";
 
 const v = (start, len, end) => ({ start, len, end });
 
@@ -32,11 +32,18 @@ test("timeFieldHtml: 長さだけなら終了を出し、どちらもなけれ�
   assert.match(h, /data-tp="end"[^>]*value="10:00"/);
 });
 
-test("timeFieldHtml: allowEmptyStart で開始が空なら、終了は空・note と印を出す", () => {
+test("timeFieldHtml: 開始を空にしてよい印（data-tf-optstart）と注記（tf-note）は持たない（使っていた完了の欄は廃止した）", () => {
   const h = timeFieldHtml({ attr: "tf", start: "", allowEmptyStart: true, note: "空なら時刻なし" });
-  assert.match(h, /data-tf-optstart/);
-  assert.match(h, /data-tf="end"[^>]*value=""/);
-  assert.match(h, /空なら時刻なし/);
+  assert.ok(!h.includes("data-tf-optstart") && !h.includes("tf-note") && !h.includes("空なら時刻なし"), h);
+});
+
+test("受入 9・11: readTimeField は、その場入力（.inl）の箱から、中の時刻の部品を読み、検査する（「0900」も受ける）", () => {
+  const vals = { start: "0900", len: "30", end: "09:30" };
+  const tf = { dataset: { tfattr: "rt" }, querySelector: (sel) => ({ value: vals[/data-rt="(\w+)"/.exec(sel)[1]] }) };
+  const inl = { dataset: { inl: "rt" }, querySelector: (sel) => (sel === '.tfield[data-tfattr="rt"]' ? tf : null) };
+  assert.deepEqual(readTimeField(inl, "rt"), { start: "09:00", len: 30, end: "09:30", error: null });
+  vals.end = "08:00";
+  assert.match(readTimeField(inl, "rt").error, /開始より後/);
 });
 
 test("timeFieldHtml: 値は属性としてエスケープする", () => {
@@ -61,10 +68,7 @@ test("applyEdit: 不正な値はエラー、ほかの欄は変えない", () => 
   assert.match(applyEdit(v("09:00", "60", "08:00"), "end").error, /開始より後/);
 });
 
-test("applyEdit: allowEmptyStart で開始が空ならエラーなし・値は変えない", () => {
-  const r = applyEdit(v("", "xx", "yy"), "start", { allowEmptyStart: true });
-  assert.equal(r.error, null);
-  assert.deepEqual(r.values, v("", "xx", "yy"));
+test("applyEdit: 開始が空ならエラー", () => {
   assert.match(applyEdit(v("", "60", ""), "start").error, /開始/);
 });
 
@@ -108,8 +112,8 @@ test("readValues: 兄弟の欄が不正でも、保存時は各欄を自分で�
   assert.match(readValues(v("09:00", "60", "")).error, /終了/);
 });
 
-test("readValues: allowEmptyStart で開始が空ならエラーなし", () => {
-  assert.equal(readValues(v("", "", ""), { allowEmptyStart: true }).error, null);
+test("readValues: 開始が空ならエラー", () => {
+  assert.match(readValues(v("", "", "")).error, /開始/);
   assert.match(readValues(v("", "60", "")).error, /開始/);
 });
 

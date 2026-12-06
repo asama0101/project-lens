@@ -334,16 +334,7 @@ tr.hl td{transition:background .3s}
 .blk.mtg:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mtgform,.actform{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:12px}
 .mtgform label,.actform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-.retime{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-bottom:12px}
-.retime .rthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
-.retime .rtrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:6px 0}
-.retime label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-.retime .in{width:116px}
-.retime .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 .mtgform .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
-/* 実績の欄（予定の枠と会議で共通）: 「実績」のラベル・日付（会議は文字）・開始・終了・ボタン（右端）。下端をそろえる行で、文字は入力欄の文字の高さに合わせる */
-.acdt{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-.acdt b{font-size:13px;font-weight:400;color:var(--ink);padding:5px 0}
 .sw.skipsw{background:transparent;border:1px dashed var(--muted)}
 .blk.mtg.skip{right:auto;width:46%;z-index:3;background:var(--surface)}
 
@@ -484,6 +475,17 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
 .td-slots .ts{display:inline-flex;align-items:center;gap:6px}
+/* 予定変更・実績修正のその場入力（行の、その枠の時刻の行に置く）: 1 行目（日付・時刻の部品）は部品の間で折り返し、2 行目（保存・キャンセル・⋯）は 1 行に保つ。「⋯」のメニューは、押したときだけ下に重ねて出す */
+.inl{flex-basis:100%;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-family:var(--f-body)}
+.inl-r1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.inl-r2{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.inl .inl-date{width:7.5em;font-family:var(--f-mono)}
+.inl .inl-day{font-family:var(--f-mono);font-size:13px}
+.inl .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
+.inlmore{position:relative}
+.inlmore>summary{list-style:none;cursor:pointer;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px}
+.inlmore>summary::-webkit-details-marker{display:none}
+.inlmenu{position:absolute;left:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap}
 .tdweek h3{margin:14px 0 6px;font-size:13px;color:var(--muted)}
 .tdweek h3:first-of-type{margin-top:0}
 .tdlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -515,7 +517,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .runpane{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 10px;border-top:1px solid var(--line);background:var(--accent-soft)}
 .runpane .ckedit{align-self:stretch}
 .tdlist>li.focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--accent-soft)}
-.tdlist .retime,.tdlist .mtgset{margin:0}
+.tdlist .mtgset{margin:0}
 /* 催促の組: 黄色の背景と枠、見出しも黄色、行は白（面）。「催促した」は主ボタン（画面案どおり） */
 .tdchase{border-color:var(--warn);background:var(--warn-soft)}
 .tdchase h2{color:var(--warn)}
@@ -583,15 +585,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tfield .tf-btn{padding:3px 8px;font-size:12px}
 .tfield .tf-err{flex-basis:100%;font-size:12px;color:var(--bad)}
 .tfield .tf-err:empty{display:none}
-.tfield .tf-note{flex-basis:100%}
 .tfield input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
-
-/* 実績の入力欄・時刻を直す欄: 部品の行、結果のバー、左下の「消す」「削除」の枠 */
-.retime .acfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin-top:4px}
-.retime .acfoot .acbtns{margin-left:auto}
-.danger-zone{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--bad);border-radius:6px;background:var(--bad-soft)}
-.danger-zone .ask{color:var(--bad-ink);max-width:none}
-.danger-zone .btn:disabled{opacity:.55}
 
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
@@ -754,7 +748,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.td-row.running .td-title{color:var(--ink)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
-#view .side.full .retime .in{width:96px}
 
 /* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
 #view .bulk{position:sticky;top:var(--hh,0px);z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}

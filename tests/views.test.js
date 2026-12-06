@@ -2537,14 +2537,16 @@ test("撤去: prio.js は renderTodayTodos を export しない。右の列（�
 });
 
 
-test("retimeForm の「この枠を削除」は、確認を出さない（押すとすぐ消すボタン data-delsess だけ。確認の文・「削除する」「やめる」は無い）", () => {
+test("受入 12: retimeForm の「この日から外す」「この枠を削除」は、確認を出さない（押すとすぐ実行するボタン data-unday・data-delsess だけ。確認の文・「削除する」「やめる」は無い）", () => {
   const plan = { id: "S95", title: "件名", kind: "planned", date: S8_DAY, start: "13:00", end: "14:30" };
   const html = retimeForm(plan);
-  assert.match(html, /<button type="button" class="btn danger" data-delsess="S95">🗑 この枠を削除<\/button>/);
+  assert.match(html, /<button type="button" class="btn danger" data-unday="S95">この日から外す<\/button>/);
+  assert.match(html, /<button type="button" class="btn danger" data-delsess="S95">この枠を削除<\/button>/);
   assert.ok(!html.replace(/<[^>]*>/g, "").includes("S95"), "ID は画面の文字に出ない");
   for (const k of ["この枠だけ削除します", "候補へ戻ります", ">削除する<", ">やめる<", "data-delsessask", "data-delsessok", "data-delsessno"]) assert.ok(!html.includes(k), k);
   const act = retimeForm({ ...plan, actual: { date: S8_DAY, start: "13:00", end: "14:00" } });
   assert.match(act, /data-delsess="S95" disabled title="先に、実績修正で実績を外してください"/);
+  assert.match(act, /data-unday="S95" disabled title="先に、実績修正で実績を外してください"/);
   assert.ok(act.includes('<span class="note">先に、実績修正で実績を外してください</span>'), act);
 });
 
@@ -3030,11 +3032,11 @@ test("リストに「今日へ」（data-prioplan）は出ない。スケジュ�
   assert.ok(tdRow(tdHtml(tdData()), "AA-0001").includes("data-tdplan="), "スケジュールの右の列の候補");
 });
 
-test("枠の編集欄: 右の列の行の retime（枠の ID）で、日付・開始・終了の入力欄と「時刻を保存」を出す。実績つきの枠は、案内を出して入力欄を無効にする", () => {
+test("枠の編集欄: 右の列の行の retime（枠の ID）で、日付・開始・終了の入力欄と「保存」を出す。実績つきの枠は、案内を出して入力欄と保存を無効にする", () => {
   const d = load();
   const side = (o) => renderSideFull(d, TODAY, { week: TD_WEEK, now: TD_NOW, ...o });
   const html = side({ day: "2026-10-22", retime: "S5" });
-  assert.ok(html.includes('class="retime"') && html.includes('data-retimesave="S5"') && html.includes(">時刻を保存</button>"), html);
+  assert.ok(html.includes('class="inl" data-inl="rt"') && /<button[^>]*data-retimesave="S5">保存<\/button>/.test(html), html);
   assert.match(html, /<input[^>]*data-rt="start"[^>]*value="10:00"/);
   assert.match(html, /<input[^>]*data-rt="len"[^>]*value="120"/);
   assert.match(html, /<input[^>]*data-rt="end"[^>]*value="12:00"/);
@@ -3043,9 +3045,9 @@ test("枠の編集欄: 右の列の行の retime（枠の ID）で、日付・�
   const a = side({ week: "2026-10-12", day: "2026-10-15", retime: "S8" });
   assert.ok(a.includes("先に、実績修正で実績を外してください"), a);
   assert.match(a, /<input[^>]*data-rt="start"[^>]*disabled/);
-  assert.ok(!a.includes("data-retimesave"), "保存は出さない");
-  assert.ok(!side({ day: "2026-10-22" }).includes('class="retime"'), "retime なし");
-  assert.ok(!sched(d, { selSess: "S5", date: "2026-10-22" }).includes('class="retime"'), "selSess は無視される");
+  assert.match(a, /data-retimesave="S8" disabled/, "保存は押せない");
+  assert.ok(!side({ day: "2026-10-22" }).includes('class="inl"'), "retime なし");
+  assert.ok(!sched(d, { selSess: "S5", date: "2026-10-22" }).includes('class="inl"'), "selSess は無視される");
 });
 
 // 右の列: スケジュール画面の完全版（renderSideFull。ToDo タブの部品を使い回す）と、ガント・リスト・プロジェクトの見るだけの版（renderSide）
@@ -3093,18 +3095,18 @@ test("renderSideFull: スケジュールのドラッグ。候補の行は data-t
   assert.ok(!(open.match(/<li[^>]*data-tdrow="AA-0002"[^>]*>/)?.[0] ?? "").includes("draggable"), "予定変更の欄を開いた行");
 });
 
-test("renderSideFull: retime の枠の下に、予定変更の欄（日付・開始・終了・時刻を保存）。実績つきの枠は「先に、実績修正で実績を外してください」で入力欄を無効にする", () => {
+test("renderSideFull: retime の枠の時刻の行が、予定変更のその場入力（日付・開始・終了・保存）に変わる。実績つきの枠は「先に、実績修正で実績を外してください」で入力欄と保存を無効にする", () => {
   const d = fullData();
   const html = sideFull(d, { retime: "S2" }), row = rowIn(html, "AA-0002");
-  assert.ok(row.includes('class="retime"') && row.includes('data-retimesave="S2"'), row);
+  assert.ok(row.includes('class="inl" data-inl="rt"') && row.includes('data-retimesave="S2"'), row);
   assert.match(row, /<input[^>]*data-rt="start"[^>]*value="15:00"/);
   assert.match(row, /<input[^>]*data-rt="end"[^>]*value="16:00"/);
   assert.match(row, /<input[^>]*data-rt="date"[^>]*value="2026-10-20"/);
-  assert.match(row, /data-rtopen="S2" aria-expanded="true"/);
-  assert.ok(!sideFull(d).includes('class="retime"'), "retime なし");
+  assert.ok(!row.includes('data-rtopen="S2"'), "開いた枠の時刻の行（とボタン）は、その場入力に置き換わる");
+  assert.ok(!sideFull(d).includes('class="inl"'), "retime なし");
   d.tasks.find((t) => t.id === "AA-0002").sessions.find((s) => s.id === "S2").actual = { date: TODAY, start: "15:00", end: "15:30" };
   const a = rowIn(sideFull(d, { retime: "S2" }), "AA-0002");
-  assert.ok(a.includes("先に、実績修正で実績を外してください") && !a.includes("data-retimesave"), a);
+  assert.ok(a.includes("先に、実績修正で実績を外してください") && /data-retimesave="S2" disabled/.test(a), a);
   assert.match(a, /<input[^>]*data-rt="start"[^>]*disabled/);
 });
 
@@ -3820,13 +3822,14 @@ test("retimeForm: 時刻の部品（data-rt=len）。実績のない枠は「こ
   assert.match(rta, /data-delsess="S9"[^>]*disabled/);
 });
 
-test("retimeForm: 「この枠を削除」は、見出しの行の右端（.rthead の .danger-zone）にあり、保存・キャンセルの行（.acfoot）には無い", () => {
-  const r = rtRowOf(rtPlan(), { retime: "S9" }), plain = r.slice(r.indexOf('class="retime"'));
-  const head = plain.slice(plain.indexOf('class="rthead"'), plain.indexOf('class="rtrow"'));
-  assert.match(head, /<b>[^<]*（予定の枠）<\/b><div class="danger-zone">[^]*data-delsess="S9"/, "見出しの行の右端");
-  const foot = plain.slice(plain.indexOf('class="acfoot"'));
-  assert.ok(!foot.includes("data-delsess") && !foot.includes("danger-zone"), "保存の行には無い");
-  assert.ok(foot.includes("data-retimesave") && foot.includes("data-retimecancel"));
+test("受入 12: retimeForm の「この日から外す」「この枠を削除」は、2 行目の「⋯」（details.inlmore）の中にあり、保存・キャンセルの隣に並べない", () => {
+  const r = rtRowOf(rtPlan(), { retime: "S9" });
+  const more = r.match(/<details class="inlmore">[^]*?<\/details>/)?.[0] ?? "";
+  assert.match(more, /^<details class="inlmore"><summary aria-label="その他の操作">⋯<\/summary><div class="inlmenu">/, more);
+  assert.ok(more.includes('data-unday="S9"') && more.includes('data-delsess="S9"'), more);
+  const outside = r.replace(more, "");
+  assert.ok(!outside.includes("data-delsess") && !outside.includes("data-unday"), "「⋯」の外には無い");
+  for (const old of ["rthead", "acfoot", "danger-zone", "🗑"]) assert.ok(!r.includes(old), old);
 });
 
 test("planForm（「この日へ」）: 開始と長さが時刻の部品（data-tp=start・len・end）。初期の長さは planDefault の分", () => {
@@ -3841,8 +3844,10 @@ test("retimeForm: 閉じたプロジェクトのタスクの枠（lock の理由
   const html = retimeForm({ id: "S9", title: "件名", kind: "planned", date: TODAY, start: "08:00", end: "09:00" }, { lock: "完了したプロジェクトのタスクは変更できません" });
   assert.ok(html.includes("完了したプロジェクトのタスクは変更できません"), html);
   assert.match(html, /data-delsess="S9" disabled/);
+  assert.match(html, /data-unday="S9" disabled/);
   assert.match(html, /data-rt="start"[^>]*disabled/);
-  assert.ok(!html.includes("data-retimesave"));
+  assert.match(html, /data-retimesave="S9" disabled/);
+  assert.ok(!/data-retimecancel[^>]*disabled/.test(html), "キャンセルは押せる");
 });
 
 /* ---------- 「この日の予定」: タスクの行の開始・終了、予定変更・実績修正、会議の行（SPEC start-stop） ---------- */
@@ -3942,58 +3947,107 @@ test("受入 10・23: 枠のボタン。実績の無い予定の枠は「予定�
   for (const old of ["data-tdunplan", "data-tdactclear", ">外す<", ">実績を外す<"]) assert.ok(!tdHtml(d).includes(old), old);
 });
 
-test("予定変更の欄: 実績のある予定の枠は、入力・保存・「この枠を削除」を無効にし、「先に、実績修正で実績を外してください」と出す", () => {
+/* ---------- 実績修正・予定変更のその場入力（SPEC forms-inline 受入 9・11・12・13・5・15） ---------- */
+/** 行の中のその場入力（.inl）から行の終わりまで。1 行目（.inl-r1）・2 行目（.inl-r2）・「⋯」（details.inlmore）に分ける */
+const inlOf = (r) => (r.includes('<div class="inl"') ? r.slice(r.indexOf('<div class="inl"')) : "");
+const r1Of = (r) => { const s = inlOf(r); return s.slice(s.indexOf('<div class="inl-r1">'), s.indexOf('<div class="inl-r2">')); };
+const r2Of = (r) => { const s = inlOf(r); return s.slice(s.indexOf('<div class="inl-r2">')); };
+const moreOf = (r) => r.match(/<details class="inlmore">[^]*?<\/details>/)?.[0] ?? "";
+const NO_ASK = ["確認", "やめる", "削除します", "外します", "消します"];
+
+test("受入 9: 「予定変更」を開いた行は、その枠の時刻の行が .inl に変わり、行の下に別の欄が無い", () => {
+  const r = tdTodayRow(tdHtml(plData(), { retime: "S2" }), "AA-0002");
+  const slots = r.indexOf('<div class="td-slots'), inl = r.indexOf('<div class="inl"'), meta = r.indexOf('<div class="td-meta">');
+  assert.ok(slots >= 0 && slots < inl && inl < meta, `td-slots の中: ${slots} ${inl} ${meta}`);
+  assert.ok(!r.includes('class="ts"') && !r.includes('data-rtopen="S2"'), "開いた枠の時刻の行とボタンは置き換わる");
+  assert.ok(r.includes('<div class="inl" data-inl="rt" role="group" aria-label="予定変更">'), r);
+  for (const old of ['class="retime', "rthead", "rtrow", "acfoot"]) assert.ok(!r.includes(old), old);
+  assert.ok(!tdTodayRow(tdHtml(plData()), "AA-0002").includes('class="inl"'), "閉じていれば出ない");
+});
+
+test("受入 9: .inl の 1 行目に日付・開始・長さ・終了、2 行目に「保存」「キャンセル」「⋯」（予定変更）", () => {
+  const r = tdTodayRow(tdHtml(plData(), { retime: "S2" }), "AA-0002"), r1 = r1Of(r), r2 = r2Of(r);
+  for (const k of ["date", "start", "len", "end"]) assert.match(r1, new RegExp(`<input[^>]*data-rt="${k}"`), k);
+  assert.match(r1, /data-rt="date"[^>]*value="2026-10-20"/);
+  assert.ok(!r1.includes("<button class=\"btn sm primary\""), "保存は 1 行目に無い");
+  assert.ok(btnOf(r2, 'data-retimesave="S2"').includes(">保存<") && btnOf(r2, "data-retimecancel").includes(">キャンセル<") && r2.includes('<details class="inlmore">'), r2);
+  assert.ok(r2.indexOf("data-retimesave") < r2.indexOf("data-retimecancel") && r2.indexOf("data-retimecancel") < r2.indexOf("inlmore"), "保存・キャンセル・⋯ の順");
+});
+
+test("受入 9: 実績修正（タスク）も同じ形（data-af。1 行目に日付・開始・長さ・終了、2 行目に保存・キャンセル・⋯）", () => {
+  const d = plData();
+  plS2(d).actual = { date: TODAY, start: "09:00", end: "09:25" };
+  d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", date: TODAY, start: "08:00", end: "08:30", kind: "actual" });
+  const r = tdTodayRow(tdHtml(d, { actFix: "S2" }), "AA-0002"), r1 = r1Of(r), r2 = r2Of(r);
+  assert.ok(r.includes('<div class="inl" data-inl="af" role="group" aria-label="実績修正">'), r);
+  assert.ok(!r.includes('data-actfix="S2"') && r.includes('data-actfix="S9"'), "開いた枠だけ置き換わり、ほかの枠の行は残る");
+  assert.match(r1, /data-af="date"[^>]*value="2026-10-20"/);
+  assert.match(r1, /data-af="start"[^>]*value="09:00"/);
+  assert.match(r1, /data-af="len"[^>]*value="25"/);
+  assert.match(r1, /data-af="end"[^>]*value="09:25"/);
+  assert.ok(btnOf(r2, 'data-actfixsave="S2"').includes(">保存<") && btnOf(r2, "data-actfixcancel").includes(">キャンセル<") && r2.includes('<details class="inlmore">'), r2);
+  const only = tdTodayRow(tdHtml(d, { actFix: "S9" }), "AA-0002");
+  assert.match(r1Of(only), /data-af="start"[^>]*value="08:00"/);
+});
+
+test("受入 9: 会議の実績修正は、.td-meta の時刻の行を置き換え、日付は固定の文字（入力欄なし）。2 行目に保存・キャンセル・⋯", () => {
+  const f = mtgRow(tdHtml(plData(), { actFix: "m:M3" }), "M3"), r1 = r1Of(f), r2 = r2Of(f);
+  assert.ok(f.includes('<div class="inl" data-inl="af" role="group" aria-label="実績修正">') && !f.includes('<div class="td-meta">'), f);
+  assert.ok(!r1.includes('data-af="date"') && r1.includes("10/20("), r1);
+  assert.match(r1, /data-af="start"[^>]*value="09:00"/);
+  assert.match(r1, /data-af="end"[^>]*value="09:20"/);
+  assert.ok(btnOf(r2, 'data-mtgfixsave="M3"').includes(">保存<") && btnOf(r2, "data-actfixcancel").includes(">キャンセル<") && r2.includes('<details class="inlmore">'), r2);
+  assert.ok(mtgRow(tdHtml(plData()), "M3").includes('<div class="td-meta">'), "閉じていれば時刻の行");
+});
+
+test("受入 12: 「⋯」の中身。予定変更は「この日から外す」「この枠を削除」、実績修正は「実績を外す」、会議は実績があるときだけ「実績を消す」。どれも確認を持たない", () => {
+  const d = plData();
+  plS2(d).actual = { date: TODAY, start: "09:00", end: "09:25" };
+  const rt = moreOf(tdTodayRow(tdHtml(plData(), { retime: "S2" }), "AA-0002"));
+  assert.ok(btnOf(rt, 'data-unday="S2"').includes(">この日から外す<") && btnOf(rt, 'data-delsess="S2"').includes(">この枠を削除<"), rt);
+  assert.equal(count(rt, /<button/g), 2, rt);
+  const af = moreOf(tdTodayRow(tdHtml(d, { actFix: "S2" }), "AA-0002"));
+  assert.ok(btnOf(af, 'data-actremove="S2"').includes(">実績を外す<"), af);
+  assert.equal(count(af, /<button/g), 1, af);
+  const mtg = moreOf(mtgRow(tdHtml(plData(), { actFix: "m:M3" }), "M3"));
+  assert.ok(btnOf(mtg, 'data-mtgclear="M3"').includes(">実績を消す<"), mtg);
+  assert.equal(count(mtg, /<button/g), 1, mtg);
+  const none = mtgRow(tdHtml(plData(), { actFix: "m:M1" }), "M1");
+  assert.ok(none.includes('data-inl="af"') && !none.includes("data-mtgclear") && !none.includes("inlmore"), "実績の無い会議は、「⋯」に消すものが無い（「⋯」を出さない）");
+  for (const m of [rt, af, mtg]) for (const x of NO_ASK) assert.ok(!m.includes(x), x);
+});
+
+test("受入 11: 実績のある予定の枠の予定変更は、日付・時刻・保存・「この日から外す」・「この枠を削除」が disabled で、「先に、実績修正で実績を外してください」", () => {
   const d = plData();
   plS2(d).actual = { date: TODAY, start: "15:00", end: "15:30" };
-  const r = tdTodayRow(tdHtml(d, { retime: "S2" }), "AA-0002");
-  assert.ok(r.includes("先に、実績修正で実績を外してください") && !r.includes("data-retimesave"), r);
-  assert.match(r, /data-rt="start"[^>]*disabled/);
-  assert.match(r, /data-delsess="S2" disabled/);
-  assert.ok(r.includes('aria-label="予定変更"'), r);
+  const r = tdTodayRow(tdHtml(d, { retime: "S2" }), "AA-0002"), inl = inlOf(r);
+  for (const k of ["date", "start", "len", "end"]) assert.match(inl, new RegExp(`data-rt="${k}"[^>]*disabled`), k);
+  for (const a of ['data-retimesave="S2"', 'data-unday="S2"', 'data-delsess="S2"']) assert.match(btnOf(inl, a), / disabled/, a);
+  assert.ok(!btnOf(inl, "data-retimecancel").includes("disabled"), "キャンセルは押せる");
+  assert.ok(inl.includes("先に、実績修正で実績を外してください"), inl);
 });
 
-test("受入 23: 実績修正の欄。見出し「実績修正: 件名」と右端の「実績を外す」（確認なし）、日付・開始・長さ・終了、「実績を保存」「キャンセル」", () => {
+test("受入 13: 実績の無い予定の枠に「実績修正」は無く、actFix にその枠を渡しても、実績修正のその場入力は開かない", () => {
+  const r = tdTodayRow(tdHtml(plData()), "AA-0002");
+  assert.ok(r.includes('data-rtopen="S2"') && !r.includes("data-actfix"), r);
+  const f = tdTodayRow(tdHtml(plData(), { actFix: "S2" }), "AA-0002");
+  assert.ok(!f.includes('data-inl="af"') && f.includes('data-rtopen="S2"'), f);
+});
+
+test("受入 5: Done の行の「実績修正」は押せ、開くと保存も押せる（いまのまま）", () => {
   const d = plData();
-  plS2(d).actual = { date: TODAY, start: "09:00", end: "09:25" };
-  d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", date: TODAY, start: "08:00", end: "08:30", kind: "actual" });
-  const r = tdTodayRow(tdHtml(d, { actFix: "S2" }), "AA-0002");
-  const head = r.slice(r.indexOf('class="rthead"'), r.indexOf('class="rtrow"'));
-  assert.match(head, /<b>実績修正: 予定のタスク<\/b><div class="danger-zone">[^]*data-actremove="S2"[^>]*>実績を外す<\/button>/, head);
-  assert.match(r, /data-af="date"[^>]*value="2026-10-20"/);
-  assert.match(r, /data-af="start"[^>]*value="09:00"/);
-  assert.match(r, /data-af="len"[^>]*value="25"/);
-  assert.match(r, /data-af="end"[^>]*value="09:25"/);
-  assert.ok(btnOf(r, 'data-actfixsave="S2"').includes(">実績を保存<") && btnOf(r, "data-actfixcancel").includes(">キャンセル<"), r);
-  assert.match(r, /data-actfix="S2" aria-expanded="true"/);
-  const only = tdTodayRow(tdHtml(d, { actFix: "S9" }), "AA-0002");
-  assert.ok(btnOf(only, 'data-actremove="S9"').includes(">実績を外す<"), only);
-  assert.match(only, /data-af="start"[^>]*value="08:00"/);
+  d.tasks.find((t) => t.id === "AA-0007").sessions[0].actual = { date: TODAY, start: "07:00", end: "07:20" };
+  const r = tdTodayRow(tdHtml(d), "AA-0007");
+  assert.ok(btnOf(r, 'data-actfix="S8"') && !btnOf(r, 'data-actfix="S8"').includes("disabled"), r);
+  const f = tdTodayRow(tdHtml(d, { actFix: "S8" }), "AA-0007");
+  assert.ok(btnOf(f, 'data-actfixsave="S8"') && !btnOf(f, 'data-actfixsave="S8"').includes("disabled"), f);
 });
 
-test("実績修正の欄の「実績を外す」「実績を消す」は、確認を出さず、押すとすぐ外すボタン 1 つ（予定の枠の実績・実績だけの枠・会議）", () => {
-  const d = plData();
-  plS2(d).actual = { date: TODAY, start: "09:00", end: "09:25" };
-  d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", date: TODAY, start: "08:00", end: "08:30", kind: "actual" });
-  const forms = [
-    [tdTodayRow(tdHtml(d, { actFix: "S2", askActClear: "S2" }), "AA-0002"), 'data-actremove="S2"', ">実績を外す<"],
-    [tdTodayRow(tdHtml(d, { actFix: "S9", askActClear: "S9" }), "AA-0002"), 'data-actremove="S9"', ">実績を外す<"],
-    [mtgRow(tdHtml(d, { actFix: "m:M3", askMtgClear: "M3" }), "M3"), 'data-mtgclear="M3"', ">実績を消す<"],
-  ];
-  for (const [r, attr, label] of forms) {
-    const zone = r.slice(r.indexOf('class="danger-zone"'), r.indexOf('class="rtrow"'));
-    assert.ok(btnOf(zone, attr).includes(label), zone);
-    assert.equal(count(zone, /<button/g), 1, zone);
-    for (const x of ["この実績を外します", "この実績の枠を消します", "この会議の実績を消します", "やめる", "actclearask", "actclearok", "actclearno", "mtgclearask", "mtgclearok", "mtgclearno"]) assert.ok(!r.includes(x), x);
-  }
-});
-
-test("actualFixForm: 会議は日付が固定の文字で、実績があれば「実績を更新」と右端の「実績を消す」（確認なし）", () => {
-  const m = { id: "M3", title: "朝会", kind: "meeting", date: TODAY, start: "09:00", end: "09:20", has: true };
-  const h = actualFixForm(m);
-  assert.ok(!h.includes('data-af="date"') && h.includes("10/20"), h);
-  assert.ok(h.includes("<b>実績修正: 朝会</b>") && btnOf(h, 'data-mtgclear="M3"').includes(">実績を消す<") && btnOf(h, 'data-mtgfixsave="M3"').includes(">実績を更新<"), h);
-  const none = actualFixForm({ ...m, has: false });
-  assert.ok(!none.includes("data-mtgclear") && btnOf(none, 'data-mtgfixsave="M3"').includes(">実績を保存<"), none);
+test("受入 15: 週表示の「選んだ日の予定」（dayPlanHtml の weekView）でも、その場入力が同じ形", () => {
+  const h = dayPlanHtml(plData(), TODAY, TODAY, { now: TD_NOW, weekView: true, retime: "S2" }), r = rowIn(h, "AA-0002");
+  assert.ok(r.includes('<div class="inl" data-inl="rt" role="group" aria-label="予定変更">') && !r.includes('class="ts"'), r);
+  for (const k of ["date", "start", "len", "end"]) assert.ok(r1Of(r).includes(`data-rt="${k}"`), k);
+  assert.ok(r2Of(r).includes("data-retimesave") && r2Of(r).includes("data-retimecancel") && r2Of(r).includes("inlmore"));
 });
 
 test("受入 25: 会議の行。件名・時刻・プロジェクト名・実績。ボタンの組み合わせ（始まった・実績あり・始まっていない）", () => {
@@ -4067,10 +4121,19 @@ test("theme.css: 作業中の行の件名は 1 行で「…」に縮み、「終
   assert.match(css, /\.td-pills\{[^}]*display:flex[^}]*flex-wrap:wrap/);
 });
 
-test("会議の行: 実績修正の欄（actFix が m:<ID>）と会議の設定の欄（プロジェクトの選択だけ）が、行の下に開く", () => {
+test("見直し 5（theme.css）: その場入力の 2 行目（.inl-r2）は折り返さず（flex-wrap:nowrap）、1 行目（.inl-r1）は部品の間で折り返す（flex-wrap:wrap）。琥珀の箱（.retime）の規則は残らない", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.match(css, /\.inl-r1\{[^}]*display:flex[^}]*flex-wrap:wrap/);
+  assert.match(css, /\.inl-r2\{[^}]*display:flex[^}]*flex-wrap:nowrap/);
+  const inl = /(^|\n)\.inl\{([^}]*)\}/.exec(css)?.[2] ?? "";
+  assert.ok(inl.includes("var(--surface)") && inl.includes("var(--line)") && !inl.includes("warn"), inl);
+  for (const old of [".retime", ".rthead", ".rtrow", ".acfoot", ".acdt", ".danger-zone"]) assert.ok(!css.includes(old), old);
+});
+
+test("会議の行: 実績修正のその場入力（actFix が m:<ID>）は時刻の行に、会議の設定の欄（プロジェクトの選択だけ）は行の下に開く", () => {
   const d = plData();
   const f = mtgRow(tdHtml(d, { actFix: "m:M3" }), "M3");
-  assert.ok(f.includes("<b>実績修正: 朝会</b>") && f.includes('data-mtgclear="M3"') && f.includes(">実績を更新<"), f);
+  assert.ok(f.includes('data-inl="af"') && f.includes('data-mtgclear="M3"') && btnOf(f, 'data-mtgfixsave="M3"').includes(">保存<"), f);
   assert.match(f, /data-af="start"[^>]*value="09:00"/);
   const s = mtgRow(tdHtml(d, { mtgSet: "M1" }), "M1");
   assert.ok(/<select[^>]*data-mt="projectId"[^>]*data-mtid="M1"/.test(s) && s.includes('aria-label="会議の設定"'), s);

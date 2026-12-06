@@ -1174,14 +1174,14 @@ test("app.js: 実績の入力欄に、タスクの select は無い", () => {
   assert.ok(!src.includes('el.dataset.ac === "task"'), "タスクの select は無い");
 });
 
-test("app.js: 枠の時刻を保存（data-retimesave）は、形を検査して欄の名前で通知し（描き直さず入力を残す）、retimeSession を 1 回の apply で保存する。.retime の中のクリックでは選択を外さない", () => {
+test("app.js: 枠の時刻を保存（data-retimesave）は、形を検査して欄の名前で通知し（描き直さず入力を残す）、retimeSession を 1 回の apply で保存する。.inl の中のクリックでは選択を外さない", () => {
   const i = src.indexOf('q("[data-retimesave]")');
   assert.ok(i > 0, "data-retimesave のハンドラ");
   const a = src.slice(i, src.indexOf('q("[data-delsess]")'));
   assert.ok(a.includes("isDate(date)") && a.includes('readTimeField(box, "rt")') && a.includes("showTfError(box, tf.error)") && a.includes("が空です") && a.includes("の形が正しくありません"), a);
   assert.ok(a.includes("retimeSession(d, sid, slot, now)") && a.includes("try { edit(S.data); } catch (e) { toast(e.message); return; }"), "先に試して、失敗なら描き直さない");
   assert.equal(a.match(/apply\(/g).length, 1);
-  assert.ok(src.includes(".mtgform,.actform,.retime,"), "選択を外さない対象");
+  assert.ok(src.includes(".mtgform,.actform,.inl"), "選択を外さない対象");
 });
 
 test("app.js: 実績の開始時刻（data-ac=start）の change では、終了を動かさない（時刻の部品が、入力のたびに開始・長さ・終了を連動させる。ここで動かすと二重にずれる）", () => {
@@ -1669,6 +1669,26 @@ test("会議の実績修正: 保存は setMeetingActual（会議の実績を入�
   assert.ok(!k.includes("openOnly") && !k.includes("S.ask"), k);
 });
 
+test("受入 9: 保存・キャンセル・削除・外すの結線は、その場入力（.inl）から欄の値を読む（.retime・.actfix を読まない）", () => {
+  for (const k of ['const rts = q("[data-retimesave]")', 'const afs = q("[data-actfixsave]")', 'const mfs = q("[data-mtgfixsave]")']) {
+    const a = src.indexOf(k), h = src.slice(a, src.indexOf("readTimeField(box", a));
+    assert.ok(a > 0 && h.includes('.closest(".inl")'), `${k}: ${h}`);
+  }
+  for (const old of ['".retime"', '".actfix"', ".retime,", "closest(\".retime", "closest(\".actfix"]) assert.ok(!src.includes(old), old);
+  assert.match(src, /if \(S\.urgentDraft && !q\("[^"]*\.inl[^"]*"\)\) \{ clearSel\(\); cleared = true; \}/, "欄外のクリックの除外に .inl");
+});
+
+test("受入 12: 「この日から外す」（data-unday）は、確認なしで、その日のそのタスクの実績の無い予定の枠を、1 回の apply で消す（実績のある枠は残す）。通知は「{件名} を {M/D} から外しました」", () => {
+  const a = src.indexOf('const und = q("[data-unday]")'), h = src.slice(a, src.indexOf("\n  }\n", a));
+  assert.ok(a > 0 && a > src.indexOf('q("[data-delsess]")'), "「この枠を削除」の隣");
+  assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === und\.dataset\.unday\)/);
+  assert.match(h, /x\.taskId === s\.taskId && x\.date === s\.date && x\.kind === "planned" && !x\.actual/);
+  assert.match(h, /removeSession\(/);
+  assert.equal(h.match(/apply\(/g)?.length, 1, h);
+  assert.ok(h.includes("を ${fmtMD(s.date)} から外しました"), h);
+  assert.ok(!h.includes("openOnly") && !h.includes("S.ask"), "確認を出さない");
+});
+
 test("実績を外す・消すの確認の状態と結線は、app.js・todo.js に残っていない", () => {
   const todo = readFileSync(new URL("../plugins/project-lens/src/ui/views/todo.js", import.meta.url), "utf8");
   for (const f of [src, todo]) for (const k of ["askActClear", "askMtgClear", "actclearask", "actclearok", "actclearno", "mtgclearask", "mtgclearok", "mtgclearno", "この実績を外します", "この実績の枠を消します", "この会議の実績を消します"]) assert.ok(!f.includes(k), k);
@@ -1694,8 +1714,8 @@ test("会議の設定: プロジェクトの select（data-mt=projectId・data-m
   assert.ok(h.includes('"会議を更新しました"'));
 });
 
-test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform・.retime）とカレンダーのブロック", () => {
-  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }'));
+test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform）・その場入力（.inl）とカレンダーのブロック", () => {
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }'));
   assert.ok(src.includes("if (view.contains(e.target) || !S.urgentDraft) return;"));
 });
 
@@ -1808,7 +1828,7 @@ test("週／日の切り替えで、右の列の欄（予定変更・実績修�
 });
 
 test("受入 27: ブロックの押下では、タスク追加の下書きを消さない（欄外のクリックの許可リストに .blk）", () => {
-  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }'));
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }'));
 });
 
 test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背景で、押下を下のブロックへ通す（ほかのブロックを隠さない）。ブロックのボタン（.bbtn）は変数の色だけ", () => {

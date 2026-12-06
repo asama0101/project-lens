@@ -7,8 +7,7 @@ const isEmpty = (s) => String(s ?? "").trim() === "";
 const clean = (r) => ({ start: r.start, len: r.len, end: r.end });
 
 /** 編集した欄 edited（"start"|"len"|"end"）の値を、ほかの欄へ反映する。戻りは { values, error } */
-export function applyEdit(vals, edited, { allowEmptyStart = false } = {}) {
-  if (allowEmptyStart && isEmpty(vals.start)) return { values: vals, error: null };
+export function applyEdit(vals, edited) {
   const r = relink(vals, edited);
   return { values: clean(r), error: r.error };
 }
@@ -27,10 +26,9 @@ export function normalizeClocks(vals) {
 }
 
 /** 保存時の読み取り。各欄を自分で検査する（relink は兄弟の欄が不正なときは黙るため）。len は分（数）か null */
-export function readValues(vals, { allowEmptyStart = false } = {}) {
+export function readValues(vals) {
   const n = normalizeClocks(vals);
   const out = { start: n.start, len: parseLength(n.len), end: n.end, error: null };
-  if (allowEmptyStart && isEmpty(n.start)) return out;
   for (const edited of ["start", "len", "end"]) {
     const e = relink(n, edited).error;
     if (e) { out.error = e; break; }
@@ -50,19 +48,18 @@ function initial({ start, end, len }) {
   return { start: s, len: l, end: r.error ? "" : r.end };
 }
 
-export function timeFieldHtml({ attr, start, end, len, allowEmptyStart = false, disabled = false, note = "" }) {
+export function timeFieldHtml({ attr, start, end, len, disabled = false }) {
   const v = initial({ start, end, len });
   const d = disabled ? " disabled" : "";
   const inp = (key, cls, label, value, extra = "") =>
     `<input class="in ${cls}" data-${attr}="${key}" value="${esc(value)}" aria-label="${label}" autocomplete="off"${extra}${d}>`;
   const btn = (attrs, text, label) => `<button type="button" class="btn sm tf-btn" ${attrs} aria-label="${label}"${d}>${text}</button>`;
-  return `<div class="tfield" data-tfattr="${esc(attr)}"${allowEmptyStart ? " data-tf-optstart" : ""}>` +
+  return `<div class="tfield" data-tfattr="${esc(attr)}">` +
     `<span class="tf-row">${inp("start", "tf-clock", "開始", v.start, ' inputmode="numeric" placeholder="9:30"')}` +
     `<span class="tf-sep">開始</span>` +
     `<span class="tf-len">${btn('data-tf-step="-1"', "−", "長さを 15 分短く")}${inp("len", "tf-lenin", "長さ（分）", v.len, ' placeholder="90"')}${btn('data-tf-step="1"', "＋", "長さを 15 分長く")}<span class="tf-sep">分</span></span>` +
     `<span class="tf-sep">〜</span>${inp("end", "tf-clock", "終了", v.end, ' inputmode="numeric" placeholder="11:00"')}</span>` +
     `<span class="tf-err" data-tf-err role="alert"></span>` +
-    (note ? `<span class="note tf-note">${esc(note)}</span>` : "") +
     `</div>`;
 }
 
@@ -70,7 +67,6 @@ export function timeFieldHtml({ attr, start, end, len, allowEmptyStart = false, 
 const KEYS = ["start", "len", "end"];
 const field = (box, key) => box.querySelector(`[data-${box.dataset.tfattr}="${key}"]`);
 const readBox = (box) => Object.fromEntries(KEYS.map((k) => [k, field(box, k).value]));
-const optStart = (box) => box.hasAttribute("data-tf-optstart");
 
 /** 値を書き込む欄。入力中の欄（skip）は、打っている文字を上書きしないため除く。ボタン（skip なし）は全部書く */
 export const writeTargets = (skip) => KEYS.filter((k) => k !== skip);
@@ -90,7 +86,7 @@ function show(box, { values, error }, skip, invalid) {
 export function readTimeField(boxEl, attr) {
   const ok = boxEl.dataset.tfattr === attr;
   const box = ok ? boxEl : boxEl.querySelector(`.tfield[data-tfattr="${attr}"]`);
-  return readValues(readBox(box), { allowEmptyStart: optStart(box) });
+  return readValues(readBox(box));
 }
 
 export function installTimeFields(root) {
@@ -100,7 +96,7 @@ export function installTimeFields(root) {
   root.addEventListener("input", (e) => {
     const box = e.target.closest?.(".tfield");
     const key = box && keyOf(e.target, box);
-    if (key) show(box, applyEdit(readBox(box), key, { allowEmptyStart: optStart(box) }), key, key);
+    if (key) show(box, applyEdit(readBox(box), key), key, key);
   });
   root.addEventListener("change", (e) => {
     const box = e.target.closest?.(".tfield");

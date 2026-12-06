@@ -1,10 +1,10 @@
 // スケジュール画面の右の列の完全版（renderSideFull）: 「この日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に 1 つの枠に）、Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
-// タスク追加の入力欄と、予定変更の欄（retimeForm）・実績修正の欄（actualFixForm）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
+// タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 「この日の予定」の行のボタン・欄の属性（結線は app.js）:
 //   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。行の下の作業中の欄 .runpane の中）
-//   予定変更 data-rtopen="<枠 ID>"（欄は retimeForm: data-rt=date|start|len|end・data-retimesave・data-retimecancel、この枠を削除 data-delsess="<枠 ID>"（確認なし。押すとすぐ消す））
-//   実績修正（タスク）data-actfix="<枠 ID>"（欄は actualFixForm: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、実績を外す data-actremove="<枠 ID>"）
-//   実績修正（会議）data-mtgfix="<会議 ID>"（欄: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、実績を消す data-mtgclear="<会議 ID>"）
+//   予定変更 data-rtopen="<枠 ID>"（その枠の時刻の行が retimeForm に変わる: data-rt=date|start|len|end・data-retimesave・data-retimecancel、「⋯」の中に この日から外す data-unday="<枠 ID>"・この枠を削除 data-delsess="<枠 ID>"（どちらも確認なし。押すとすぐ消す））
+//   実績修正（タスク）data-actfix="<枠 ID>"（その枠の時刻の行が actualFixForm に変わる: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、「⋯」の中に 実績を外す data-actremove="<枠 ID>"）
+//   実績修正（会議）data-mtgfix="<会議 ID>"（会議の行の時刻の行が変わる: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、「⋯」の中に 実績を消す data-mtgclear="<会議 ID>"）
 //   参加しない data-mtgskip="<会議 ID>"、参加に戻す data-mtgunskip="<会議 ID>"、会議の設定 data-mtgset="<会議 ID>"（欄: <select data-mt="projectId" data-mtid="<会議 ID>">）
 //   行を引く属性: タスクの行 data-tdrow、会議の行 data-mtgrow
 import { addDays, toMin, toHHMM } from "../../core/dates.js";
@@ -46,32 +46,40 @@ export function urgentForm(data, draft) {
 }
 
 /**
- * 「予定変更」の欄（予定の枠の日付・時刻の部品・「時刻を保存」・見出しの行の右端の「この枠を削除」）。s は件名（title）つきの予定の枠。値は、保存を押したときに画面から読む（app.js）。
- * 実績（actual）を持つ枠は、先に実績修正の欄で実績を外すので、入力欄と「この枠を削除」を無効にして案内を出す。「この枠を削除」は確認を出さない（押すとすぐ消す）。opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
+ * その場入力（.inl）の形: 1 行目（.inl-r1。部品の間で折り返す）に日付と時刻の部品、2 行目（.inl-r2。折り返さない）に「保存」「キャンセル」「⋯」、最後に案内の文。
+ * 「⋯」（details.inlmore。開閉の状態は持たない）は、menu（ボタンの HTML）が空なら出さない
+ */
+const inlHtml = (kind, label, date, field, btns, menu, why) =>
+  `<div class="inl" data-inl="${kind}" role="group" aria-label="${label}"><div class="inl-r1">${date}${field}</div><div class="inl-r2">${btns}${menu ? `<details class="inlmore"><summary aria-label="その他の操作">⋯</summary><div class="inlmenu">${menu}</div></details>` : ""}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}</div>`;
+/** その場入力の日付の入力欄（attr は rt か af） */
+const inlDate = (attr, value, off) => `<input class="in inl-date" type="text" inputmode="numeric" autocomplete="off" data-${attr}="date" value="${esc(value)}" placeholder="2026-10-20" aria-label="日付"${off ? " disabled" : ""}>`;
+
+/**
+ * 「予定変更」のその場入力（行の、その枠の時刻の行に置く）。s は予定の枠。値は、保存を押したときに画面から読む（app.js）。
+ * 「⋯」に「この日から外す」（その日の、そのタスクの、実績の無い予定の枠をすべて消す）と「この枠を削除」（この枠だけ）。どちらも確認を出さない（押すとすぐ実行する）。
+ * 実績（actual）を持つ枠は、先に実績修正で実績を外すので、入力欄・保存・「⋯」の 2 つを無効にして案内を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
  */
 export const retimeForm = (s, { lock = null } = {}) => {
   const hasAct = !!s.actual, off = hasAct || lock, id = esc(s.id);
   const why = hasAct ? "先に、実績修正で実績を外してください" : lock ?? "";
   const dis = off ? ` disabled${why ? ` title="${esc(why)}"` : ""}` : "";
-  const date = `<label>日付 <input class="in" type="text" inputmode="numeric" autocomplete="off" data-rt="date" value="${esc(s.date)}" placeholder="2026-10-20"${off ? " disabled" : ""}></label>`;
-  const btns = hasAct || lock ? "" : `<button class="btn sm primary" data-retimesave="${id}">時刻を保存</button><button class="btn sm" data-retimecancel>キャンセル</button>`;
-  return `<div class="retime" role="group" aria-label="予定変更"><div class="rthead"><b>${esc(s.title)}（予定の枠）</b><div class="danger-zone"><button type="button" class="btn danger" data-delsess="${id}"${dis}>🗑 この枠を削除</button></div></div><div class="rtrow">${date}${timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off })}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}<div class="acfoot"><div class="acbtns">${btns}</div></div><div class="note">重なり・休みの日・今より後の時間は、保存のときに断ります。</div></div>`;
+  const btns = `<button class="btn sm primary" data-retimesave="${id}"${dis}>保存</button><button class="btn sm" data-retimecancel>キャンセル</button>`;
+  const menu = `<button type="button" class="btn danger" data-unday="${id}"${dis}>この日から外す</button><button type="button" class="btn danger" data-delsess="${id}"${dis}>この枠を削除</button>`;
+  return inlHtml("rt", "予定変更", inlDate("rt", s.date, off), timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off }), btns, menu, why);
 };
 
 /**
- * 「実績修正」の欄。見出しの行に「実績修正: 件名」と、右端に「実績を外す」（確認なし。押すとすぐ外す）。中は日付・時刻の部品（data-af）・「実績を保存」「キャンセル」。
- * s は { id, title, kind, date, start, end }（実績の日付・時刻）。kind は実際の枠の種別（"planned" は予定の枠の実績、"actual" は実績だけの枠）。
- * kind が "meeting" なら会議の欄: 日付は会議の日で固定（文字）、s.has（実績あり）のときだけ右端に「実績を消す」（確認なし）と「実績を更新」。
+ * 「実績修正」のその場入力（行の、その枠の時刻の行に置く。会議は、会議の行の時刻の行）。日付・時刻の部品（data-af）・「保存」「キャンセル」と、「⋯」に「実績を外す」（確認なし。押すとすぐ外す）。
+ * s は { id, kind, date, start, end }（実績の日付・時刻）。kind は実際の枠の種別（"planned" は予定の枠の実績、"actual" は実績だけの枠）。
+ * kind が "meeting" なら会議: 日付は会議の日で固定（文字）、s.has（実績あり）のときだけ「⋯」に「実績を消す」（確認なし。実績が無ければ「⋯」を出さない）。
  * opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
  */
 export const actualFixForm = (s, { lock = null } = {}) => {
   const id = esc(s.id), mtg = s.kind === "meeting", dis = lock ? ` disabled title="${esc(lock)}"` : "";
-  const date = mtg
-    ? `<span class="acdt">日付<b>${esc(fmtMD(s.date))}(${wdJa(s.date)})</b></span>`
-    : `<label>日付 <input class="in" type="text" inputmode="numeric" autocomplete="off" data-af="date" value="${esc(s.date)}" placeholder="2026-10-20"${lock ? " disabled" : ""}></label>`;
-  const zone = mtg && !s.has ? "" : `<div class="danger-zone"><button type="button" class="btn danger" ${mtg ? "data-mtgclear" : "data-actremove"}="${id}"${dis}>${mtg ? "実績を消す" : "実績を外す"}</button></div>`;
-  const save = lock ? "" : `<button class="btn sm primary" ${mtg ? "data-mtgfixsave" : "data-actfixsave"}="${id}">${mtg && s.has ? "実績を更新" : "実績を保存"}</button><button class="btn sm" data-actfixcancel>キャンセル</button>`;
-  return `<div class="retime actfix" role="group" aria-label="実績修正"><div class="rthead"><b>実績修正: ${esc(s.title)}</b>${zone}</div><div class="rtrow">${date}${timeFieldHtml({ attr: "af", start: s.start, end: s.end, disabled: !!lock })}</div>${lock ? `<span class="note">${esc(lock)}</span>` : ""}<div class="acfoot"><div class="acbtns">${save}</div></div><div class="note">${mtg ? "" : "重なり・"}今より後の時間は、保存のときに断ります。</div></div>`;
+  const date = mtg ? `<span class="inl-day">${esc(fmtMD(s.date))}(${wdJa(s.date)})</span>` : inlDate("af", s.date, lock);
+  const btns = `<button class="btn sm primary" ${mtg ? "data-mtgfixsave" : "data-actfixsave"}="${id}"${dis}>保存</button><button class="btn sm" data-actfixcancel>キャンセル</button>`;
+  const menu = mtg && !s.has ? "" : `<button type="button" class="btn danger" ${mtg ? "data-mtgclear" : "data-actremove"}="${id}"${dis}>${mtg ? "実績を消す" : "実績を外す"}</button>`;
+  return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: s.start, end: s.end, disabled: !!lock }), btns, menu, lock);
 };
 
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
@@ -142,7 +150,7 @@ const progress = (r) => (r.checked ? `${r.checked.done}/${r.checked.total}` : "�
 /**
  * 一覧の 1 行（この日の予定と候補で共通）。r.slots があれば（この日の予定）、その日の枠の時刻と札を足す。「今日へ」とその入力欄、「この日の予定」へのドラッグ（data-tdrag）は、候補（week）の未完了の行にだけ出す。
  * ctx.plain（週表示の候補）なら、未完了の行はカレンダーへのドラッグ（data-dragtask）だけ。「今日へ」・件名の編集・入力欄は出さない。
- * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。この日の予定の行は、枠ごとに「予定変更」（予定の枠。data-rtopen）と「実績修正」（実績のある枠。data-actfix）を付け、ctx.retime・ctx.actFix の枠の下に、その欄を出す。
+ * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。この日の予定の行は、枠ごとに「予定変更」（予定の枠。data-rtopen）と「実績修正」（実績のある枠。data-actfix）を付け、ctx.retime・ctx.actFix の枠の時刻の行（と枠のボタン）を、その場入力に置き換える。
  * 見ている日が今日の行は、「開始」（canStart）か、作業中のタスクなら「終了」と、行の下の作業中の欄（runPaneHtml。「取り消す」はこの中）。
  * 作業中の行（running）は、札（作業中の印も）を 2 行目（td-pills）へ移し、1 行目は件名（「…」で縮む）とボタンだけにする（「終了」が次の行へ落ちないように）。
  * 未来の予定の枠を解除する確認（pendingDone）も、この日の予定の行に出す（行の「編集」の窓を開いているタスクは、その窓の状態の欄に、作業中の欄のある行は、その欄の中に出す）
@@ -153,8 +161,8 @@ function row(data, r, ctx, why = []) {
   const done = t.status === "Done";
   const run = r.slots && data.running?.kind === "task" && data.running.taskId === t.id ? data.running : null; // 作業中のタスクの行
   const canPlan = ctx.col === "week" && !ctx.plain && !isClosed(t), planOpen = canPlan && ctx.plan?.key === t.id;
-  const rtSlot = r.slots ? r.slots.find((s) => s.id === ctx.retime) : null;
-  const afSlot = r.slots ? r.slots.find((s) => s.id === ctx.actFix) : null;
+  const rtSlot = r.slots ? r.slots.find((s) => s.id === ctx.retime && s.kind === "planned") : null;
+  const afSlot = r.slots ? r.slots.find((s) => s.id === ctx.actFix && (s.kind === "actual" || s.actual)) : null; // 実績の無い枠には、実績修正を開かない（手で実績を入れる入口を作らない）
   const pane = !!run && ctx.day === ctx.today; // 作業中の欄（runPaneHtml）を出す行
   const still = !planOpen && !rtSlot && !afSlot && !pane; // 入力欄を開いた行（作業中の欄を含む）は、欄の文字を選べるよう動かさない
   const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「この日の予定」へドラッグして「今日へ」。カレンダーへも
@@ -167,15 +175,21 @@ function row(data, r, ctx, why = []) {
   const slotBtns = (s) => // 予定の枠は「予定変更」、実績のある枠（予定の枠の実績・実績だけの枠）は「実績修正」
     (s.kind === "planned" ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
     (s.kind === "actual" || s.actual ? `<button class="btn tdrt" data-actfix="${esc(s.id)}" aria-expanded="${s.id === ctx.actFix}" aria-label="${esc(s.actual?.start ?? s.start)} の実績修正"${off}>実績修正</button>` : "");
-  const real = afSlot && (t.sessions ?? []).find((x) => x.id === afSlot.id); // 確認の文は、行の種別でなく、実際の枠の種別で分ける
-  const act = afSlot?.actual ? { date: afSlot.actual.date ?? afSlot.date, start: afSlot.actual.start, end: afSlot.actual.end } : afSlot && { date: afSlot.date, start: afSlot.start, end: afSlot.end };
+  const lock = lockReason(data, t);
+  const slotLine = (s) => { // その枠の時刻の行。予定変更・実績修正を開いた枠は、その場入力に置き換える
+    if (s === rtSlot) return retimeForm(s, { lock });
+    if (s !== afSlot) return slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
+    const real = (t.sessions ?? []).find((x) => x.id === s.id); // 書き方は、行の種別でなく、実際の枠の種別で分ける
+    const act = s.actual ? { date: s.actual.date ?? s.date, start: s.actual.start, end: s.actual.end } : { date: s.date, start: s.start, end: s.end };
+    return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }, { lock }) : slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
+  };
   const focus = r.slots && ctx.highlight === `task:${t.id}`;
   const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
     <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
-    ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s)).join("")}</div>` : ""}${pane ? runPaneHtml(data, { kind: "task", task: t }, ctx) : ""}
-    ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && !pane && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
+    ${r.slots ? `<div class="td-slots mono">${r.slots.map(slotLine).join("")}</div>` : ""}${pane ? runPaneHtml(data, { kind: "task", task: t }, ctx) : ""}
+    ${r.slots && !pane && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
     ${planOpen ? planForm(t, ctx.plan, dayLabel) : ""}
@@ -206,7 +220,7 @@ function meetingSetForm(data, m) {
 /**
  * 「この日の予定」の会議の行（data-mtgrow）。件名・時刻・プロジェクト名・実績・作業中の印と、ボタン（開始か終了、実績修正、参加しない、会議の設定）。作業中なら、行の下に「取り消す」だけの作業中の欄（runPaneHtml）。
  * 作業中の会議の行（running）は、作業中の印を 2 行目（td-pills）へ移す（タスクの行と同じ）。
- * 実績のある（確認済みの）会議は rec（登録済みの行と同じグレーと ✓ のバッジ）。参加しない会議は、取り消し線（skip）で「参加に戻す」だけ。「開始」は今日の行で canStart を満たす会議、「実績修正」は始まった会議。ctx.actFix が m:<ID> なら実績修正の欄、ctx.mtgSet が ID なら会議の設定の欄を、行の下に出す
+ * 実績のある（確認済みの）会議は rec（登録済みの行と同じグレーと ✓ のバッジ）。参加しない会議は、取り消し線（skip）で「参加に戻す」だけ。「開始」は今日の行で canStart を満たす会議、「実績修正」は始まった会議。ctx.actFix が m:<ID> なら時刻の行（td-meta）を実績修正のその場入力に置き換え、ctx.mtgSet が ID なら会議の設定の欄を、行の下に出す
  */
 function meetingRow(data, m, ctx) {
   const id = esc(m.id), now = ctx.now, key = `m:${m.id}`;
@@ -222,12 +236,12 @@ function meetingRow(data, m, ctx) {
     btns = `${runB}${fix}<button class="btn" data-mtgskip="${id}">参加しない</button><button class="btn" data-mtgset="${id}" aria-expanded="${ctx.mtgSet === m.id}">会議の設定</button>`;
   }
   const pills = `${m.skip ? `<span class="pill off">参加しない</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
-  const fixForm = !m.skip && started && ctx.actFix === key ? actualFixForm({ id: m.id, title: m.title, kind: "meeting", date: m.date, start: span.start, end: span.end, has }) : "";
+  const fixForm = !m.skip && started && ctx.actFix === key ? actualFixForm({ id: m.id, kind: "meeting", date: m.date, start: span.start, end: span.end, has }) : ""; // 時刻の行（td-meta）を置き換える
   return `<li class="td-row mtgrow${m.skip ? " skip" : has ? " rec" : ""}${ctx.highlight === `meeting:${m.id}` ? " focus" : ""}${run ? " running" : ""}" data-mtgrow="${id}">
     <div class="td-main">${has && !m.skip ? `<span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span>` : ""}<span class="kindtag mtg">会議</span><span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span><span class="td-title"${run ? ` title="${esc(m.title)}"` : ""}>${esc(m.title)}</span>${run ? "" : pills}${btns}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}
-    <div class="td-meta"><span>会議 <b class="mono">${esc(m.start)}–${esc(m.end)}</b></span>${has && !m.skip ? `<span class="mono">実績 ${esc(span.start)}–${esc(span.end)}</span>` : ""}</div>
-    ${!m.skip && ctx.day === ctx.today && run ? runPaneHtml(data, { kind: "meeting", meeting: m }, ctx) : ""}${fixForm}${!m.skip && ctx.mtgSet === m.id ? meetingSetForm(data, m) : ""}
+    ${fixForm || `<div class="td-meta"><span>会議 <b class="mono">${esc(m.start)}–${esc(m.end)}</b></span>${has && !m.skip ? `<span class="mono">実績 ${esc(span.start)}–${esc(span.end)}</span>` : ""}</div>`}
+    ${!m.skip && ctx.day === ctx.today && run ? runPaneHtml(data, { kind: "meeting", meeting: m }, ctx) : ""}${!m.skip && ctx.mtgSet === m.id ? meetingSetForm(data, m) : ""}
   </li>`;
 }
 

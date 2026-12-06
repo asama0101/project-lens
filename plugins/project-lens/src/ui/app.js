@@ -600,7 +600,7 @@ view.addEventListener("click", (e) => {
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = false;
   // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中・カレンダーのブロック・上の固定の段の切り替えの確認の押下では外さない
-  if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }
+  if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -708,7 +708,7 @@ view.addEventListener("click", (e) => {
   if (fb) { focusBlock(fb); return; }
 
   /* スケジュールの右の列（今日のタスク・催促・この週のタスク候補） */
-  const rto = q("[data-rtopen]"); // 「この日の予定」の行の「予定変更」。行の下に、その枠の日付・開始・終了の欄を開く（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
+  const rto = q("[data-rtopen]"); // 「この日の予定」の行の「予定変更」。その枠の時刻の行を、日付・開始・終了のその場入力に変える（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
   if (rto) { const id = rto.dataset.rtopen; openOnly("rtOpen", S.rtOpen === id ? null : id); S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : null; render(); return; }
   const afo = q("[data-actfix]"), mfo = q("[data-mtgfix]"); // 「実績修正」（タスクの実績のある枠・会議）。同じものをもう一度押すと閉じる
   if (afo || mfo) { const key = afo ? afo.dataset.actfix : `m:${mfo.dataset.mtgfix}`; openOnly("actFix", S.actFix === key ? null : key); S.focusSel = S.actFix ? '[data-af="start"]:not([disabled])' : null; render(); return; }
@@ -765,7 +765,7 @@ view.addEventListener("click", (e) => {
   const dy0 = q("[data-day]"); if (dy0) { S.sview = "day"; moveSdate(dy0.dataset.day); return; }
   const rts = q("[data-retimesave]"); // 枠の日付・開始・終了を入力で直す。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
   if (rts) {
-    const box = rts.closest(".retime"), date = box.querySelector('[data-rt="date"]')?.value.trim() ?? "";
+    const box = rts.closest(".inl"), date = box.querySelector('[data-rt="date"]')?.value.trim() ?? "";
     if (!isDate(date)) { badField(box.querySelector('[data-rt="date"]'), date ? "日付の形が正しくありません（2026-10-20 の形）" : "日付が空です"); return; }
     const tf = readTimeField(box, "rt");
     if (tf.error) { showTfError(box, tf.error); return; }
@@ -777,12 +777,20 @@ view.addEventListener("click", (e) => {
     return;
   }
 ; // 「予定どおり」: 予定の開始と長さを時刻の部品へ入れる（日付は変えない）。連動は、部品の input の処理に任せる
-  const dss = q("[data-delsess]"); // 予定変更の欄の「この枠を削除」（確認なし）: 押すとすぐ枠を消す（タスクは候補へ戻る）。消えた枠の欄は render() が閉じる
+  const dss = q("[data-delsess]"); // 予定変更の「⋯」の「この枠を削除」（確認なし）: 押すとすぐ、この枠だけを消す（タスクは候補へ戻る）。消えた枠のその場入力は render() が閉じる
   if (dss) { const s = allSessions(S.data).find((x) => x.id === dss.dataset.delsess); if (s) removeSelectedSession(s); else render(); return; }
+  const und = q("[data-unday]"); // 予定変更の「⋯」の「この日から外す」（確認なし）: その枠の日の、そのタスクの、実績の無い予定の枠をすべて、1 回の apply で消す（タスクは候補へ戻る。実績のある枠は残す）
+  if (und) {
+    const s = allSessions(S.data).find((x) => x.id === und.dataset.unday);
+    if (!s) { render(); return; }
+    const mine = (d) => allSessions(d).filter((x) => x.taskId === s.taskId && x.date === s.date && x.kind === "planned" && !x.actual);
+    apply((d) => mine(d).reduce((acc, x) => removeSession(acc, x.id), d), `${taskTitle(s.taskId)} を ${fmtMD(s.date)} から外しました`);
+    return;
+  }
   if (q("[data-retimecancel]")) { closePanes(); render(); return; }
   const afs = q("[data-actfixsave]"); // 実績修正の保存。予定の枠の実績は recordSlotActual（setActual の規則）、実績だけの枠は retimeSession。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
   if (afs) {
-    const box = afs.closest(".actfix"), date = box.querySelector('[data-af="date"]')?.value.trim() ?? "";
+    const box = afs.closest(".inl"), date = box.querySelector('[data-af="date"]')?.value.trim() ?? "";
     if (!isDate(date)) { badField(box.querySelector('[data-af="date"]'), date ? "日付の形が正しくありません（2026-10-20 の形）" : "日付が空です"); return; }
     const tf = readTimeField(box, "af");
     if (tf.error) { showTfError(box, tf.error); return; }
@@ -804,7 +812,7 @@ view.addEventListener("click", (e) => {
   }
   const mfs = q("[data-mtgfixsave]"); // 会議の実績修正の保存（confirmed と actual を書く）。失敗しても欄は描き直さない
   if (mfs) {
-    const box = mfs.closest(".actfix"), id = mfs.dataset.mtgfixsave, tf = readTimeField(box, "af");
+    const box = mfs.closest(".inl"), id = mfs.dataset.mtgfixsave, tf = readTimeField(box, "af");
     if (tf.error) { showTfError(box, tf.error); return; }
     const upd = S.data.events.find((m) => m.id === id)?.confirmed === true, edit = (d) => setMeetingActual(d, id, { start: tf.start, end: tf.end }, now);
     try { edit(S.data); } catch (e) { toast(e.message); return; }
