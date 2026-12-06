@@ -5,12 +5,13 @@ import { offDayChecker } from "../../core/holidays.js";
 import { sessionKind, allSessions, actualSlots, LAST_END } from "../../core/sessions.js";
 import { isClosed, isTaskLocked, isTaskInactive, lockReason, editLockReason } from "../../core/schema.js";
 import { esc, fmtMD, wdJa, STATUS_UI } from "../common.js";
-import { todayTaskIds } from "./prio.js";
+import { todayTaskIds, statusPill, lateBadgesHtml } from "./prio.js";
 import { statusCellHtml } from "./project.js";
 import { renderTaskPop } from "./taskpop.js";
 import { lateInfoOf } from "../../core/metrics.js";
-import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText } from "./todo.js";
-import { runningInfo, switchPreview, canStart } from "../running.js";
+import { todayTasks } from "../../core/week.js";
+import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText, dayActions } from "./todo.js";
+import { runningInfo, switchPreview } from "../running.js";
 
 const SLOT_STEP = 15;
 /** これより短い枠・会議（分）は、時刻と件名を 1 行に並べる（class short） */
@@ -92,63 +93,66 @@ const nowMark = (ctx, d, span) => {
 /** 実績の区間が予定の区間と違うか（違うときだけ、予定の時刻に影を描く） */
 const differs = (p, a) => a.start !== p.start || a.end !== p.end || (a.date ?? p.date) !== p.date;
 /** 会議のブロック。確認済み（confirmed: true）で actual を持つ会議（参加しない会議を除く）は、実績の時刻に 1 つ（data-mact）。html はブロック */
-function meetingBlocks(data, d, full, g, ctx) {
+function meetingBlocks(data, d, g, ctx) {
   const out = { html: "" };
   for (const m of (data.events ?? []).filter((m) => m.date === d && (ctx.showSkipped || !m.skip))) {
-    if (!m.skip && m.confirmed === true && m.actual) out.html += meetingActualBlock(data, m, full, g, ctx);
-    else out.html += meetingBlock(data, m, full, g, ctx);
+    if (!m.skip && m.confirmed === true && m.actual) out.html += meetingActualBlock(data, m, g, ctx);
+    else out.html += meetingBlock(data, m, g, ctx);
   }
   return out;
 }
 
-/** 押すと「この日の予定」の行を引く属性（app.js がその行へ移って強調する）。会議の行は、カレンダーに出る会議にいつもある */
+/** 週表示で、押すと「選んだ日の予定」の行を引く属性（app.js がその行へ移って強調する）。会議の行は、カレンダーに出る会議にいつもある */
 const mtgFocus = (m) => ` data-focus="meeting:${esc(m.id)}"`;
 
-/** ブロックの右上の小さなボタン（▶ ■ ✕）。押しても、ドラッグ・つまみ・強調は始まらない（app.js が blockPressKind で分ける） */
-const bbtn = (attr, label, sym) => `<button class="bbtn" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${sym}</button>`;
-/** ボタンの入れ物。a・b はブロックの描いた区間（分）。data-bspan は、dayBlocks が横のずらし（style）に置き換える仮の印 */
-const bbtnsOpen = (a, b) => `<span class="bbtns" data-bspan="${a}-${b}">`;
-const startBtn = (target, title, a, b, slotId) => `${bbtnsOpen(a, b)}${bbtn(`data-runstart-block="${target}"${slotId ? ` data-slot="${esc(slotId)}"` : ""}`, `「${title}」を開始`, "▶")}</span>`;
-/** 作業中の ■（終了できるときだけ）✕。info は runningInfo */
-const runBtns = (info, a, b) => `${bbtnsOpen(a, b)}${info.canFinish ? bbtn("data-runfinish", `「${info.title}」を終了`, "■") : ""}${bbtn("data-runcancel", `「${info.title}」の作業中を取り消す`, "✕")}</span>`;
-
-/** ボタンの行の高さ（top 1px + 14px）を分にした値。これより短いブロックも、ボタンの重なりは、この長さがあるとして見る（1 時間 88px） */
-const BTN_ROW_MIN = 11;
-/** ずらす 1 段の幅（px）。■ ✕ の 2 つ分の幅 + 間 */
-const BBTN_STEP = 42;
+/** 日表示の枠の中の文字のボタン。押しても、ドラッグ・つまみは始まらない（app.js が blockPressKind で分ける）。reason があれば押せなくして title に出す */
+const tlBtn = (attrs, label, title, reason) => `<button type="button" class="btn tlb" ${attrs} aria-label="${esc(title)} の ${label}"${reason ? ` disabled title="${esc(reason)}"` : ""}>${label}</button>`;
+/** 「開始」「終了」「取り消す」。a は dayActions の戻り、target は開始の値（task:<ID> か meeting:<ID>。esc 済み）、slotId は開始する枠 */
+const runTlBtns = (a, target, title, slotId) =>
+  (a.start ? tlBtn(`data-runstart-block="${target}"${slotId ? ` data-slot="${esc(slotId)}"` : ""}`, "開始", title) : "") +
+  (a.finish ? tlBtn("data-runfinish", "終了", title, a.finish.reason) : "") +
+  (a.cancel ? tlBtn("data-runcancel", "取り消す", title) : "");
+/** 日表示の枠の中身。size は blkSize。15 分の枠（s15）は、件名とボタンだけを 1 行に（ボタンは右寄せ）。ほかは、札などの行（head）の下にボタンの行 */
+const tlBody = (size, ttl, head, btns) => {
+  const bs = btns ? `<span class="tl-btns">${btns}</span>` : "";
+  return size === "s15" ? `<span class="tl-row">${ttl}${bs}</span>` : `<span class="tl-row">${head}</span>${bs}`;
+};
+/** dayActions に渡す状態（見ている日 d） */
+const actCtx = (ctx, d) => ({ day: d, today: ctx.now.date, now: ctx.now });
 
 /**
- * 時間の重なるブロックの ▶ ■ ✕ を、右上隅で横にずらす段（0 はずらさない）。items は、その日のボタンを持つブロックの [{ key, start, end }]（分）。
- * 開始の早い順（同じなら key の順）に見て、時間の重なる前のブロックが使っていない、いちばん小さい段にする
+ * 日表示の会議の枠（札・プロジェクト名・件名・時刻・作業中の札と、dayActions のボタン）。o は { cls, attrs, style, title, tm, len, runOk }。
+ * runOk が偽（実績の時刻のブロック）なら「開始」「終了」「取り消す」を出さない。title には予定の時刻を足す
  */
-export function bbtnShift(items) {
-  const out = new Map(), seen = [];
-  for (const it of [...items].sort((x, y) => x.start - y.start || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))) {
-    const used = new Set(seen.filter((o) => o.start < it.end && it.start < o.end).map((o) => out.get(o.key)));
-    let k = 0;
-    while (used.has(k)) k++;
-    out.set(it.key, k);
-    seen.push(it);
-  }
-  return out;
+function mtgDayBlk(data, m, o, ctx) {
+  const id = esc(m.id), ttl = `<span class="tl-ttl">${esc(m.title)}</span>`;
+  const a = dayActions(data, { kind: "meeting", meeting: m }, actCtx(ctx, m.date));
+  const run = o.runOk ? a : { start: false, finish: null, cancel: false };
+  const btns = runTlBtns(run, `meeting:${id}`, m.title) +
+    (a.actFix ? tlBtn(`data-mtgfix="${id}"`, "実績修正", m.title, a.actFix.reason) : "") +
+    (a.skip ? tlBtn(`data-mtgskip="${id}"`, "参加しない", m.title) : "") +
+    (a.unskip ? tlBtn(`data-mtgunskip="${id}"`, "参加に戻す", m.title) : "") +
+    (a.set ? tlBtn(`data-mtgset="${id}"`, "会議の設定", m.title) : "");
+  const pname = (data.projects ?? []).find((p) => p.id === m.projectId)?.name;
+  const running = !m.skip && data.running?.kind === "meeting" && data.running.eventId === m.id;
+  const head = `<span class="kindtag mtg">会議</span><span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span>${ttl}${o.tm}${running ? `<span class="pill runpill">${esc(runText(data.running, ctx.now.date))}</span>` : ""}`;
+  const size = blkSize(o.len);
+  return `<div class="${o.cls} tl-${size}" data-blk="m:${id}" ${o.attrs}${run.cancel ? " data-runblk" : ""} style="${o.style}" title="${o.title} 予定 ${esc(m.start)}-${esc(m.end)}">${tlBody(size, ttl, head, btns)}</div>`;
 }
 
-const meetingProj = (data, m) => {
-  const pname = (data.projects ?? []).find((p) => p.id === m.projectId)?.name;
-  const by = m.projectBy === "manual" ? "（手動）" : m.projectBy === "rule" ? "（規則）" : "";
-  return `<span class="mp">${pname ? `プロジェクト: ${esc(pname)}${by}` : "プロジェクト未設定"}</span>`;
-};
-
 /** 実績を持つ会議の、実績の時刻のブロック（実績後の濃い見た目と ✓。ドラッグ・伸縮なし）。span は描いた区間（実績） */
-function meetingActualBlock(data, m, full, g, ctx) {
+function meetingActualBlock(data, m, g, ctx) {
   const span = meetingActualSpan(m);
   const a = toMin(span.start), b = toMin(span.end);
   const nw = nowMark(ctx, m.date, span);
-  return `<div class="blk mtg act${nw.cls}${b - a < SHORT_MIN ? " short" : ""}" data-mact="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}(予定 ${esc(m.start)}-${esc(m.end)})${m.source === "manual" ? "" : "(予定表から取得)"}"><span class="tm">${nw.tag}実績 ${esc(span.start)}-${esc(span.end)} ✓</span>${esc(m.title)}${full ? meetingProj(data, m) : ""}</div>`;
+  const cls = `blk mtg act${nw.cls}${b - a < SHORT_MIN ? " short" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`;
+  const title = `${esc(m.title)}(予定 ${esc(m.start)}-${esc(m.end)})${m.source === "manual" ? "" : "(予定表から取得)"}`, tm = `<span class="tm">${nw.tag}実績 ${esc(span.start)}-${esc(span.end)} ✓</span>`;
+  if (ctx.dayView) return mtgDayBlk(data, m, { cls, attrs: `data-mact="${esc(m.id)}" tabindex="0"`, style, title, tm, len: b - a, runOk: false }, ctx);
+  return `<div class="${cls}" data-mact="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="${style}" title="${title}">${tm}${esc(m.title)}</div>`;
 }
 
 /** 予定の時刻の会議のブロック（actual の無い会議・参加しない会議）。confirmed: true なら実績後の見た目（act）。会議のブロックは、ドラッグ・伸縮できない（手動の会議も、題名に「(予定表から取得)」を付けないだけ） */
-function meetingBlock(data, m, full, g, ctx) {
+function meetingBlock(data, m, g, ctx) {
   const a = Math.max(toMin(m.start), g.h0);
   const b = Math.min(toMin(m.end), g.h0 + g.span);
   if (b <= a) return "";
@@ -157,17 +161,15 @@ function meetingBlock(data, m, full, g, ctx) {
   const kc = kind === "actual" ? "act" : kind === "unconfirmed" ? "unconf" : "";
   const mark = m.skip ? " 不参加" : kind === "actual" ? " ✓" : kind === "unconfirmed" ? " 未確認" : "";
   const gap = m.actual && (m.actual.start !== m.start || m.actual.end !== m.end) ? ` 実績 ${m.actual.start}-${m.actual.end}` : ""; // 予定とずれた実績（参加しない会議に actual が残っているとき）
-  const proj = full ? meetingProj(data, m) : "";
   const nw = m.skip ? { cls: "", tag: "" } : nowMark(ctx, m.date, m);
-  const run = ctx.run?.kind === "meeting" && ctx.run.id === m.id && !m.skip ? runBtns(ctx.run, a, b) // 作業中の会議は、▶ の代わりに ■ ✕
-    : ctx.btns && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok ? startBtn(`meeting:${esc(m.id)}`, m.title, a, b) : ""; // 日表示・今日だけ。実績の無い会議（始まる前でも出す。作業中を除く）
-  return `<div class="blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls}${b - a < SHORT_MIN ? " short" : ""}" data-mtg="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}"><span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>${esc(m.title)}${proj}${run}</div>`;
+  const cls = `blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls}${b - a < SHORT_MIN ? " short" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`;
+  const title = `${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}`, tm = `<span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>`;
+  if (ctx.dayView) return mtgDayBlk(data, m, { cls, attrs: `data-mtg="${esc(m.id)}" tabindex="0"`, style, title, tm, len: b - a, runOk: true }, ctx);
+  return `<div class="${cls}" data-mtg="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="${style}" title="${title}">${tm}${esc(m.title)}</div>`;
 }
 
 const KIND_CLS = { actual: "act", unconfirmed: "unconf", planned: "plan" };
 const KIND_JA = { act: "実績", unconf: "未確認", plan: "予定" };
-/** 日表示の枠に出す、タスクの状態の文字 */
-const STATUS_JA = { "To Do": "未着手", "In Progress": "着手中", Waiting: "待ち", Done: "完了" };
 
 /** 2 つの枠（同じ日）の時間が重なるか */
 const overlaps = (a, b) => toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
@@ -180,8 +182,9 @@ const PLAN_NOTE_MIN = 60;
  * 実績の側（実績だけの枠・実績のブロック）と、実績を持たない予定の枠が重なるときは、予定を左半分・実績を右半分に並べる（重ならなければ全幅）。
  * 各ブロックの t は、描いた区間（実績のブロックなら実績の区間）
  */
-function sessionBlocks(data, d, full, g, ctx) {
+function sessionBlocks(data, d, g, ctx) {
   const all = allSessions(data);
+  const rows = ctx.dayView ? new Map(todayTasks(data, d).map((r) => [r.task.id, r])) : null; // 日表示の枠の札・title に出す、その日の行（前のタスク待ち・チェック・予定分・実績分）
   const withAct = (s) => s.kind === "planned" && s.actual;
   // 完了したプロジェクト・Done のタスクの枠（editLockReason）: 薄く出し（locked）、ドラッグ・つまみ・選ぶ属性を付けない
   const items = all.flatMap((s) => [
@@ -192,27 +195,45 @@ function sessionBlocks(data, d, full, g, ctx) {
     const side = items.some((o) => o.isAct !== isAct && overlaps(o.t, t)) ? (isAct ? ";left:50%;width:50%" : ";left:0;width:50%") : "";
     const c = bar ? "act" : KIND_CLS[sessionKind(s, ctx.now, ctx.actuals)];
     const task = data.tasks.find((x) => x.id === s.taskId);
-    const st = full ? ` <span class="stt">${STATUS_JA[task.status] ?? ""}</span>` : "";
     const len = toMin(t.end) - toMin(t.start);
     const short = len < SHORT_MIN ? " short" : "";
-    const plock = lockReason(data, task), lock = editLockReason(data, task); // 完了したプロジェクト・Done のタスクの枠は、ドラッグ・つまみ・選ぶ属性なし。作業中の ■ ✕ を出すのは、完了したプロジェクトでないときだけ
-    const focus = lock || isTaskInactive(data, task) ? "" : ` data-focus="task:${esc(s.taskId)}"`; // 行の無い枠（完了・保留のプロジェクトのタスク）には付けない
-    const attrs = lock ? `tabindex="0"` : bar ? `tabindex="0"${focus} data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0"${focus} data-dragsess="${esc(s.id)}"`;
-    const slot = ctx.btns && !bar && !plock && s.kind === "planned"; // 日表示・今日の、実績の無い予定の枠
-    const run = slot && ctx.run?.kind === "task" && ctx.run.id === s.taskId ? runBtns(ctx.run, toMin(t.start), toMin(t.end)) // 作業中のタスクの枠は、▶ の代わりに ■ ✕（今日の枠の全部）
-      : slot && canStart(data, { kind: "task", taskId: s.taskId }, ctx.now).ok ? startBtn(`task:${esc(s.taskId)}`, s.title, toMin(t.start), toMin(t.end), s.id) : ""; // 開始できるタスク
+    const plock = lockReason(data, task), lock = editLockReason(data, task); // 完了したプロジェクト・Done のタスクの枠は、ドラッグ・つまみ・選ぶ属性なし。作業中の「終了」「取り消す」を出すのは、完了したプロジェクトでないときだけ
+    const inactive = isTaskInactive(data, task);
+    const focus = ctx.dayView || lock || inactive ? "" : ` data-focus="task:${esc(s.taskId)}"`; // 週表示だけ。行の無い枠（完了・保留のプロジェクトのタスク）には付けない
+    const attrs = lock ? `tabindex="0"` : bar ? `tabindex="0"${focus} data-actbar="${esc(s.id)}"` : `draggable="true" tabindex="0"${focus}${ctx.dayView ? ` data-drag="${esc(s.id)}"` : ""} data-dragsess="${esc(s.id)}"`;
     const plan = bar ? `予定 ${fmtMD(s.date)} ${s.start}-${s.end}` : ""; // 実績のブロックに添える予定の時刻
-    const note = bar && len >= PLAN_NOTE_MIN && differs(s, s.actual) ? `<span class="pl">${esc(plan)}</span>` : "";
     const nw = nowMark(ctx, d, t);
-    return `<div class="blk task ${c}${short}${nw.cls}${lock ? " locked" : ""}" ${attrs} style="top:${g.tp(toMin(t.start))};height:${g.ht(toMin(t.start), toMin(t.end))}${side}" title="${esc(s.title)}(${KIND_JA[c]})${bar ? ` ${esc(plan)}` : ""}${lock ? ` ${esc(lock)}` : ""}"><span class="tm">${nw.tag}${bar ? "実績 " : ""}${esc(t.start)}-${esc(t.end)}${c === "act" ? " ✓" : c === "unconf" ? " 未確認" : ""}</span><span class="ttl">${esc(s.title)}</span>${st}${note}${run}${bar || lock ? "" : `<i class="rz" data-rz="${esc(s.id)}" aria-label="終了時刻を変更"></i>`}</div>`;
+    const cls = `blk task ${c}${short}${nw.cls}${lock ? " locked" : ""}`, style = `top:${g.tp(toMin(t.start))};height:${g.ht(toMin(t.start), toMin(t.end))}${side}`;
+    const title = `${esc(s.title)}(${KIND_JA[c]})${bar ? ` ${esc(plan)}` : ""}${lock ? ` ${esc(lock)}` : ""}`;
+    const tm = `<span class="tm">${nw.tag}${bar ? "実績 " : ""}${esc(t.start)}-${esc(t.end)}${c === "act" ? " ✓" : c === "unconf" ? " 未確認" : ""}</span>`;
+    const rz = bar || lock ? "" : `<i class="rz" data-rz="${esc(s.id)}" aria-label="終了時刻を変更"></i>`;
+    if (!ctx.dayView) {
+      const note = bar && len >= PLAN_NOTE_MIN && differs(s, s.actual) ? `<span class="pl">${esc(plan)}</span>` : "";
+      return `<div class="${cls}" ${attrs} style="${style}" title="${title}">${tm}<span class="ttl">${esc(s.title)}</span>${note}${rz}</div>`;
+    }
+    // 日表示: 札・プロジェクト名・件名・時刻・状態などの札と、dayActions のボタン。行の無いタスク（完了・保留のプロジェクト）の枠には、ボタンも件名のボタンも出さない
+    const r = rows.get(task.id), a = inactive ? null : dayActions(data, { kind: "task", task, slot: s }, actCtx(ctx, d));
+    const slot = ctx.btns && !bar && !plock && s.kind === "planned"; // 「開始」「終了」「取り消す」を出す、日表示・今日の、実績の無い予定の枠
+    const run = a && slot ? a : { start: false, finish: null, cancel: false };
+    const btns = !a ? "" : runTlBtns(run, `task:${esc(s.taskId)}`, s.title, s.id) +
+      (a.retime ? tlBtn(`data-rtopen="${esc(s.id)}"`, "予定変更", s.title) : "") +
+      (a.actFix ? tlBtn(`data-actfix="${esc(s.id)}"`, "実績修正", s.title, a.actFix.reason) : "");
+    const ttl = inactive ? `<span class="tl-ttl">${esc(s.title)}</span>` : `<button class="tl-ttl" data-gedit="${esc(task.id)}">${esc(s.title)}</button>`;
+    const pj = (data.projects ?? []).find((p) => p.id === task.projectId)?.name;
+    const running = data.running?.kind === "task" && data.running.taskId === task.id;
+    const pills = `${running ? `<span class="pill runpill">${esc(runText(data.running, ctx.now.date))}</span>` : statusPill(task)}${lateBadgesHtml(lateInfoOf(data, task, ctx.now.date))}${r?.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${r?.checked ? `<span class="tl-ck mono">${r.checked.done}/${r.checked.total}</span>` : ""}`;
+    const head = `<span class="kindtag task">タスク</span><span class="pj">${esc(pj ?? "プロジェクトなし")}</span>${ttl}${tm}${pills}`;
+    const more = r ? `${task.due ? ` 期限 ${fmtMD(task.due)}` : ""} 予定 ${r.planned} 分 実績 ${r.actual} 分` : "";
+    const size = blkSize(len), tiny = (len * HOUR_PX) / 60 - 2 <= BLK_MIN_PX; // 描く高さが最低の高さ以下（15 分以下）の枠には、つまみを付けない
+    return `<div class="${cls} tl-${size}" data-blk="${esc(s.id)}" ${attrs}${run.cancel ? " data-runblk" : ""} style="${style}" title="${title}${esc(more)}">${tlBody(size, ttl, head, btns)}${tiny ? "" : rz}</div>`;
   }).join("");
   return { html };
 }
 
 /**
  * 作業中のブロック（点線。背景は透明で、ほかのブロックを隠さない）。開始〜今の時刻の線。日をまたいだ作業中は、開始の日は開始〜その日の終わり（23:59）、今日は 00:00〜今。
- * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title と「この日の予定」の行）、押せないので行を引く属性も付けない。
- * ■ ✕ は、日表示・今日だけ（■ は「終了」を押せるときだけ）。ふつうは ▶ を出していた予定の枠・会議のブロックに出し（carried）、そのブロックが今日に無いときだけ、このブロックの右上隅（.bbtns）に置く
+ * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title）、押せないので行を引く属性も付けない。
+ * 「終了」「取り消す」は、日表示・今日だけ（「終了」は、終了できないとき押せなくして理由を title に出す）。ふつうは「開始」を出していた予定の枠・会議のブロックに出し（carried）、そのブロックが今日に無いときだけ、このブロックの中（.tl-btns）に置く
  */
 function runningBlock(data, d, g, ctx, carried = false) {
   const info = runningInfo(data, ctx.now), run = data.running;
@@ -220,21 +241,17 @@ function runningBlock(data, d, g, ctx, carried = false) {
   const today = ctx.now.date, n = toMin(ctx.now.time), st = toMin(info.start);
   const [a, b] = d === info.date && d === today ? [st, n] : d === info.date && d < today ? [st, LAST_END] : d === today && info.date < today ? [0, n] : [null, null];
   if (a === null || b < a) return "";
-  const btns = ctx.btns && d === today && !carried ? runBtns(info, a, b) : "";
-  return `<div class="blk run${run.kind === "meeting" ? " rmtg" : ""}" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(info.title)}(${esc(runText(info, today))})">${btns}</div>`;
+  const cls = `blk run${run.kind === "meeting" ? " rmtg" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`, title = `${esc(info.title)}(${esc(runText(info, today))})`;
+  if (!ctx.dayView) return `<div class="${cls}" style="${style}" title="${title}"></div>`;
+  const show = ctx.btns && d === today && !carried;
+  const btns = show ? `<span class="tl-btns">${tlBtn("data-runfinish", "終了", info.title, info.reason)}${tlBtn("data-runcancel", "取り消す", info.title)}</span>` : "";
+  return `<div class="${cls}" data-blk="run"${show ? " data-runblk" : ""} style="${style}" title="${title}">${btns}</div>`;
 }
 
-/**
- * その日の列の中身。会議・枠のブロック、作業中のブロック（いちばん上）を続ける。■ ✕ を枠・会議のブロックに出したら、作業中のブロックには出さない。
- * ボタンの入れ物の仮の印（data-bspan）は、bbtnShift の段だけ左へずらす style に置き換える（段 0 は何も付けない）
- */
-function dayBlocks(data, d, full, g, ctx) {
-  const m = meetingBlocks(data, d, full, g, ctx), s = sessionBlocks(data, d, full, g, ctx);
-  const html = m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
-  const BSPAN = / data-bspan="(\d+)-(\d+)"/g;
-  const shift = bbtnShift([...html.matchAll(BSPAN)].map((x, key) => ({ key, start: +x[1], end: Math.max(+x[2], +x[1] + BTN_ROW_MIN) })));
-  let i = 0;
-  return html.replace(BSPAN, () => { const k = shift.get(i++); return k ? ` style="right:${2 + k * BBTN_STEP}px"` : ""; });
+/** その日の列の中身。会議・枠のブロック、作業中のブロック（いちばん上）を続ける。「終了」「取り消す」を枠・会議のブロックに出したら、作業中のブロックには出さない */
+function dayBlocks(data, d, g, ctx) {
+  const m = meetingBlocks(data, d, g, ctx), s = sessionBlocks(data, d, g, ctx);
+  return m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
 }
 
 /** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */
@@ -278,8 +295,8 @@ const nowLineHtml = (d, g, ctx) => d === ctx.now.date && toMin(ctx.now.time) >= 
 export function renderCalendar(data, today, opts) {
   const { view = "week", date = today } = opts;
   const ctx = { now: opts.now ?? { date: today, time: "00:00" }, showSkipped: opts.showSkipped === true, actuals: actualSlots(data) };
-  ctx.btns = view !== "week" && date === ctx.now.date; // ブロックの ▶ ■ ✕ は、見ている日が今日の日表示だけ
-  ctx.run = ctx.btns ? runningInfo(data, ctx.now) : null; // 枠・会議のブロックに ■ ✕ を出すための作業中
+  ctx.dayView = view !== "week"; // 日表示の枠（中身とボタン）。週表示の枠は、件名と時刻だけ
+  ctx.btns = ctx.dayView && date === ctx.now.date; // 枠の「開始」「終了」「取り消す」は、見ている日が今日の日表示だけ
   const g = calendarGeometry();
   const isOff = offDayChecker(data.settings);
   let cal;
@@ -287,7 +304,7 @@ export function renderCalendar(data, today, opts) {
     const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(weekStartOf(date), i));
     const heads = days.map((d) => `<button class="dh ${d === today ? "t" : ""}" data-day="${d}" aria-label="${fmtMD(d)}の1日表示">${fmtMD(d)}(${wdJa(d)})${isOff(d) ? '<small class="mono">—</small>' : ""}</button>`).join("");
     const nowInWeek = days.includes(ctx.now.date); // 今日が週にあれば、全部の列に同じ高さの線を引き、週の中で今の時刻を見比べられるようにする
-    const cols = days.map((d) => `<div class="col dz ${d === today ? "today" : ""} ${isOff(d) ? "weekend" : ""}" data-date="${d}">${dayBlocks(data, d, false, g, ctx)}${nowInWeek ? nowLineHtml(ctx.now.date, g, ctx) : ""}</div>`).join("");
+    const cols = days.map((d) => `<div class="col dz ${d === today ? "today" : ""} ${isOff(d) ? "weekend" : ""}" data-date="${d}">${dayBlocks(data, d, g, ctx)}${nowInWeek ? nowLineHtml(ctx.now.date, g, ctx) : ""}</div>`).join("");
     const dueByDay = days.map((d) => data.tasks.filter((t) => t.due === d && t.status !== "Done" && !isTaskInactive(data, t)));
     // 期限の行: 日付の見出しのすぐ下に固定する（theme.css）。閉じると、各日のセルの代わりに、週の件数の帯だけを出す
     const dueOpen = opts.showDue !== false;
@@ -301,7 +318,7 @@ export function renderCalendar(data, today, opts) {
     const nowLine = nowLineHtml(date, g, ctx);
     const offKinds = data.settings?.countWeekendsAndHolidays === true ? "休み" : "土日・日本の祝日・休み"; // 土日祝を営業日に数える設定のときは、手動の休みだけが休みの日
     const offNote = isOff(date) ? `<p class="note" style="margin:0 0 8px">この日は休みです（${offKinds}）。作業枠は置けません。設定タブの「営業日として扱う日」に指定すると置けます。</p>` : "";
-    cal = `${offNote}<div class="cal"><div class="cal-grid">${hoursHtml(g)}<div class="cal-body dz" id="calbody" data-date="${date}">${dayBlocks(data, date, true, g, ctx)}${nowLine}</div></div></div>`;
+    cal = `${offNote}<div class="cal"><div class="cal-grid">${hoursHtml(g)}<div class="cal-body dz" id="calbody" data-date="${date}">${dayBlocks(data, date, g, ctx)}${nowLine}</div></div></div>`;
   }
   return cal;
 }

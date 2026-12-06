@@ -183,19 +183,12 @@ test("閉じたプロジェクト: 並べ替え・見出し・チェックの落
   assert.equal(planCkOrderAt(d, "AA-0005", "c4", ck, 0, true), null);
 });
 
-test("blockPressKind: ブロックの中の ▶ ■ ✕ の押下は button（ドラッグ・強調しない）。つまみは rz、行を引けるブロックは block、それ以外は null", () => {
+test("blockPressKind: .tlb は button、つまみは rz、data-focus のブロックは block、data-drag のブロックは drag、それ以外は null（受入 19）", () => {
   const at = (...hits) => (sel) => (hits.includes(sel) ? {} : null);
-  const BTN = "[data-runstart-block],[data-runfinish],[data-runcancel]";
-  assert.equal(blockPressKind(at(BTN, ".blk[data-focus]")), "button", "ブロックの中のボタンは、ブロックより先");
-  assert.equal(blockPressKind(at("[data-rz]", ".blk[data-focus]")), "rz");
-  assert.equal(blockPressKind(at(".blk[data-focus]")), "block");
-  assert.equal(blockPressKind(at()), null, "行の無いブロック（data-focus なし）");
-  assert.equal(BLOCK_BTN, BTN);
-});
-
-test('受入 14: 会議のブロックの ▶ の押下は "button"（ドラッグ・強調を始めない）', () => {
-  // ▶ の要素（data-runstart-block="meeting:…"）とその親の会議のブロック。closestOf は、セレクタのどれかの属性を持つ要素を返す
-  const path = [{ "data-runstart-block": "meeting:m2" }, { class: "blk", "data-focus": "meeting:m2", "data-mtg": "m2" }];
-  const closestOf = (sel) => path.find((el) => sel.split(",").some((s) => { const a = /\[([\w-]+)\]/.exec(s)?.[1]; return a && a in el; })) ?? null;
-  assert.equal(blockPressKind(closestOf), "button");
+  assert.equal(BLOCK_BTN, ".tlb");
+  assert.equal(blockPressKind(at(".tlb", ".blk[data-drag]")), "button", "枠の中のボタンは、枠より先（ドラッグを始めない）");
+  assert.equal(blockPressKind(at("[data-rz]", ".blk[data-drag]")), "rz");
+  assert.equal(blockPressKind(at(".blk[data-focus]")), "block", "週表示の枠");
+  assert.equal(blockPressKind(at(".blk[data-drag]")), "drag", "日表示の枠");
+  assert.equal(blockPressKind(at()), null, "行の無いブロック（data-focus・data-drag なし）");
 });

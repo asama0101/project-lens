@@ -95,7 +95,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:12px}
 .legend span{display:inline-flex;gap:6px;align-items:center}
 /* 優先リスト */
-.blk .stt{font-size:11px;opacity:.85;margin-left:4px}
 /* テーブル */
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl th{font-weight:400;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -322,7 +321,6 @@ tr.hl td{transition:background .3s}
 .sw{display:inline-block;width:20px;height:12px;border-radius:3px;margin-right:6px}
 .sw.mtg{background:var(--meeting)}
 .blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
-.blk .mp{display:block;font-size:11px;opacity:.85}
 .sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
@@ -636,22 +634,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px)));overflow-y:auto;background:var(--surface);padding-top:4px}
 /* 作業枠・会議のブロックは、短い枠でも押せるよう、最低 14px の高さで描く（データは変えない） */
 #view .cal .blk{min-height:14px}
-/* 作業中のブロック（点線。開始〜今の時刻の線）: 背景は透明で、ほかのブロックの上に重ねても隠さない。押下は下のブロックへ通し、右上隅の ■ ✕ だけ押せる。
-   z-index は .bbtns より上にし、同じ時刻に始まる下のブロックの ▶ と重なったときは ■ ✕ を上に出す */
+/* 作業中のブロック（点線。開始〜今の時刻の線）: 背景は透明で、ほかのブロックの上に重ねても隠さない。押下は下のブロックへ通し、日表示の中のボタン（.tl-btns）だけ押せる */
 #view .blk.run{left:2px;right:2px;padding:0;background:transparent;border:2px dotted var(--accent);z-index:6;pointer-events:none;overflow:visible}
 #view .blk.run.rmtg{border-color:var(--meeting-edge)}
-#view .blk.run .bbtns{pointer-events:auto}
-/* ブロックの右上の小さなボタン（▶ 開始・■ 終了・✕ 取り消す）。日表示・今日だけ出る。ブロックの高さに関わらず出す */
-#view .blk .bbtns{position:absolute;top:1px;right:2px;display:flex;gap:2px;z-index:5}
-/* 作業中のタスクの予定の枠・作業中の会議のブロックの ■ ✕ は、同じ時刻から重なる作業中のブロックの点線より上に出す */
-#view .bbtns:has([data-runcancel]){z-index:7}
-/* 日表示の枠の下端の掴み（.rz）は、ボタン（5・7）より上に出す。最低 14px で描く短い枠では、右上隅のボタンと下端の掴みが重なるので、掴みを覆わない。
-   週表示（ボタンなし）は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
+#view .sday .blk.run .tl-btns{pointer-events:auto}
+/* 日表示の枠の下端の掴み（.rz）は、枠の中身より上に出す。週表示は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
 #view .cal-body .blk .rz{z-index:8}
-/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。作ると、中の ▶ ■ ✕ と掴みが、あとに描く重なったいまのブロックの下に隠れる */
+/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。作ると、中のボタンと掴みが、あとに描く重なったいまのブロックの下に隠れる */
 #view .cal-body .blk.now{z-index:auto}
-#view .bbtn{font:inherit;font-size:9px;line-height:12px;min-width:18px;height:14px;padding:0 3px;border:1px solid var(--accent);border-radius:3px;background:var(--surface);color:var(--accent);cursor:pointer}
-#view .bbtn:hover,#view .bbtn:focus-visible{background:var(--accent);color:var(--on-accent)}
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */
 #view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}
 /* 週表示の「選んだ日の予定」も、高さの上限をカレンダーの枠と同じ式にし、枠と欄を合わせて約 1 画面にする。見出しは欄の上に残し、行の一覧だけを中で縦にスクロールする（padding は、強調の outline を切らないため） */
@@ -679,6 +669,26 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 30 分未満の枠・会議（short）は、時刻と件名を 1 行に並べ、上下の余白を詰める（15 分は 22px） */
 #view .cal .blk.short{padding-top:1px;padding-bottom:1px;white-space:nowrap;text-overflow:ellipsis}
 #view .cal .blk.short .tm{display:inline;margin-right:4px}
+/* 日表示の枠の中身（.tl-row: 札・プロジェクト名・件名・時刻・状態などの札。.tl-btns: 文字のボタン .tlb）。ボタンは常に全部見せ、幅が足りないときは、件名 → プロジェクト名 → 時刻 → 札の順に「…」で縮める。
+   最低の高さは 20px。ボタンは枠の上辺側に置き、下端の掴み（.rz・高さ 6px）と重ねない: 15 分の枠（tl-s15・20px）は件名と同じ行の右寄せ、30 分の枠（tl-s30・42px）は 上の線 1 + 件名 12 + 1 + ボタン 20 = 34px で .rz の上端 35px より上 */
+#view .sday .cal .blk{min-height:20px}
+#view .sday .tl-row{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
+#view .sday .tl-row>*{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#view .sday .tl-row>.tl-ttl{flex-shrink:1000}
+#view .sday .tl-row>.pj{flex-shrink:100}
+#view .sday .tl-row>.tm{flex-shrink:10}
+#view .sday .tl-row>.tl-btns{flex:none;overflow:visible}
+#view .sday .tl-ttl{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-align:left}
+#view .sday span.tl-ttl{cursor:inherit}
+#view .sday .tl-btns{display:flex;gap:3px;flex:none}
+#view .sday .tlb{height:20px;padding:0 5px;font-size:11px;line-height:18px}
+#view .sday .blk.tl-big .tlb{height:24px;line-height:22px}
+#view .sday .blk.tl-s15{padding-block:0;border-block-width:0}
+#view .sday .blk.tl-s15 .tl-btns{margin-left:auto}
+#view .sday .blk.tl-s30{padding-top:0}
+#view .sday .blk.tl-s30 .tl-row{line-height:12px;height:12px}
+#view .sday .blk.tl-s30 .tl-row>:not(.tl-ttl){line-height:10px;padding-block:0} /* 札（.kindtag・.pill など）も 12px の行に収める */
+#view .sday .blk.tl-s30 .tl-btns{margin-top:1px}
 /* 日付の欄: 文字の欄（2026/10/20 を打てる）と「📅」（ブラウザの日付の選択を開く）。選ぶための日付の欄（.dpick-in）は見せず、ボタンの位置に置く */
 #view .dfield{display:inline-flex;align-items:center;gap:2px;position:relative;vertical-align:middle}
 #view .dfield .din{width:11.5ch;min-width:0}

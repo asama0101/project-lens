@@ -1774,7 +1774,7 @@ test("作業中: 描き直しで、成り立たない切り替えの確認（作
   assert.match(r, /if \(S\.askSwitch && \([^\n]*!S\.data\?\.running[^\n]*canStart\(S\.data, S\.askSwitch\.target, clock\(\)\)\.ok[^\n]*switchPreview\(S\.data, S\.askSwitch\.target, S\.askSwitch\.floored\)\.canSwitch\)\) S\.askSwitch = null;/);
 });
 
-// ---- タスク 7: カレンダーのブロックの ▶ ■ ✕ と、押したときの強調 ----
+// ---- タスク 7: カレンダーのブロックの「開始」「終了」「取り消す」と、押したときの強調 ----
 test("受入 19: ブロックの ▶（data-runstart-block）は、data-slot の枠 ID を渡して startRun(target, slotId) を呼ぶ。■ ✕ は上の段と同じ data-runfinish・data-runcancel", () => {
   assert.match(src, /const rsb = q\("\[data-runstart-block\]"\); if \(rsb\) \{[^\n]*startRun\(kind === "meeting" \? \{ kind, eventId: id \} : \{ kind: "task", taskId: id \}, rsb\.dataset\.slot\); return; \}/);
   assert.ok(src.indexOf('q("[data-runstart-block]")') < src.indexOf("const fb = "), "ボタンの処理が、ブロックの押下より先");
@@ -1832,31 +1832,17 @@ test("受入 27: ブロックの押下では、タスク追加の下書きを消
   assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }'));
 });
 
-test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背景で、押下を下のブロックへ通す（ほかのブロックを隠さない）。ブロックのボタン（.bbtn）は変数の色だけ", () => {
+test("theme.css: 日表示の枠のボタン（.tlb）は高さ 20px、tl-big は 24px。.tl-btns は枠の上辺側（.tl-row の下、または同じ行の右寄せ）。.bbtns・.bbtn の規則は無い", () => {
+  const rule = (sel) => new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\{[^}]*\\}`).exec(css)?.[0] ?? "";
+  assert.match(rule("#view .sday .tlb"), /height:20px/);
+  assert.match(rule("#view .sday .blk.tl-big .tlb"), /height:24px/);
+  assert.match(rule("#view .sday .blk.tl-s15 .tl-btns"), /margin-left:auto/);
+  assert.ok(!css.includes(".bbtn"), ".bbtns・.bbtn の規則は無い");
   const run = /#view \.blk\.run\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.match(run, /dotted/); assert.match(run, /background:transparent/); assert.match(run, /pointer-events:none/);
-  const bb = /#view \.blk \.bbtns\{[^}]*\}/.exec(css)?.[0] ?? "";
-  assert.match(bb, /top:1px;right:2px/, "▶ ■ ✕ はブロックの右上隅");
-  const rb = /#view \.blk\.run \.bbtns\{[^}]*\}/.exec(css)?.[0] ?? "";
-  assert.match(rb, /pointer-events:auto/, "作業中のブロックの ■ ✕ だけは押せる");
-  assert.ok(!/top:|right:/.test(rb), `作業中のブロックの ■ ✕ も、▶ と同じ右上隅（位置を上書きしない）: ${rb}`);
-  assert.ok(!css.includes(".rhd"), "「作業中」の札の規則は持たない");
-  assert.ok(Number(/z-index:(\d+)/.exec(run)?.[1]) > Number(/z-index:(\d+)/.exec(bb)?.[1]), "同じ時刻に始まるほかのブロックの ▶ より、作業中のブロックの ■ ✕ を上に出す");
-  const cb = /#view \.bbtns:has\(\[data-runcancel\]\)\{[^}]*\}/.exec(css)?.[0] ?? "";
-  assert.ok(Number(/z-index:(\d+)/.exec(cb)?.[1]) > Number(/z-index:(\d+)/.exec(run)?.[1]), `予定の枠・会議のブロックの ■ ✕ は、重なった作業中のブロックの点線より上に出す: ${cb}`);
-  const b = /#view \.bbtn\{[^}]*\}/.exec(css)?.[0] ?? "";
-  assert.ok(b && !/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(b), b);
-});
-
-test("受入 14: .bbtns は右上隅（top・right）で、.rz（下端の掴み）より上の層にならない高さで置く", () => {
-  const bb = /#view \.blk \.bbtns\{[^}]*\}/.exec(css)?.[0] ?? "";
-  assert.ok(/top:/.test(bb) && /right:/.test(bb) && !/bottom:/.test(bb), bb);
-  const zs = [bb, /#view \.bbtns:has\(\[data-runcancel\]\)\{[^}]*\}/.exec(css)?.[0] ?? ""].map((r) => Number(/z-index:(\d+)/.exec(r)?.[1]));
-  // 日表示の枠の掴みは、短い枠（14px）で ▶ ■ ✕ と重なっても、上に出る。週表示（ボタンなし）は日付の見出しの固定（z-index 7）より上に出さないので、日表示（.cal-body）だけ
-  const rz = /#view \.cal-body \.blk \.rz\{[^}]*\}/.exec(css)?.[0] ?? "";
-  assert.ok(Number(/z-index:(\d+)/.exec(rz)?.[1]) > Math.max(...zs), `${rz} ${zs}`);
-  // いまのブロック（.now）が z-index で重ね合わせの文脈を作ると、中の ▶ ■ ✕ が、あとに描く重なったいまのブロックの下に隠れる（実ブラウザで確かめた）。日表示では作らない
-  assert.match(css, /#view \.cal-body \.blk\.now\{z-index:auto\}/);
+  assert.match(css, /#view \.sday \.blk\.run \.tl-btns\{pointer-events:auto\}/, "作業中のブロックのボタンだけは押せる");
+  for (const r of css.split(/\r?\n/).filter((l) => /\.(tlb|tl-row|tl-btns|tl-ttl|tl-ck|tl-s15|tl-s30|tl-big)\b/.test(l) && !l.startsWith("/*")))
+    assert.ok(r.slice(0, r.indexOf("{")).split(",").every((s) => /^\s*#view \.sday /.test(s)), `日表示の接頭辞: ${r}`);
 });
 
 test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（週の題と日の題で、左の組の幅をそろえる）", () => {

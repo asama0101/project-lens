@@ -244,7 +244,7 @@ function regdRow(data, r, ctx) {
 }
 
 /** 会議の設定の欄（行の下）。プロジェクトの選択だけ（自動の規則か、手で選ぶ。選ぶとその場で保存。結線は app.js） */
-function meetingSetForm(data, m) {
+export function meetingSetForm(data, m) {
   const projects = data.projects ?? [];
   const autoId = matchProject(m.title, (data.settings?.projectRules ?? []).filter((r) => projects.some((p) => p.id === r.projectId)));
   const autoName = projects.find((p) => p.id === autoId)?.name ?? "未設定";

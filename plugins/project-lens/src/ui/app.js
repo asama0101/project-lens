@@ -701,9 +701,9 @@ view.addEventListener("click", (e) => {
   if (q("[data-runcancel]")) { cancelRun(); return; }
   if (q("[data-runswitchok]")) { switchRun(); return; }
   if (q("[data-runswitchno]")) { S.askSwitch = null; render(); return; }
-  const rsb = q("[data-runstart-block]"); if (rsb) { const v = rsb.dataset.runstartBlock, k = v.indexOf(":"), kind = v.slice(0, k), id = v.slice(k + 1); startRun(kind === "meeting" ? { kind, eventId: id } : { kind: "task", taskId: id }, rsb.dataset.slot); return; } // カレンダーのブロックの ▶。タスクの枠から押したときは、その枠の ID を作業中に残す
+  const rsb = q("[data-runstart-block]"); if (rsb) { const v = rsb.dataset.runstartBlock, k = v.indexOf(":"), kind = v.slice(0, k), id = v.slice(k + 1); startRun(kind === "meeting" ? { kind, eventId: id } : { kind: "task", taskId: id }, rsb.dataset.slot); return; } // 日表示の枠の「開始」。タスクの枠から押したときは、その枠の ID を作業中に残す
 
-  /* カレンダーのブロックの押下: その行へ移って強調する（週表示は、押したブロックの日を選ぶ）。ボタン・つまみ・ドラッグとつまみの操作の直後の click では、しない。何も選ばず、欄も開かない */
+  /* 週表示のブロックの押下: 押したブロックの日を選び、その行へ移って強調する（日表示の枠は data-focus を持たないので、何もしない）。ボタン・つまみ・ドラッグとつまみの操作の直後の click では、しない。欄も開かない */
   const fb = S.screen === "schedule" && Date.now() >= noBlockClickUntil && blockPressKind(q) === "block" ? q(".blk[data-focus]") : null;
   if (fb) { focusBlock(fb); return; }
 
@@ -980,7 +980,7 @@ function showRunningRow() {
   view.querySelector(".tdlist>li.running")?.scrollIntoView({ block: "nearest" });
 }
 
-/** 「終了」（行・カレンダーのブロックの ■）。開始〜押した時刻の切り下げを実績にする。Done の確認は出さない */
+/** 「終了」（行・日表示の枠・作業中のブロック）。開始〜押した時刻の切り下げを実績にする。Done の確認は出さない */
 function finishRun() {
   const now = clock(), floored = flooredAt(now), info = runningInfo(S.data, now);
   if (!info) { toast("作業中はありません"); render(); return; }
@@ -1540,7 +1540,7 @@ view.addEventListener("mousedown", (e) => {
   document.addEventListener("mouseup", up);
 });
 
-/* ---------- カレンダーのブロックのボタン（▶ ■ ✕）: 押しているあいだ、ブロックのドラッグを始めない ---------- */
+/* ---------- 日表示の枠の中のボタン（.tlb）: 押しているあいだ、枠のドラッグを始めない ---------- */
 view.addEventListener("mousedown", (e) => {
   if (blockPressKind((s) => e.target.closest(s)) !== "button") return;
   const blk = e.target.closest(".blk[draggable=true]");

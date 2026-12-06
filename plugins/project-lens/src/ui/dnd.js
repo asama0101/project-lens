@@ -12,17 +12,18 @@ const unchanged = (data, fn) => { try { return fn() === data; } catch { return t
 /** { data, error } を返す編集関数を、apply に渡せる形（data → data）にする */
 export const asEdit = (fn) => (d) => { const r = fn(d); if (r.error) throw new Error(r.error); return r.data; };
 
-/** カレンダーのブロックの右上のボタン（▶ 開始・■ 終了・✕ 取り消す） */
-export const BLOCK_BTN = "[data-runstart-block],[data-runfinish],[data-runcancel]";
+/** 日表示の枠の中の文字のボタン（開始・終了・取り消す・予定変更・実績修正・参加しない など） */
+export const BLOCK_BTN = ".tlb";
 
 /**
  * カレンダーのブロックの押下の種類。closestOf(sel) は、押した要素から sel に合う祖先（自分を含む。なければ null）を返す（DOM の読み取りは app.js）。
- * "button": ▶ ■ ✕（ドラッグ・強調を始めない）、"rz": 下端のつまみ、"block": 行を引けるブロック（data-focus）、null: それ以外
+ * "button": 枠の中のボタン（ドラッグ・強調を始めない）、"rz": 下端のつまみ、"block": 行を引けるブロック（週表示。data-focus）、"drag": ドラッグできる日表示の枠（data-drag。押しても何もしない）、null: それ以外
  */
 export function blockPressKind(closestOf) {
   if (closestOf(BLOCK_BTN)) return "button";
   if (closestOf("[data-rz]")) return "rz";
-  return closestOf(".blk[data-focus]") ? "block" : null;
+  if (closestOf(".blk[data-focus]")) return "block";
+  return closestOf(".blk[data-drag]") ? "drag" : null;
 }
 
 /**
