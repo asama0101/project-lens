@@ -12,7 +12,7 @@ body{margin:0}
   --bg:#F0F3F7; --surface:#FFFFFF; --ink:#16202E; --muted:#5A6678; --line:#D6DDE8; --line-soft:#E8ECF3;
   --accent:#0B6E8A; --accent-soft:#E6F1F5; --act-edge:#064A5E;
   --warn:#8A5200; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --bad-ink:#A82F2F;
-  --todo:#8794A8; --meeting:repeating-linear-gradient(45deg,#E8F1DE 0 6px,#DAE8CC 6px 12px); --meeting-ink:#2E4F14; --meeting-edge:#4F7F2A;
+  --todo:#8794A8; --meeting:#E3EDD6; --meeting-ink:#2E4F14; --meeting-edge:#4F7F2A;
   --meeting-act:#4F7F2A; --on-accent:#FFFFFF;
   --pj-prog-c:#0B6E8A; --pj-prog-bg:#E6F1F5; --pj-prog-bar:#5FA9BF; --pj-hold-c:#566174; --pj-hold-bg:#EEF1F5; --pj-hold-bar:#B9C2D0;
   --pj-done-c:#566174; --pj-done-bg:#EEF1F5; --pj-done-bar:#D6DDE8;
@@ -22,7 +22,7 @@ body{margin:0}
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
   --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
   --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
-  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1B2C17 0 6px,#23381E 6px 12px); --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --todo:#7B889C; --meeting:#1F3019; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
   --meeting-act:#8CC063; --on-accent:#0E1520;
   --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
   --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}}
@@ -30,7 +30,7 @@ body{margin:0}
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
   --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
   --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
-  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1B2C17 0 6px,#23381E 6px 12px); --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --todo:#7B889C; --meeting:#1F3019; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
   --meeting-act:#8CC063; --on-accent:#0E1520;
   --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
   --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}
@@ -735,7 +735,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
 #view .duelate{color:var(--muted);font-weight:700}
-/* この日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は緑の斜線と緑の縁（記録済み .rec は緑の塗り）。期限超過の行は赤の帯だけ（下の li.late） */
+/* この日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は単色の薄い緑と緑の縁（記録済み .rec は緑の塗り）。期限超過の行（下の li.late）も同じ帯で、背景は面の色。この週のタスク候補の期限超過の行は、帯の代わりに左の 6px の青緑の線 */
 #view .kindtag{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap;line-height:1.5;flex:none}
 #view .kindtag.task{border:1px solid var(--accent);color:var(--accent);background:var(--surface)}
 #view .kindtag.mtg{border:1px solid var(--meeting-edge);color:var(--meeting-ink);background:var(--meeting)}
@@ -745,8 +745,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.tkrow.part::before{background:var(--accent);border-right-color:var(--act-edge)}
 #view .tdlist>li.mtgrow::before{background:var(--meeting);border-right:2px solid var(--meeting-edge)}
 #view .tdlist>li.mtgrow.rec::before{background:var(--meeting-act)}
-#view .tdlist>li.late{border-left:6px solid var(--bad);background:var(--surface);padding-left:8px}
-#view .tdlist>li.late::before{display:none}
+#view .tdlist>li.late{background:var(--surface)}
+#view .tdweek .tdlist>li.late{border-left:6px solid var(--accent);padding-left:8px}
 #view .g-due.lt{color:var(--bad-ink);font-weight:700;font-size:12px}
 #view .latenote{display:block;color:var(--bad-ink);font-weight:700;font-size:11px;white-space:nowrap}
 #view .td-meta .latenote{display:inline;margin-left:4px}
@@ -774,10 +774,10 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-lane,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label > :not(.gx),#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::before,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::after{opacity:var(--pj-dim)}
 #view section.panel:is([data-pst="保留"],[data-pst="完了"]) tbody tr[data-row]{opacity:var(--pj-dim)}
 #view section.pg:is([data-pst="保留"],[data-pst="完了"]) > .pgstick,#view section.panel:is([data-pst="保留"],[data-pst="完了"]) > .pstick{margin-inline:-16px;padding-inline:16px;border-radius:9px 9px 0 0} /* 色の付いた見出しは、カードの幅いっぱいに塗る */
-/* 今日のタスクに登録済みの候補（末尾の組）と、記録済みの行（今日の分は記録済みのタスク・実績のある会議）: 背景を沈ませ、件名を灰にする。期限超過の赤の帯は残す */
+/* 今日のタスクに登録済みの候補（末尾の組）と、記録済みの行（今日の分は記録済みのタスク・実績のある会議）: 背景を沈ませ、件名を灰にする。期限超過の行も、面の色より、このグレーを優先する（詳細度 1,3,1） */
 #view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}
 #view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}
-/* 「この日の予定」の作業中の行: 強調の行（.focus）と同じ水色の背景と枠を、作業中のあいだ出す。記録済みのグレー（上の 2 行）より強くし（詳細度 1,3,1 で後ろ）、遅れの赤い左端（li.late の border-left）は残す */
+/* 「この日の予定」の作業中の行: 強調の行（.focus）と同じ水色の背景と枠を、作業中のあいだ出す。記録済みのグレー（上の 2 行）・遅れの行の面の色より強くし（詳細度 1,3,1 で後ろ）、左の帯は残す */
 #view .tdlist>li.td-row.running{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:1px}
 #view .tdlist>li.td-row.running .td-title{color:var(--ink)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
@@ -5770,7 +5770,7 @@ function row(data, r, ctx, why = []) {
   const real = afSlot && (t.sessions ?? []).find((x) => x.id === afSlot.id); // 確認の文は、行の種別でなく、実際の枠の種別で分ける
   const act = afSlot?.actual ? { date: afSlot.actual.date ?? afSlot.date, start: afSlot.actual.start, end: afSlot.actual.end } : afSlot && { date: afSlot.date, start: afSlot.start, end: afSlot.end };
   const focus = r.slots && ctx.highlight === `task:${t.id}`;
-  const pills = `${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
+  const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   const runWhy = run && !done ? `<span class="note tdwhy">${RUN_REASON}</span>` : "";
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
     <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone || run ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${doneOff}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>

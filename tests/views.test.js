@@ -2427,6 +2427,10 @@ test("遅れの札: 期限超過・回答予定日の超過は、スケジュー
   t.status = "Waiting"; t.waitingOn = { party: "ベンダーX", since: "2026-10-01", expected: "2026-10-15" };
   const html = tdHtml(d);
   assert.ok(tdTodayRow(html, "AA-0002").includes('class="latebadge">回答予定 ▲ 5 日超過'));
+  for (const row of [tdTodayRow(html, "AA-0002"), tdRow(html, "AA-0001")]) { // 遅れの札は、状態の札の左（この日の予定・この週のタスク候補）
+    const b = row.indexOf('class="latebadge"'), s = row.search(/<span class="pill [a-z]+">(✓ )?(To Do|In Progress|Waiting|Done)<\/span>/);
+    assert.ok(b > 0 && s > 0 && b < s, row);
+  }
   assert.ok(!tdRow(html, "AA-0003").includes("latebadge") && !tdRow(html, "AA-0003").includes('td-row late'), "遅れの無い行");
   const w = withWait("AA-0003", { party: "ベンダーX", since: "2026-10-09", expected: "2026-10-15" });
   const a3 = w.tasks.find((x) => x.id === "AA-0003"); a3.start = "2026-10-01"; a3.due = "2026-10-18"; // 期限を 2 日過ぎた Waiting
@@ -4366,14 +4370,14 @@ test("受入 20: 前の作業が「取り消す」だけの状態なら、切り
   assert.ok(!stopOf(renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW, askSwitch: ask })).includes("runask"));
 });
 
-test("theme.css: 「この日の予定」の作業中の行（li.running）は、強調の行と同じ水色の背景と 2px の枠。記録済みのグレーより強い（詳細度と順序）。遅れの赤い左端は残す", () => {
+test("theme.css: 「この日の予定」の作業中の行（li.running）は、強調の行と同じ水色の背景と 2px の枠。記録済みのグレー・遅れの行の面の色より強い（詳細度と順序）。左の帯・線は変えない", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
   const rule = "#view .tdlist>li.td-row.running{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:1px}";
   assert.ok(css.includes(rule), rule);
   assert.ok(css.includes(".tdlist>li.focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--accent-soft)}"), "強調の行と同じ見た目");
   const grey = css.indexOf("#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}"), late = css.indexOf("#view .tdlist>li.late{");
   assert.ok(grey > 0 && late > 0 && css.indexOf(rule) > grey && css.indexOf(rule) > late, "グレー（1,3,1）・遅れ（1,2,1）より後ろで、詳細度は (1,3,1)");
-  assert.ok(!/border/.test(rule), "左端の線（遅れの赤）は変えない");
+  assert.ok(!/border/.test(rule), "左端の線は変えない");
 });
 
 test("受入 2・3: 作業中のタスクの行は、完了の入力欄を開いた状態（side.open）でも、欄を出さず「完了」を押せない", () => {
