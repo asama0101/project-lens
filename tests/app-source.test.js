@@ -1659,16 +1659,16 @@ test("会議の選択と、会議の実績・編集の欄、行の「外す」�
 
 test("欄・確認は openOnly で 1 つだけ開く。確認は、それを出す欄を開いたままにする。clearSel は closePanes と画面だけの状態をまとめて消す（S.mtgSkipped は除く）", () => {
   const cp = src.split("\n").find((l) => l.startsWith("const closePanes = ")) ?? "";
-  for (const k of ["rtOpen", "actFix", "tdOpen", "tdCol", "tdDraft", "tdPlan", "tdChase", "mtgSet", "askDelSess", "askActClear", "askMtgClear", "askDoneForm"]) assert.ok(cp.includes(`S.${k} = null`), k);
+  for (const k of ["rtOpen", "actFix", "tdOpen", "tdCol", "tdDraft", "tdPlan", "tdChase", "mtgSet", "askDelSess", "askDoneForm"]) assert.ok(cp.includes(`S.${k} = null`), k);
   const oo = fnSource("openOnly");
   assert.match(oo, /closePanes\(\)/);
-  assert.match(src, /const PANE_OF = \{ askDelSess: "rtOpen", askActClear: "actFix", askMtgClear: "actFix" \}/);
+  assert.match(src, /const PANE_OF = \{ askDelSess: "rtOpen" \}/);
   const cs = src.split("\n").find((l) => l.startsWith("const clearSel = ")) ?? "";
   for (const k of ["closePanes()", "S.urgentDraft = null", "S.highlight = null", "S.bulkAct = false"]) assert.ok(cs.includes(k), k);
   assert.ok(!cs.includes("mtgSkipped"), "「参加しない」直後の行は、別の日へ移る・読み直すときだけ消える（clearSel では消さない）");
-  for (const k of ["actFix: null", "askActClear: null", "askMtgClear: null", "mtgSet: null", "mtgSkipped: new Set()", "highlight: null"]) assert.ok(src.includes(k), `S の初期値 ${k}`);
+  for (const k of ["actFix: null", "mtgSet: null", "mtgSkipped: new Set()", "highlight: null"]) assert.ok(src.includes(k), `S の初期値 ${k}`);
   // 開く経路は、すべて openOnly を通る
-  for (const [attr, kind] of [["data-rtopen", "rtOpen"], ["data-actfix", "actFix"], ["data-mtgfix", "actFix"], ["data-mtgset", "mtgSet"], ["data-delsessask", "askDelSess"], ["data-actclearask", "askActClear"], ["data-mtgclearask", "askMtgClear"], ["data-tdopen", "tdOpen"]]) {
+  for (const [attr, kind] of [["data-rtopen", "rtOpen"], ["data-actfix", "actFix"], ["data-mtgfix", "actFix"], ["data-mtgset", "mtgSet"], ["data-delsessask", "askDelSess"], ["data-tdopen", "tdOpen"]]) {
     const line = src.split("\n").find((l) => l.includes(`q("[${attr}]")`) && l.includes("if (")) ?? src.slice(src.indexOf(`q("[${attr}]")`), src.indexOf(`q("[${attr}]")`) + 400);
     assert.ok(line.includes(`openOnly("${kind}"`), `${attr}: ${line}`);
   }
@@ -1678,14 +1678,14 @@ test("欄・確認は openOnly で 1 つだけ開く。確認は、それを出�
 
 test("Esc は、開いている確認か欄の 1 つを閉じる（確認なら確認だけ）。タスク追加の下書きは、そのあと", () => {
   const k = src.slice(src.indexOf("/* ---------- キーボード ---------- */"), src.indexOf("/** Enter で確定する欄"));
-  assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && \(S\.askDelSess \|\| S\.askActClear \|\| S\.askMtgClear \|\| S\.askSwitch\)\) \{ S\.askDelSess = null; S\.askActClear = null; S\.askMtgClear = null; S\.askSwitch = null; render\(\); return; \}/);
+  assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && \(S\.askDelSess \|\| S\.askSwitch\)\) \{ S\.askDelSess = null; S\.askSwitch = null; render\(\); return; \}/);
   assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && anyPane\(\)\) \{ closePanes\(\); render\(\); return; \}/);
   assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && S\.urgentDraft\) \{ clearSel\(\); render\(\); \}/);
 });
 
 test("右の列へ、実績修正・確認・会議の設定・参加しない直後・強調の状態を渡す", () => {
   const so = src.split("\n").find((l) => l.startsWith("const scheduleOpts = ")) ?? "";
-  for (const k of ["actFix: S.actFix", "askActClear: S.askActClear", "askMtgClear: S.askMtgClear", "mtgSet: S.mtgSet", "mtgSkipped: S.mtgSkipped", "highlight: "]) assert.ok(so.includes(k), k);
+  for (const k of ["actFix: S.actFix", "mtgSet: S.mtgSet", "mtgSkipped: S.mtgSkipped", "highlight: "]) assert.ok(so.includes(k), k);
 });
 
 test("実績修正（タスク）の保存: 予定の枠の実績は recordSlotActual、実績だけの枠は retimeSession。実際の枠の種別は allSessions で引く。失敗は欄を開いたまま", () => {
@@ -1699,26 +1699,33 @@ test("実績修正（タスク）の保存: 予定の枠の実績は recordSlotA
   assert.match(h, /S\.actFix = null; render\(\);/);
 });
 
-test("実績を外す: 確認（S.askActClear）のあと、実際の枠が予定の枠なら clearActual、実績だけの枠なら removeSession", () => {
-  const a = src.indexOf('const aco = q("[data-actclearok]")'), h = src.slice(a, src.indexOf("\n  }\n", a));
+test("実績を外す: 確認なしで、実際の枠が予定の枠なら clearActual、実績だけの枠なら removeSession。外したら欄を閉じる", () => {
+  const a = src.indexOf('const acr = q("[data-actremove]")'), h = src.slice(a, src.indexOf("\n  }", a));
   assert.ok(a > 0);
-  assert.match(h, /S\.askActClear === s\.id/);
+  assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === acr\.dataset\.actremove\)/);
   assert.match(h, /s\.kind !== "planned"\) return removeSession\(d, s\.id\)/);
   assert.match(h, /clearActual\(d, s\.id\)/);
-  assert.match(src, /q\("\[data-actclearno\]"\)\) \{ S\.askActClear = null; render\(\); return; \}/);
+  assert.match(h, /closePanes\(\); render\(\); toast\(`\$\{taskTitle\(s\.taskId\)\} の実績を外しました`\)/);
+  assert.ok(!h.includes("openOnly") && !h.includes("S.ask"), h);
   assert.match(src, /q\("\[data-actfixcancel\]"\)\) \{ closePanes\(\); render\(\); return; \}/);
 });
 
-test("会議の実績修正: 保存は setMeetingActual（会議の実績を入れました／更新しました）、「実績を消す」は確認（S.askMtgClear）のあと clearMeetingActual", () => {
+test("会議の実績修正: 保存は setMeetingActual（会議の実績を入れました／更新しました）、「実績を消す」は確認なしで clearMeetingActual", () => {
   const a = src.indexOf('const mfs = q("[data-mtgfixsave]")'), h = src.slice(a, src.indexOf("\n  }\n", a));
   assert.ok(a > 0);
   assert.match(h, /readTimeField\(box, "af"\)/);
   assert.match(h, /setMeetingActual\(d, id, \{ start: tf\.start, end: tf\.end \}, now\)/);
   assert.ok(h.includes('"会議の実績を更新しました" : "会議の実績を入れました"'), h);
-  const c = src.indexOf('const mco = q("[data-mtgclearok]")'), k = src.slice(c, c + 600);
-  assert.match(k, /S\.askMtgClear === id/);
+  const c = src.indexOf('const mcl = q("[data-mtgclear]")'), k = src.slice(c, src.indexOf("\n  }", c));
+  assert.ok(c > 0);
   assert.match(k, /clearMeetingActual\(d, id\)/);
-  assert.match(src, /q\("\[data-mtgclearno\]"\)\) \{ S\.askMtgClear = null; render\(\); return; \}/);
+  assert.match(k, /closePanes\(\); render\(\); toast\("会議の実績を消しました"\)/);
+  assert.ok(!k.includes("openOnly") && !k.includes("S.ask"), k);
+});
+
+test("実績を外す・消すの確認の状態と結線は、app.js・todo.js に残っていない", () => {
+  const todo = readFileSync(new URL("../plugins/project-lens/src/ui/views/todo.js", import.meta.url), "utf8");
+  for (const f of [src, todo]) for (const k of ["askActClear", "askMtgClear", "actclearask", "actclearok", "actclearno", "mtgclearask", "mtgclearok", "mtgclearno", "この実績を外します", "この実績の枠を消します", "この会議の実績を消します"]) assert.ok(!f.includes(k), k);
 });
 
 test("会議の「参加しない」は全体の描き直しで行い、直後の行を S.mtgSkipped に残す。「参加に戻す」は skip: false。日付の移動・読み直しで S.mtgSkipped を空にする", () => {

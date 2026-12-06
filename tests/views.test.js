@@ -4178,35 +4178,48 @@ test("予定変更の欄: 実績のある予定の枠は、入力・保存・「
   assert.ok(r.includes('aria-label="予定変更"'), r);
 });
 
-test("受入 23: 実績修正の欄。見出し「実績修正: 件名」と右端の「実績を外す」、日付・開始・長さ・終了、「実績を保存」「キャンセル」。確認は、予定の枠の実績と実績だけの枠で文が違う", () => {
+test("受入 23: 実績修正の欄。見出し「実績修正: 件名」と右端の「実績を外す」（確認なし）、日付・開始・長さ・終了、「実績を保存」「キャンセル」", () => {
   const d = plData();
   plS2(d).actual = { date: TODAY, start: "09:00", end: "09:25" };
   d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", date: TODAY, start: "08:00", end: "08:30", kind: "actual" });
   const r = tdTodayRow(tdHtml(d, { actFix: "S2" }), "AA-0002");
   const head = r.slice(r.indexOf('class="rthead"'), r.indexOf('class="rtrow"'));
-  assert.match(head, /<b>実績修正: 予定のタスク<\/b><div class="danger-zone">[^]*data-actclearask="S2"[^>]*>実績を外す<\/button>/, head);
+  assert.match(head, /<b>実績修正: 予定のタスク<\/b><div class="danger-zone">[^]*data-actremove="S2"[^>]*>実績を外す<\/button>/, head);
   assert.match(r, /data-af="date"[^>]*value="2026-10-20"/);
   assert.match(r, /data-af="start"[^>]*value="09:00"/);
   assert.match(r, /data-af="len"[^>]*value="25"/);
   assert.match(r, /data-af="end"[^>]*value="09:25"/);
   assert.ok(btnOf(r, 'data-actfixsave="S2"').includes(">実績を保存<") && btnOf(r, "data-actfixcancel").includes(">キャンセル<"), r);
   assert.match(r, /data-actfix="S2" aria-expanded="true"/);
-  const ask = tdTodayRow(tdHtml(d, { actFix: "S2", askActClear: "S2" }), "AA-0002");
-  assert.ok(ask.includes("この実績を外します。予定の枠は残ります") && btnOf(ask, 'data-actclearok="S2"').includes(">外す<") && btnOf(ask, "data-actclearno").includes(">やめる<"), ask);
-  const only = tdTodayRow(tdHtml(d, { actFix: "S9", askActClear: "S9" }), "AA-0002");
-  assert.ok(only.includes("この実績の枠を消します") && only.includes('data-actclearok="S9"') && !only.includes("予定の枠は残ります"), only);
+  const only = tdTodayRow(tdHtml(d, { actFix: "S9" }), "AA-0002");
+  assert.ok(btnOf(only, 'data-actremove="S9"').includes(">実績を外す<"), only);
   assert.match(only, /data-af="start"[^>]*value="08:00"/);
 });
 
-test("actualFixForm: 会議は日付が固定の文字で、実績があれば「実績を更新」と右端の「実績を消す」（確認「この会議の実績を消します」「消す」「やめる」）", () => {
+test("実績修正の欄の「実績を外す」「実績を消す」は、確認を出さず、押すとすぐ外すボタン 1 つ（予定の枠の実績・実績だけの枠・会議）", () => {
+  const d = plData();
+  plS2(d).actual = { date: TODAY, start: "09:00", end: "09:25" };
+  d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", date: TODAY, start: "08:00", end: "08:30", kind: "actual" });
+  const forms = [
+    [tdTodayRow(tdHtml(d, { actFix: "S2", askActClear: "S2" }), "AA-0002"), 'data-actremove="S2"', ">実績を外す<"],
+    [tdTodayRow(tdHtml(d, { actFix: "S9", askActClear: "S9" }), "AA-0002"), 'data-actremove="S9"', ">実績を外す<"],
+    [mtgRow(tdHtml(d, { actFix: "m:M3", askMtgClear: "M3" }), "M3"), 'data-mtgclear="M3"', ">実績を消す<"],
+  ];
+  for (const [r, attr, label] of forms) {
+    const zone = r.slice(r.indexOf('class="danger-zone"'), r.indexOf('class="rtrow"'));
+    assert.ok(btnOf(zone, attr).includes(label), zone);
+    assert.equal(count(zone, /<button/g), 1, zone);
+    for (const x of ["この実績を外します", "この実績の枠を消します", "この会議の実績を消します", "やめる", "actclearask", "actclearok", "actclearno", "mtgclearask", "mtgclearok", "mtgclearno"]) assert.ok(!r.includes(x), x);
+  }
+});
+
+test("actualFixForm: 会議は日付が固定の文字で、実績があれば「実績を更新」と右端の「実績を消す」（確認なし）", () => {
   const m = { id: "M3", title: "朝会", kind: "meeting", date: TODAY, start: "09:00", end: "09:20", has: true };
   const h = actualFixForm(m);
   assert.ok(!h.includes('data-af="date"') && h.includes("10/20"), h);
-  assert.ok(h.includes("<b>実績修正: 朝会</b>") && btnOf(h, 'data-mtgclearask="M3"').includes(">実績を消す<") && btnOf(h, 'data-mtgfixsave="M3"').includes(">実績を更新<"), h);
-  const ask = actualFixForm(m, { askClear: true });
-  assert.ok(ask.includes("この会議の実績を消します") && btnOf(ask, 'data-mtgclearok="M3"').includes(">消す<") && btnOf(ask, "data-mtgclearno").includes(">やめる<"), ask);
+  assert.ok(h.includes("<b>実績修正: 朝会</b>") && btnOf(h, 'data-mtgclear="M3"').includes(">実績を消す<") && btnOf(h, 'data-mtgfixsave="M3"').includes(">実績を更新<"), h);
   const none = actualFixForm({ ...m, has: false });
-  assert.ok(!none.includes("data-mtgclearask") && btnOf(none, 'data-mtgfixsave="M3"').includes(">実績を保存<"), none);
+  assert.ok(!none.includes("data-mtgclear") && btnOf(none, 'data-mtgfixsave="M3"').includes(">実績を保存<"), none);
 });
 
 test("受入 25: 会議の行。件名・時刻・プロジェクト名・実績。ボタンの組み合わせ（始まった・実績あり・始まっていない）", () => {
@@ -4236,10 +4249,8 @@ test("受入 25: 作業中の会議の行は「作業中 10:00〜」と「終了
 test("会議の行: 実績修正の欄（actFix が m:<ID>）と会議の設定の欄（プロジェクトの選択だけ）が、行の下に開く", () => {
   const d = plData();
   const f = mtgRow(tdHtml(d, { actFix: "m:M3" }), "M3");
-  assert.ok(f.includes("<b>実績修正: 朝会</b>") && f.includes('data-mtgclearask="M3"') && f.includes(">実績を更新<"), f);
+  assert.ok(f.includes("<b>実績修正: 朝会</b>") && f.includes('data-mtgclear="M3"') && f.includes(">実績を更新<"), f);
   assert.match(f, /data-af="start"[^>]*value="09:00"/);
-  const a = mtgRow(tdHtml(d, { actFix: "m:M3", askMtgClear: "M3" }), "M3");
-  assert.ok(a.includes("この会議の実績を消します"), a);
   const s = mtgRow(tdHtml(d, { mtgSet: "M1" }), "M1");
   assert.ok(/<select[^>]*data-mt="projectId"[^>]*data-mtid="M1"/.test(s) && s.includes('aria-label="会議の設定"'), s);
   assert.match(s, /data-mtgset="M1" aria-expanded="true"/);
