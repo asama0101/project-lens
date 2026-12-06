@@ -539,7 +539,7 @@ test("renderSchedule: 凡例（会議・予定・実績・未確認・現在時�
 test("renderSchedule: 凡例は、予定・未確認・実績の 3 つの状態を、枠・会議ともに示し、実績とずれた予定の影（点線）も示す", () => {
   for (const view of ["week", "day"]) {
     const lg = /<div class="slegend"[^]*?<\/div>/.exec(renderSchedule(load(), TODAY, { view, date: TODAY, now: NOW }))[0];
-    for (const w of ['<i class="sw plan"></i>予定', '<i class="sw unconf"></i>未確認', '<i class="sw act"></i>実績', '<i class="sw mtgun"></i>未確認の会議', '<i class="sw mtgact"></i>会議の実績', '<i class="sw pghost"></i>']) assert.ok(lg.includes(w), `${view}: ${w}`);
+    for (const w of ['<i class="sw plan"></i>予定', '<i class="sw unconf"></i>未確認(過ぎた予定・会議)', '<i class="sw act"></i>実績','<i class="sw mtgact"></i>会議の実績', '<i class="sw pghost"></i>']) assert.ok(lg.includes(w), `${view}: ${w}`);
   }
 });
 
@@ -756,11 +756,11 @@ test("会議ブロック: プロジェクト名と（規則|手動）を日表�
 });
 
 
-test("サマリー: 未確認の会議も件数に入り（内訳つき）、一括で実績にするボタン（data-confirmall）は出さない。凡例に未確認の会議", () => {
+test("サマリー: 未確認の会議も件数に入り（内訳つき）、一括で実績にするボタン（data-confirmall）は出さない。凡例の未確認は、過ぎた予定と会議で 1 つ", () => {
   const d = noSessions();
   const html = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15 });
   assert.ok(html.includes("未確認 1件（作業枠 0・会議 1）") && !html.includes("data-confirmall"));
-  assert.ok(html.includes("未確認の会議"));
+  assert.ok(html.includes("未確認(過ぎた予定・会議)"));
   d.events.find((e) => e.id === "m2").confirmed = true;
   assert.ok(!renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15 }).includes("未確認 1件"));
 });
@@ -2405,7 +2405,7 @@ test("右の列: 左の行（今日の枠あり）の完了のボタンは「完
   const d = tdData();
   d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", kind: "actual", date: TODAY, start: "08:00", end: "09:00" });
   const done = tdTodayRow(tdHtml(d), "AA-0002");
-  assert.ok(done.includes("今日の分は記録済み") && !done.includes("今日の分は" + "完了") && done.includes('class="td-row part"'), done);
+  assert.ok(done.includes("今日の分は記録済み") && !done.includes("今日の分は" + "完了") && done.includes('class="td-row tkrow part"'), done);
   assert.ok(!tdRow(tdHtml(d), "AA-0002").includes("今日の分は記録済み"), "右の列には出ない");
 });
 
@@ -4612,7 +4612,7 @@ test("この日の予定: 今日の分が記録済みのタスクの行は、札
   const d = tdData();
   d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", kind: "actual", date: TODAY, start: "08:00", end: "09:00" });
   const r = tdTodayRow(tdHtml(d), "AA-0002");
-  assert.ok(r.includes('<div class="td-main"><span class="regchk" title="今日の分は記録済み" aria-label="今日の分は記録済み">✓</span><span class="pj">'), r);
+  assert.ok(r.includes('<div class="td-main"><span class="regchk" title="今日の分は記録済み" aria-label="今日の分は記録済み">✓</span><span class="kindtag task">タスク</span><span class="pj">'), r);
   assert.ok(!r.includes("pill tdone"), r);
 });
 
@@ -4620,6 +4620,24 @@ test("この日の予定: 実績のある（参加した）会議の行は、td-
   const d = plData();
   d.events.find((m) => m.id === "M4").confirmed = true;
   const html = tdHtml(d, { showSkipped: true });
-  assert.ok(mtgRow(html, "M3").includes('<div class="td-main"><span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span><span class="pj">'), mtgRow(html, "M3"));
+  assert.ok(mtgRow(html, "M3").includes('<div class="td-main"><span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span><span class="kindtag mtg">会議</span><span class="pj">'), mtgRow(html, "M3"));
   for (const id of ["M1", "M2", "M4"]) assert.ok(!mtgRow(html, id).includes("regchk"), id);
+});
+
+test("この日の予定: タスクの行と会議の行は、td-main の ✓ のバッジの次（無ければ先頭）に「タスク」「会議」の札（kindtag task・kindtag mtg）を付ける。この週のタスク候補・登録済みの行には付けない", () => {
+  const html = tdHtml(plData(), { showSkipped: true });
+  const t = tdTodayRow(html, "AA-0002");
+  assert.ok(t.includes('<div class="td-main"><span class="kindtag task">タスク</span><span class="pj">'), t);
+  for (const id of ["M1", "M2", "M4"]) assert.ok(mtgRow(html, id).includes('<div class="td-main"><span class="kindtag mtg">会議</span><span class="pj">'), id);
+  assert.ok(!tdList(html).includes("kindtag"), "この週のタスク候補には札を付けない");
+  const regd = sideFull(fullData()).match(/<li[^>]*data-regdrow="AA-0002"[^]*?<\/li>/)?.[0] ?? "";
+  assert.ok(regd && !regd.includes("kindtag"), regd);
+});
+
+test("renderSchedule: 凡例の未確認は 1 つ（過ぎた予定と会議は同じ琥珀の点線）。未確認の会議の見本（sw mtgun）は無い", () => {
+  for (const view of ["week", "day"]) {
+    const lg = /<div class="slegend"[^]*?<\/div>/.exec(renderSchedule(load(), TODAY, { view, date: TODAY, now: NOW }))[0];
+    assert.equal(count(lg, /未確認/g), 1, lg);
+    assert.ok(!lg.includes("mtgun"), lg);
+  }
 });

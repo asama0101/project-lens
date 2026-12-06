@@ -12,8 +12,8 @@ body{margin:0}
   --bg:#F0F3F7; --surface:#FFFFFF; --ink:#16202E; --muted:#5A6678; --line:#D6DDE8; --line-soft:#E8ECF3;
   --accent:#0B6E8A; --accent-soft:#E6F1F5; --act-edge:#064A5E;
   --warn:#8A5200; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --bad-ink:#A82F2F;
-  --todo:#8794A8; --meeting:repeating-linear-gradient(45deg,#EEF1F5 0 6px,#E1E6ED 6px 12px); --meeting-ink:#3B4656; --meeting-edge:#8A94A6;
-  --meeting-act:repeating-linear-gradient(45deg,#566174 0 6px,#4A5466 6px 12px); --on-accent:#FFFFFF;
+  --todo:#8794A8; --meeting:repeating-linear-gradient(45deg,#E8F1DE 0 6px,#DAE8CC 6px 12px); --meeting-ink:#2E4F14; --meeting-edge:#4F7F2A;
+  --meeting-act:#4F7F2A; --on-accent:#FFFFFF;
   --pj-prog-c:#0B6E8A; --pj-prog-bg:#E6F1F5; --pj-prog-bar:#5FA9BF; --pj-hold-c:#566174; --pj-hold-bg:#EEF1F5; --pj-hold-bar:#B9C2D0;
   --pj-done-c:#566174; --pj-done-bg:#EEF1F5; --pj-done-bar:#D6DDE8;
   --f-body:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif; --f-mono:ui-monospace,Consolas,monospace;
@@ -22,16 +22,16 @@ body{margin:0}
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
   --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
   --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
-  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1F2C40 0 6px,#2A3850 6px 12px); --meeting-ink:#C4CDDA; --meeting-edge:#7B889C;
-  --meeting-act:repeating-linear-gradient(45deg,#8A96A9 0 6px,#7E8A9E 6px 12px); --on-accent:#0E1520;
+  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1B2C17 0 6px,#23381E 6px 12px); --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --meeting-act:#8CC063; --on-accent:#0E1520;
   --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
   --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
   --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6;
   --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
-  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1F2C40 0 6px,#2A3850 6px 12px); --meeting-ink:#C4CDDA; --meeting-edge:#7B889C;
-  --meeting-act:repeating-linear-gradient(45deg,#8A96A9 0 6px,#7E8A9E 6px 12px); --on-accent:#0E1520;
+  --todo:#7B889C; --meeting:repeating-linear-gradient(45deg,#1B2C17 0 6px,#23381E 6px 12px); --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --meeting-act:#8CC063; --on-accent:#0E1520;
   --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
   --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;
@@ -334,8 +334,7 @@ tr.hl td{transition:background .3s}
 .slegend span{display:inline-flex;align-items:center}
 .sw{display:inline-block;width:20px;height:12px;border-radius:3px;margin-right:6px}
 .sw.mtg{background:var(--meeting)}
-.sw.mtgun{background:var(--meeting);border:1px dashed var(--meeting-edge)}
-.blk.mtg.unconf{border-left:4px dashed var(--meeting-edge)}
+.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .blk .mp{display:block;font-size:11px;opacity:.85}
 .sw.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
 .sw.act{background:var(--accent);border:1px solid var(--act-edge);border-left-width:4px}
@@ -516,8 +515,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .td-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .tdlist .actform{margin:0}
 .tdrt{min-height:22px;padding:0 8px;font-size:11px}
-/* この日の予定: 会議の行（左の線で会議と分かる）・参加しない会議（取り消し線）・作業中の印・ブロックから引いた行の強調・行の下の欄 */
-.tdlist>li.mtgrow{border-left:3px solid var(--meeting-edge)}
+/* この日の予定: 参加しない会議（取り消し線）・作業中の印・ブロックから引いた行の強調・行の下の欄（会議とタスクの札・左の帯は #view .kindtag の近く） */
 .tdlist>li.mtgrow.skip{opacity:.55}
 .tdlist>li.mtgrow.skip .td-title{text-decoration:line-through}
 .pill.runpill{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:700}
@@ -737,7 +735,18 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
 #view .duelate{color:var(--muted);font-weight:700}
+/* この日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は緑の斜線と緑の縁（記録済み .rec は緑の塗り）。期限超過の行は赤の帯だけ（下の li.late） */
+#view .kindtag{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap;line-height:1.5;flex:none}
+#view .kindtag.task{border:1px solid var(--accent);color:var(--accent);background:var(--surface)}
+#view .kindtag.mtg{border:1px solid var(--meeting-edge);color:var(--meeting-ink);background:var(--meeting)}
+#view .tdlist>li:is(.tkrow,.mtgrow){position:relative;overflow:hidden;padding-left:15px}
+#view .tdlist>li:is(.tkrow,.mtgrow)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;box-sizing:border-box}
+#view .tdlist>li.tkrow::before{background:var(--accent-soft);border-right:2px solid var(--accent)}
+#view .tdlist>li.tkrow.part::before{background:var(--accent);border-right-color:var(--act-edge)}
+#view .tdlist>li.mtgrow::before{background:var(--meeting);border-right:2px solid var(--meeting-edge)}
+#view .tdlist>li.mtgrow.rec::before{background:var(--meeting-act)}
 #view .tdlist>li.late{border-left:6px solid var(--bad);background:var(--surface);padding-left:8px}
+#view .tdlist>li.late::before{display:none}
 #view .g-due.lt{color:var(--bad-ink);font-weight:700;font-size:12px}
 #view .latenote{display:block;color:var(--bad-ink);font-weight:700;font-size:11px;white-space:nowrap}
 #view .td-meta .latenote{display:inline;margin-left:4px}
@@ -5763,8 +5772,8 @@ function row(data, r, ctx, why = []) {
   const focus = r.slots && ctx.highlight === `task:${t.id}`;
   const pills = `${suggestWaitHtml(data, t)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${lateBadgesHtml(late)}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   const runWhy = run && !done ? `<span class="note tdwhy">${RUN_REASON}</span>` : "";
-  return `<li class="td-row${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
-    <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone || run ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${doneOff}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
+  return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
+    <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone || run ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${doneOff}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${run ? `<div class="td-pills">${pills}${runWhy}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s)).join("")}</div>` : ""}
     ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
@@ -5816,7 +5825,7 @@ function meetingRow(data, m, ctx) {
   const pills = `${m.skip ? `<span class="pill off">参加しない</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   const fixForm = !m.skip && started && ctx.actFix === key ? actualFixForm({ id: m.id, title: m.title, kind: "meeting", date: m.date, start: span.start, end: span.end, has }) : "";
   return `<li class="td-row mtgrow${m.skip ? " skip" : has ? " rec" : ""}${ctx.highlight === `meeting:${m.id}` ? " focus" : ""}${run ? " running" : ""}" data-mtgrow="${id}">
-    <div class="td-main">${has && !m.skip ? `<span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span>` : ""}<span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span><span class="td-title"${run ? ` title="${esc(m.title)}"` : ""}>${esc(m.title)}</span>${run ? "" : pills}${btns}</div>
+    <div class="td-main">${has && !m.skip ? `<span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span>` : ""}<span class="kindtag mtg">会議</span><span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span><span class="td-title"${run ? ` title="${esc(m.title)}"` : ""}>${esc(m.title)}</span>${run ? "" : pills}${btns}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}
     <div class="td-meta"><span>会議 <b class="mono">${esc(m.start)}–${esc(m.end)}</b></span>${has && !m.skip ? `<span class="mono">実績 ${esc(span.start)}–${esc(span.end)}</span>` : ""}</div>
     ${fixForm}${!m.skip && ctx.mtgSet === m.id ? meetingSetForm(data, m) : ""}
@@ -6129,8 +6138,8 @@ const bulkActAsk = (data, now, open) => {
   return `<div class="ask" role="alert" style="max-width:none">${note(`今日の未確認の作業枠 ${n} 件を、予定どおりの実績にします`)}<ul style="margin:4px 0;padding-left:1.4em">${targets.map((x) => `<li class="mono">${x.start}–${x.end} ${esc(x.title)}</li>`).join("")}</ul>${state}${excluded ? note(`対象外 ${excluded} 件（完了したタスク・完了したプロジェクトのタスクの枠）`) : ""}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn primary" data-bulkactok>${n} 件を予定どおりの実績にする</button><button class="btn" data-bulkactno>やめる</button></div></div>`;
 };
 
-/** 色の凡例（上の操作の行に置く）。枠・会議それぞれの 3 つの状態（予定・未確認・実績）と、実績とずれた予定の影。現在時刻の線、参加しない会議を出すときはその印も */
-const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgun"></i>未確認の会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : ""}<span><i class="sw pghost"></i>実績とずれた予定</span><span><i class="sw now"></i>現在時刻</span></div>`;
+/** 色の凡例（上の操作の行に置く）。枠・会議それぞれの予定・実績と、両方に共通の未確認（同じ琥珀の点線）と、実績とずれた予定の影。現在時刻の線、参加しない会議を出すときはその印も */
+const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定・会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : ""}<span><i class="sw pghost"></i>実績とずれた予定</span><span><i class="sw now"></i>現在時刻</span></div>`;
 
 /** 現在時刻の赤い線。その日が今日のときだけ（日表示・週表示で共通） */
 const nowLineHtml = (d, g, ctx) => d === ctx.now.date && toMin(ctx.now.time) >= g.h0 && toMin(ctx.now.time) <= g.h0 + g.span ? `<span class="nowline" style="top:${g.tp(toMin(ctx.now.time))}" title="現在 ${ctx.now.time}"></span>` : "";

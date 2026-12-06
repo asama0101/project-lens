@@ -1207,14 +1207,13 @@ test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad�
   assert.equal(names(/:root\[data-theme="dark"\]\{([^}]*)\}/), light, "ダーク（指定）");
 });
 
-test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、左の赤の帯と札だけで、背景は面の色（薄い赤を使わない）、期限の文字は赤にしない。会議の行の左の線は会議の灰。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー", () => {
+test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、左の赤の帯と札だけで、背景は面の色（薄い赤を使わない）、期限の文字は赤にしない。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー", () => {
   const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
   const late = rule("#view .tdlist>li.late");
   assert.ok(late.includes("border-left:6px solid var(--bad)") && late.includes("background:var(--surface)") && !late.includes("--bad-soft"), late);
   assert.ok(!css.includes("li.late.part{background:color-mix"), "記録済みの期限超過の行も薄い赤にしない");
   const due = rule("#view .duelate");
   assert.ok(due && !due.includes("var(--bad"), due);
-  assert.equal(rule(".tdlist>li.mtgrow"), ".tdlist>li.mtgrow{border-left:3px solid var(--meeting-edge)}");
   assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec)"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}", "期限超過の行（#view .tdlist>li.late）より詳細度が高く、赤の帯は残して背景だけグレー");
   assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}");
   assert.ok(!css.includes(".pill.tdone"), "「…の分は記録済み」の札は廃止（✓ のバッジ .regchk にした）");
@@ -1922,4 +1921,27 @@ test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背�
 test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（週の題と日の題で、左の組の幅をそろえる）", () => {
   const box = /#view \.toolbar \.ttlbox\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.match(box, /min-width:\s*11em/);
+});
+
+test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認の会議は、未確認の過ぎた予定と同じ琥珀の点線。未確認の会議の見本（.sw.mtgun）は持たない", () => {
+  const block = (re) => css.match(re)[1];
+  const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
+  for (const v of ["--meeting:repeating-linear-gradient(45deg,#E8F1DE 0 6px,#DAE8CC 6px 12px);", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
+  for (const d of darks) for (const v of ["--meeting:repeating-linear-gradient(45deg,#1B2C17 0 6px,#23381E 6px 12px);", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
+  assert.ok(css.includes(".blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}"));
+  assert.ok(!css.includes(".sw.mtgun"));
+});
+
+test("theme.css: この日の予定の行の札（.kindtag）と左の帯（::before。8px）。タスクは薄い青緑と青緑の縁、記録済み（.part）は青緑の塗り。会議は緑の斜線と緑の縁、記録済み（.rec）は緑の塗り。期限超過の行（.late）は帯を出さない", () => {
+  const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
+  assert.match(rule("#view .kindtag"), /font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap/);
+  assert.match(rule("#view .kindtag.task"), /border:1px solid var\(--accent\);color:var\(--accent\);background:var\(--surface\)/);
+  assert.match(rule("#view .kindtag.mtg"), /border:1px solid var\(--meeting-edge\);color:var\(--meeting-ink\);background:var\(--meeting\)/);
+  assert.ok(!css.includes("border-left:3px solid var(--meeting-edge)"), "会議の行の 3px の線はやめた");
+  assert.match(rule("#view .tdlist>li:is(.tkrow,.mtgrow)::before"), /position:absolute;left:0;top:0;bottom:0;width:8px/);
+  assert.match(rule("#view .tdlist>li.tkrow::before"), /background:var\(--accent-soft\);border-right:2px solid var\(--accent\)/);
+  assert.match(rule("#view .tdlist>li.tkrow.part::before"), /background:var\(--accent\)/);
+  assert.match(rule("#view .tdlist>li.mtgrow::before"), /background:var\(--meeting\);border-right:2px solid var\(--meeting-edge\)/);
+  assert.match(rule("#view .tdlist>li.mtgrow.rec::before"), /background:var\(--meeting-act\)/);
+  assert.match(rule("#view .tdlist>li.late::before"), /display:none/);
 });
