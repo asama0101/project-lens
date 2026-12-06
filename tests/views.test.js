@@ -727,8 +727,15 @@ test("renderSchedule: 参加しない会議は、showSkipped が true のとき�
     const show = renderSchedule(d, TODAY, { view, date: TODAY, now: NOW, showSkipped: true });
     assert.ok(!hide.includes("blk mtg skip") && !hide.includes('data-mtg="m2"'), `${view}: 既定は描かない`);
     assert.ok(hide.includes('data-mtg="m1"'), `${view}: 参加する会議は描く`);
-    assert.ok(!hide.includes("skipsw") && /data-sskip aria-pressed="false"/.test(hide), `${view}: 凡例を出さず、ボタンは押していない`);
-    assert.ok(show.includes("blk mtg skip") && show.includes("skipsw") && /data-sskip aria-pressed="true"/.test(show), `${view}: 出すとき`);
+    assert.ok(/data-sskip aria-pressed="false"/.test(hide), `${view}: ボタンは押していない`);
+    assert.ok(show.includes("blk mtg skip") && /data-sskip aria-pressed="true"/.test(show), `${view}: 出すとき`);
+    // 凡例の幅が切り替えで変わらない（ツールバーが折り返さない）よう、「参加しない会議」の見本は、どちらでも凡例の最後に置き、出さないときは見えなくするだけ
+    const leg = (h) => h.match(/<div class="slegend"[^>]*>[^]*?<\/div>/)[0], chips = (l) => l.match(/<span[^>]*>[^]*?<\/span>/g);
+    const lh = chips(leg(hide)), ls = chips(leg(show));
+    assert.equal(lh.length, ls.length, `${view}: 見本の数が同じ`);
+    assert.ok(lh.at(-1).includes("skipsw") && lh.at(-1).includes('aria-hidden="true"') && lh.at(-1).includes("visibility:hidden"), `${view}: 出さないときは、最後に、見えなくして置く: ${lh.at(-1)}`);
+    assert.ok(ls.at(-1).includes("skipsw") && !ls.at(-1).includes("hidden"), `${view}: 出すときは、最後に見える`);
+    assert.deepEqual(lh.slice(0, -1), ls.slice(0, -1), `${view}: ほかの見本は同じ`);
   }
   assert.ok(!renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, selMtg: "m2" }).includes('data-mtg="m2"'), "会議の選択は廃止した（selMtg を渡しても、隠した会議は出ない）");
 });

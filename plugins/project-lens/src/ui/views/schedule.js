@@ -230,8 +230,8 @@ const bulkActAsk = (data, now, open) => {
   return `<div class="ask" role="alert" style="max-width:none">${note(`今日の未確認の作業枠 ${n} 件を、予定どおりの実績にします`)}<ul style="margin:4px 0;padding-left:1.4em">${targets.map((x) => `<li class="mono">${x.start}–${x.end} ${esc(x.title)}</li>`).join("")}</ul>${state}${excluded ? note(`対象外 ${excluded} 件（完了したタスク・完了したプロジェクトのタスクの枠）`) : ""}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn primary" data-bulkactok>${n} 件を予定どおりの実績にする</button><button class="btn" data-bulkactno>やめる</button></div></div>`;
 };
 
-/** 色の凡例（上の操作の行に置く）。枠・会議それぞれの予定・実績と、両方に共通の未確認（同じ琥珀の点線）と、実績とずれた予定の影。現在時刻の線、参加しない会議を出すときはその印も */
-const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定・会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : ""}<span><i class="sw pghost"></i>実績とずれた予定</span><span><i class="sw now"></i>現在時刻</span></div>`;
+/** 色の凡例（上の操作の行に置く）。枠・会議それぞれの予定・実績と、両方に共通の未確認（同じ琥珀の点線）と、実績とずれた予定の影。現在時刻の線、参加しない会議の印（最後。出さないときは見えなくして場所だけ残す。切り替えで凡例の幅が変わり、上の操作の行が折り返すのを防ぐ） */
+const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定・会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span><span><i class="sw pghost"></i>実績とずれた予定</span><span><i class="sw now"></i>現在時刻</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : '<span style="visibility:hidden" aria-hidden="true"><i class="sw skipsw"></i>参加しない会議</span>'}</div>`;
 
 /** 現在時刻の赤い線。その日が今日のときだけ（日表示・週表示で共通） */
 const nowLineHtml = (d, g, ctx) => d === ctx.now.date && toMin(ctx.now.time) >= g.h0 && toMin(ctx.now.time) <= g.h0 + g.span ? `<span class="nowline" style="top:${g.tp(toMin(ctx.now.time))}" title="現在 ${ctx.now.time}"></span>` : "";
