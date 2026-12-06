@@ -339,7 +339,7 @@ test("app.js: 描き直しで、ガントの横のスクロール位置（scroll
   assert.match(fn, /window\.scrollY/);
   assert.match(fn, /window\.scrollTo\(0, /);
   assert.match(fn, /view\.style\.minHeight/, "描き直しの間、ページが縮んで scrollY が飛ばないようにする");
-  assert.doesNotMatch(fn.replace('const wkTop = view.querySelector(".cal.wk")?.scrollTop;', "").replace("if (wk && wkTop != null) wk.scrollTop = wkTop;", ""), /scrollTop/, "ガントの枠は縦にスクロールしない（縦の位置を戻すのは、週表示のカレンダーの枠だけ）");
+  assert.doesNotMatch(fn.replace('const wkTop = view.querySelector(".cal.wk")?.scrollTop;', "").replace("if (wk && wkTop != null) wk.scrollTop = wkTop;", "").replace('const planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop;', "").replace("if (plan && planTop) plan.scrollTop = planTop;", ""), /scrollTop/, "ガントの枠は縦にスクロールしない（縦の位置を戻すのは、週表示のカレンダーの枠と「選んだ日の予定」の一覧だけ）");
   const al = stk.slice(stk.indexOf("function alignGScrolls"), stk.indexOf("function alignGScrolls") + 600);
   assert.match(al, /scrollLeft - /, "差があるときだけ代入する（ループしない）");
   assert.match(stk, /classList\.contains\("gscroll"\)\) return;\s+if \(aligned\.get\(gs\) === gs\.scrollLeft\)/, "そろえたときに起きる scroll は、そろえ直さない（動いている枠を引き戻さない）");
@@ -800,8 +800,19 @@ test("受入 27・28: 週表示でブロックを押したとき、選んだ日�
   assert.match(f, /view\.querySelectorAll\(sel\)\.forEach\(\(r\) => r\.classList\.remove\("focus"\)\)/);
 });
 
-test("theme.css: 週表示の「選んだ日の予定」と日表示の右の列（900px 以下で積むとき）の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）", () => {
-  assert.ok(css.includes("#view .wkplan .tdlist>li,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
+test("theme.css: 週表示の「選んだ日の予定」の欄と、日表示の右の列（900px 以下で積むとき）の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）", () => {
+  assert.ok(css.includes("#view .wkplan,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
+  assert.ok(!css.includes("#view .wkplan .tdlist>li"), "欄の中の行には付けない（欄の中のスクロールでも、固定の段の高さだけ離れてしまう）");
+});
+
+test("theme.css・app.js: 週表示の「選んだ日の予定」は、見出しを欄の上に残し、行の一覧だけを欄の中で縦にスクロールする。欄の高さの上限は、カレンダーの枠と同じ式。描き直しでも一覧の位置を保ち、ブロックを押すと、行を一覧の中で、欄をページの中で見せる", () => {
+  assert.ok(css.includes("#view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}"), "枠と同じ式・下限");
+  assert.match(css, /#view \.wkplan>\.tdlist\{min-height:0;overflow-y:auto;/);
+  const r = fnSource("render");
+  assert.ok(r.includes('planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop'), r);
+  assert.ok(r.indexOf("planTop =") < r.indexOf("view.innerHTML = renderBody();") && r.indexOf("plan.scrollTop = planTop") > r.indexOf("view.innerHTML = renderBody();"));
+  const f = fnSource("focusBlock");
+  assert.ok(f.indexOf("row?.scrollIntoView({ block: \"nearest\" });") > 0 && f.indexOf('row?.closest(".wkplan")?.scrollIntoView({ block: "nearest" });') > f.indexOf("row?.scrollIntoView"), f);
 });
 
 test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見出しの下（--dh-h）に固定し、高さを --due-h に測る。開いたセルは高さの上限で、中でスクロールする。開閉（data-sdue）は showDue を反転して保存する", () => {

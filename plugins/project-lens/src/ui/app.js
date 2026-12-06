@@ -135,6 +135,7 @@ function render() {
   const calTop = S.screen === "schedule" ? view.querySelector("#calslot")?.getBoundingClientRect().top : null; // スケジュールは、カレンダーの画面上の位置を保つ（上の入力欄が開閉しても、押した枠が動かない）
   const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, chipsLeft = view.querySelector(".chips-row")?.scrollLeft ?? 0;
   const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
+  const planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop; // 「選んだ日の予定」の一覧の中の縦の位置（行の欄を開いても、先頭へ戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
   const keepFocus = focusSelector(document.activeElement);
   try {
@@ -172,6 +173,7 @@ function render() {
   syncSticky();
   const wk = view.querySelector(".cal.wk"), morning = reset || (wkTop == null) !== !wk; // 画面を開いたときと、日表示・週表示を切り替えたとき（枠の有無が変わる）は、08:00 へ
   if (wk && wkTop != null) wk.scrollTop = wkTop;
+  const plan = view.querySelector(".wkplan>.tdlist"); if (plan && planTop) plan.scrollTop = planTop;
   if (morning && S.screen === "schedule") scrollToMorning();
   else if (calTop != null && S.screen === "schedule") { const nt = view.querySelector("#calslot")?.getBoundingClientRect().top; if (nt != null) window.scrollBy(0, nt - calTop); }
   drawAllDeps();
@@ -926,7 +928,9 @@ function focusBlock(blk) {
   S.highlight = { key, until: Date.now() + HIGHLIGHT_MS };
   render();
   const sel = `.focus[${kind === "meeting" ? "data-mtgrow" : "data-tdrow"}="${CSS.escape(id)}"]`;
-  view.querySelector(sel)?.scrollIntoView({ block: "nearest" });
+  const row = view.querySelector(sel);
+  row?.scrollIntoView({ block: "nearest" });
+  row?.closest(".wkplan")?.scrollIntoView({ block: "nearest" }); // 週表示: 行は欄の中で見せ、欄はページの固定の段の下に見せる（欄の scroll-margin）
   clearTimeout(hlTimer);
   hlTimer = setTimeout(() => { if (S.highlight?.key === key) S.highlight = null; view.querySelectorAll(sel).forEach((r) => r.classList.remove("focus")); }, HIGHLIGHT_MS);
 }

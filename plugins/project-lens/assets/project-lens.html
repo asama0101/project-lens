@@ -684,8 +684,10 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .bbtn:hover,#view .bbtn:focus-visible{background:var(--accent);color:var(--on-accent)}
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */
 #view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}
-#view .wkplan{margin-top:12px}
-#view .wkplan .tdlist>li,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない */
+/* 週表示の「選んだ日の予定」も、高さの上限をカレンダーの枠と同じ式にし、枠と欄を合わせて約 1 画面にする。見出しは欄の上に残し、行の一覧だけを中で縦にスクロールする（padding は、強調の outline を切らないため） */
+#view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}
+#view .wkplan>.tdlist{min-height:0;overflow-y:auto;padding:3px}
+#view .wkplan,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない。週表示は、行でなく欄に付ける（行に付けると、欄の中のスクロールでも固定の段の高さだけ離れる） */
 /* 週表示の日付の見出しの行は、カレンダーの枠の中の上端に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
 #view .cal.wk .week .dh{top:0}
 #view .cal.wk .week:first-child>div:first-child{position:sticky;top:0;z-index:7;background:var(--surface)}
@@ -6620,6 +6622,7 @@ function render() {
   const calTop = S.screen === "schedule" ? view.querySelector("#calslot")?.getBoundingClientRect().top : null; // スケジュールは、カレンダーの画面上の位置を保つ（上の入力欄が開閉しても、押した枠が動かない）
   const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, chipsLeft = view.querySelector(".chips-row")?.scrollLeft ?? 0;
   const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
+  const planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop; // 「選んだ日の予定」の一覧の中の縦の位置（行の欄を開いても、先頭へ戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
   const keepFocus = focusSelector(document.activeElement);
   try {
@@ -6657,6 +6660,7 @@ function render() {
   syncSticky();
   const wk = view.querySelector(".cal.wk"), morning = reset || (wkTop == null) !== !wk; // 画面を開いたときと、日表示・週表示を切り替えたとき（枠の有無が変わる）は、08:00 へ
   if (wk && wkTop != null) wk.scrollTop = wkTop;
+  const plan = view.querySelector(".wkplan>.tdlist"); if (plan && planTop) plan.scrollTop = planTop;
   if (morning && S.screen === "schedule") scrollToMorning();
   else if (calTop != null && S.screen === "schedule") { const nt = view.querySelector("#calslot")?.getBoundingClientRect().top; if (nt != null) window.scrollBy(0, nt - calTop); }
   drawAllDeps();
@@ -7411,7 +7415,9 @@ function focusBlock(blk) {
   S.highlight = { key, until: Date.now() + HIGHLIGHT_MS };
   render();
   const sel = `.focus[${kind === "meeting" ? "data-mtgrow" : "data-tdrow"}="${CSS.escape(id)}"]`;
-  view.querySelector(sel)?.scrollIntoView({ block: "nearest" });
+  const row = view.querySelector(sel);
+  row?.scrollIntoView({ block: "nearest" });
+  row?.closest(".wkplan")?.scrollIntoView({ block: "nearest" }); // 週表示: 行は欄の中で見せ、欄はページの固定の段の下に見せる（欄の scroll-margin）
   clearTimeout(hlTimer);
   hlTimer = setTimeout(() => { if (S.highlight?.key === key) S.highlight = null; view.querySelectorAll(sel).forEach((r) => r.classList.remove("focus")); }, HIGHLIGHT_MS);
 }
