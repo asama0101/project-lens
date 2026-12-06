@@ -475,17 +475,13 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
 .td-slots .ts{display:inline-flex;align-items:center;gap:6px}
-/* 予定変更・実績修正のその場入力（行の、その枠の時刻の行に置く）: 1 行目（日付・時刻の部品）は部品の間で折り返し、2 行目（保存・キャンセル・実績を外す、または⋯）は 1 行に保つ。「⋯」のメニューは、押したときだけ下に重ねて出す */
+/* 予定変更・実績修正のその場入力（行の、その枠の時刻の行に置く）: 1 行目（日付・時刻の部品）は部品の間で折り返し、2 行目（保存・キャンセル・削除／実績を外す）は 1 行に保つ。 */
 .inl{flex-basis:100%;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-family:var(--f-body)}
 .inl-r1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .inl-r2{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
 .inl .inl-date{width:7.5em;font-family:var(--f-mono)}
 .inl .inl-day{font-family:var(--f-mono);font-size:13px}
 .inl .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
-.inlmore{position:relative}
-.inlmore>summary{list-style:none;cursor:pointer;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px}
-.inlmore>summary::-webkit-details-marker{display:none}
-.inlmenu{position:absolute;left:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap}
 .tdweek h3{margin:14px 0 6px;font-size:13px;color:var(--muted)}
 .tdweek h3:first-of-type{margin-top:0}
 .tdlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}

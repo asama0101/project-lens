@@ -777,16 +777,8 @@ view.addEventListener("click", (e) => {
     return;
   }
 ; // 「予定どおり」: 予定の開始と長さを時刻の部品へ入れる（日付は変えない）。連動は、部品の input の処理に任せる
-  const dss = q("[data-delsess]"); // 予定変更の「⋯」の「この枠を削除」（確認なし）: 押すとすぐ、この枠だけを消す（タスクは候補へ戻る）。消えた枠のその場入力は render() が閉じる
+  const dss = q("[data-delsess]"); // 予定変更の「この枠を削除」（確認なし）: 押すとすぐ、この枠だけを消す（タスクは候補へ戻る）。消えた枠のその場入力は render() が閉じる
   if (dss) { const s = allSessions(S.data).find((x) => x.id === dss.dataset.delsess); if (s) removeSelectedSession(s); else render(); return; }
-  const und = q("[data-unday]"); // 予定変更の「⋯」の「この日から外す」（確認なし）: その枠の日の、そのタスクの、実績の無い予定の枠をすべて、1 回の apply で消す（タスクは候補へ戻る。実績のある枠は残す）
-  if (und) {
-    const s = allSessions(S.data).find((x) => x.id === und.dataset.unday);
-    if (!s) { render(); return; }
-    const mine = (d) => allSessions(d).filter((x) => x.taskId === s.taskId && x.date === s.date && x.kind === "planned" && !x.actual);
-    apply((d) => mine(d).reduce((acc, x) => removeSession(acc, x.id), d), `${taskTitle(s.taskId)} を ${fmtMD(s.date)} から外しました`);
-    return;
-  }
   if (q("[data-retimecancel]")) { closePanes(); render(); return; }
   const afs = q("[data-actfixsave]"); // 実績修正の保存。予定の枠の実績は recordSlotActual（setActual の規則）、実績だけの枠は retimeSession。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
   if (afs) {

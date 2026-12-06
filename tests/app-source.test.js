@@ -1689,15 +1689,8 @@ test("受入 9: 保存・キャンセル・削除・外すの結線は、その�
   assert.match(src, /if \(S\.urgentDraft && !q\("[^"]*\.inl[^"]*"\)\) \{ clearSel\(\); cleared = true; \}/, "欄外のクリックの除外に .inl");
 });
 
-test("受入 12: 「この日から外す」（data-unday）は、確認なしで、その日のそのタスクの実績の無い予定の枠を、1 回の apply で消す（実績のある枠は残す）。通知は「{件名} を {M/D} から外しました」", () => {
-  const a = src.indexOf('const und = q("[data-unday]")'), h = src.slice(a, src.indexOf("\n  }", a));
-  assert.ok(a > 0 && a > src.indexOf('q("[data-delsess]")'), "「この枠を削除」の隣");
-  assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === und\.dataset\.unday\)/);
-  assert.match(h, /x\.taskId === s\.taskId && x\.date === s\.date && x\.kind === "planned" && !x\.actual/);
-  assert.match(h, /removeSession\(/);
-  assert.equal(h.match(/apply\(/g)?.length, 1, h);
-  assert.ok(h.includes("を ${fmtMD(s.date)} から外しました"), h);
-  assert.ok(!h.includes("openOnly") && !h.includes("S.ask"), "確認を出さない");
+test("「この日から外す」（data-unday）の結線は無い", () => {
+  assert.ok(!src.includes("data-unday") && !src.includes("この日から外す"));
 });
 
 test("実績を外す・消すの確認の状態と結線は、app.js・todo.js に残っていない", () => {

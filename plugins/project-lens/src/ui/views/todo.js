@@ -2,7 +2,7 @@
 // タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 「この日の予定」の行のボタン・欄の属性（結線は app.js）:
 //   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。行の下の作業中の欄 .runpane の中）
-//   予定変更 data-rtopen="<枠 ID>"（その枠の時刻の行が retimeForm に変わる: data-rt=date|start|len|end・data-retimesave・data-retimecancel、「⋯」の中に この日から外す data-unday="<枠 ID>"・この枠を削除 data-delsess="<枠 ID>"（どちらも確認なし。押すとすぐ消す））
+//   予定変更 data-rtopen="<枠 ID>"（その枠の時刻の行が retimeForm に変わる: data-rt=date|start|len|end・data-retimesave・data-retimecancel、その横に この枠を削除 data-delsess="<枠 ID>"（確認なし。押すとすぐ消す））
 //   実績修正（タスク）data-actfix="<枠 ID>"（その枠の時刻の行が actualFixForm に変わる: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、その横に 実績を外す data-actremove="<枠 ID>"）
 //   実績修正（会議）data-mtgfix="<会議 ID>"（会議の行の時刻の行が変わる: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、その横に 実績を消す data-mtgclear="<会議 ID>"）
 //   参加しない data-mtgskip="<会議 ID>"、参加に戻す data-mtgunskip="<会議 ID>"、会議の設定 data-mtgset="<会議 ID>"（欄: <select data-mt="projectId" data-mtid="<会議 ID>">）
@@ -46,30 +46,28 @@ export function urgentForm(data, draft) {
 }
 
 /**
- * その場入力（.inl）の形: 1 行目（.inl-r1。部品の間で折り返す）に日付と時刻の部品、2 行目（.inl-r2。折り返さない）に「保存」「キャンセル」「⋯」、最後に案内の文。
- * 「⋯」（details.inlmore。開閉の状態は持たない）は、menu（ボタンの HTML）が空なら出さない
+ * その場入力（.inl）の形: 1 行目（.inl-r1。部品の間で折り返す）に日付と時刻の部品、2 行目（.inl-r2。折り返さない）に「保存」「キャンセル」と、予定変更は「この枠を削除」・実績修正は「実績を外す」（会議は「実績を消す」）、最後に案内の文
  */
-const inlHtml = (kind, label, date, field, btns, menu, why) =>
-  `<div class="inl" data-inl="${kind}" role="group" aria-label="${label}"><div class="inl-r1">${date}${field}</div><div class="inl-r2">${btns}${menu ? `<details class="inlmore"><summary aria-label="その他の操作">⋯</summary><div class="inlmenu">${menu}</div></details>` : ""}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}</div>`;
+const inlHtml = (kind, label, date, field, btns, why) =>
+  `<div class="inl" data-inl="${kind}" role="group" aria-label="${label}"><div class="inl-r1">${date}${field}</div><div class="inl-r2">${btns}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}</div>`;
 /** その場入力の日付の入力欄（attr は rt か af） */
 const inlDate = (attr, value, off) => `<input class="in inl-date" type="text" inputmode="numeric" autocomplete="off" data-${attr}="date" value="${esc(value)}" placeholder="2026-10-20" aria-label="日付"${off ? " disabled" : ""}>`;
 
 /**
  * 「予定変更」のその場入力（行の、その枠の時刻の行に置く）。s は予定の枠。値は、保存を押したときに画面から読む（app.js）。
- * 「⋯」に「この日から外す」（その日の、そのタスクの、実績の無い予定の枠をすべて消す）と「この枠を削除」（この枠だけ）。どちらも確認を出さない（押すとすぐ実行する）。
- * 実績（actual）を持つ枠は、先に実績修正で実績を外すので、入力欄・保存・「⋯」の 2 つを無効にして案内を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
+ * 「保存」「キャンセル」の横に「この枠を削除」（この枠だけ）。確認を出さない（押すとすぐ実行する）。
+ * 実績（actual）を持つ枠は、先に実績修正で実績を外すので、入力欄・保存・「この枠を削除」を無効にして案内を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
  */
 export const retimeForm = (s, { lock = null } = {}) => {
   const hasAct = !!s.actual, off = hasAct || lock, id = esc(s.id);
   const why = hasAct ? "先に、実績修正で実績を外してください" : lock ?? "";
   const dis = off ? ` disabled${why ? ` title="${esc(why)}"` : ""}` : "";
-  const btns = `<button class="btn sm primary" data-retimesave="${id}"${dis}>保存</button><button class="btn sm" data-retimecancel>キャンセル</button>`;
-  const menu = `<button type="button" class="btn danger" data-unday="${id}"${dis}>この日から外す</button><button type="button" class="btn danger" data-delsess="${id}"${dis}>この枠を削除</button>`;
-  return inlHtml("rt", "予定変更", inlDate("rt", s.date, off), timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off }), btns, menu, why);
+  const btns = `<button class="btn sm primary" data-retimesave="${id}"${dis}>保存</button><button class="btn sm" data-retimecancel>キャンセル</button><button type="button" class="btn sm danger" data-delsess="${id}"${dis}>この枠を削除</button>`;
+  return inlHtml("rt", "予定変更", inlDate("rt", s.date, off), timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off }), btns, why);
 };
 
 /**
- * 「実績修正」のその場入力（行の、その枠の時刻の行に置く。会議は、会議の行の時刻の行）。日付・時刻の部品（data-af）・「保存」「キャンセル」「実績を外す」（確認なし。押すとすぐ外す。「⋯」は持たない）。
+ * 「実績修正」のその場入力（行の、その枠の時刻の行に置く。会議は、会議の行の時刻の行）。日付・時刻の部品（data-af）・「保存」「キャンセル」「実績を外す」（確認なし。押すとすぐ外す）。
  * s は { id, kind, date, start, end }（実績の日付・時刻）。kind は実際の枠の種別（"planned" は予定の枠の実績、"actual" は実績だけの枠）。
  * kind が "meeting" なら会議: 日付は会議の日で固定（文字）、s.has（実績あり）のときだけ「保存」「キャンセル」の横に「実績を消す」（確認なし。実績が無ければ出さない）。
  * opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
@@ -79,7 +77,7 @@ export const actualFixForm = (s, { lock = null } = {}) => {
   const date = mtg ? `<span class="inl-day">${esc(fmtMD(s.date))}(${wdJa(s.date)})</span>` : inlDate("af", s.date, lock);
   const btns = `<button class="btn sm primary" ${mtg ? "data-mtgfixsave" : "data-actfixsave"}="${id}"${dis}>保存</button><button class="btn sm" data-actfixcancel>キャンセル</button>`;
   const clear = mtg && !s.has ? "" : `<button type="button" class="btn sm danger" ${mtg ? "data-mtgclear" : "data-actremove"}="${id}"${dis}>${mtg ? "実績を消す" : "実績を外す"}</button>`;
-  return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: s.start, end: s.end, disabled: !!lock }), btns + clear, "", lock);
+  return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: s.start, end: s.end, disabled: !!lock }), btns + clear, lock);
 };
 
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
