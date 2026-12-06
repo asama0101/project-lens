@@ -10,6 +10,7 @@ import {
 } from "../plugins/project-lens/src/ui/edit.js";
 import { finishRunning, cancelRunning, runningInfo } from "../plugins/project-lens/src/ui/running.js";
 import { planWbsImport } from "../plugins/project-lens/src/import/wbs.js";
+import { planOps } from "../plugins/project-lens/src/ui/inboxops.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const TODAY = "2026-10-20";
@@ -191,4 +192,12 @@ test("取り込み（WBS）: Done のタスクを変える行は、理由つき�
   const ok = planWbsImport(d, "AA", [{ title: t.title, due: t.due, memo: "新メモ", status: "To Do" }]);
   assert.equal(ok.update.length, 1);
   assert.deepEqual(ok.rejected, []);
+});
+
+test("依頼（inbox）: Done のタスクの期限を動かす・プロジェクトを付ける依頼は、理由つきで断る", () => {
+  const d = doneData();
+  assert.throws(() => planOps(d, [{ op: "moveDue", taskId: ID, deltaDays: 3 }], { today: TODAY }), /AB-0002 は完了しているので、期限を動かせません/);
+  const none = load();
+  Object.assign(task(none, "ZZ-0001"), { status: "Done", doneAt: TODAY });
+  assert.throws(() => planOps(none, [{ op: "setProject", taskId: "ZZ-0001", projectId: "AA", reason: "x" }], { today: TODAY }), /ZZ-0001 は完了しているので、プロジェクトを付けられません/);
 });
