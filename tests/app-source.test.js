@@ -1154,7 +1154,7 @@ test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad�
 });
 
 test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、背景は面の色（薄い赤を使わない）で、赤の札。この週のタスク候補の期限超過の行は、左の縦線・帯を持たない。期限の文字は赤にしない。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー（面の色より強い）", () => {
-  const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
+  const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(`${sel}{`)) ?? "";
   const late = rule("#view .tdlist>li.late");
   assert.equal(late, "#view .tdlist>li.late{background:var(--surface)}", "両方の列で面の色。左の線は持たない");
   assert.ok(!/li\.late[^{]*\{[^}]*--bad-soft/.test(css), "期限超過の行に薄い赤を使わない");
