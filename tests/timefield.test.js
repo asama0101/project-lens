@@ -14,10 +14,14 @@ test("MIN_LEN・LEN_CHIPS", () => {
   assert.deepEqual(LEN_CHIPS, [15, 30, 45, 60, 90, 120]);
 });
 
-test("parseClock: 9:30 と 09:30 だけ受ける", () => {
+test("parseClock: 9:30・09:30・930・0930（区切りなしの 3〜4 桁）を受ける", () => {
   assert.equal(parseClock("9:30"), "09:30");
   assert.equal(parseClock("09:30"), "09:30");
-  for (const bad of ["930", "9.5", "24:00", ""]) assert.equal(parseClock(bad), null);
+  assert.equal(parseClock("0900"), "09:00");
+  assert.equal(parseClock("930"), "09:30");
+  assert.equal(parseClock("１７３０"), "17:30"); // 全角
+  assert.equal(parseClock(" 2359 "), "23:59");
+  for (const bad of ["9.5", "24:00", "2400", "0960", "99", "09000", "9", ""]) assert.equal(parseClock(bad), null);
 });
 
 test("parseLength: 分・H:MM・Nh", () => {

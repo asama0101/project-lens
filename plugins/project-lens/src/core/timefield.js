@@ -13,9 +13,10 @@ const MSG = {
   short: `長さは ${MIN_LEN} 分以上にしてください`,
 };
 
-/** "9:30"・"09:30"（全角の「９：３０」も）→ "09:30"。それ以外は null */
+/** "9:30"・"09:30"・"930"・"0930"（全角の「９：３０」「０９３０」も）→ "09:30"。それ以外は null */
 export function parseClock(text) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(text).normalize("NFKC").trim());
+  const s = String(text).normalize("NFKC").trim();
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s) ?? /^(\d{1,2})(\d{2})$/.exec(s);
   if (!m) return null;
   const t = `${m[1].padStart(2, "0")}:${m[2]}`;
   return isTime(t) ? t : null;
