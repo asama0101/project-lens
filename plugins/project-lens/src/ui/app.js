@@ -14,7 +14,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, // actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の作業中の行の中に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, // actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -612,8 +612,8 @@ view.addEventListener("click", (e) => {
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = false;
-  // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中・カレンダーのブロック・上の固定の段（作業中の行と切り替えの確認）の押下では外さない
-  if (S.urgentDraft && !q(".blk,.runbar,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }
+  // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中・カレンダーのブロック・上の固定の段の切り替えの確認の押下では外さない
+  if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -711,7 +711,7 @@ view.addEventListener("click", (e) => {
     return;
   }
 
-  /* 作業中（右の列の行・上の固定の段の作業中の行） */
+  /* 作業中（右の列の行・カレンダーのブロックのボタン・上の固定の段の切り替えの確認） */
   const rs = q("[data-runstart]"); if (rs) { const v = rs.dataset.runstart, k = v.indexOf(":"), kind = v.slice(0, k), id = v.slice(k + 1); startRun(kind === "meeting" ? { kind, eventId: id } : { kind: "task", taskId: id }); return; }
   if (q("[data-runfinish]")) { finishRun(); return; }
   if (q("[data-runcancel]")) { cancelRun(); return; }
@@ -1035,7 +1035,7 @@ const targetTitle = (target) => (target.kind === "meeting" ? S.data.events.find(
 /** 通知の文に、実績にしなかった分の通知（notes）を「。」でつなぐ */
 const runMsg = (msg, notes) => [msg, ...notes].join("。");
 
-/** 「開始」。押した時点で条件を確かめ直す。ほかの作業中があれば、切り替えの確認（S.askSwitch）を、上の固定の段の作業中の行の中に出す（別の「開始」を押すと差し替わる）。slotId は、タイムスケジュールの枠から押したときの枠 ID */
+/** 「開始」。押した時点で条件を確かめ直す。ほかの作業中があれば、切り替えの確認（S.askSwitch）を、上の固定の段に出す（別の「開始」を押すと差し替わる）。slotId は、タイムスケジュールの枠から押したときの枠 ID */
 function startRun(target, slotId) {
   const now = clock(), floored = flooredAt(now);
   const ok = canStart(S.data, target, now);
@@ -1046,10 +1046,16 @@ function startRun(target, slotId) {
     openOnly("askSwitch", { target, slotId, floored }); render(); return;
   }
   const expect = seenRun();
-  apply((d) => startRunning(d, target, floored, { slotId, expect }), `「${targetTitle(target)}」を ${floored.time} から作業中にしました`);
+  if (apply((d) => startRunning(d, target, floored, { slotId, expect }), `「${targetTitle(target)}」を ${floored.time} から作業中にしました`)) showRunningRow();
 }
 
-/** 「終了」（行・上の固定の段）。開始〜押した時刻の切り下げを実績にする。実績を書いたタスクは、チェックが全部済みなら Done の確認（askDone）を出す（手動の「終了」だけ） */
+/** 開始・切り替えの直後だけ: 見ている日（行の日）が作業中の日なら、この日の予定の作業中の行が見えるよう、右の列（とページ）を動かす */
+function showRunningRow() {
+  if (rowDay() !== S.data.running?.date) return;
+  view.querySelector(".tdlist>li.running")?.scrollIntoView({ block: "nearest" });
+}
+
+/** 「終了」（行・カレンダーのブロックの ■）。開始〜押した時刻の切り下げを実績にする。実績を書いたタスクは、チェックが全部済みなら Done の確認（askDone）を出す（手動の「終了」だけ） */
 function finishRun() {
   const now = clock(), floored = flooredAt(now), info = runningInfo(S.data, now);
   if (!info) { toast("作業中はありません"); render(); return; }
@@ -1086,6 +1092,7 @@ function switchRun() {
   let r;
   if (apply((d) => (r = switchRunning(d, ask.target, floored, { expect, slotId: ask.slotId })).data, null, { quiet: true })) {
     render();
+    showRunningRow();
     toast(runMsg(`「${prev.title}」を終了し、「${targetTitle(ask.target)}」を ${floored.time} から作業中にしました`, r.notes));
   }
 }

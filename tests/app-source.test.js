@@ -1655,11 +1655,13 @@ test("theme.css: 日表示の操作の行（.stop）は、週表示のパネル�
   assert.ok(m.includes(".sday .stop{width:auto}"));
 });
 
-test("theme.css: 日表示の作業中の行（.runbar）は、操作の行より右の列の分だけ広げ、下のパネルの右端にそろえる。900px 以下は自動の幅", () => {
+test("theme.css: 日表示の切り替えの確認（.stop>.runask）は、操作の行より右の列の分だけ広げ、下のパネルの右端にそろえる。900px 以下は自動の幅。作業中の行（.runbar）の規則は無い", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
-  assert.ok(css.includes(".sday .stop>.runbar{width:calc(100% + clamp(260px,22vw,340px) + 16px)}"));
+  assert.ok(css.includes(".sday .stop>.runask{width:calc(100% + clamp(260px,22vw,340px) + 16px)}"));
   const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
-  assert.ok(m.includes(".sday .stop>.runbar{width:auto}"));
+  assert.ok(m.includes(".sday .stop>.runask{width:auto}"));
+  assert.match(css, /#view \.stop>\.runask\{[^}]*border:1px solid var\(--accent\)[^}]*background:var\(--accent-soft\)/);
+  assert.ok(!css.includes("runbar") && !css.includes("rbtitle"));
 });
 
 test("app.js: 日付の移動（← → 今日・日付ボタン）は moveSdate を通り、右の領域の入力欄を閉じる", () => {
@@ -1778,7 +1780,7 @@ test("会議の設定: プロジェクトの select（data-mt=projectId・data-m
 });
 
 test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform・.retime）とカレンダーのブロック", () => {
-  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runbar,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }'));
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }'));
   assert.ok(src.includes("if (view.contains(e.target) || !S.urgentDraft) return;"));
 });
 
@@ -1879,8 +1881,18 @@ test("受入 27: focusBlock は、強調（S.highlight。約 1.5 秒）を立て
   assert.ok(!lineOf("const clearSel = ").includes("wkDay"), "clearSel には入れない");
 });
 
-test("上の固定の段（.runbar。切り替えの確認 .runask はその中）の押下では、タスク追加の下書きと切り替えの確認を消さない（欄外のクリックの許可リストに .runbar）", () => {
-  assert.match(src, /if \(S\.urgentDraft && !q\("[^"]*\.runbar[^"]*"\)\) \{ clearSel\(\); cleared = true; \}/);
+test("開始・切り替えの直後だけ、見ている日が作業中の日なら、この日の予定の作業中の行（li.running）を見える所へ動かす（scrollIntoView nearest）", () => {
+  const f = fnSource("showRunningRow");
+  assert.match(f, /rowDay\(\) !== S\.data\.running\?\.date/);
+  assert.ok(f.includes('view.querySelector(".tdlist>li.running")?.scrollIntoView({ block: "nearest" })'), f);
+  assert.match(fnSource("startRun"), /if \(apply\(\(d\) => startRunning\([^\n]*\)\) showRunningRow\(\);/);
+  assert.match(fnSource("switchRun"), /render\(\);\s*showRunningRow\(\);/);
+  assert.equal(src.split("showRunningRow();").length - 1, 2, "ほかの描き直しでは動かさない");
+});
+
+test("上の固定の段の切り替えの確認（.runask）の押下では、タスク追加の下書きと切り替えの確認を消さない（欄外のクリックの許可リストに .runask）", () => {
+  assert.match(src, /if \(S\.urgentDraft && !q\("[^"]*\.runask[^"]*"\)\) \{ clearSel\(\); cleared = true; \}/);
+  assert.ok(!src.includes("runbar"));
 });
 
 test("週／日の切り替えで、右の列の欄（予定変更・実績修正など）を閉じる", () => {
@@ -1888,7 +1900,7 @@ test("週／日の切り替えで、右の列の欄（予定変更・実績修�
 });
 
 test("受入 27: ブロックの押下では、タスク追加の下書きを消さない（欄外のクリックの許可リストに .blk）", () => {
-  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runbar,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }'));
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.retime,[data-retimecancel]")) { clearSel(); cleared = true; }'));
 });
 
 test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背景で、押下を下のブロックへ通す（ほかのブロックを隠さない）。ブロックのボタン（.bbtn）は変数の色だけ", () => {

@@ -151,7 +151,7 @@ function sessionBlocks(data, d, full, g, ctx) {
 
 /**
  * 作業中のブロック（点線。背景は透明で、ほかのブロックを隠さない）。開始〜今の時刻の線。日をまたいだ作業中は、開始の日は開始〜その日の終わり（23:59）、今日は 00:00〜今。
- * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title と上の固定の段）、押せないので行を引く属性も付けない。
+ * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title と「この日の予定」の行）、押せないので行を引く属性も付けない。
  * ■ ✕ は、日表示・今日だけ（■ は「終了」を押せるときだけ）。ふつうは ▶ を出していた予定の枠・会議のブロックに出し（carried）、そのブロックが今日に無いときだけ、このブロックの右上隅（.bbtns）に置く
  */
 function runningBlock(data, d, g, ctx, carried = false) {
@@ -240,19 +240,12 @@ export function renderCalendar(data, today, opts) {
 }
 
 /**
- * 上の固定の段（.stop）の、操作の行の下に出す作業中の 1 行（作業中が無ければ空）。見ている日・日表示・週表示に関わらず出す。
- * 件名・開始（開始の日が今日でなければ日付つき）・「終了」「取り消す」。終了できない（runningInfo の canFinish が偽）ときは「取り消す」だけと理由。
- * ctx.askSwitch（{ target, slotId, floored }）があり、切り替えられるときは、この行の中に切り替えの確認（本文は switchPreview。時刻は floored）を出す
+ * 上の固定の段（.stop）の、操作の行の下に出す切り替えの確認（確認が無い・切り替えられないときは空）。作業中そのものは、ここに出さない（「この日の予定」の行とカレンダーに出す）。
+ * askSwitch は { target, slotId, floored }。本文は switchPreview（時刻は floored）
  */
-export function runningBarHtml(data, now, ctx = {}) {
-  const info = runningInfo(data, now);
-  if (!info) return "";
-  const btns = info.canFinish
-    ? `<button class="btn primary" data-runfinish>終了</button><button class="btn" data-runcancel>取り消す</button>`
-    : `<button class="btn" data-runcancel>取り消す</button><span class="note">${esc(info.reason)}</span>`;
-  const ask = ctx.askSwitch ? switchPreview(data, ctx.askSwitch.target, ctx.askSwitch.floored) : null;
-  const confirm = ask?.canSwitch ? `<div class="runask" role="alert"><span class="note">${esc(ask.text)}</span><button class="btn primary" data-runswitchok>終了して開始する</button><button class="btn" data-runswitchno>やめる</button></div>` : "";
-  return `<div class="runbar" role="group" aria-label="作業中"><span class="pill runpill">${esc(runText(info, now.date))}</span><b class="rbtitle">${esc(info.title)}</b>${btns}${confirm}</div>`;
+export function switchAskHtml(data, askSwitch) {
+  const ask = askSwitch ? switchPreview(data, askSwitch.target, askSwitch.floored) : null;
+  return ask?.canSwitch ? `<div class="runask" role="alert"><span class="note">${esc(ask.text)}</span><button class="btn primary" data-runswitchok>終了して開始する</button><button class="btn" data-runswitchno>やめる</button></div>` : "";
 }
 
 /**
@@ -263,7 +256,7 @@ export function runningBarHtml(data, now, ctx = {}) {
  * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は、右の列は week だけ読み、「選んだ日の予定」に全体を渡す） { week, open, col, draft, askDoneForm, plan, chase, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない）
  * @param opts.showDue   false なら週表示の期限の行を閉じる（既定は開く）
- * @param opts.askSwitch 切り替えの確認 { target, slotId, floored }（上の固定の段の作業中の行の中に出す。runningBarHtml）
+ * @param opts.askSwitch 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。switchAskHtml）
  * @param opts.wkDay     週表示で選んだ日（カレンダーの下の「選んだ日の予定」に出す）。無い・週の外なら、今日（週に今日が無ければ月曜）
  */
 export function renderSchedule(data, today, opts) {
@@ -292,7 +285,7 @@ export function renderSchedule(data, today, opts) {
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
     : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date });
-  const head = `<div class="stop">${nav}${runningBarHtml(data, now, { askSwitch: opts.askSwitch })}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
+  const head = `<div class="stop">${nav}${switchAskHtml(data, opts.askSwitch)}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（日表示の「この日の予定」と同じ部品・同じ状態）
