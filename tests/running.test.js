@@ -348,3 +348,19 @@ test("finishRunning: 10:05 開始の会議を 10:30 に終了 → 10:00〜10:30"
 test("switchPreview: 作業中が無ければ、空の本文で canSwitch: false", () => {
   assert.deepEqual(switchPreview(base(), T2, at(D7, "10:00")), { text: "", canSwitch: false });
 });
+test("switchPreview: 日をまたぎ、開始の日の分が切れ端（23:50 → 翌日 01:00）→ 「早めて」を添えない", () => {
+  const d = base({ running: run(D7, "23:45") });
+  const p = switchPreview(d, T2, at(D8, "01:00"));
+  assert.equal(p.canSwitch, true);
+  assert.equal(p.text.includes("早めて"), false);
+});
+test("finishRunning: 会議の予定の開始が後へ動いた（14:00）→ Error「未来の会議」、入力は同じで running は残る", () => {
+  const d = base({ events: [M({ start: "14:00", end: "15:00" })], running: mrun("10:00") });
+  const snap = structuredClone(d);
+  assert.throws(() => fin(d, at(D7, "10:30")), /未来の会議は実績にできません/);
+  assert.deepEqual(d, snap);
+});
+test("switchPreview: 前の会議に実績が既にある → canSwitch: false、実績を消すか取り消す案内", () => {
+  const d = base({ events: [M({ confirmed: true, actual: { start: "10:00", end: "10:30" } })], running: mrun("10:00") });
+  assert.deepEqual(switchPreview(d, T2, at(D7, "10:45")), { text: "「定例」は、すでに実績があります。先に実績を消すか、取り消してください", canSwitch: false });
+});

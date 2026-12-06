@@ -121,8 +121,8 @@ export function finishRunning(data, floored, { expect }) {
   if (run.kind === "meeting") {
     const m = data.events.find((e) => e.id === run.eventId);
     if (m.confirmed === true || m.actual) throw new Error(`「${m.title}」に実績が既にあります`);
-    // 会議は始まってから開始できるので、押した時刻は予定の開始より前にならない（切り下げで前になった分を、未来の会議と見なさない）
-    const now = { date: floored.date, time: floored.time > m.start ? floored.time : m.start };
+    // 会議は始まってから開始できるので、押した時刻は予定の開始より前にならない。予定の開始と同じ 15 分の区切りの中だけ、切り下げで前になった分を未来の会議と見なさない
+    const now = { date: floored.date, time: floored.time >= floorQuarter(m.start) && floored.time < m.start ? m.start : floored.time };
     for (const s of spans) d = setMeetingActual(d, m.id, s, now);
   } else {
     for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined);
@@ -140,13 +140,16 @@ export function switchRunning(data, target, floored, { expect, slotId } = {}) {
   return { data: startRunning(d, target, floored, { slotId, expect: null }), notes };
 }
 
-/** 切り替えの確認の本文。前の作業が終了できないときは canSwitch: false で、取り消しの案内 */
+/** 切り替えの確認の本文。前の作業が終了できない・前の会議に実績が既にある・作業中が無いときは canSwitch: false */
 export function switchPreview(data, target, floored) {
   const info = runningInfo(data, floored);
   if (!info) return { text: "", canSwitch: false };
   if (!info.canFinish) return { text: `「${info.title}」が作業中です。先に取り消してください`, canSwitch: false };
+  const m = info.kind === "meeting" && data.events.find((e) => e.id === info.id);
+  if (m && (m.confirmed === true || m.actual)) return { text: `「${info.title}」は、すでに実績があります。先に実績を消すか、取り消してください`, canSwitch: false };
   const next = target.kind === "meeting" ? data.events.find((e) => e.id === target.eventId)?.title : data.tasks.find((t) => t.id === target.taskId)?.title;
-  const { spans } = spansOf(data.running, floored);
-  const note = !spans.length ? "。15 分未満のため、実績になりません" : spans[0].start !== data.running.start ? `。開始を ${spans[0].start} に早めて 15 分にします` : "";
+  const run = data.running, { spans } = spansOf(run, floored);
+  const early = spans[0]?.date === run.date && spans[0].start < run.start;
+  const note = !spans.length ? "。15 分未満のため、実績になりません" : early ? `。開始を ${spans[0].start} に早めて 15 分にします` : "";
   return { text: `「${info.title}」を ${floored.time} で終了して実績にし、「${next}」を開始します${note}`, canSwitch: true };
 }
