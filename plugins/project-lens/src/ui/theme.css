@@ -577,8 +577,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .sday .dgrid{display:grid;grid-template-columns:calc(44px + (100% - 60px - clamp(260px,22vw,340px)) / 7) minmax(0,1fr);gap:16px;align-items:start}
 .sday .dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)} /* 操作の行は、週表示のパネルの内側と同じ幅（右の列と、列のすきま 16px の分だけ狭い）。「参加しない会議」と「週・日」のボタンが、週・日で同じ位置になる */
+.sday .stop>.runbar{width:calc(100% + clamp(260px,22vw,340px) + 16px)} /* 作業中の行（青い枠）だけは、操作の行（.stop）より、右の列の分（列の幅 + すきま 16px）広げ、下の「催促」「この日の予定」のパネルの右端にそろえる */
 .sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
-@media(max-width:900px){.sday .stop{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}.sday .dcols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.sday .stop{width:auto}.sday .stop>.runbar{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}.sday .dcols{grid-template-columns:minmax(0,1fr)}}
 .tfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .tfield .tf-row,.tfield .tf-len{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
 .tfield .tf-clock{width:5.5em;text-align:center}

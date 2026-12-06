@@ -1630,6 +1630,13 @@ test("theme.css: 日表示の操作の行（.stop）は、週表示のパネル�
   assert.ok(m.includes(".sday .stop{width:auto}"));
 });
 
+test("theme.css: 日表示の作業中の行（.runbar）は、操作の行より右の列の分だけ広げ、下のパネルの右端にそろえる。900px 以下は自動の幅", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".sday .stop>.runbar{width:calc(100% + clamp(260px,22vw,340px) + 16px)}"));
+  const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
+  assert.ok(m.includes(".sday .stop>.runbar{width:auto}"));
+});
+
 test("app.js: 日付の移動（← → 今日・日付ボタン）は moveSdate を通り、右の領域の入力欄を閉じる", () => {
   const i = src.indexOf("function moveSdate(date)"), a = src.slice(i, src.indexOf("\n}", i));
   assert.ok(i > 0, "moveSdate");
