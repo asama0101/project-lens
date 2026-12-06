@@ -1369,6 +1369,17 @@ test("受入 5・見直し 2: finishRun・cancelRun は、作業中のタスク�
   }
 });
 
+test("最終レビュー 1: switchRun は、切り替えに成功したら、前の作業中のタスクの確認を捨ててから描き直す", () => {
+  const b = fnSource("switchRun"), i = b.indexOf("dropPaneAsks(prev)");
+  assert.ok(i > 0 && i > b.indexOf("if (apply(") && i < b.indexOf("render();", b.indexOf("if (apply(")), b);
+});
+
+test("最終レビュー 2: setStatus は、作業中のタスクを Done にしたとき、プロジェクトの完了の確認を積まない（作業中の実績を残せなくなる）", () => {
+  const b = fnSource("setStatus");
+  assert.ok(/S\.data\.running\?\.kind === "task" && S\.data\.running\.taskId === id/.test(b), b);
+  assert.ok(b.indexOf("wasRunning") > 0 && b.includes("!wasRunning && queueClose(before)"), b);
+});
+
 test("最後のチェックの Done の確認: 「残りをすべてチェック」（data-ckall）は確認を立てない。ckKept は loaded で空に戻す", () => {
   const j = src.indexOf('const ck = q("[data-ckall]")'), c = src.slice(j, src.indexOf('const dk = q("[data-doneok]")', j));
   assert.ok(j > 0 && !c.includes("lastCheckAsk") && !c.includes('stage: "last"'), c);
@@ -1679,7 +1690,7 @@ test("受入 9: 保存・キャンセル・削除・外すの結線は、その�
 });
 
 test("受入 12: 「この日から外す」（data-unday）は、確認なしで、その日のそのタスクの実績の無い予定の枠を、1 回の apply で消す（実績のある枠は残す）。通知は「{件名} を {M/D} から外しました」", () => {
-  const a = src.indexOf('const und = q("[data-unday]")'), h = src.slice(a, src.indexOf("\n  }\n", a));
+  const a = src.indexOf('const und = q("[data-unday]")'), h = src.slice(a, src.indexOf("\n  }", a));
   assert.ok(a > 0 && a > src.indexOf('q("[data-delsess]")'), "「この枠を削除」の隣");
   assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === und\.dataset\.unday\)/);
   assert.match(h, /x\.taskId === s\.taskId && x\.date === s\.date && x\.kind === "planned" && !x\.actual/);
