@@ -716,11 +716,11 @@ test("app.js: 欄外のクリックで下書きを外さない対象は、カレ
   assert.ok(rzLine && !/actbar|ghost|mact/.test(rzLine), rzLine);
 });
 
-test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。実績（.blk.task.act・会議の .blk.mtg.act）は、この日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名は本文の色・時刻は灰）。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
+test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。実績（.blk.task.act・会議の .blk.mtg.act）は、この日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名も時刻も灰（--muted））。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
   assert.ok(css.includes(".blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}"));
-  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
+  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
   assert.ok(css.includes(".sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
-  assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
+  assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
   assert.ok(css.includes(".sw.mtgact{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
   assert.ok(css.includes(".blk.act .tm{color:var(--muted);opacity:1}"), "時刻の行は灰（不透明度で薄めない）");
   assert.ok(!/.(blk.(task|mtg).act|sw.(act|mtgact)){[^}]*(--on-accent|background:var(--(accent|meeting-act)))/.test(css), "実績のブロック・見本に、塗りつぶしと白の文字は残さない");
@@ -1943,6 +1943,11 @@ test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指�
 test("theme.css: カレンダーの会議の枠の文字は、タスクの枠と同じ --ink（--meeting-ink は札 .kindtag.mtg だけ）", () => {
   assert.ok(css.includes(".blk.mtg{background:var(--meeting);color:var(--ink)}"));
   assert.ok(!css.includes(".blk.mtg{background:var(--meeting);color:var(--meeting-ink)}"));
+});
+
+test("theme.css: カレンダーの実績の枠（タスク・会議）の文字は、記録済みの行と同じ灰色（--muted）", () => {
+  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--muted);"));
+  assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--muted);"));
 });
 
 test("theme.css: カレンダーの予定と会議の背景は、実績のグレー（--line-soft）と見分けられるよう少し濃い。予定は --plan-bg（--accent-soft は選択・強調に残す）、会議は --meeting と緑の細い枠（--meeting-line）。3 か所の配色に同じ変数。凡例・札・この日の予定の帯も同じ変数", () => {
