@@ -1490,13 +1490,15 @@ return { taskStart, lateInfo, lateInfoOf, ganttRows, ganttLayout, timeTicks, pro
 })();
 
 /* src/core/sessions.js */
-const { MIN_LEN, LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned } = (() => {
+const { MIN_LEN, ACTUAL_PLAN_FIXED, LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned } = (() => {
 // 作業枠（予定／実績）の規則。枠は「作業した時間の記録」で、タスクの状態は変えない。すべて不変更新。
 
 
 
 
 const MIN_LEN = 15;
+/** 実績（actual）を持つ予定の枠の、予定の日付・時刻を変えようとしたときの拒否の理由（実績を外すと変えられる） */
+const ACTUAL_PLAN_FIXED = "実績のある枠の予定は変えられません。実績を外すと変えられます";
 /** 枠の終了の上限（分）。時刻は HH:MM（00:00〜23:59）で持つので、24:00 は書けない */
 const LAST_END = 23 * 60 + 59;
 
@@ -1611,6 +1613,7 @@ function moveSession(data, sessionId, slot, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
   if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (cur.kind === "planned" && cur.actual) return { data, error: ACTUAL_PLAN_FIXED };
   const len = toMin(cur.end) - toMin(cur.start);
   const next = { date: slot.date, start: slot.start, end: toHHMM(toMin(slot.start) + len) };
   if (toMin(slot.start) + len > LAST_END) return { data, error: `終了は ${toHHMM(LAST_END)} までにしてください` };
@@ -1625,6 +1628,7 @@ function resizeSession(data, sessionId, end, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
   if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (cur.kind === "planned" && cur.actual) return { data, error: ACTUAL_PLAN_FIXED };
   const r = check(data, { date: cur.date, start: cur.start, end }, sessionId, cur.kind);
   if (r.error) return { data, error: r.error };
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, end })), ...(r.warning && { warning: r.warning }) };
@@ -1640,7 +1644,7 @@ function retimeSession(data, sessionId, { date, start, end }, now) {
   const cur = findSession(data, sessionId);
   if (!cur) throw new Error(`枠 ${sessionId} がありません`);
   if (lockOf(data, cur)) throw new Error(lockOf(data, cur));
-  if (cur.actual) throw new Error("実績があるので、先に、実績修正で実績を外してください");
+  if (cur.actual) throw new Error(ACTUAL_PLAN_FIXED);
   const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
   const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
   if (cur.kind === "actual" && startsLater(next, now)) fail("実績は、今より後の時間には動かせません");
@@ -1669,7 +1673,7 @@ function futurePlanned(data, taskId, now) {
   return (t?.sessions ?? []).filter((s) => s.kind === "planned" && !s.actual && notStarted(s)).map((s) => s.id);
 }
 
-return { MIN_LEN, LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned };
+return { MIN_LEN, ACTUAL_PLAN_FIXED, LAST_END, ownerOf, allSessions, actualSpans, actualSlots, sessionKind, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, runningPlanned, futurePlanned };
 })();
 
 /* src/core/timefield.js */
@@ -5545,11 +5549,11 @@ const inlDate = (attr, value, off) => `<input class="in inl-date" type="text" in
 /**
  * 「予定変更」のその場入力（行の、その枠の時刻の行に置く）。s は予定の枠。値は、保存を押したときに画面から読む（app.js）。
  * 「保存」「キャンセル」の横に「この枠を削除」（この枠だけ）。確認を出さない（押すとすぐ実行する）。
- * 実績（actual）を持つ枠は、先に実績修正で実績を外すので、入力欄・保存・「この枠を削除」を無効にして案内を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
+ * 実績（actual）を持つ枠は、行に「予定変更」のボタンを出さない（開いている間に実績が入った枠のために、入力欄・保存・「この枠を削除」を無効にして案内を出す）。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
  */
 const retimeForm = (s, { lock = null } = {}) => {
   const hasAct = !!s.actual, off = hasAct || lock, id = esc(s.id);
-  const why = hasAct ? "先に、実績修正で実績を外してください" : lock ?? "";
+  const why = hasAct ? ACTUAL_PLAN_FIXED : lock ?? "";
   const dis = off ? ` disabled${why ? ` title="${esc(why)}"` : ""}` : "";
   const btns = `<button class="btn sm primary" data-retimesave="${id}"${dis}>保存</button><button class="btn sm" data-retimecancel>キャンセル</button><button type="button" class="btn sm danger" data-delsess="${id}"${dis}>この枠を削除</button>`;
   return inlHtml("rt", "予定変更", inlDate("rt", s.date, off), timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off }), btns, why);
@@ -5660,7 +5664,7 @@ function row(data, r, ctx, why = []) {
   const isToday = !!r.slots && ctx.day === ctx.today;
   const runBtns = !isToday ? "" : run ? runBtnsHtml(data, ctx.now) : !done && canStart(data, { kind: "task", taskId: t.id }, ctx.now).ok ? `<button class="btn primary" data-runstart="task:${id}">開始</button>` : "";
   const slotBtns = (s) => // 予定の枠は「予定変更」、実績のある枠（予定の枠の実績・実績だけの枠）は「実績修正」
-    (s.kind === "planned" ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
+    (s.kind === "planned" && !s.actual ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
     (s.kind === "actual" || s.actual ? `<button class="btn tdrt" data-actfix="${esc(s.id)}" aria-expanded="${s.id === ctx.actFix}" aria-label="${esc(s.actual?.start ?? s.start)} の実績修正"${off}>実績修正</button>` : "");
   const lock = editLockReason(data, t);
   const slotLine = (s) => { // その枠の時刻の行。予定変更・実績修正を開いた枠は、その場入力に置き換える

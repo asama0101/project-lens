@@ -11,7 +11,7 @@ import { addDays, toMin, toHHMM } from "../../core/dates.js";
 import { rankTasks, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { weekTasks, todayTasks, chaseTasks } from "../../core/week.js";
-import { actualSlots } from "../../core/sessions.js";
+import { actualSlots, ACTUAL_PLAN_FIXED } from "../../core/sessions.js";
 import { isClosed, lockReason, editLockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
 import { canStart, runningInfo } from "../running.js";
@@ -56,11 +56,11 @@ const inlDate = (attr, value, off) => `<input class="in inl-date" type="text" in
 /**
  * 「予定変更」のその場入力（行の、その枠の時刻の行に置く）。s は予定の枠。値は、保存を押したときに画面から読む（app.js）。
  * 「保存」「キャンセル」の横に「この枠を削除」（この枠だけ）。確認を出さない（押すとすぐ実行する）。
- * 実績（actual）を持つ枠は、先に実績修正で実績を外すので、入力欄・保存・「この枠を削除」を無効にして案内を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
+ * 実績（actual）を持つ枠は、行に「予定変更」のボタンを出さない（開いている間に実績が入った枠のために、入力欄・保存・「この枠を削除」を無効にして案内を出す）。opts.lock は、完了したプロジェクトのタスクの理由（あれば、同じく押せなくして理由を出す）
  */
 export const retimeForm = (s, { lock = null } = {}) => {
   const hasAct = !!s.actual, off = hasAct || lock, id = esc(s.id);
-  const why = hasAct ? "先に、実績修正で実績を外してください" : lock ?? "";
+  const why = hasAct ? ACTUAL_PLAN_FIXED : lock ?? "";
   const dis = off ? ` disabled${why ? ` title="${esc(why)}"` : ""}` : "";
   const btns = `<button class="btn sm primary" data-retimesave="${id}"${dis}>保存</button><button class="btn sm" data-retimecancel>キャンセル</button><button type="button" class="btn sm danger" data-delsess="${id}"${dis}>この枠を削除</button>`;
   return inlHtml("rt", "予定変更", inlDate("rt", s.date, off), timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off }), btns, why);
@@ -171,7 +171,7 @@ function row(data, r, ctx, why = []) {
   const isToday = !!r.slots && ctx.day === ctx.today;
   const runBtns = !isToday ? "" : run ? runBtnsHtml(data, ctx.now) : !done && canStart(data, { kind: "task", taskId: t.id }, ctx.now).ok ? `<button class="btn primary" data-runstart="task:${id}">開始</button>` : "";
   const slotBtns = (s) => // 予定の枠は「予定変更」、実績のある枠（予定の枠の実績・実績だけの枠）は「実績修正」
-    (s.kind === "planned" ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
+    (s.kind === "planned" && !s.actual ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
     (s.kind === "actual" || s.actual ? `<button class="btn tdrt" data-actfix="${esc(s.id)}" aria-expanded="${s.id === ctx.actFix}" aria-label="${esc(s.actual?.start ?? s.start)} の実績修正"${off}>実績修正</button>` : "");
   const lock = editLockReason(data, t);
   const slotLine = (s) => { // その枠の時刻の行。予定変更・実績修正を開いた枠は、その場入力に置き換える

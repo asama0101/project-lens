@@ -4,6 +4,8 @@ import { offDayChecker } from "./holidays.js";
 import { editLockReason } from "./schema.js";
 
 export const MIN_LEN = 15;
+/** 実績（actual）を持つ予定の枠の、予定の日付・時刻を変えようとしたときの拒否の理由（実績を外すと変えられる） */
+export const ACTUAL_PLAN_FIXED = "実績のある枠の予定は変えられません。実績を外すと変えられます";
 /** 枠の終了の上限（分）。時刻は HH:MM（00:00〜23:59）で持つので、24:00 は書けない */
 export const LAST_END = 23 * 60 + 59;
 
@@ -118,6 +120,7 @@ export function moveSession(data, sessionId, slot, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
   if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (cur.kind === "planned" && cur.actual) return { data, error: ACTUAL_PLAN_FIXED };
   const len = toMin(cur.end) - toMin(cur.start);
   const next = { date: slot.date, start: slot.start, end: toHHMM(toMin(slot.start) + len) };
   if (toMin(slot.start) + len > LAST_END) return { data, error: `終了は ${toHHMM(LAST_END)} までにしてください` };
@@ -132,6 +135,7 @@ export function resizeSession(data, sessionId, end, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
   if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (cur.kind === "planned" && cur.actual) return { data, error: ACTUAL_PLAN_FIXED };
   const r = check(data, { date: cur.date, start: cur.start, end }, sessionId, cur.kind);
   if (r.error) return { data, error: r.error };
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, end })), ...(r.warning && { warning: r.warning }) };
@@ -147,7 +151,7 @@ export function retimeSession(data, sessionId, { date, start, end }, now) {
   const cur = findSession(data, sessionId);
   if (!cur) throw new Error(`枠 ${sessionId} がありません`);
   if (lockOf(data, cur)) throw new Error(lockOf(data, cur));
-  if (cur.actual) throw new Error("実績があるので、先に、実績修正で実績を外してください");
+  if (cur.actual) throw new Error(ACTUAL_PLAN_FIXED);
   const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
   const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
   if (cur.kind === "actual" && startsLater(next, now)) fail("実績は、今より後の時間には動かせません");
