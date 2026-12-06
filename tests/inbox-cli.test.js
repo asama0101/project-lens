@@ -499,3 +499,14 @@ test("propose: 完了したプロジェクトへの依頼は、終了コード 1
   assert.match(r.err, /プロジェクト AA は完了しているので/);
   assert.equal(w.read(), before);
 });
+
+test("2 ファイル: 個人ファイルの running は、承認の書き込みのあとも残る", () => {
+  const w = work(), pp = join(w.dir, "personal.json");
+  const running = { kind: "task", taskId: "AA-0003", date: "2026-10-20", start: "09:00" };
+  writeFileSync(pp, JSON.stringify({ ...rdJson(pp), running }));
+  proposed(w);
+  const a = run("approve", w.data, "R1");
+  assert.equal(a.status, 0, a.err);
+  assert.deepEqual(rdJson(pp).running, running);
+  assert.equal("running" in rdJson(w.data), false);
+});

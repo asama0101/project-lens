@@ -244,3 +244,16 @@ test("廃止した project.type は、splitData → mergeData で消えない", 
   const { shared, personal } = splitData(d);
   assert.equal(mergeData(shared, personal).projects[0].type, "legacy-x");
 });
+
+test("running: 個人ファイルにだけ入り、結合で残る。無いデータには項目が出ない", () => {
+  const d = sample();
+  assert.equal("running" in d, false);
+  const none = splitData(d);
+  assert.equal("running" in none.personal, false);
+  assert.equal("running" in none.shared, false);
+  d.running = { kind: "task", taskId: d.tasks[0].id, date: "2026-10-20", start: "09:00" };
+  const { shared, personal } = splitData(d);
+  assert.deepEqual(personal.running, d.running);
+  assert.equal("running" in shared, false);
+  assert.deepEqual(mergeData(shared, personal), d);
+});

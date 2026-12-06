@@ -586,3 +586,21 @@ test("isTaskInactive: プロジェクトがあって、状態が進行中でな�
   assert.equal(isTaskInactive(data, { projectId: "Z" }), false);
   assert.equal(isTaskLocked(data, { projectId: "B" }), false, "保留は編集できる（isTaskLocked は完了だけ）");
 });
+
+test("running: 正しい 2 形は error なし。不正は running を含む error", () => {
+  const withRunning = (r) => { const d = load(); d.running = r; return v(d).errors; };
+  assert.deepEqual(withRunning({ kind: "task", taskId: "X-1", date: "2026-10-20", start: "09:05" }), []);
+  assert.deepEqual(withRunning({ kind: "task", taskId: "X-1", date: "2026-10-20", start: "09:05", slotId: "s1" }), []);
+  assert.deepEqual(withRunning({ kind: "meeting", eventId: "E-1", date: "2026-10-20", start: "13:00" }), []);
+  const bads = [
+    { kind: "task", taskId: "X-1", date: "2026-10-20", start: "9:5" },
+    { kind: "x", taskId: "X-1", date: "2026-10-20", start: "09:05" },
+    { kind: "task", date: "2026-10-20", start: "09:05" },
+    { kind: "meeting", taskId: "X-1", date: "2026-10-20", start: "09:05" },
+    { kind: "task", taskId: "X-1", date: "2026-13-40", start: "09:05" },
+    { kind: "task", taskId: "X-1", date: "2026-10-20", start: "09:05", slotId: 3 },
+    { kind: "meeting", eventId: "E-1", date: "2026-10-20", start: "09:05", slotId: "s1" },
+    [],
+  ];
+  for (const b of bads) assert.ok(hit(withRunning(b), "running"), JSON.stringify(b));
+});

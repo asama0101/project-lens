@@ -289,6 +289,19 @@ export function validate(data, now = nowLocal()) {
     }
   }
 
+  const rn = data.running;
+  if (rn != null) {
+    if (typeof rn !== "object" || Array.isArray(rn)) err("running: オブジェクトにしてください");
+    else {
+      if (!["task", "meeting"].includes(rn.kind)) err(`running: 不明な kind "${rn.kind}"`);
+      const idKey = rn.kind === "meeting" ? "eventId" : "taskId";
+      if (typeof rn[idKey] !== "string" || !rn[idKey]) err(`running: ${idKey} が必要です`);
+      if (!isDate(rn.date)) err(`running: date の形式が不正です (${rn.date})`);
+      if (!isTime(rn.start)) err(`running: start は HH:MM にしてください (${rn.start})`);
+      if (rn.slotId != null && (rn.kind !== "task" || typeof rn.slotId !== "string")) err("running: slotId は、task のときだけ、文字列で指定できます");
+    }
+  }
+
   for (const c of data.changeLog) {
     if (!isDate(c.at)) err("changeLog: 日付が不正です");
     if (!Number.isInteger(c.deltaDays)) err("changeLog: deltaDays が整数ではありません");
