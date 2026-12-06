@@ -121,7 +121,9 @@ export function finishRunning(data, floored, { expect }) {
   if (run.kind === "meeting") {
     const m = data.events.find((e) => e.id === run.eventId);
     if (m.confirmed === true || m.actual) throw new Error(`「${m.title}」に実績が既にあります`);
-    for (const s of spans) d = setMeetingActual(d, m.id, s, floored);
+    // 会議は始まってから開始できるので、押した時刻は予定の開始より前にならない（切り下げで前になった分を、未来の会議と見なさない）
+    const now = { date: floored.date, time: floored.time > m.start ? floored.time : m.start };
+    for (const s of spans) d = setMeetingActual(d, m.id, s, now);
   } else {
     for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined);
   }
@@ -141,6 +143,7 @@ export function switchRunning(data, target, floored, { expect, slotId } = {}) {
 /** 切り替えの確認の本文。前の作業が終了できないときは canSwitch: false で、取り消しの案内 */
 export function switchPreview(data, target, floored) {
   const info = runningInfo(data, floored);
+  if (!info) return { text: "", canSwitch: false };
   if (!info.canFinish) return { text: `「${info.title}」が作業中です。先に取り消してください`, canSwitch: false };
   const next = target.kind === "meeting" ? data.events.find((e) => e.id === target.eventId)?.title : data.tasks.find((t) => t.id === target.taskId)?.title;
   const { spans } = spansOf(data.running, floored);

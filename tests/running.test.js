@@ -336,3 +336,15 @@ test("switchRunning: 日をまたいだ前の作業は、日ごとに書いて�
   assert.deepEqual(spans(r.data), [{ date: D7, start: "23:00", end: "23:59" }, { date: D8, start: "00:00", end: "00:15" }]);
   assert.deepEqual(r.data.running, { kind: "task", taskId: "T2", date: D8, start: "00:15" });
 });
+test("finishRunning: 10:05 開始の会議を 10:06 に開始・10:10 に終了 → 09:45〜10:00、確認済み", () => {
+  const d = base({ events: [M({ start: "10:05" })], running: mrun("10:00") });
+  const m = mtg(fin(d, at(D7, floorQuarter("10:10"))).data);
+  assert.deepEqual([m.actual, m.confirmed], [{ start: "09:45", end: "10:00" }, true]);
+});
+test("finishRunning: 10:05 開始の会議を 10:30 に終了 → 10:00〜10:30", () => {
+  const d = base({ events: [M({ start: "10:05" })], running: mrun("10:00") });
+  assert.deepEqual(mtg(fin(d, at(D7, "10:30")).data).actual, { start: "10:00", end: "10:30" });
+});
+test("switchPreview: 作業中が無ければ、空の本文で canSwitch: false", () => {
+  assert.deepEqual(switchPreview(base(), T2, at(D7, "10:00")), { text: "", canSwitch: false });
+});
