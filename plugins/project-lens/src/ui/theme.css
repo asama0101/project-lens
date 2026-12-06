@@ -342,7 +342,7 @@ tr.hl td{transition:background .3s}
 .blk.task,.blk.mtg{min-height:16px}
 /* 完了したプロジェクト・Done のタスクの枠（class locked）: 表示だけ。薄さは、右の列の完了の行（.tdlist>li.closed）と同じ */
 .blk.task.locked{opacity:.55;cursor:default}
-/* 実績（タスク・会議）: この日の予定の記録済みの行と同じ、グレーの背景と左の 6px の帯（タスクは青緑・会議は緑）と ✓。ほかの辺は細い線。時刻の行は灰 */
+/* 実績（タスク・会議）: 選んだ日の予定の記録済みの行と同じ、グレーの背景と左の 6px の帯（タスクは青緑・会議は緑）と ✓。ほかの辺は細い線。時刻の行は灰 */
 .blk.mtg.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
 .sw.mtgact{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
 .blk.act .tm{color:var(--muted);opacity:1}
@@ -481,7 +481,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdlist>li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .tdlist>li.closed{opacity:.55}
 .tdlist>li[draggable=true]{cursor:grab}
-.tdtoday.drop{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft)}
 .tdlist>li.closed .td-title{text-decoration:line-through}
 .td-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .td-main .pj{font-size:11px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}
@@ -494,7 +493,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .td-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .tdlist .actform{margin:0}
 .tdrt{min-height:22px;padding:0 8px;font-size:11px}
-/* この日の予定: 参加しない会議（取り消し線）・作業中の印・ブロックから引いた行の強調・行の下の欄（会議とタスクの札・左の帯は #view .kindtag の近く） */
+/* 選んだ日の予定: 参加しない会議（取り消し線）・作業中の印・ブロックから引いた行の強調・行の下の欄（会議とタスクの札・左の帯は #view .kindtag の近く） */
 .tdlist>li.mtgrow.skip{opacity:.55}
 .tdlist>li.mtgrow.skip .td-title{text-decoration:line-through}
 .pill.runpill{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:700}
@@ -559,13 +558,13 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .fileinfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px}
 .fileinfo dt{color:var(--muted)}
 .fileinfo dd{margin:0;overflow-wrap:anywhere}
-/* 日表示（スケジュール）: 1 日の列と右の領域 */
-.sday .dgrid{display:grid;grid-template-columns:calc(44px + (100% - 60px - clamp(260px,22vw,340px)) / 7) minmax(0,1fr);gap:16px;align-items:start}
-.sday .dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)} /* 操作の行は、週表示のパネルの内側と同じ幅（右の列と、列のすきま 16px の分だけ狭い）。「参加しない会議」と「週・日」のボタンが、週・日で同じ位置になる */
-.sday .stop>.runask{width:calc(100% + clamp(260px,22vw,340px) + 16px)} /* 切り替えの確認（青い枠）だけは、操作の行（.stop）より、右の列の分（列の幅 + すきま 16px）広げ、下の「催促」「この日の予定」のパネルの右端にそろえる */
+/* 日表示（スケジュール）: 時間軸（右の列を除いた幅いっぱい）と右の列（週表示の右の列と同じ幅） */
+.sday .dgrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);gap:16px;align-items:start}
+.sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)} /* 操作の行（切り替えの確認 .runask を含む）は、時間軸と同じ幅（右の列と、列のすきま 16px の分だけ狭い）。週表示のパネルの内側とも同じ幅で、「参加しない会議」と「週・日」のボタンが、週・日で同じ位置になる */
 .sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
-@media(max-width:900px){.sday .stop{width:auto}.sday .stop>.runask{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}.sday .dcols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.sday .stop{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}}
+/* 右の列の作業中の欄（今日の日表示で作業中のときだけ。催促の帯の下・候補の上） */
+.sday .runside{background:var(--accent-soft);border-color:var(--line)}
 /* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
    縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */
 .sday .tl-grid{display:grid;grid-template-columns:44px minmax(0,1fr);height:auto}
@@ -657,6 +656,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}
 #view .wkplan>.tdlist{min-height:0;overflow-y:auto;padding:3px}
 #view .wkplan,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない。週表示は、行でなく欄に付ける（行に付けると、欄の中のスクロールでも固定の段の高さだけ離れる） */
+#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）、ページの固定の段と下端の帯に隠れない */
 /* 週表示の日付の見出しの行は、カレンダーの枠の中の上端に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
 #view .cal.wk .week .dh{top:0}
 #view .cal.wk .week:first-child>div:first-child{position:sticky;top:0;z-index:7;background:var(--surface)}
@@ -719,7 +719,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
 #view .duelate{color:var(--muted);font-weight:700}
-/* この日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は単色の薄い緑と緑の縁（記録済み .rec は緑の塗り）。期限超過の行（下の li.late）も同じ帯で、背景は面の色。この週のタスク候補の行は、帯も線も持たない */
+/* 選んだ日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は単色の薄い緑と緑の縁（記録済み .rec は緑の塗り）。期限超過の行（下の li.late）も同じ帯で、背景は面の色。この週のタスク候補の行は、帯も線も持たない */
 #view .kindtag{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap;line-height:1.5;flex:none}
 #view .kindtag.task{border:1px solid var(--accent);color:var(--accent);background:var(--surface)}
 #view .kindtag.mtg{border:1px solid var(--meeting-edge);color:var(--meeting-ink);background:var(--meeting)}
@@ -758,7 +758,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 今日のタスクに登録済みの候補（末尾の組）と、記録済みの行（今日の分は記録済みのタスク・実績のある会議）: 背景を沈ませ、件名を灰にする。期限超過の行も、面の色より、このグレーを優先する（詳細度 1,3,1） */
 #view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}
 #view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}
-/* 「この日の予定」の作業中の行: 強調の行（.focus）と同じ水色の背景と枠を、作業中のあいだ出す。記録済みのグレー（上の 2 行）・遅れの行の面の色より強くし（詳細度 1,3,1 で後ろ）、左の帯は残す */
+/* 選んだ日の予定の作業中の行: 強調の行（.focus）と同じ水色の背景と枠を、作業中のあいだ出す。記録済みのグレー（上の 2 行）・遅れの行の面の色より強くし（詳細度 1,3,1 で後ろ）、左の帯は残す */
 #view .tdlist>li.td-row.running{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:1px}
 #view .tdlist>li.td-row.running .td-title{color:var(--ink)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}

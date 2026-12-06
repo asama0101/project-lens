@@ -240,7 +240,7 @@ const MORNING = 8 * 60;
  * 週表示: カレンダーの枠（.cal.wk）の中を、08:00 が日付の見出し・期限の行（--dh-h・--due-h）のすぐ下に来るまで動かし、ページは先頭へ戻す（枠が画面に入る）
  */
 function scrollToMorning() {
-  const grid = view.querySelector(".cal-grid, .week .hrs");
+  const grid = view.querySelector(".tl-rail, .week .hrs"); // 日表示は時刻のレール（時間軸の .tl-scroll は、横のスクロールバーの分だけ高い）
   if (!grid) return;
   const r = grid.getBoundingClientRect(), y = r.top + r.height * calendarGeometry().pc(MORNING) / 100 - 10;
   const wk = view.querySelector(".cal.wk");
@@ -738,8 +738,8 @@ view.addEventListener("click", (e) => {
   const fb = S.screen === "schedule" && Date.now() >= noBlockClickUntil && blockPressKind(q) === "block" ? q(".blk[data-focus]") : null;
   if (fb) { focusBlock(fb); return; }
 
-  /* スケジュールの右の列（今日のタスク・催促・この週のタスク候補） */
-  const rto = q("[data-rtopen]"); // 「この日の予定」の行の「予定変更」。その枠の時刻の行を、日付・開始・終了のその場入力に変える（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
+  /* スケジュールの枠・選んだ日の予定の行のボタンと、右の列（催促・この週のタスク候補） */
+  const rto = q("[data-rtopen]"); // 「予定変更」（日表示は枠の浮かぶカード、週表示は選んだ日の予定の行）。その枠の時刻の行を、日付・開始・終了のその場入力に変える（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
   if (rto) { const id = rto.dataset.rtopen; openOnly("rtOpen", S.rtOpen === id ? null : id); S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : S.focusSel; if (S.rtOpen && S.sview === "day") S.cardFrom = `[data-rtopen="${CSS.escape(id)}"]`; render(); return; }
   const afo = q("[data-actfix]"), mfo = q("[data-mtgfix]"); // 「実績修正」（タスクの実績のある枠・会議）。同じものをもう一度押すと閉じる
   if (afo || mfo) { const key = afo ? afo.dataset.actfix : `m:${mfo.dataset.mtgfix}`; openOnly("actFix", S.actFix === key ? null : key); S.focusSel = S.actFix ? '[data-af="start"]:not([disabled])' : S.focusSel; if (S.actFix && S.sview === "day") S.cardFrom = afo ? `[data-actfix="${CSS.escape(key)}"]` : `[data-mtgfix="${CSS.escape(mfo.dataset.mtgfix)}"]`; render(); return; }
@@ -895,7 +895,7 @@ function focusBlock(blk) {
   hlTimer = setTimeout(() => { if (S.highlight?.key === key) S.highlight = null; view.querySelectorAll(sel).forEach((r) => r.classList.remove("focus")); }, HIGHLIGHT_MS);
 }
 
-/** 「この日の予定」の行の日: 日表示は見ている日、週表示は選んだ日（カレンダーの下の「選んだ日の予定」） */
+/** 行の日: 日表示は見ている日、週表示は選んだ日（カレンダーの下の「選んだ日の予定」） */
 const rowDay = () => (S.sview === "week" ? S.wkDay : S.sdate);
 /** 見ている日（S.sdate）を動かす。右の領域の欄・確認は閉じる（下書きは残さない）。「参加しない」を押した直後の行と、行の強調も消す */
 function moveSdate(date) {
@@ -910,7 +910,7 @@ function moveTodoWeek(week) {
   render();
 }
 
-/** 「今日へ」の入力欄を、そのタスクの行の下に開く（「今日へ」のボタンと、「今日のタスク」へのドロップで共通）。ほかの入力欄（催促・予定変更・実績修正・タスク追加）は閉じる。ドロップはクリックの clearSel を通らないので、タスク追加もここで閉じる */
+/** 「今日へ」の入力欄を、そのタスクの行の下に開く（「今日へ」「もう 1 枠入れる」のボタン）。ほかの入力欄（催促・予定変更・実績修正・タスク追加）は閉じる。タスク追加もここで閉じる */
 function openPlan(id) {
   openOnly("tdPlan", { key: id, ...planDefault(clock(), S.sdate) }); S.urgentDraft = null; S.focusSel = '[data-tp="start"]';
   render();
@@ -1005,8 +1005,9 @@ function startRun(target, slotId) {
   if (apply((d) => startRunning(d, target, floored, { slotId, expect }), `「${targetTitle(target)}」を ${floored.time} から作業中にしました`)) showRunningRow();
 }
 
-/** 開始・切り替えの直後だけ: 見ている日（行の日）が作業中の日なら、この日の予定の作業中の行が見えるよう、右の列（とページ）を動かす */
+/** 開始・切り替えの直後だけ: 日表示は、時間軸の作業中の枠（data-runblk。今日の日表示だけにある）が見えるよう、ページと時間軸の横スクロールを動かす。週表示は、見ている日（行の日）が作業中の日なら、選んだ日の予定の作業中の行を見せる */
 function showRunningRow() {
+  if (S.sview === "day") { view.querySelector(".cal-body [data-runblk]")?.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
   if (rowDay() !== S.data.running?.date) return;
   view.querySelector(".tdlist>li.running")?.scrollIntoView({ block: "nearest" });
 }
@@ -1380,8 +1381,6 @@ function showTip(text, x, y) {
 function hideTip() { document.getElementById("dragtip")?.remove(); }
 
 view.addEventListener("dragstart", (e) => {
-  const tr = e.target.closest("[data-tdrag]"); // 右の列の候補の行 → 「今日のタスク」（data-tddrop）へ落として「今日へ」。カレンダーへ落として配置もできる（kind task）
-  if (tr) { drag = { kind: "task", id: tr.dataset.tdrag, today: true }; e.dataTransfer.setData("text/plain", drag.id); e.dataTransfer.effectAllowed = "copyMove"; return; }
   const ckm = e.target.closest("[data-ckmv]");
   if (ckm) { // チェックリストの項目の並べ替え（同じタスクの中だけ）
     drag = { kind: "ckorder", id: ckm.dataset.ckmv };
@@ -1451,13 +1450,7 @@ function planProjOrder(e) {
   return plan && { ...plan, row };
 }
 const clearOrderLine = () => view.querySelectorAll(".drop-before,.drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
-const clearTdDrop = () => view.querySelector("[data-tddrop].drop")?.classList.remove("drop");
 view.addEventListener("dragover", (e) => {
-  if (drag?.today) { // 「今日のタスク」（data-tddrop）の上で落とせる。上にいる間だけ強調する。外では、カレンダーの判定へ進む
-    const z = e.target.closest("[data-tddrop]");
-    view.querySelector("[data-tddrop]")?.classList.toggle("drop", !!z);
-    if (z) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; return; }
-  }
   if (drag?.kind === "ckorder") {
     const p = planCkOrder(e);
     clearOrderLine();
@@ -1494,7 +1487,6 @@ view.addEventListener("dragover", (e) => {
   if (p.error) hideTip(); else showTip(`${hm(p.st)}–${hm(p.end)}`, e.clientX, e.clientY);
 });
 view.addEventListener("drop", (e) => {
-  if (drag?.today && e.target.closest("[data-tddrop]")) { e.preventDefault(); const id = drag.id; clearTdDrop(); drag = null; openPlan(id); return; }
   if (drag?.kind === "ckorder") {
     e.preventDefault();
     const p = planCkOrder(e);
@@ -1537,7 +1529,7 @@ view.addEventListener("drop", (e) => {
   if (p.error) { toast(p.error); return; }
   apply((d) => p.next(d), `${p.msg}${p.warning ? `(${p.warning})` : ""}`);
 });
-view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); noBlockClickUntil = Date.now() + 300; }); // ドラッグのあとの click では、ブロックの強調をしない
+view.addEventListener("dragend", () => { clearOrderLine(); drag = null; ghost?.remove(); ghost = null; hideTip(); noBlockClickUntil = Date.now() + 300; }); // ドラッグのあとの click では、ブロックの強調をしない
 
 /* ---------- 枠の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {

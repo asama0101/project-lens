@@ -281,7 +281,7 @@ function runningBlock(data, d, g, ctx, carried = false) {
 
 /**
  * その日の列の中身。会議・枠のブロック、作業中のブロックを続ける。「終了」「取り消す」を枠・会議のブロックに出したら、作業中のブロックには出さない。
- * 週表示は、この順に連結した文字列（作業中のブロックがいちばん上）。日表示は、描いた区間（drawnSpan）の重なりで列に分け（laneLayout）、開始の時刻・列の順に並べた { html, max }（max は列数の最大）
+ * 週表示は、この順に連結した文字列（作業中のブロックがいちばん上）。日表示は、描いた区間（drawnSpan）の重なりで列に分け（laneLayout）、開始の時刻・列の順に並べた { html, max, n }（max は列数の最大、n は会議・枠のブロックの数。作業中のブロックは数えない）
  */
 function dayBlocks(data, d, g, ctx) {
   const items = [...meetingBlocks(data, d, g, ctx), ...sessionBlocks(data, d, g, ctx)];
@@ -289,7 +289,7 @@ function dayBlocks(data, d, g, ctx) {
   if (!ctx.dayView) return all.map((x) => x.html("")).join("");
   const { lanes, max } = laneLayout(all.map(({ key, a, b }) => { const [x, y] = drawnSpan(a, b); return { key, a: x, b: y }; }));
   const html = all.map((x) => ({ x, ...lanes.get(x.key) })).sort((p, q) => p.x.a - q.x.a || p.lane - q.lane).map(({ x, lane, of }) => x.html(laneStyle(lane, of))).join("");
-  return { html, max };
+  return { html, max, n: items.length };
 }
 
 /** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */
@@ -356,14 +356,15 @@ export function renderCalendar(data, today, opts) {
     const nowLine = nowLineHtml(date, g, ctx);
     const offKinds = data.settings?.countWeekendsAndHolidays === true ? "休み" : "土日・日本の祝日・休み"; // 土日祝を営業日に数える設定のときは、手動の休みだけが休みの日
     const offNote = isOff(date) ? `<p class="note" style="margin:0 0 8px">この日は休みです（${offKinds}）。作業枠は置けません。設定タブの「営業日として扱う日」に指定すると置けます。</p>` : "";
-    const { html, max } = dayBlocks(data, date, g, ctx); // 時刻のレールは左に固定し、時間軸（.dz）だけを、外側の .tl-scroll で横にスクロールする
-    cal = `${offNote}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards">${tlCardHtml(data, opts.side ?? {}, ctx.now)}</div></div>`; // 浮かぶカードは、時間軸（.tl-scroll）の外の重ね層（.tl-cards）に置く
+    const { html, max, n } = dayBlocks(data, date, g, ctx); // 時刻のレールは左に固定し、時間軸（.dz）だけを、外側の .tl-scroll で横にスクロールする
+    const empty = n ? "" : `<p class="note tl-empty">この日に予定はありません。候補から「${date === ctx.now.date ? "今日" : "この日"}へ」を押すか、時間軸へドラッグします。</p>`; // 会議も枠も無い日の案内
+    cal = `${offNote}${empty}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards">${tlCardHtml(data, opts.side ?? {}, ctx.now)}</div></div>`; // 浮かぶカードは、時間軸（.tl-scroll）の外の重ね層（.tl-cards）に置く
   }
   return cal;
 }
 
 /**
- * 上の固定の段（.stop）の、操作の行の下に出す切り替えの確認（確認が無い・切り替えられないときは空）。作業中そのものは、ここに出さない（「この日の予定」の行とカレンダーに出す）。
+ * 上の固定の段（.stop）の、操作の行の下に出す切り替えの確認（確認が無い・切り替えられないときは空）。作業中そのものは、ここに出さない（日表示は右の列の作業中の欄と時間軸、週表示は「選んだ日の予定」の行とカレンダーに出す）。
  * askSwitch は { target, slotId, floored }。本文は switchPreview（時刻は floored）
  */
 export function switchAskHtml(data, askSwitch) {
@@ -407,11 +408,11 @@ export function renderSchedule(data, today, opts) {
   const sideOpts = { ...opts.side, now, showSkipped: opts.showSkipped === true, pendingWait: opts.tpop?.id === opts.pendingWait ? null : opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }; // 窓を開いているタスクの確認（待ち先の入力も）は、窓の中に出す（行・作業中の欄と二重にしない）
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
-    : renderSideFull(data, today, { ...sideOpts, retime: null, actFix: null, mtgSet: null, week: weekStartOf(date), day: date }); // 日表示の予定変更・実績修正・会議の設定は、時間軸の浮かぶカード（tlCardHtml）に開く
+    : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date }); // 日表示の右の列は、催促・作業中の欄・候補（予定変更・実績修正・会議の設定は、時間軸の浮かぶカード tlCardHtml に開く）
   const head = `<div class="stop">${nav}${switchAskHtml(data, opts.askSwitch)}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
-  const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（日表示の「この日の予定」と同じ部品・同じ状態）
+  const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（dayPlanHtml の行と、行の下のその場入力）
   const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, { ...sideOpts, weekView: true })}</section>`;
   return `<div class="cols"><section class="panel">${head}${cal}${plan}</section>${side}</div>${pop}`;
 }

@@ -714,7 +714,7 @@ test("app.js: 欄外のクリックで下書きを外さない対象は、カレ
   assert.ok(rzLine && !/actbar|ghost|mact/.test(rzLine), rzLine);
 });
 
-test("theme.css: 実績（.blk.task.act・会議の .blk.mtg.act）は、この日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名も時刻も灰（--muted））。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
+test("theme.css: 実績（.blk.task.act・会議の .blk.mtg.act）は、選んだ日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名も時刻も灰（--muted））。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
   assert.ok(!css.includes("pghost"), "実績とずれた予定の影の規則は無い");
   assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
   assert.ok(css.includes(".sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
@@ -979,32 +979,6 @@ test("右の列: 今日へ（data-tdplan）は S.tdPlan を開き（planDefault 
   assert.match(src, /q\("\[data-tdplancancel\]"\)\) \{ S\.tdPlan = null; render\(\); return; \}/);
 });
 
-test("右の列: 候補の行（data-tdrag）のドラッグ。dragstart で kind \"task\"・today: true、dragover は「今日のタスク」（data-tddrop）の上だけ preventDefault と強調、drop で openPlan、dragend で強調を外す", () => {
-  const body = (ev) => { const i = src.indexOf(`view.addEventListener("${ev}"`); return src.slice(i, src.indexOf("\n});", i) + 4); };
-  const ds = body("dragstart");
-  // 候補の行は kind "task"（カレンダーへも落とせる）と today: true（「今日のタスク」へ落とすと「今日へ」）。ToDo タブだけの kind "today" は無い
-  assert.match(ds, /const tr = e\.target\.closest\("\[data-tdrag\]"\);[^\n]*\s*if \(tr\) \{ drag = \{ kind: "task", id: tr\.dataset\.tdrag, today: true \}; e\.dataTransfer\.setData\("text\/plain", drag\.id\); e\.dataTransfer\.effectAllowed = "copyMove"; return; \}/);
-  assert.ok(!src.includes('kind === "today"'), "kind today の分岐は無い");
-  assert.ok(ds.indexOf("[data-tdrag]") < ds.indexOf("[data-ckmv]"), "既存の判定より先に抜ける");
-  const ov = body("dragover"), ot = ov.slice(ov.indexOf("if (drag?.today)"), ov.indexOf('if (drag?.kind === "ckorder")'));
-  assert.ok(ov.indexOf("drag?.today") >= 0 && ov.indexOf("drag?.today") < ov.indexOf('drag?.kind === "ckorder"'), "先に判定する（落とせる間は .dz・ghost・showTip に進まない）");
-  assert.match(ot, /const z = e\.target\.closest\("\[data-tddrop\]"\);/);
-  assert.match(ot, /if \(z\) \{ e\.preventDefault\(\); e\.dataTransfer\.dropEffect = "copy"; return; \}/);
-  assert.match(ot, /classList\.toggle\("drop", !!z\)/);
-  const dr = body("drop"), dt = dr.slice(dr.indexOf("if (drag?.today"), dr.indexOf('if (drag?.kind === "ckorder")'));
-  assert.ok(dr.indexOf("drag?.today") >= 0 && dr.indexOf("drag?.today") < dr.indexOf('drag?.kind === "ckorder"'), "先に抜ける");
-  assert.ok(dt.includes("clearTdDrop();") && dt.includes("drag = null;") && /if \(drag\?\.today && e\.target\.closest\("\[data-tddrop\]"\)\) \{[^}]*openPlan\(id\);/.test(dt), dt);
-  assert.ok(body("dragend").includes("clearTdDrop();"));
-  assert.match(src, /const clearTdDrop = \(\) => view\.querySelector\("\[data-tddrop\]\.drop"\)\?\.classList\.remove\("drop"\);/);
-  assert.equal(src.split(" openPlan(id);").length, 3, "openPlan を使うのは、ボタンとドロップの 2 か所");
-});
-
-test("右の列: 既存のドラッグ（data-dragtask・data-dragsess・data-dragmtg・data-mvh・data-ckmv）の判定は data-tdrag に当たらない", () => {
-  const i = src.indexOf('view.addEventListener("dragstart"'), ds = src.slice(i, src.indexOf("\n});", i));
-  const sels = [...ds.matchAll(/closest\("([^"]+)"\)/g)].map((m) => m[1]).filter((s) => s !== "[data-tdrag]");
-  assert.ok(sels.length >= 5 && sels.every((s) => !s.includes("tdrag")), sels.join(" "));
-});
-
 test("右の列: 今日に入れる（data-tdplansave）は、先に S.tdPlan へ写してから addSession を apply する。成功のときだけ S.tdPlan を外して通知する", () => {
   const i = src.indexOf('const tps = q("[data-tdplansave]")'), a = src.slice(i, src.indexOf('q("[data-tdplancancel]")', i));
   assert.ok(i > 0, "ハンドラ");
@@ -1150,7 +1124,7 @@ test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad�
   assert.equal(names(/:root\[data-theme="dark"\]\{([^}]*)\}/), light, "ダーク（指定）");
 });
 
-test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、背景は面の色（薄い赤を使わない）で、赤の札。この週のタスク候補の期限超過の行は、左の縦線・帯を持たない。期限の文字は赤にしない。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー（面の色より強い）", () => {
+test("theme.css: 選んだ日の予定・この週のタスク候補の行の色は、カレンダーに合わせる。期限超過の行は、背景は面の色（薄い赤を使わない）で、赤の札。この週のタスク候補の期限超過の行は、左の縦線・帯を持たない。期限の文字は赤にしない。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー（面の色より強い）", () => {
   const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(`${sel}{`)) ?? "";
   const late = rule("#view .tdlist>li.late");
   assert.equal(late, "#view .tdlist>li.late{background:var(--surface)}", "両方の列で面の色。左の線は持たない");
@@ -1207,16 +1181,6 @@ test("右の列（完全版）: 「時刻を直す」（data-rtopen）は S.rtOp
   for (const name of ["openPlan", "openChase"]) assert.ok(fnSource(name).includes("openOnly("), name);
 });
 
-
-test("右の列（完全版）: 候補の行（data-tdrag と data-dragtask の両方）は、今日のタスク（data-tddrop）へ落とすと openPlan、カレンダーへ落とすと配置（kind task）", () => {
-  const body = (ev) => { const i = src.indexOf(`view.addEventListener("${ev}"`); return src.slice(i, src.indexOf("\n});", i) + 4); };
-  assert.match(body("dragstart"), /drag = \{ kind: "task", id: tr\.dataset\.tdrag, today: true \};/);
-  const ov = body("dragover");
-  assert.ok(ov.includes("if (drag?.today) {") && ov.indexOf("if (drag?.today) {") < ov.indexOf('drag?.kind === "ckorder"'), "先に見る");
-  assert.match(ov, /if \(z\) \{ e\.preventDefault\(\); e\.dataTransfer\.dropEffect = "copy"; return; \}\s*\}/, "外では、カレンダーの判定（kind task）へ進む");
-  const dr = body("drop");
-  assert.match(dr, /if \(drag\?\.today && e\.target\.closest\("\[data-tddrop\]"\)\) \{ e\.preventDefault\(\); const id = drag\.id; clearTdDrop\(\); drag = null; openPlan\(id\); return; \}/);
-});
 
 test("枠の時刻を保存（data-retimesave）の通知は、保存した枠の時刻で言う（開始に合わせて動いた終了を、入力欄の古い値で言わない）", () => {
   const i = src.indexOf('q("[data-retimesave]")'), a = src.slice(i, src.indexOf('q("[data-delsess]")'));
@@ -1563,11 +1527,13 @@ test("app.js: スケジュールは日表示から始まる（保存しない）
   assert.doesNotMatch(src, /save\w*\([^)]*sview/);
 });
 
-test("theme.css: 日表示の 1 日の列は週表示と同じ式。900px 以下で積む。860px の規則はスケジュールに効かない", () => {
+test("受入 1・17: .sday .dgrid の 2 列（minmax(0,1fr) と clamp(260px,22vw,340px)）、900px 以下で 1 列。.sday .dcols と .sday .stop>.runask の幅の規則が無い", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
-  assert.ok(css.includes(".sday .dgrid{display:grid;grid-template-columns:calc(44px + (100% - 60px - clamp(260px,22vw,340px)) / 7) minmax(0,1fr);gap:16px;align-items:start}"));
+  assert.ok(css.includes(".sday .dgrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);gap:16px;align-items:start}"));
   const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
-  for (const s of [".sday .dgrid{grid-template-columns:minmax(0,1fr)}", ".sday .dayright{position:static;max-height:none;overflow:visible}", ".sday .dcols{grid-template-columns:minmax(0,1fr)}"]) assert.ok(m.includes(s), s);
+  for (const s of [".sday .dgrid{grid-template-columns:minmax(0,1fr)}", ".sday .dayright{position:static;max-height:none;overflow:visible}"]) assert.ok(m.includes(s), s);
+  assert.ok(!css.includes(".sday .dcols") && !css.includes(".sday .stop>.runask"), ".dcols・.stop>.runask の幅の規則は無い");
+  assert.ok(!css.includes(".tdtoday"), "「この日の予定」のドロップの強調は無い");
   assert.doesNotMatch(css, /@media\(max-width:860px\)\{[^}]*\.(cols|sday|dgrid|dayright)/);
 });
 
@@ -1578,11 +1544,8 @@ test("theme.css: 日表示の操作の行（.stop）は、週表示のパネル�
   assert.ok(m.includes(".sday .stop{width:auto}"));
 });
 
-test("theme.css: 日表示の切り替えの確認（.stop>.runask）は、操作の行より右の列の分だけ広げ、下のパネルの右端にそろえる。900px 以下は自動の幅。作業中の行（.runbar）の規則は無い", () => {
+test("theme.css: 切り替えの確認（.stop>.runask）は青い枠と水色の背景。日表示では操作の行（.stop）の幅＝時間軸の幅。作業中の行（.runbar）の規則は無い", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
-  assert.ok(css.includes(".sday .stop>.runask{width:calc(100% + clamp(260px,22vw,340px) + 16px)}"));
-  const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
-  assert.ok(m.includes(".sday .stop>.runask{width:auto}"));
   assert.match(css, /#view \.stop>\.runask\{[^}]*border:1px solid var\(--accent\)[^}]*background:var\(--accent-soft\)/);
   assert.ok(!css.includes("runbar") && !css.includes("rbtitle"));
 });
@@ -1597,11 +1560,10 @@ test("app.js: 日付の移動（← → 今日・日付ボタン）は moveSdate
   assert.ok(line('q("[data-day]")').includes('S.sview = "day"'));
 });
 
-test("app.js: 「この日へ」と「この日のタスク」へのドロップは、見ている日の枠の入力欄を開き、見ている日に保存する", () => {
+test("app.js: 「この日へ」は、見ている日の枠の入力欄を開き、見ている日に保存する", () => {
   const j = src.indexOf("function openPlan(id)"), a = src.slice(j, src.indexOf("\n}", j));
   assert.ok(a.includes("planDefault(clock(), S.sdate)"), a);
   assert.ok(src.includes("addSession(d, id, { date: S.sdate, start, end })"));
-  assert.match(src, /if \(drag\?\.today && e\.target\.closest\("\[data-tddrop\]"\)\) \{ e\.preventDefault\(\); const id = drag\.id; clearTdDrop\(\); drag = null; openPlan\(id\); return; \}/);
 });
 
 
@@ -1811,13 +1773,25 @@ test("受入 27: focusBlock は、強調（S.highlight。約 1.5 秒）を立て
   assert.ok(!lineOf("const clearSel = ").includes("wkDay"), "clearSel には入れない");
 });
 
-test("開始・切り替えの直後だけ、見ている日が作業中の日なら、この日の予定の作業中の行（li.running）を見える所へ動かす（scrollIntoView nearest）", () => {
+test("受入 10: 開始の直後、日表示は作業中の枠（data-runblk）へ scrollIntoView（block・inline とも nearest）、週表示は行へ", () => {
   const f = fnSource("showRunningRow");
+  assert.ok(f.includes('if (S.sview === "day") { view.querySelector(".cal-body [data-runblk]")?.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }'), f);
+  assert.ok(f.indexOf('S.sview === "day"') < f.indexOf("rowDay()"), "日表示は行の日の判定より先");
   assert.match(f, /rowDay\(\) !== S\.data\.running\?\.date/);
   assert.ok(f.includes('view.querySelector(".tdlist>li.running")?.scrollIntoView({ block: "nearest" })'), f);
   assert.match(fnSource("startRun"), /if \(apply\(\(d\) => startRunning\([^\n]*\)\) showRunningRow\(\);/);
   assert.match(fnSource("switchRun"), /render\(\);\s*showRunningRow\(\);/);
   assert.equal(src.split("showRunningRow();").length - 1, 2, "ほかの描き直しでは動かさない");
+});
+
+test("受入 12: data-tddrop・clearTdDrop・data-tdrag・drag.today が app.js に無い", () => {
+  for (const k of ["data-tddrop", "clearTdDrop", "data-tdrag", "drag.today", "drag?.today", "today: true"]) assert.ok(!src.includes(k), k);
+  const i = src.indexOf('view.addEventListener("dragstart"'), ds = src.slice(i, src.indexOf("\n});", i));
+  assert.ok(ds.includes('drag = li ? { kind: "task", id: li.dataset.dragtask }'), "候補は data-dragtask の分岐で kind task");
+});
+
+test("theme.css: 日表示の枠（.cal-body .blk）は、開始の直後のスクロールで、ページの固定の段と下端の帯に隠れない（scroll-margin）", () => {
+  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"));
 });
 
 test("上の固定の段の切り替えの確認（.runask）の押下では、タスク追加の下書きと切り替えの確認を消さない（欄外のクリックの許可リストに .runask）", () => {
@@ -1871,7 +1845,7 @@ test("theme.css: カレンダーの実績の枠（タスク・会議）の文字
   assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--muted);"));
 });
 
-test("theme.css: カレンダーの予定と会議の背景は、実績のグレー（--line-soft）と見分けられるよう少し濃い。予定は --plan-bg（--accent-soft は選択・強調に残す）、会議は --meeting と緑の細い枠（--meeting-line）。3 か所の配色に同じ変数。凡例・札・この日の予定の帯も同じ変数", () => {
+test("theme.css: カレンダーの予定と会議の背景は、実績のグレー（--line-soft）と見分けられるよう少し濃い。予定は --plan-bg（--accent-soft は選択・強調に残す）、会議は --meeting と緑の細い枠（--meeting-line）。3 か所の配色に同じ変数。凡例・札・選んだ日の予定の帯も同じ変数", () => {
   const block = (re) => css.match(re)[1];
   const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
   assert.ok(light.includes("--plan-bg:#CDE8F0;"), "ライトの予定の背景");
@@ -1886,7 +1860,7 @@ test("theme.css: カレンダーの予定と会議の背景は、実績のグレ
   assert.ok(css.includes(".blk.task.act{background:var(--line-soft);") && css.includes(".blk.mtg.act{background:var(--line-soft);"), "実績はグレーのまま");
 });
 
-test("theme.css: この日の予定の行の札（.kindtag）と左の帯（::before。8px）。タスクは薄い青緑と青緑の縁、記録済み（.part）は青緑の塗り。会議は緑の単色と緑の縁、記録済み（.rec）は緑の塗り。期限超過の行（.late）も同じ帯", () => {
+test("theme.css: 選んだ日の予定の行の札（.kindtag）と左の帯（::before。8px）。タスクは薄い青緑と青緑の縁、記録済み（.part）は青緑の塗り。会議は緑の単色と緑の縁、記録済み（.rec）は緑の塗り。期限超過の行（.late）も同じ帯", () => {
   const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
   assert.match(rule("#view .kindtag"), /font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap/);
   assert.match(rule("#view .kindtag.task"), /border:1px solid var\(--accent\);color:var\(--accent\);background:var\(--surface\)/);
@@ -2006,4 +1980,9 @@ test("受入 11: 日表示では、Done・閉じたプロジェクトのタス�
   const f = fnSource("dropLockedStates");
   assert.ok(f.includes('if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null;') && f.includes('if (S.sview !== "day" && sessLocked(S.actFix)) S.actFix = null;'), f);
   assert.ok(fnSource("render").includes("if (!cardKey()) S.cardDraft = S.cardFrom = null;"), "閉じたカードの下書きと戻り先を残さない");
+});
+
+test("受入 13: 開いたときの 08:00 は、日表示では時刻のレール（.tl-rail。高さは 24 時間ちょうど）で測る（横のスクロールバーの分だけ高い .cal-grid では測らない）", () => {
+  const f = fnSource("scrollToMorning");
+  assert.ok(f.includes('view.querySelector(".tl-rail, .week .hrs")') && !f.includes(".cal-grid"), f);
 });
