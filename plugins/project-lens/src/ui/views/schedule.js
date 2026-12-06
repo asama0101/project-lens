@@ -291,7 +291,7 @@ export function renderSchedule(data, today, opts) {
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds: view === "week" ? new Set() : new Set(todayTaskIds(data, date)) }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
-    : renderSideFull(data, today, { ...opts.side, week: weekStartOf(date), day: date, now, pendingWait: opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }); // 窓を開いているタスクの確認は、窓の中に出す（行と二重にしない）
+    : renderSideFull(data, today, { ...opts.side, week: weekStartOf(date), day: date, now, showSkipped: opts.showSkipped === true, pendingWait: opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }); // 窓を開いているタスクの確認は、窓の中に出す（行と二重にしない）
   const head = `<div class="stop">${nav}</div><div id="mtgslot">${meetingActualBox(data, mtgCtx)}${meetingForm(data, mtgCtx)}${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>${pop}`;

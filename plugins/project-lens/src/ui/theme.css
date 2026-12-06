@@ -511,7 +511,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .td-why{font-size:12px;color:var(--muted)}
 .td-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .tdlist .actform{margin:0}
-.tdactclear,.tdrt{min-height:22px;padding:0 8px;font-size:11px}
+.tdrt{min-height:22px;padding:0 8px;font-size:11px}
+/* この日の予定: 会議の行（左の線で会議と分かる）・参加しない会議（取り消し線）・作業中の印・ブロックから引いた行の強調・行の下の欄 */
+.tdlist>li.mtgrow{border-left:3px solid var(--accent)}
+.tdlist>li.mtgrow.skip{opacity:.55}
+.tdlist>li.mtgrow.skip .td-title{text-decoration:line-through}
+.pill.runpill{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:700}
+.tdlist>li.focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--accent-soft)}
+.tdlist .retime,.tdlist .mtgset{margin:0}
 /* 催促の組: 黄色の背景と枠、見出しも黄色、行は白（面）。「催促した」は主ボタン（画面案どおり） */
 .tdchase{border-color:var(--warn);background:var(--warn-soft)}
 .tdchase h2{color:var(--warn)}

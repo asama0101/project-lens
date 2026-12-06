@@ -32,6 +32,7 @@ export const MODULES = [
   "src/ui/timefield.js",
   "src/ui/deps.js",
   "src/ui/edit.js",
+  "src/ui/running.js",
   "src/ui/donecheck.js",
   "src/ui/inboxops.js",
   "src/ui/views/checklist.js",
