@@ -594,7 +594,7 @@ document.addEventListener("click", (e) => {
   if (S.projSort && !e.target.closest(".psort,[data-projsort]")) { S.projSort = false; render(); return; } // 並べ替えの窓は、窓と「並べ替え」の外のクリックで閉じる（↑↓で描き直しても、キャプチャ段階なので中の判定を誤らない）
   if (S.tpop && !view.contains(e.target)) { S.tpop = null; render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
   if (view.contains(e.target) || !(S.selSess || S.selMtg || S.urgentDraft || S.taskEdit)) return;
-  if (e.target.closest("[data-delsel],[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return; // 「＋ 追加」のメニューの項目は、それぞれの開く処理（openUrgent など）が外す（スケジュール画面で開いていれば、打った入力を残す）
+  if (e.target.closest("[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return; // 「＋ 追加」のメニューの項目は、それぞれの開く処理（openUrgent など）が外す（スケジュール画面で開いていれば、打った入力を残す）
   clearSel();
   render();
 }, true);
@@ -615,7 +615,7 @@ view.addEventListener("click", (e) => {
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = false;
   // 欄外のクリックで、枠・会議の選択と追加中の下書きを外す
-  if ((S.selSess || S.selMtg || S.urgentDraft || S.taskEdit) && !q("[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsel],[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear],[data-askclear],[data-askclearno],[data-tdunplan],[data-tdunplanok],[data-tdunplanno],[data-delsessask],[data-acclose],[data-retimecancel],[data-qdue],[data-qexp],[data-qst]")) { clearSel(); cleared = true; }
+  if ((S.selSess || S.selMtg || S.urgentDraft || S.taskEdit) && !q("[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear],[data-askclear],[data-askclearno],[data-tdunplan],[data-tdunplanok],[data-tdunplanno],[data-delsessask],[data-acclose],[data-retimecancel],[data-qdue],[data-qexp],[data-qst]")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -879,7 +879,6 @@ view.addEventListener("click", (e) => {
   if (mact) { const id = mact.dataset.mtgact, f = (k) => view.querySelector(`[data-ma="${k}"]`)?.value ?? "", span = { start: f("start"), end: f("end") }, upd = S.data.events.find((m) => m.id === id)?.confirmed === true; if (apply((d) => setMeetingActual(d, id, span, now), upd ? "会議の実績を更新しました" : "会議の実績を入れました")) S.actDraft = null; return; }
   const mclr = q("[data-mtgactclear]"); // 会議の実績を消す（actual を外し、confirmed を false に戻す）
   if (mclr) { if (apply((d) => clearMeetingActual(d, mclr.dataset.mtgactclear), "会議の実績を消しました")) S.actDraft = null; return; }
-  if (q("[data-delsel]")) { deleteSelected(); return; }
   if (q("[data-bulkact]")) { clearSel(); S.bulkAct = bulkActTargets(S.data, now).targets.map((x) => x.id); render(); return; } // 確認を開くだけ（データは変えない）。一覧に出した枠の ID を持ち、実行はその枠だけにする
   const bk = q("[data-bulkactok]"); // 今日の未確認の作業枠を、予定どおりの実績にする。対象は、確認を開いて一覧に出した枠（S.bulkAct）で、書くかどうかの判定は編集関数の中で（競合の当て直しでも）やり直す
   if (bk) {

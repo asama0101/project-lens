@@ -224,7 +224,7 @@ function meetingForm(data, ctx) {
   </div>`;
 }
 
-/** 実績つきの予定の枠の削除の確認（opts.askDelSess が選択中の枠の id のとき。ツールバーの「枠を削除」から）。実績だけの枠の確認は、時刻を直す欄（retimeForm）が出す */
+/** 実績つきの予定の枠の削除の確認（opts.askDelSess が選択中の枠の id のとき。Delete・Backspace キーから）。実績だけの枠の確認は、時刻を直す欄（retimeForm）が出す */
 const delAsk = (s, askId) => s && s.actual && askId === s.id
   ? `<div class="ask" role="alert"><span class="note">実績 ${toMin(s.actual.end) - toMin(s.actual.start)} 分も消えます</span><button class="btn danger" data-delsessok="${esc(s.id)}">削除する</button><button class="btn" data-delsessno>やめる</button></div>` : "";
 
@@ -342,13 +342,11 @@ export function renderSchedule(data, today, opts) {
   const bulkBtn = days.includes(now.date) && bulkActTargets(data, now).targets.length ? `<button class="btn" data-bulkact title="今日の未確認の作業枠を、予定どおりの時刻で、まとめて実績にします（先に一覧を確認します）">まとめて予定どおりにする</button>` : "";
   const selSess = inView.find((s) => s.id === opts.selSess);
   const selMtg = (data.events ?? []).find((m) => m.id === opts.selMtg && days.includes(m.date));
-  const delLabel = selSess ? `「${esc(selSess.title)}」の枠を削除` : "枠を選んで削除";
-  const delOk = !!selSess;
   const calOpts = { ...opts, view, date, now, selSess: selSess?.id ?? null, selMtg: selMtg?.id ?? null };
 
   const nav = `<div class="toolbar"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn" data-nav="${-step}" aria-label="前へ">←</button><button class="btn" data-nav="${step}" aria-label="次へ">→</button><button class="btn" data-sgoto>今日</button><strong class="${view === "day" && date === today ? "dtt" : ""}" style="margin-left:6px">${title}</strong>${legendHtml(opts.showSkipped === true)}</div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="chip-btn pref" data-sskip aria-pressed="${opts.showSkipped === true}" title="「参加しない」にした会議を、カレンダーに出したり隠したりします">参加しない会議</button><div class="seg" role="group" aria-label="表示"><button data-sview="week" aria-pressed="${view === "week"}">週</button><button data-sview="day" aria-pressed="${view === "day"}">日</button></div></div></div>
-    <div class="summary"><span>実績 <b class="mono">${hours.toFixed(1)}時間</b></span><span>予定 <b class="mono">${planned}件</b></span>${unconf ? `<span class="pill wait">未確認 ${unconf}件（作業枠 ${unconfS}・会議 ${unconfM}）</span>` : ""}${bulkBtn}<button class="btn danger" data-delsel ${delOk ? "" : "disabled"}>${delLabel}</button></div>`;
+    <div class="summary"><span>実績 <b class="mono">${hours.toFixed(1)}時間</b></span><span>予定 <b class="mono">${planned}件</b></span>${unconf ? `<span class="pill wait">未確認 ${unconf}件（作業枠 ${unconfS}・会議 ${unconfM}）</span>` : ""}${bulkBtn}</div>`;
   const et = selSess && opts.taskEdit ? data.tasks.find((t) => t.id === opts.taskEdit.id) : null; // 編集欄は、表示中の枠を選んでいる間だけ出す（枠を選ぶと、そのタスクの編集欄になる）
   const mtgCtx = { selMtg: selMtg?.id, actDraft: opts.actDraft, now };
   const editPanel = et ? renderTaskEditPanel(data, opts.taskEdit, statusCellHtml(et, { ...opts, todayIds: view === "week" ? new Set() : new Set(todayTaskIds(data, date)) }, lateInfoOf(data, et, today).overdue > 0, { lock: lockReason(data, et) })) : "";

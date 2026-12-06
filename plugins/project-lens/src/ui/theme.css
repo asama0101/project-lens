@@ -343,6 +343,7 @@ tr.hl td{transition:background .3s}
 .mtgform label,.actform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
 .mtgform label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px}
 .retime{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.retime .rthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
 .retime .rtrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:6px 0}
 .retime label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
 .retime .in{width:116px}

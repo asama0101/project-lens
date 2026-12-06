@@ -401,7 +401,7 @@ test("まとめて予定どおりにする: 完了したプロジェクトの過
   assert.ok(!sched(d).includes("未確認 1件"), "札にも数えない");
 });
 
-test("renderSchedule: 『実績にする』のボタン（data-confirm・data-confirmmtg・data-confirmall）は、未確認があっても出さない／選択がなければ『枠を削除』は無効", () => {
+test("renderSchedule: 『実績にする』のボタン（data-confirm・data-confirmmtg・data-confirmall）は、未確認があっても出さない／操作の行に『枠を削除』は無い", () => {
   const d = load();
   const un = load();
   un.tasks.find((t) => t.id === "AA-0005").sessions.push({ id: "S9", date: TODAY, start: "08:00", end: "09:00", kind: "planned" }); // 過ぎた予定 = 未確認
@@ -412,11 +412,9 @@ test("renderSchedule: 『実績にする』のボタン（data-confirm・data-co
     for (const a of ["data-confirm=", "data-confirmmtg=", "data-confirmall"]) assert.ok(!h.includes(a), `${v}: ${a}`);
   }
   const html = sched(d);
-  assert.ok(/data-delsel disabled>枠を選んで削除/.test(html));
-  assert.ok(!sched(d, { selSess: "S2" }).includes("の枠を削除"), "表示外の選択は無効");
+  assert.ok(!html.includes("data-delsel") && !html.includes("枠を選んで削除"), "操作の行に削除のボタンは無い");
   const sel = sched(d, { selSess: "S2", date: "2026-10-19" });
-  assert.ok(sel.includes("「切替手順書の作成」の枠を削除"));
-  assert.ok(!/data-delsel disabled/.test(sel));
+  assert.ok(!sel.includes("data-delsel") && !sel.includes("」の枠を削除"), "枠を選んでも、操作の行に削除のボタンは出ない");
   assert.ok(sel.includes("blk task act sel"));
 });
 
@@ -2128,7 +2126,7 @@ test("スケジュールの編集欄: 枠を選ぶと（selSess と taskEdit）�
   d.tasks.find((t) => t.id === "AA-0007").sessions.push({ id: "S10", date: TODAY, start: "14:00", end: "15:00", kind: "planned" });
   const slot = (html) => html.match(/<div id="mtgslot">([\s\S]*?)<\/div><div (?:class="dgrid"><div )?id="calslot">/)[1];
   assert.ok(!sched(d, { selSess: "S10" }).includes("data-tedit-open") && !sched(d, { selSess: "S10" }).includes("タスクを編集"), "ボタンは無い");
-  assert.ok(sched(d, { selSess: "S10" }).includes("「本番切替」の枠を削除"), "枠の削除のボタンは残る");
+  assert.ok(!sched(d, { selSess: "S10" }).includes("」の枠を削除"), "操作の行に、枠の削除のボタンは無い");
   assert.equal(slot(sched(d, { taskEdit: { id: "AA-0007" } })), "", "枠を選んでいない（表示中の枠でない）ときは出さない");
   const all = slot(sched(d, { selSess: "S10", taskEdit: { id: "AA-0007" } }));
   for (const f of ["title", "due", "start", "important", "projectId", "memo", "repeat"]) assert.ok(all.includes(`data-f="${f}" data-id="AA-0007"`), f);
@@ -2307,7 +2305,8 @@ test("renderSchedule: 操作の行（← → 今日・見出し・凡例・ボ�
     const html = renderSchedule(load(), TODAY, { view, date: TODAY, now: NOW });
     const top = html.slice(html.indexOf('<div class="stop">'), html.indexOf('<div id="mtgslot">'));
     assert.ok(html.indexOf('<div class="stop">') > 0, view);
-    for (const k of ["data-nav", "data-sgoto", 'class="slegend"', "data-sskip", "data-sview", 'class="summary"', "data-delsel"]) assert.ok(top.includes(k), `${view}: ${k}`);
+    for (const k of ["data-nav", "data-sgoto", 'class="slegend"', "data-sskip", "data-sview", 'class="summary"']) assert.ok(top.includes(k), `${view}: ${k}`);
+    assert.ok(!top.includes("data-delsel"), `${view}: 削除のボタンは無い`);
   }
 });
 
@@ -2445,7 +2444,7 @@ test("renderCalendar: 表示範囲に実績の日だけが入る週・予定の�
   assert.ok(sel.includes('data-actsave="S8"') && sel.includes('data-askclear="S8"'), "実績の入力欄");
   assert.ok(sel.includes('data-ac="start" value="08:00"') && sel.includes('data-ac="end" value="09:00"'));
   assert.ok(/class="blk task act[^"]*sel[^"]*"[^>]*data-actbar="S8"/.test(sel), "実績のブロックが選択中");
-  assert.ok(sel.includes("「ログの収集」の枠を削除"));
+  assert.ok(!sel.includes("」の枠を削除"), "操作の行に、枠の削除のボタンは無い");
 });
 
 test("renderCalendar: 実績を持たない予定の枠が、実績のブロックと重なると、今までどおり左右に割る。実績を持つ枠の影は、割りに影響しない", () => {
@@ -4159,12 +4158,10 @@ test("meetingForm: 手で足した会議を選ぶと、件名・日付・開始�
   assert.ok(g.includes("予定表から取得した会議です。") && !g.includes("手で追加した会議です"));
 });
 
-test("renderSchedule: 会議を選んでも、操作の行の削除ボタンは押せない（data-delsel が disabled）", () => {
+test("renderSchedule: 会議を選んでも、操作の行に削除のボタンは出ない", () => {
   for (const selMtg of ["m2", "m1"]) {
     const h = renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg });
-    const m = /<button class="btn danger" data-delsel disabled>([^<]*)<\/button>/.exec(h);
-    assert.ok(m, selMtg);
-    assert.ok(!m[1].includes("会議「"), m[1]);
+    assert.ok(!h.includes("data-delsel"), selMtg);
   }
 });
 
@@ -4419,6 +4416,19 @@ test("retimeForm: 時刻の部品（data-rt=len）。実績のない枠は「こ
   assert.ok(rta.includes("先に実績を消してください"), rta);
   assert.match(rta, /data-rt="start"[^>]*disabled/);
   assert.match(rta, /data-delsessask="S9"[^>]*disabled/);
+});
+
+test("retimeForm: 「この枠を削除」は、見出しの行の右端（.rthead の .danger-zone）にあり、保存・キャンセルの行（.acfoot）には無い。確認の文と「削除する」「やめる」も見出しの行に出る", () => {
+  const rt = (html) => html.slice(html.indexOf('class="retime"'));
+  const plain = rt(sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" }), { selSess: "S9" }));
+  const head = plain.slice(plain.indexOf('class="rthead"'), plain.indexOf('class="rtrow"'));
+  assert.match(head, /<b>[^<]*（予定の枠）<\/b><div class="danger-zone">[^]*data-delsessask="S9"/, "見出しの行の右端");
+  const foot = plain.slice(plain.indexOf('class="acfoot"'));
+  assert.ok(!foot.includes("data-delsessask") && !foot.includes("danger-zone"), "保存の行には無い");
+  assert.ok(foot.includes("data-retimesave") && foot.includes("data-retimecancel"));
+  const ask = rt(sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" }), { selSess: "S9", askDelSess: "S9" }));
+  const askHead = ask.slice(ask.indexOf('class="rthead"'), ask.indexOf('class="rtrow"'));
+  assert.ok(askHead.includes("この枠だけ削除します") && askHead.includes("data-delsessok") && askHead.includes("data-delsessno"), askHead);
 });
 
 test("planForm（「この日へ」）: 開始と長さが時刻の部品（data-tp=start・len・end）。初期の長さは planDefault の分", () => {

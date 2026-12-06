@@ -39,7 +39,7 @@ export function urgentForm(data, draft) {
 }
 
 /**
- * 枠の時刻を直す欄（日付・時刻の部品・「時刻を保存」・左下の「この枠を削除」）。スケジュールの枠の編集欄と、右の列の今日の行の「時刻を直す」で共用。s は件名（title）つきの枠。値は、保存を押したときに画面から読む（app.js）。
+ * 枠の時刻を直す欄（日付・時刻の部品・「時刻を保存」・見出しの行の右端の「この枠を削除」）。スケジュールの枠の編集欄と、右の列の今日の行の「時刻を直す」で共用。s は件名（title）つきの枠。値は、保存を押したときに画面から読む（app.js）。
  * 実績（actual）を持つ枠は、先に「実績を消す」が要るので、入力欄と「この枠を削除」を無効にして案内を出す。opts.askDel が真なら、削除の確認（S.askDelSess）を出す。opts.lock は、完了したプロジェクトのタスクの理由（あれば、押せなくして理由を出す）
  */
 export const retimeForm = (s, { askDel = false, lock = null } = {}) => {
@@ -51,7 +51,7 @@ export const retimeForm = (s, { askDel = false, lock = null } = {}) => {
     ? `<span class="note ask">${s.kind === "actual" ? `この実績の枠を削除します（実績 ${toMin(s.end) - toMin(s.start)} 分も消えます）` : "この枠だけ削除します。タスクは、候補へ戻ります"}</span><button class="btn danger" data-delsessok="${id}">削除する</button><button class="btn" data-delsessno>やめる</button>`
     : `<button type="button" class="btn danger" data-delsessask="${id}"${dis}>🗑 この枠を削除</button>`;
   const btns = hasAct || lock ? "" : `<button class="btn sm primary" data-retimesave="${id}">時刻を保存</button><button class="btn sm" data-retimecancel>キャンセル</button>`;
-  return `<div class="retime" role="group" aria-label="時刻を直す"><b>${esc(s.title)}（${s.kind === "actual" ? "実績の枠" : "予定の枠"}）</b><div class="rtrow">${date}${timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off })}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}<div class="acfoot"><div class="danger-zone">${ask}</div><div class="acbtns">${btns}</div></div><div class="note">重なり・休みの日・今より後の時間は、保存のときに断ります。</div></div>`;
+  return `<div class="retime" role="group" aria-label="時刻を直す"><div class="rthead"><b>${esc(s.title)}（${s.kind === "actual" ? "実績の枠" : "予定の枠"}）</b><div class="danger-zone">${ask}</div></div><div class="rtrow">${date}${timeFieldHtml({ attr: "rt", start: s.start, end: s.end, disabled: !!off })}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}<div class="acfoot"><div class="acbtns">${btns}</div></div><div class="note">重なり・休みの日・今より後の時間は、保存のときに断ります。</div></div>`;
 };
 
 /** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */

@@ -1037,7 +1037,7 @@ test("枠の削除: actual を持つ予定の枠は S.askDelSess に入れて描
   const f = src.slice(i, src.indexOf("/** 表示の好み", i));
   assert.match(f, /s\.kind === "planned" && s\.actual\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  if \(key && s\.kind === "actual"\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  removeSelectedSession\(s\);/);
   assert.match(src, /e\.preventDefault\(\); deleteSelected\(\{ key: true \}\); \}/, "キー操作だけ、key を渡す");
-  assert.match(src, /q\("\[data-delsel\]"\)\) \{ deleteSelected\(\); return; \}/, "ボタンは引数なし");
+  assert.ok(!src.includes("data-delsel]"), "操作の行の削除ボタン（data-delsel）は無い");
   assert.match(f, /function removeSelectedSession\(s\) \{[^]*?S\.askDelSess = null;[^]*?apply\(\(d\) => removeSession\(d, s\.id\)/);
   assert.match(f, /枠（実績つき）/);
   const ok = src.slice(src.indexOf("const dsok"), src.indexOf("const dsok") + 420);
@@ -1045,7 +1045,7 @@ test("枠の削除: actual を持つ予定の枠は S.askDelSess に入れて描
   assert.match(ok, /q\("\[data-delsessno\]"\)\) \{ S\.askDelSess = null; render\(\)/);
   assert.match(src, /askDelSess: S\.askDelSess/);
   assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.askDelSess = null;/);
-  assert.match(src, /\[data-delsel\],\[data-delsessok\],\[data-delsessno\]/, "確認のボタンは、欄外のクリックにならない");
+  assert.match(src, /\[data-delsessok\],\[data-delsessno\]/, "確認のボタンは、欄外のクリックにならない");
   assert.match(src, /S\.askDelSess && \(S\.screen !== "schedule" \|\| \(S\.askDelSess !== S\.selSess && S\.askDelSess !== S\.rtOpen\)\)\) S\.askDelSess = null/);
   assert.ok(!/S\.askDelSess[^;]*tasks\.some/.test(src), "S.data.tasks で検証しない");
 });
@@ -1148,7 +1148,7 @@ test("app.js: 「＋ 突発タスク」はヘッダーにだけある（画面�
 
 test("app.js: ヘッダーの「＋ 追加」は、画面の外のクリックの下書き外し（キャプチャ段階）に消されない", () => {
   const c = src.slice(src.indexOf('document.addEventListener("click"'));
-  assert.ok(c.slice(0, c.indexOf("}, true);")).includes('if (e.target.closest("[data-delsel],[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return;'), "キャプチャ段階の除外に入っている（スケジュール画面で開いていれば、打った入力を残すため）");
+  assert.ok(c.slice(0, c.indexOf("}, true);")).includes('if (e.target.closest("[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return;'), "キャプチャ段階の除外に入っている（スケジュール画面で開いていれば、打った入力を残すため）");
 });
 
 test("チェックの警告: 「未完了のまま」の選択肢（ckkeep）は無い。data-ckall だけが checkAll を立てる", () => {
@@ -1188,7 +1188,7 @@ test("app.js: 外を押したら閉じる。詳細の中・札は外として扱
   const cap = src.slice(src.indexOf('document.addEventListener("click", (e) => {') + 0, src.indexOf('view.addEventListener("click"'));
   assert.ok(cap.length > 0);
   assert.match(cap, /S\.fileInfo && !e\.target\.closest\("\.fileinfo,\[data-fileinfo\]"\)\) closeFileInfo\(\)/);
-  assert.match(cap, /\[data-delsel\],\[data-urgent-open\],#addmenu,\.fileinfo,\[data-fileinfo\]/, "札・「＋ 追加」のメニューを押しても、枠の選択・下書きを外さない");
+  assert.match(cap, /\[data-urgent-open\],#addmenu,\.fileinfo,\[data-fileinfo\]/, "札・「＋ 追加」のメニューを押しても、枠の選択・下書きを外さない");
   const fn = src.slice(src.indexOf("function closeFileInfo"), src.indexOf("function closeFileInfo") + 300);
   assert.ok(!fn.includes("render()"));
 });
