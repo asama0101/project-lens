@@ -124,7 +124,7 @@ export function finishRunning(data, floored, { expect }) {
     const now = { date: floored.date, time: floored.time < m.start ? m.start : floored.time };
     for (const s of spans) d = setMeetingActual(d, m.id, s, now);
   } else {
-    for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined);
+    for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined, { allowDone: true }); // 作業中に Done にしたタスクの終了も、実績を書く（内部の記録は Done の拒否を通す）
   }
   const { running, ...rest } = d;
   return { data: rest, notes: dropped.map((x) => `${x.minutes} 分は、15 分未満のため、実績にしませんでした`), wrote: spans.length };

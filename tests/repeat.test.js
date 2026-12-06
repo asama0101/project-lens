@@ -75,7 +75,7 @@ test("spawnNextRepeat: チェックリストのないタスクの次回に check
 
 test("updateTask: repeat を保存・削除し、不正な値は例外・validate は error", () => {
   const base = load();
-  const id = base.tasks[0].id;
+  const id = base.tasks.find((t) => t.status !== "Done").id; // Done のタスクは、繰り返しを変えられない
   let d = updateTask(base, id, { repeat: month(15) }, TODAY);
   assert.deepEqual(d.tasks.find((t) => t.id === id).repeat, month(15));
   d = updateTask(d, id, { repeat: null }, TODAY);

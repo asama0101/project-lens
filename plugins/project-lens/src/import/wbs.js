@@ -1,7 +1,7 @@
 // WBS（Excel など）の取り込み。エージェントが読み取って正規化した行（WbsRow）を、プロジェクトのタスクと照合する。
 // plan は data を変えない。apply の結果の検証は、書き込む側（tools/cli.js の save）が行う（Node 専用。ブラウザには入れない）。
 import { isDate } from "../core/dates.js";
-import { TASK_STATUS, LEGACY_TASK_STATUS, isProjectClosed } from "../core/schema.js";
+import { TASK_STATUS, LEGACY_TASK_STATUS, DONE_LOCK_REASON, isClosed, isProjectClosed } from "../core/schema.js";
 import { addTask, updateTask } from "../ui/edit.js";
 
 const s = (v) => String(v ?? "").trim();
@@ -132,6 +132,8 @@ export function planWbsImport(data, projectId, rows) {
       const want = [...predKeys].sort();
       if (now.join("\n") !== want.join("\n")) { before.predecessorKeys = now; after.predecessorKeys = predKeys; }
     }
+    // Done のタスクは、メモと状態の変更だけ取り込む。ほかを変える行は、行ごと弾く（閉じたプロジェクトと同じく、理由つき）
+    if (isClosed(cur) && Object.keys(after).some((k) => k !== "memo" && k !== "status")) { plan.rejected.push({ index, key, reason: DONE_LOCK_REASON }); continue; }
     if (Object.keys(after).length) plan.update.push({ taskId: cur.id, key, before, after });
     else plan.same.push(cur.id);
   }

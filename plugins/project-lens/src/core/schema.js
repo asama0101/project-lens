@@ -43,6 +43,12 @@ export const lockReason = (data, t) => {
   return "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
 };
 
+/** Done のタスクを編集しようとしたときの拒否の理由。メモ・状態・削除と、作業中の欄のチェックだけは、これで拒まない（断る・通すの判断は編集の関数が持つ） */
+export const DONE_LOCK_REASON = "Done のタスクは編集できません。状態を戻すと編集できます（メモと削除はできます）";
+
+/** メモ・状態・削除以外の編集を断る理由。閉じたプロジェクト（lockReason）が先、次に Done のタスク。どちらでもなければ null。t は、タスク（status を持つもの）。枠など status の無いものは、持ち主のタスクを渡す */
+export const editLockReason = (data, t) => lockReason(data, t) ?? (isClosed(t) ? DONE_LOCK_REASON : null);
+
 /** 閉じたプロジェクト自体の項目を編集しようとしたときの拒否の理由。開いていれば null */
 export const lockReasonOfProject = (p) =>
   isProjectClosed(p) ? "完了したプロジェクトは編集できません。状態を戻すと編集できます" : null;

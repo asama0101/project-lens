@@ -204,7 +204,7 @@ test("addSession: 土日祝を営業日に数える設定がオンなら、土�
 
 test("resizeSession: 会議と重なると warning を返す（moveSession と同じ。画面が注意を出せるように）。重ならなければ warning なし", () => {
   const d = load();
-  const t = d.tasks.find((x) => (x.sessions ?? []).length === 0 && x.projectId);
+  const t = d.tasks.find((x) => (x.sessions ?? []).length === 0 && x.projectId && x.status !== "Done");
   t.sessions = [{ id: "SX", date: "2026-10-21", start: "09:00", end: "09:30", kind: "planned" }];
   d.events = [{ id: "mX", date: "2026-10-21", start: "10:00", end: "11:00", title: "会議X", source: "manual", skip: false, externalId: null, confirmed: false, projectId: null }];
   const NOW0 = { date: "2026-10-20", time: "10:00" };
@@ -412,7 +412,7 @@ test("retimeSession: 日付・開始・終了を直す。開始が元の終了�
 
 test("retimeSession: 会議と重なると warning を返す（moveSession と同じ。画面が注意を出せるように）。重ならなければ warning なし", () => {
   const d = load();
-  const t = d.tasks.find((x) => (x.sessions ?? []).length === 0 && x.projectId);
+  const t = d.tasks.find((x) => (x.sessions ?? []).length === 0 && x.projectId && x.status !== "Done");
   t.sessions = [{ id: "SX", date: "2026-10-21", start: "09:00", end: "09:30", kind: "planned" }];
   d.events = [{ id: "mX", date: "2026-10-21", start: "10:00", end: "11:00", title: "会議X", source: "manual", skip: false, externalId: null, confirmed: false, projectId: null }];
   const NOW0 = { date: "2026-10-20", time: "10:00" };

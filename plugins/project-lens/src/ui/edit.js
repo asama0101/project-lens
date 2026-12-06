@@ -6,16 +6,17 @@ import { groupSections } from "../core/groups.js";
 import { addActual, setActual, allSessions, futurePlanned, removeSession, sessionKind, actualSlots } from "../core/sessions.js";
 import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
-import { HOLIDAY_KINDS, isClosed, isTaskLocked, lockReason, lockReasonOfProject } from "../core/schema.js";
+import { HOLIDAY_KINDS, isClosed, isTaskLocked, lockReason, lockReasonOfProject, editLockReason, DONE_LOCK_REASON } from "../core/schema.js";
 
 /** 完了したプロジェクトの拒否の理由（lockReason・lockReasonOfProject の戻り値）があれば、それで投げる */
 const refuse = (reason) => {
   if (reason) throw new Error(reason);
 };
-const mapTask = (data, id, fn) => {
+/** allowDone: Done のタスクでも通す（メモ・状態の変更、Done にする流れの中の処理、作業中の欄のチェック）。閉じたプロジェクトは、これでも通さない */
+const mapTask = (data, id, fn, { allowDone = false } = {}) => {
   const cur = data.tasks.find((t) => t.id === id);
   if (!cur) throw new Error(`タスク ${id} がありません`);
-  refuse(lockReason(data, cur));
+  refuse(allowDone ? lockReason(data, cur) : editLockReason(data, cur));
   return { ...data, tasks: data.tasks.map((t) => (t.id === id ? fn(t) : t)) };
 };
 /** guard が false のときだけ、閉じたプロジェクトも直せる（状態だけを変える updateProject の再開） */
@@ -55,6 +56,9 @@ export function predecessorCandidates(data, taskId) {
  * 状態を Done にすると doneAt に today、他へ戻すと null。Waiting は待ち先が必須で、外れると waitingOn は null。
  */
 export function updateTask(data, taskId, patch, today = nowLocal().date) {
+  // Done のタスクは、メモと状態（Waiting に戻すときの待ち先を含む）の変更だけ通す。ほかのキーを含むパッチは、まるごと断る
+  const cur = data.tasks.find((t) => t.id === taskId);
+  const allowDone = !!cur && isClosed(cur) && Object.keys(patch).every((k) => k === "memo" || k === "status" || (k === "waitingOn" && "status" in patch));
   return mapTask(data, taskId, (t) => {
     const n = { ...t };
     if ("title" in patch) {
@@ -110,7 +114,7 @@ export function updateTask(data, taskId, patch, today = nowLocal().date) {
     }
     if (n.start && n.start > n.due) throw new Error("開始日は期限以前にしてください");
     return n;
-  });
+  }, { allowDone });
 }
 
 /** 催促を記録する: 待ち始めを today、回答予定日を today + days 日にする（待ち先は変えない）。days は 1〜30 の整数 */
@@ -130,7 +134,7 @@ const itemText = (text) => {
   if (!s) throw new Error("項目を入力してください");
   return s;
 };
-const mapChecklist = (data, taskId, fn) => mapTask(data, taskId, (t) => ({ ...t, checklist: fn(t.checklist ?? []) }));
+const mapChecklist = (data, taskId, fn, opts) => mapTask(data, taskId, (t) => ({ ...t, checklist: fn(t.checklist ?? []) }), opts);
 const needItem = (items, itemId) => {
   if (!items.some((c) => c.id === itemId)) throw new Error(`項目 ${itemId} がありません`);
 };
@@ -141,8 +145,13 @@ export function addChecklistItem(data, taskId, text) {
   return mapChecklist(data, taskId, (items) => [...items, { id: nextChecklistId(items), text: s, done: false }]);
 }
 
-/** patch: { text?, done? } */
-export function updateChecklistItem(data, taskId, itemId, patch) {
+/**
+ * patch: { text?, done? }。opts.running: 作業中の欄（.runpane）のチェックから呼ぶときだけ true。作業中のタスクの「済み」の変更に限り、Done のタスクでも通す
+ * （画面の状態ではなく、呼び出しの引数で決める。ガント・リストの窓から呼ぶ処理は渡さないので、Done のタスクは断る）
+ */
+export function updateChecklistItem(data, taskId, itemId, patch, { running = false } = {}) {
+  const isRun = data.running?.kind === "task" && data.running.taskId === taskId;
+  const allowDone = running && isRun && Object.keys(patch).every((k) => k === "done");
   return mapChecklist(data, taskId, (items) => {
     needItem(items, itemId);
     return items.map((c) => {
@@ -152,7 +161,7 @@ export function updateChecklistItem(data, taskId, itemId, patch) {
       if ("done" in patch) n.done = !!patch.done;
       return n;
     });
-  });
+  }, { allowDone });
 }
 
 export function removeChecklistItem(data, taskId, itemId) {
@@ -176,8 +185,8 @@ export function moveChecklistItem(data, taskId, itemId, beforeId = null) {
   return mapChecklist(data, taskId, () => next);
 }
 
-/** 全項目を済みにする */
-export const checkAllChecklist = (data, taskId) => mapChecklist(data, taskId, (items) => items.map((c) => ({ ...c, done: true })));
+/** 全項目を済みにする。allowDone は、Done にする流れ（applyStatus）の中だけ true */
+export const checkAllChecklist = (data, taskId, { allowDone = false } = {}) => mapChecklist(data, taskId, (items) => items.map((c) => ({ ...c, done: true })), { allowDone });
 
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 export const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
@@ -247,7 +256,7 @@ export function moveMilestone(data, projectId, index, days) {
 export function moveTaskDates(data, taskId, mode, days) {
   const t = data.tasks.find((x) => x.id === taskId);
   if (!t) throw new Error(`タスク ${taskId} がありません`);
-  if (lockReason(data, t)) return { data, error: lockReason(data, t) };
+  if (editLockReason(data, t)) return { data, error: editLockReason(data, t) };
   if (!days) return { data };
   const patch = {};
   if (mode === "start" || mode === "both") patch.start = addDays(taskStart(data, taskId), days);
@@ -292,7 +301,7 @@ export function moveTask(data, id, { beforeId = null, group = "", subgroup = "" 
   const before = shown.flatMap((s) => s.tasks);
   const same = order.every((x, i) => x.id === before[i].id) && (t.group ?? "") === g && (t.subgroup ?? "") === sg;
   if (same) return data;
-  refuse(lockReason(data, t));
+  refuse(editLockReason(data, t));
   return putBack(data, t.projectId, order);
 }
 
@@ -364,7 +373,7 @@ export function moveToProject(data, taskId, projectId) {
   const t = data.tasks.find((x) => x.id === taskId);
   if (!t) throw new Error(`タスク ${taskId} がありません`);
   if (projectId !== null && !data.projects.some((p) => p.id === projectId)) throw new Error(`プロジェクト ${projectId} がありません`);
-  refuse(lockReason(data, t) ?? lockReason(data, { projectId }));
+  refuse(editLockReason(data, t) ?? lockReason(data, { projectId }));
   if ((t.predecessors ?? []).length || data.tasks.some((x) => (x.predecessors ?? []).includes(taskId))) throw new Error("前のタスク・次のタスクがあるため付け替えられません。先に外してください");
   return { ...data, tasks: [...data.tasks.filter((x) => x.id !== taskId), { ...t, projectId, group: null, subgroup: null }] };
 }
@@ -437,7 +446,7 @@ export function spawnNextRepeat(data, taskId, today = nowLocal().date) {
   if (t.repeat.spawned && data.tasks.some((x) => x.id === t.repeat.spawned)) return data;
   const { spawned, ...repeat } = t.repeat;
   const next = newTask(data, t.projectId, t.title, nextRepeatDue(repeat, t.due, today), { ...carriedFields(t), repeat });
-  const marked = mapTask(data, taskId, (x) => ({ ...x, repeat: { ...repeat, spawned: next.id } }));
+  const marked = mapTask(data, taskId, (x) => ({ ...x, repeat: { ...repeat, spawned: next.id } }), { allowDone: true }); // 次回の印は内部の記録（Done のタスクにも書く）
   return insertAfter(marked, taskId, next);
 }
 
@@ -467,8 +476,8 @@ export function addTaskFull(data, { title, projectId, start, due }) {
  * 実績の枠を保存する（addActual。ほかの実績の枠と重なる・開始が今より後・タスクが無いは Error）。
  * タスクが To Do・Waiting なら In Progress にする（updateTask の規則で、Waiting の待ち先は外れる。Done は変えない）。statusChanged・from（元の状態）を返す。
  */
-export function recordActual(data, taskId, slot, now) {
-  const r = addActual(data, taskId, slot, now);
+export function recordActual(data, taskId, slot, now, opts) {
+  const r = addActual(data, taskId, slot, now, opts);
   if (r.error) throw new Error(r.error);
   const from = data.tasks.find((x) => x.id === taskId).status;
   const statusChanged = from === "To Do" || from === "Waiting";
@@ -476,8 +485,8 @@ export function recordActual(data, taskId, slot, now) {
 }
 
 /** 予定の枠の実績（actual）を書く（setActual。あれば上書き。失敗は Error）。状態の規則は recordActual と同じ。taskId は枠の持ち主のタスク */
-export function recordSlotActual(data, sessionId, slot, now) {
-  const r = setActual(data, sessionId, slot, now);
+export function recordSlotActual(data, sessionId, slot, now, opts) {
+  const r = setActual(data, sessionId, slot, now, opts);
   if (r.error) throw new Error(r.error);
   const taskId = allSessions(data).find((s) => s.id === sessionId).taskId, from = data.tasks.find((x) => x.id === taskId).status;
   const statusChanged = from === "To Do" || from === "Waiting";
@@ -506,10 +515,10 @@ export function confirmSlotsAsPlanned(data, ids, now) {
  * その日の実績を書く。slotId の予定の枠が残っていて、日付が slot.date と同じで、実績が無ければ、その枠の実績にする。
  * そうでなければ、その日の、実績のない予定の枠があれば、最初の枠の実績にする。なければ、実績の枠を足す
  */
-export function recordDayActual(d, task, slot, now, slotId) {
+export function recordDayActual(d, task, slot, now, slotId, opts) {
   const own = slotId && (task.sessions ?? []).find((s) => s.id === slotId && s.kind === "planned" && s.date === slot.date && !s.actual);
   const planned = own || (task.sessions ?? []).filter((s) => s.kind === "planned" && s.date === slot.date && !s.actual).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))[0];
-  return (planned ? recordSlotActual(d, planned.id, slot, now) : recordActual(d, task.id, slot, now)).data;
+  return (planned ? recordSlotActual(d, planned.id, slot, now, opts) : recordActual(d, task.id, slot, now, opts)).data;
 }
 
 /**
@@ -517,9 +526,11 @@ export function recordDayActual(d, task, slot, now, slotId) {
  * future（未来の予定の枠の ID）を解除し、Done なら定例の次回を作る。確認（未完了のチェック・待ち先）は、呼び出し側で済ませてから呼ぶ
  */
 export function applyStatus(data, id, status, { future = [], checkAll = false } = {}, today = nowLocal().date) {
-  let next = updateTask(data, id, { status }, today);
+  // 状態を変える前（まだ Done でない間）に、チェックと枠の解除を済ませる。Done のあとでは、編集の関数が断る
+  let next = data;
   if (checkAll) next = checkAllChecklist(next, id);
   for (const sid of future) next = removeSession(next, sid);
+  next = updateTask(next, id, { status }, today);
   return status === "Done" ? spawnNextRepeat(next, id, today) : next;
 }
 

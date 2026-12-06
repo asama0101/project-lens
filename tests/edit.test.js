@@ -412,8 +412,11 @@ test("moveTask: 同じセクション内で、指定したタスクの前へ入�
   ok(n);
 });
 
+/** AA-0001 を Done でなくした sample（Done のタスクは並べ替えられない） */
+const loadOpen = () => { const d = load(); Object.assign(task(d, "AA-0001"), { status: "To Do", doneAt: null }); return d; };
+
 test("moveTask: 別のセクションのタスクの前へ落とすと、そのタスクの大項目・中項目になる。セクションの順は変わらない", () => {
-  const n = moveTask(load(), "AA-0001", { beforeId: "AA-0005" });
+  const n = moveTask(loadOpen(), "AA-0001", { beforeId: "AA-0005" });
   assert.deepEqual(idsOf(n, "AA"), ["AA-0002", "AA-0003", "AA-0004", "AA-0001", "AA-0005", "AA-0006", "AA-0007"]);
   assert.deepEqual(place(n, "AA-0001"), ["構築", "切替準備"]);
   assert.deepEqual(groupSections(n.tasks.filter((t) => t.projectId === "AA")).map((s) => `${s.group}/${s.subgroup}`), ["調達/機器選定", "構築/検証環境", "構築/切替準備"]);
@@ -421,10 +424,10 @@ test("moveTask: 別のセクションのタスクの前へ落とすと、その�
 });
 
 test("moveTask: beforeId が null のときは、指定した大項目・中項目のセクションの末尾へ入る。空の指定は「（なし）」", () => {
-  const e = moveTask(load(), "AA-0001", { beforeId: null, group: "調達", subgroup: "機器選定" });
+  const e = moveTask(loadOpen(), "AA-0001", { beforeId: null, group: "調達", subgroup: "機器選定" });
   assert.deepEqual(idsOf(e, "AA"), ["AA-0002", "AA-0003", "AA-0001", "AA-0004", "AA-0005", "AA-0006", "AA-0007"]);
   assert.deepEqual(place(e, "AA-0001"), ["調達", "機器選定"]);
-  const none = moveTask(load(), "AA-0001", { beforeId: null, group: "", subgroup: "" });
+  const none = moveTask(loadOpen(), "AA-0001", { beforeId: null, group: "", subgroup: "" });
   assert.deepEqual(place(none, "AA-0001"), [null, null]);
   assert.deepEqual(idsOf(none, "AA"), ["AA-0002", "AA-0003", "AA-0004", "AA-0005", "AA-0006", "AA-0007", "AA-0001"]);
   ok(e); ok(none);
@@ -438,7 +441,7 @@ test("moveTask: 今の位置のままになる移動（すぐ次のタスクの�
 });
 
 test("moveTask: 不正な指定は例外（存在しない ID・別のプロジェクトのタスクの前）。元のデータは変えない", () => {
-  const d = load();
+  const d = loadOpen();
   const before = JSON.stringify(d);
   assert.throws(() => moveTask(d, "ZZ-0009", { beforeId: "AA-0001" }), /ZZ-0009/);
   assert.throws(() => moveTask(d, "AA-0001", { beforeId: "ZZ-0009" }), /ZZ-0009/);
@@ -677,7 +680,7 @@ test("recordActual: In Progress は状態を変えない（statusChanged は fal
 test("recordActual: Done は状態を変えない", () => {
   const d = load();
   task(d, "AA-0004").status = "Done";
-  const r = recordActual(d, "AA-0004", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"));
+  const r = recordActual(d, "AA-0004", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"), { allowDone: true }); // 内部の記録（作業中の終了）だけが、Done のタスクに書ける
   assert.deepEqual([r.statusChanged, task(r.data, "AA-0004").status], [false, "Done"]);
 });
 
@@ -685,7 +688,7 @@ test("recordDayActual: Done のタスクにも書き、状態と doneAt を変�
   for (const withSlot of [false, true]) {
     const d = load(), t = task(d, "AA-0004");
     t.status = "Done"; t.doneAt = "2026-10-19"; t.sessions = withSlot ? [{ id: "S77", date: TODAY, start: "09:00", end: "10:00", kind: "planned" }] : [];
-    const r = recordDayActual(d, t, { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"));
+    const r = recordDayActual(d, t, { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"), undefined, { allowDone: true });
     const u = task(r, "AA-0004");
     assert.deepEqual([u.status, u.doneAt], ["Done", "2026-10-19"]);
     assert.deepEqual(withSlot ? u.sessions[0].actual : u.sessions[0], withSlot ? { date: TODAY, start: "09:00", end: "10:00" } : { ...u.sessions[0], kind: "actual", date: TODAY, start: "09:00", end: "10:00" });
