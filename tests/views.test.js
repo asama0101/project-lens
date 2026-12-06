@@ -4609,3 +4609,17 @@ test("statusPill: Done の札は、文字の先頭に ✓ を付ける（完了�
   assert.equal(prioModule.statusPill({ status: "Done" }), '<span class="pill done">✓ Done</span>');
   assert.equal(prioModule.statusPill({ status: "In Progress" }), '<span class="pill ok">In Progress</span>');
 });
+
+test("この日の予定: 実績のある（確認済みの）会議の行は rec（グレー）。実績の無い会議・参加しない会議には付けない", () => {
+  const d = plData();
+  d.events.find((m) => m.id === "M4").confirmed = true;
+  const html = tdHtml(d, { showSkipped: true });
+  assert.match(mtgRow(html, "M3"), /<li class="td-row mtgrow rec"/);
+  for (const id of ["M1", "M2", "M4"]) assert.doesNotMatch(mtgRow(html, id), /<li class="[^"]*\brec\b/, id);
+});
+
+test("右の列: 「今日の分は記録済み」の印は、Done の札と同じく先頭に ✓ を付ける", () => {
+  const d = tdData();
+  d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", kind: "actual", date: TODAY, start: "08:00", end: "09:00" });
+  assert.ok(tdTodayRow(tdHtml(d), "AA-0002").includes('<span class="pill tdone">✓ 今日の分は記録済み</span>'));
+});

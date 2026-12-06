@@ -532,8 +532,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdform .tdbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
 .tdform .tdaskdone{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
 .tdform .tdaskdone .note{color:var(--ink);font-weight:700}
-.tdlist>li.part{background:var(--surface)}
-.pill.tdone{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:700}
+.pill.tdone{background:var(--surface);color:var(--muted);border-color:var(--line)}
 
 /* 固定表示（ガント・リスト）: 画面のスクロールに対して、CSS の sticky で付ける */
 #view{overflow-anchor:none} /* 描き直しのたびに、ブラウザのスクロール位置の補正(スクロールアンカー)で縦の位置が数 px ずれるのを防ぐ。位置は render が戻す */
@@ -763,9 +762,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-lane,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label > :not(.gx),#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::before,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::after{opacity:var(--pj-dim)}
 #view section.panel:is([data-pst="保留"],[data-pst="完了"]) tbody tr[data-row]{opacity:var(--pj-dim)}
 #view section.pg:is([data-pst="保留"],[data-pst="完了"]) > .pgstick,#view section.panel:is([data-pst="保留"],[data-pst="完了"]) > .pstick{margin-inline:-16px;padding-inline:16px;border-radius:9px 9px 0 0} /* 色の付いた見出しは、カードの幅いっぱいに塗る */
-/* 今日のタスクに登録済みの候補: 末尾の組にまとめ、背景を沈ませて、✓ と今日の枠の時刻を出す */
-#view .tdlist>li.regd{background:var(--line-soft)}
-#view .tdlist>li.regd .td-title{color:var(--muted)}
+/* 今日のタスクに登録済みの候補（末尾の組）と、記録済みの行（今日の分は記録済みのタスク・実績のある会議）: 背景を沈ませ、件名を灰にする。期限超過の赤の帯は残す */
+#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}
+#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
 #view .side.full .retime .in{width:96px}

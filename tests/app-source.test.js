@@ -1207,7 +1207,7 @@ test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad�
   assert.equal(names(/:root\[data-theme="dark"\]\{([^}]*)\}/), light, "ダーク（指定）");
 });
 
-test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、左の赤の帯と札だけで、背景は面の色（薄い赤を使わない）、期限の文字は赤にしない。会議の行の左の線は会議の灰、今日の分を記録済みの行の背景は面の色", () => {
+test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、左の赤の帯と札だけで、背景は面の色（薄い赤を使わない）、期限の文字は赤にしない。会議の行の左の線は会議の灰。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー", () => {
   const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
   const late = rule("#view .tdlist>li.late");
   assert.ok(late.includes("border-left:6px solid var(--bad)") && late.includes("background:var(--surface)") && !late.includes("--bad-soft"), late);
@@ -1215,7 +1215,10 @@ test("theme.css: 右の列（この日の予定・この週のタスク候補）
   const due = rule("#view .duelate");
   assert.ok(due && !due.includes("var(--bad"), due);
   assert.equal(rule(".tdlist>li.mtgrow"), ".tdlist>li.mtgrow{border-left:3px solid var(--meeting-edge)}");
-  assert.equal(rule(".tdlist>li.part"), ".tdlist>li.part{background:var(--surface)}");
+  assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec)"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}", "期限超過の行（#view .tdlist>li.late）より詳細度が高く、赤の帯は残して背景だけグレー");
+  assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}");
+  const tdone = rule(".pill.tdone");
+  assert.ok(tdone && !tdone.includes("var(--accent)") && tdone.includes("color:var(--muted)"), tdone);
 });
 
 test("app.js: render() の先頭で、入力欄のタスクが変わったときだけ S.ckBase を checkBase で作り直し、欄が無ければ null にする。右の列の完了の入力欄は S.tdOpen（モードによらず）", () => {
