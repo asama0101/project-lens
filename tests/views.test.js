@@ -497,7 +497,7 @@ test("日表示の枠: actual を持つ会議は、実績の時刻に data-mact 
     assert.ok(/class="blk mtg act[ "]/.test(b) && !b.includes("draggable") && !new RegExp(`data-rzm="${id}"`).test(h), b);
   }
   const b1 = tag(h, 'data-mact="m1"');
-  assert.ok(b1.includes(`style="top:${g.tp(9 * 60 + 35)};height:${g.ht(9 * 60 + 35, 10 * 60 + 20)}"`), b1);
+  assert.ok(b1.includes(`style="top:${g.tp(9 * 60 + 35)};height:${g.ht(9 * 60 + 35, 10 * 60 + 20)}${scheduleMod.laneStyle(0, 1)}"`), b1);
   assert.match(b1, /title="NW運用定例\(予定 09:30-10:30\)/);
   assert.ok(whole(h, 'data-mact="m1"').includes('<span class="tm">実績 09:35-10:20 ✓</span>'), whole(h, 'data-mact="m1"'));
   assert.ok(!h.includes("data-mghost") && !h.includes("pghost"));
@@ -520,7 +520,7 @@ test("meetingBlocks: actual があっても confirmed: true でない会議（�
   Object.assign(d.events.find((e) => e.id === "m1"), { confirmed: false, actual: { start: "09:35", end: "10:20" } });
   Object.assign(d.events.find((e) => e.id === "m2"), { confirmed: false, actual: { start: "13:15", end: "14:00" } });
   const g = calendarGeometry();
-  for (const view of ["week", "day"]) {
+  for (const view of ["week"]) {
     const h = renderSchedule(d, TODAY, { view, date: TODAY, now: NOW15 });
     for (const id of ["m1", "m2"]) {
       assert.ok(!h.includes(`data-mact="${id}"`), `${view} ${id}: 実績のブロックなし`);
@@ -532,6 +532,23 @@ test("meetingBlocks: actual があっても confirmed: true でない会議（�
     const b2 = /<div class="blk mtg[^>]*data-mtg="m2"[^>]*>/.exec(h)?.[0] ?? "";
     assert.ok(!b2.includes("draggable") && !b2.includes("data-dragmtg") && !h.includes('data-rzm="m2"'), `${view}: 手動もドラッグ・伸縮できない ${b2}`);
   }
+});
+
+test("日表示の枠: actual があっても confirmed: true でない会議は、data-mact を描かず、予定の時刻のふつうの会議の枠で出る（列の style つき）", () => {
+  const d = noSessions();
+  Object.assign(d.events.find((e) => e.id === "m1"), { confirmed: false, actual: { start: "09:35", end: "10:20" } });
+  Object.assign(d.events.find((e) => e.id === "m2"), { confirmed: false, actual: { start: "13:15", end: "14:00" } });
+  const g = calendarGeometry();
+  const h = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15 });
+  for (const id of ["m1", "m2"]) {
+    assert.ok(!h.includes(`data-mact="${id}"`), `${id}: 実績のブロックなし`);
+    assert.equal((h.match(new RegExp(`data-mtg="${id}"`, "g")) ?? []).length, 1, `${id}: ふつうのブロックが 1 つ`);
+  }
+  const b1 = /<div class="blk mtg[^>]*data-mtg="m1"[^>]*>/.exec(h)?.[0] ?? "";
+  assert.ok(b1.includes(`style="top:${g.tp(9 * 60 + 30)};height:${g.ht(9 * 60 + 30, 10 * 60 + 30)}${scheduleMod.laneStyle(0, 1)}"`), `予定の時刻 ${b1}`);
+  assert.ok(!/class="blk mtg\s+act[ "]/.test(b1), `実績後の見た目ではない ${b1}`);
+  const b2 = /<div class="blk mtg[^>]*data-mtg="m2"[^>]*>/.exec(h)?.[0] ?? "";
+  assert.ok(!b2.includes("draggable") && !b2.includes("data-dragmtg") && !h.includes('data-rzm="m2"'), `手動もドラッグ・伸縮できない ${b2}`);
 });
 
 test("renderSchedule: 凡例（会議・予定・実績・未確認・現在時刻（週・日とも））。空き時間の凡例は出さない", () => {
@@ -2115,12 +2132,12 @@ test("日付の欄は、すべて文字の欄（data-date）と「📅」。見�
   }
 });
 
-test("renderSchedule: 予定の枠と時間が重なる実績の枠は、予定を左半分・実績を右半分に並べる。重ならない枠は左右を指定しない（週・日）", () => {
+test("renderSchedule: 予定の枠と時間が重なる実績の枠は、予定を左半分・実績を右半分に並べる。重ならない枠は左右を指定しない（週）", () => {
   const d = load();
   d.tasks.find((t) => t.id === "AA-0005").sessions.push({ id: "S21", date: TODAY, start: "10:00", end: "11:00", kind: "planned" }, { id: "S23", date: TODAY, start: "14:00", end: "15:00", kind: "planned" });
   d.tasks.find((t) => t.id === "AA-0004").sessions = [{ id: "S22", date: TODAY, start: "10:00", end: "10:40", kind: "actual" }, { id: "S24", date: TODAY, start: "16:00", end: "17:00", kind: "actual" }];
   const blk = (html, id) => new RegExp(`<div class="blk task[^"]*"[^>]*data-dragsess="${id}" style="([^"]*)"`).exec(html)?.[1];
-  for (const view of ["week", "day"]) {
+  for (const view of ["week"]) {
     const html = renderSchedule(d, TODAY, { view, date: TODAY, now: NOW });
     assert.match(blk(html, "S21"), /left:0;width:50%/, `${view} 予定は左半分`);
     assert.match(blk(html, "S22"), /left:50%;width:50%/, `${view} 実績は右半分`);
@@ -2143,7 +2160,7 @@ const blkOf = (html, attr) => new RegExp(`<div class="blk[^>]*${attr}[^]*?</div>
 test("renderCalendar: 実績を持つ予定の枠は、実績のブロック（data-actbar）が 1 つだけ出て、予定の枠を示す data-dragsess は出ない。予定と実績が違っても、予定の時刻の影は描かない", () => {
   const d = load(); // S8 はそのまま（予定 09:00–10:00、実績 09:10–10:10 で同じ日）
   const g = calendarGeometry();
-  for (const view of ["week", "day"]) {
+  for (const view of ["week"]) {
     const html = renderCalendar(d, TODAY, { view, date: S8_DAY, now: NOW });
     assert.equal(countOf(html, 'data-actbar="S8"'), 1, `${view}: 実績のブロックは 1 つ`);
     assert.ok(!html.includes('data-dragsess="S8"'), `${view}: 予定のブロックは出ない`);
@@ -2155,6 +2172,16 @@ test("renderCalendar: 実績を持つ予定の枠は、実績のブロック（d
     const html = renderCalendar(d, TODAY, { view, date: S8_DAY, now: NOW });
     assert.ok(html.includes('data-actbar="S8"') && !html.includes('data-dragsess="S8"') && !html.includes('class="pl"'), `${view}: 同じなら、予定の時刻の文字も出ない`);
   }
+});
+
+test("日表示の枠: 実績を持つ予定の枠は、実績のブロック（data-actbar）が 1 つだけ出て、data-dragsess・影は出ない。重ならないので 1 列（全幅）", () => {
+  const d = load(); // S8 はそのまま（予定 09:00–10:00、実績 09:10–10:10 で同じ日）
+  const g = calendarGeometry();
+  const html = renderCalendar(d, TODAY, { view: "day", date: S8_DAY, now: NOW });
+  assert.equal(countOf(html, 'data-actbar="S8"'), 1, "実績のブロックは 1 つ");
+  assert.ok(!html.includes('data-dragsess="S8"'), "予定のブロックは出ない");
+  assert.ok(!html.includes("data-ghost") && !html.includes("pghost"), "実績とずれた予定の影は描かない");
+  assert.equal(styleOf(tagOf(html, 'data-actbar="S8"')), `top:${g.tp(9 * 60 + 10)};height:${g.ht(9 * 60 + 10, 10 * 60 + 10)}${scheduleMod.laneStyle(0, 1)}`);
 });
 
 test("renderCalendar: 実績のブロックは、draggable・data-rz が無い。文字は「実績 HH:MM-HH:MM ✓」で、予定の時刻は title に添える", () => {
@@ -2185,7 +2212,7 @@ test("日表示の枠: 実績のブロックは、draggable・data-rz が無い�
   const bar = tagOf(html, 'data-actbar="S8"'), b = blkOf(html, 'data-actbar="S8"');
   assert.ok(/class="blk task act[ "]/.test(bar) && !bar.includes("draggable") && !bar.includes("data-dragsess") && !bar.includes("data-drag="), bar);
   assert.ok(!b.includes("data-rz") && !/\bunconf\b/.test(bar), b);
-  assert.equal(styleOf(bar), `top:${g.tp(13 * 60)};height:${g.ht(13 * 60, 14 * 60)}`);
+  assert.equal(styleOf(bar), `top:${g.tp(13 * 60)};height:${g.ht(13 * 60, 14 * 60)}${scheduleMod.laneStyle(0, 1)}`);
   assert.ok(b.includes('<span class="tm">実績 13:00-14:00 ✓</span>'), b);
   assert.match(bar, /title="ログの収集\(実績\) 予定 10\/15 09:00-10:00/);
   assert.ok(!b.includes('class="pl"'), `予定の時刻は、枠の中に出さない: ${b}`);
@@ -2224,7 +2251,7 @@ test("renderCalendar: 実績を持たない予定の枠が、実績のブロッ�
     { id: "S31", date: S8_DAY, start: "08:00", end: "09:05", kind: "planned" }, // 実績を持つ枠の予定の区間とだけ重なる
     { id: "S32", date: S8_DAY, start: "10:00", end: "11:00", kind: "planned" }, // 実績のブロックと重なる
   );
-  for (const view of ["week", "day"]) {
+  for (const view of ["week"]) {
     const html = renderCalendar(d, TODAY, { view, date: S8_DAY, now: NOW });
     assert.ok(!/left:|width:/.test(styleOf(tagOf(html, 'data-dragsess="S31"'))), `${view}: 実績を持つ枠の予定の区間とだけ重なる予定は全幅`);
     assert.match(styleOf(tagOf(html, 'data-dragsess="S32"')), /;left:0;width:50%$/, `${view}: 予定は左半分`);
@@ -4912,4 +4939,31 @@ test("dayActions: 会議（受入 2）", () => {
   assert.deepEqual(dayActions(d, { kind: "meeting", meeting: m1 }, ctx).actFix, { reason: "" });
   const s = dayActions(d, { kind: "meeting", meeting: { ...m2, skip: true } }, ctx);
   assert.deepEqual(s, { start: false, finish: null, cancel: false, retime: false, actFix: null, skip: false, unskip: true, set: false });
+});
+
+const tlStyle = (h, key) => c7Style(blkTag(h, `data-blk="${key}"`));
+const tlOrder = (h) => [...h.matchAll(/<div class="blk[^"]*"[^>]*data-blk="([^"]+)"/g)].map((x) => x[1]);
+test("日表示の枠: 同じ時刻の会議とタスクの予定の枠は 2 列（left・width）で、時刻の順・左の列から並ぶ（受入 4・19）", () => {
+  const d = load();
+  d.tasks.find((t) => t.id === "AA-0005").sessions.push({ id: "S30", date: TODAY, start: "13:00", end: "14:00", kind: "planned" });
+  const h = c7Cal(d, C7.at("10:15"));
+  assert.ok(tlStyle(h, "S30").endsWith(scheduleMod.laneStyle(0, 2)), tlStyle(h, "S30"));
+  assert.ok(tlStyle(h, "m:m2").endsWith(scheduleMod.laneStyle(1, 2)), tlStyle(h, "m:m2"));
+  assert.ok(tlStyle(h, "m:m1").endsWith(scheduleMod.laneStyle(0, 1)), "重ならない枠は 1 列（全幅）");
+  assert.deepEqual(tlOrder(h), ["m:m1", "S30", "m:m2", "S20"]);
+});
+
+test("日表示の枠: 作業中のブロックも列に入る（受入 4・見直し 5）", () => {
+  const d = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "10:00" });
+  d.tasks.find((t) => t.id === "AB-0002").sessions.push({ id: "S31", date: TODAY, start: "11:00", end: "11:15", kind: "planned" });
+  const h = c7Cal(d, C7.at("11:10"));
+  assert.ok(tlStyle(h, "S31").endsWith(scheduleMod.laneStyle(0, 2)), tlStyle(h, "S31"));
+  assert.ok(tlStyle(h, "run").endsWith(scheduleMod.laneStyle(1, 2)), tlStyle(h, "run"));
+});
+
+test("日表示の枠: 列の最大が .dz の --lanes（受入 5・見直し 1）", () => {
+  const d = load();
+  d.tasks.find((t) => t.id === "AA-0005").sessions.push(...[1, 2, 3, 4, 5].map((i) => ({ id: `S4${i}`, date: TODAY, start: "15:00", end: "16:00", kind: "planned" })));
+  assert.ok(c7Cal(d, C7.at("10:15")).includes('<div class="cal-body dz" id="calbody" data-date="2026-10-20" style="--lanes:5">'));
+  assert.ok(c7Cal(load(), C7.at("10:15")).includes('<div class="cal-body dz" id="calbody" data-date="2026-10-20" style="--lanes:1">'), "重なりの無い日");
 });

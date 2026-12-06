@@ -124,6 +124,7 @@ function render() {
   const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, chipsLeft = view.querySelector(".chips-row")?.scrollLeft ?? 0;
   const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
   const planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop; // 「選んだ日の予定」の一覧の中の縦の位置（行の欄を開いても、先頭へ戻らない）
+  const tlLeft = view.querySelector(".tl-scroll")?.scrollLeft; // 日表示の時間軸の横の位置（重なる枠の列が多い日。開始・終了・ドラッグで描き直しても戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
   const keepFocus = focusSelector(document.activeElement);
   try {
@@ -161,6 +162,7 @@ function render() {
   const wk = view.querySelector(".cal.wk"), morning = reset || (wkTop == null) !== !wk; // 画面を開いたときと、日表示・週表示を切り替えたとき（枠の有無が変わる）は、08:00 へ
   if (wk && wkTop != null) wk.scrollTop = wkTop;
   const plan = view.querySelector(".wkplan>.tdlist"); if (plan && planTop) plan.scrollTop = planTop;
+  const tls = view.querySelector(".tl-scroll"); if (tls && tlLeft) tls.scrollLeft = tlLeft;
   if (morning && S.screen === "schedule") scrollToMorning();
   else if (calTop != null && S.screen === "schedule") { const nt = view.querySelector("#calslot")?.getBoundingClientRect().top; if (nt != null) window.scrollBy(0, nt - calTop); }
   drawAllDeps();

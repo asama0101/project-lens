@@ -573,6 +573,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .sday .stop>.runask{width:calc(100% + clamp(260px,22vw,340px) + 16px)} /* 切り替えの確認（青い枠）だけは、操作の行（.stop）より、右の列の分（列の幅 + すきま 16px）広げ、下の「催促」「この日の予定」のパネルの右端にそろえる */
 .sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
 @media(max-width:900px){.sday .stop{width:auto}.sday .stop>.runask{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}.sday .dcols{grid-template-columns:minmax(0,1fr)}}
+/* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
+   縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */
+.sday .tl-grid{display:grid;grid-template-columns:44px minmax(0,1fr);height:auto}
+.sday .tl-rail{position:relative;height:var(--calh)}
+.sday .tl-scroll{overflow-x:auto;overflow-y:hidden;isolation:isolate}
+.sday .tl-scroll .cal-body{position:relative;left:auto;right:auto;height:var(--calh);min-width:calc(var(--lanes,1) * 220px);background:repeating-linear-gradient(to bottom,var(--line-soft) 0 1px,transparent 1px 88px)}
 .tfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .tfield .tf-row,.tfield .tf-len{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
 .tfield .tf-clock{width:5.5em;text-align:center}
@@ -647,7 +653,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .sday .blk.run .tl-btns{pointer-events:auto}
 /* 日表示の枠の下端の掴み（.rz）は、枠の中身より上に出す。週表示は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
 #view .cal-body .blk .rz{z-index:8}
-/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。作ると、中のボタンと掴みが、あとに描く重なったいまのブロックの下に隠れる */
+/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。日表示の枠は重なれば横の列に分かれる（dayBlocks）ので、ほかの枠と重ならない */
 #view .cal-body .blk.now{z-index:auto}
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */
 #view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}
@@ -5970,14 +5976,14 @@ const nowMark = (ctx, d, span) => {
 
 /** 実績の区間が予定の区間と違うか（違うときだけ、予定の時刻に影を描く） */
 const differs = (p, a) => a.start !== p.start || a.end !== p.end || (a.date ?? p.date) !== p.date;
-/** 会議のブロック。確認済み（confirmed: true）で actual を持つ会議（参加しない会議を除く）は、実績の時刻に 1 つ（data-mact）。html はブロック */
+/**
+ * 会議のブロック。確認済み（confirmed: true）で actual を持つ会議（参加しない会議を除く）は、実績の時刻に 1 つ（data-mact）。
+ * 戻りは [{ key, a, b, html }]（key は data-blk の値、a・b は描いた区間の分、html(laneCss) はブロック。laneCss は日表示の列の style の続き）
+ */
 function meetingBlocks(data, d, g, ctx) {
-  const out = { html: "" };
-  for (const m of (data.events ?? []).filter((m) => m.date === d && (ctx.showSkipped || !m.skip))) {
-    if (!m.skip && m.confirmed === true && m.actual) out.html += meetingActualBlock(data, m, g, ctx);
-    else out.html += meetingBlock(data, m, g, ctx);
-  }
-  return out;
+  return (data.events ?? []).filter((m) => m.date === d && (ctx.showSkipped || !m.skip))
+    .map((m) => (!m.skip && m.confirmed === true && m.actual ? meetingActualBlock(data, m, g, ctx) : meetingBlock(data, m, g, ctx)))
+    .filter(Boolean);
 }
 
 /** 週表示で、押すと「選んだ日の予定」の行を引く属性（app.js がその行へ移って強調する）。会議の行は、カレンダーに出る会議にいつもある */
@@ -6025,15 +6031,17 @@ function meetingActualBlock(data, m, g, ctx) {
   const nw = nowMark(ctx, m.date, span);
   const cls = `blk mtg act${nw.cls}${b - a < SHORT_MIN ? " short" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`;
   const title = `${esc(m.title)}(予定 ${esc(m.start)}-${esc(m.end)})${m.source === "manual" ? "" : "(予定表から取得)"}`, tm = `<span class="tm">${nw.tag}実績 ${esc(span.start)}-${esc(span.end)} ✓</span>`;
-  if (ctx.dayView) return mtgDayBlk(data, m, { cls, attrs: `data-mact="${esc(m.id)}" tabindex="0"`, style, title, tm, len: b - a, runOk: false }, ctx);
-  return `<div class="${cls}" data-mact="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="${style}" title="${title}">${tm}${esc(m.title)}</div>`;
+  const html = ctx.dayView
+    ? (lane) => mtgDayBlk(data, m, { cls, attrs: `data-mact="${esc(m.id)}" tabindex="0"`, style: style + lane, title, tm, len: b - a, runOk: false }, ctx)
+    : () => `<div class="${cls}" data-mact="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="${style}" title="${title}">${tm}${esc(m.title)}</div>`;
+  return { key: `m:${m.id}`, a, b, html };
 }
 
-/** 予定の時刻の会議のブロック（actual の無い会議・参加しない会議）。confirmed: true なら実績後の見た目（act）。会議のブロックは、ドラッグ・伸縮できない（手動の会議も、題名に「(予定表から取得)」を付けないだけ） */
+/** 予定の時刻の会議のブロック（actual の無い会議・参加しない会議。描く区間が無ければ null）。confirmed: true なら実績後の見た目（act）。会議のブロックは、ドラッグ・伸縮できない（手動の会議も、題名に「(予定表から取得)」を付けないだけ） */
 function meetingBlock(data, m, g, ctx) {
   const a = Math.max(toMin(m.start), g.h0);
   const b = Math.min(toMin(m.end), g.h0 + g.span);
-  if (b <= a) return "";
+  if (b <= a) return null;
   const manual = m.source === "manual";
   const kind = meetingKind(m, ctx.now);
   const kc = kind === "actual" ? "act" : kind === "unconfirmed" ? "unconf" : "";
@@ -6042,8 +6050,10 @@ function meetingBlock(data, m, g, ctx) {
   const nw = m.skip ? { cls: "", tag: "" } : nowMark(ctx, m.date, m);
   const cls = `blk mtg ${m.skip ? "skip" : ""} ${kc}${nw.cls}${b - a < SHORT_MIN ? " short" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`;
   const title = `${esc(m.title)}${m.skip ? "(参加しない)" : ""}${manual ? "" : "(予定表から取得)"}${esc(gap)}`, tm = `<span class="tm">${nw.tag}${esc(m.start)}-${esc(m.end)}${esc(mark + gap)}</span>`;
-  if (ctx.dayView) return mtgDayBlk(data, m, { cls, attrs: `data-mtg="${esc(m.id)}" tabindex="0"`, style, title, tm, len: b - a, runOk: true }, ctx);
-  return `<div class="${cls}" data-mtg="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="${style}" title="${title}">${tm}${esc(m.title)}</div>`;
+  const html = ctx.dayView
+    ? (lane) => mtgDayBlk(data, m, { cls, attrs: `data-mtg="${esc(m.id)}" tabindex="0"`, style: style + lane, title, tm, len: b - a, runOk: true }, ctx)
+    : () => `<div class="${cls}" data-mtg="${esc(m.id)}"${mtgFocus(m)} tabindex="0" style="${style}" title="${title}">${tm}${esc(m.title)}</div>`;
+  return { key: `m:${m.id}`, a, b, html };
 }
 
 const KIND_CLS = { actual: "act", unconfirmed: "unconf", planned: "plan" };
@@ -6057,8 +6067,8 @@ const PLAN_NOTE_MIN = 60;
 
 /**
  * その日の描く要素: 実績を持たない枠のブロック（予定の日付がその日）と、実績を持つ予定の枠の実績のブロック（actual.date がその日。ドラッグ・サイズ変更なし）。
- * 実績の側（実績だけの枠・実績のブロック）と、実績を持たない予定の枠が重なるときは、予定を左半分・実績を右半分に並べる（重ならなければ全幅）。
- * 各ブロックの t は、描いた区間（実績のブロックなら実績の区間）
+ * 週表示では、実績の側（実績だけの枠・実績のブロック）と、実績を持たない予定の枠が重なるときは、予定を左半分・実績を右半分に並べる（重ならなければ全幅。日表示は dayBlocks の列分け）。
+ * 各ブロックの t は、描いた区間（実績のブロックなら実績の区間）。戻りは meetingBlocks と同じ形（key は枠の ID）
  */
 function sessionBlocks(data, d, g, ctx) {
   const all = allSessions(data);
@@ -6069,8 +6079,8 @@ function sessionBlocks(data, d, g, ctx) {
     ...(!withAct(s) && s.date === d ? [{ s, t: s, bar: false, isAct: s.kind === "actual" }] : []),
     ...(withAct(s) && s.actual.date === d ? [{ s, t: s.actual, bar: true, isAct: true }] : []),
   ]);
-  const html = items.map(({ s, t, bar, isAct }) => {
-    const side = items.some((o) => o.isAct !== isAct && overlaps(o.t, t)) ? (isAct ? ";left:50%;width:50%" : ";left:0;width:50%") : "";
+  return items.map(({ s, t, bar, isAct }) => ({ key: s.id, a: toMin(t.start), b: toMin(t.end), html: (lane) => {
+    const side = ctx.dayView ? lane : items.some((o) => o.isAct !== isAct && overlaps(o.t, t)) ? (isAct ? ";left:50%;width:50%" : ";left:0;width:50%") : ""; // 左右 50% は週表示だけ
     const c = bar ? "act" : KIND_CLS[sessionKind(s, ctx.now, ctx.actuals)];
     const task = data.tasks.find((x) => x.id === s.taskId);
     const len = toMin(t.end) - toMin(t.start);
@@ -6104,8 +6114,7 @@ function sessionBlocks(data, d, g, ctx) {
     const more = r ? `${task.due ? ` 期限 ${fmtMD(task.due)}` : ""} 予定 ${r.planned} 分 実績 ${r.actual} 分` : "";
     const size = blkSize(len), tiny = (len * HOUR_PX) / 60 - 2 <= BLK_MIN_PX; // 描く高さが最低の高さ以下（15 分以下）の枠には、つまみを付けない
     return `<div class="${cls} tl-${size}" data-blk="${esc(s.id)}" ${attrs}${run.cancel ? " data-runblk" : ""} style="${style}" title="${title}${esc(more)}">${tlBody(size, ttl, head, btns)}${tiny ? "" : rz}</div>`;
-  }).join("");
-  return { html };
+  } }));
 }
 
 /**
@@ -6115,21 +6124,28 @@ function sessionBlocks(data, d, g, ctx) {
  */
 function runningBlock(data, d, g, ctx, carried = false) {
   const info = runningInfo(data, ctx.now), run = data.running;
-  if (!info) return "";
+  if (!info) return [];
   const today = ctx.now.date, n = toMin(ctx.now.time), st = toMin(info.start);
   const [a, b] = d === info.date && d === today ? [st, n] : d === info.date && d < today ? [st, LAST_END] : d === today && info.date < today ? [0, n] : [null, null];
-  if (a === null || b < a) return "";
+  if (a === null || b < a) return [];
   const cls = `blk run${run.kind === "meeting" ? " rmtg" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`, title = `${esc(info.title)}(${esc(runText(info, today))})`;
-  if (!ctx.dayView) return `<div class="${cls}" style="${style}" title="${title}"></div>`;
+  if (!ctx.dayView) return [{ key: "run", a, b, html: () => `<div class="${cls}" style="${style}" title="${title}"></div>` }];
   const show = ctx.btns && d === today && !carried;
   const btns = show ? `<span class="tl-btns">${tlBtn("data-runfinish", "終了", info.title, info.reason)}${tlBtn("data-runcancel", "取り消す", info.title)}</span>` : "";
-  return `<div class="${cls}" data-blk="run"${show ? " data-runblk" : ""} style="${style}" title="${title}">${btns}</div>`;
+  return [{ key: "run", a, b, html: (lane) => `<div class="${cls}" data-blk="run"${show ? " data-runblk" : ""} style="${style}${lane}" title="${title}">${btns}</div>` }];
 }
 
-/** その日の列の中身。会議・枠のブロック、作業中のブロック（いちばん上）を続ける。「終了」「取り消す」を枠・会議のブロックに出したら、作業中のブロックには出さない */
+/**
+ * その日の列の中身。会議・枠のブロック、作業中のブロックを続ける。「終了」「取り消す」を枠・会議のブロックに出したら、作業中のブロックには出さない。
+ * 週表示は、この順に連結した文字列（作業中のブロックがいちばん上）。日表示は、描いた区間（drawnSpan）の重なりで列に分け（laneLayout）、開始の時刻・列の順に並べた { html, max }（max は列数の最大）
+ */
 function dayBlocks(data, d, g, ctx) {
-  const m = meetingBlocks(data, d, g, ctx), s = sessionBlocks(data, d, g, ctx);
-  return m.html + s.html + runningBlock(data, d, g, ctx, (m.html + s.html).includes("data-runcancel"));
+  const items = [...meetingBlocks(data, d, g, ctx), ...sessionBlocks(data, d, g, ctx)];
+  const all = [...items, ...runningBlock(data, d, g, ctx, items.some((x) => x.html("").includes("data-runcancel")))];
+  if (!ctx.dayView) return all.map((x) => x.html("")).join("");
+  const { lanes, max } = laneLayout(all.map(({ key, a, b }) => { const [x, y] = drawnSpan(a, b); return { key, a: x, b: y }; }));
+  const html = all.map((x) => ({ x, ...lanes.get(x.key) })).sort((p, q) => p.x.a - q.x.a || p.lane - q.lane).map(({ x, lane, of }) => x.html(laneStyle(lane, of))).join("");
+  return { html, max };
 }
 
 /** タスク追加の入力欄の値 → addTaskFull への入力。足りない欄は、欄の名前つきの { field, error }（app.js が通知・赤い欄・フォーカスにする）。期限は、データが日付を要るので、空は断る */
@@ -6196,7 +6212,8 @@ function renderCalendar(data, today, opts) {
     const nowLine = nowLineHtml(date, g, ctx);
     const offKinds = data.settings?.countWeekendsAndHolidays === true ? "休み" : "土日・日本の祝日・休み"; // 土日祝を営業日に数える設定のときは、手動の休みだけが休みの日
     const offNote = isOff(date) ? `<p class="note" style="margin:0 0 8px">この日は休みです（${offKinds}）。作業枠は置けません。設定タブの「営業日として扱う日」に指定すると置けます。</p>` : "";
-    cal = `${offNote}<div class="cal"><div class="cal-grid">${hoursHtml(g)}<div class="cal-body dz" id="calbody" data-date="${date}">${dayBlocks(data, date, g, ctx)}${nowLine}</div></div></div>`;
+    const { html, max } = dayBlocks(data, date, g, ctx); // 時刻のレールは左に固定し、時間軸（.dz）だけを、外側の .tl-scroll で横にスクロールする
+    cal = `${offNote}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards"></div></div>`;
   }
   return cal;
 }
@@ -6647,6 +6664,7 @@ function render() {
   const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, chipsLeft = view.querySelector(".chips-row")?.scrollLeft ?? 0;
   const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
   const planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop; // 「選んだ日の予定」の一覧の中の縦の位置（行の欄を開いても、先頭へ戻らない）
+  const tlLeft = view.querySelector(".tl-scroll")?.scrollLeft; // 日表示の時間軸の横の位置（重なる枠の列が多い日。開始・終了・ドラッグで描き直しても戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
   const keepFocus = focusSelector(document.activeElement);
   try {
@@ -6684,6 +6702,7 @@ function render() {
   const wk = view.querySelector(".cal.wk"), morning = reset || (wkTop == null) !== !wk; // 画面を開いたときと、日表示・週表示を切り替えたとき（枠の有無が変わる）は、08:00 へ
   if (wk && wkTop != null) wk.scrollTop = wkTop;
   const plan = view.querySelector(".wkplan>.tdlist"); if (plan && planTop) plan.scrollTop = planTop;
+  const tls = view.querySelector(".tl-scroll"); if (tls && tlLeft) tls.scrollLeft = tlLeft;
   if (morning && S.screen === "schedule") scrollToMorning();
   else if (calTop != null && S.screen === "schedule") { const nt = view.querySelector("#calslot")?.getBoundingClientRect().top; if (nt != null) window.scrollBy(0, nt - calTop); }
   drawAllDeps();

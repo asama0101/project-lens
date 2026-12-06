@@ -566,6 +566,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .sday .stop>.runask{width:calc(100% + clamp(260px,22vw,340px) + 16px)} /* 切り替えの確認（青い枠）だけは、操作の行（.stop）より、右の列の分（列の幅 + すきま 16px）広げ、下の「催促」「この日の予定」のパネルの右端にそろえる */
 .sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
 @media(max-width:900px){.sday .stop{width:auto}.sday .stop>.runask{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}.sday .dcols{grid-template-columns:minmax(0,1fr)}}
+/* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
+   縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */
+.sday .tl-grid{display:grid;grid-template-columns:44px minmax(0,1fr);height:auto}
+.sday .tl-rail{position:relative;height:var(--calh)}
+.sday .tl-scroll{overflow-x:auto;overflow-y:hidden;isolation:isolate}
+.sday .tl-scroll .cal-body{position:relative;left:auto;right:auto;height:var(--calh);min-width:calc(var(--lanes,1) * 220px);background:repeating-linear-gradient(to bottom,var(--line-soft) 0 1px,transparent 1px 88px)}
 .tfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .tfield .tf-row,.tfield .tf-len{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
 .tfield .tf-clock{width:5.5em;text-align:center}
@@ -640,7 +646,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .sday .blk.run .tl-btns{pointer-events:auto}
 /* 日表示の枠の下端の掴み（.rz）は、枠の中身より上に出す。週表示は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
 #view .cal-body .blk .rz{z-index:8}
-/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。作ると、中のボタンと掴みが、あとに描く重なったいまのブロックの下に隠れる */
+/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。日表示の枠は重なれば横の列に分かれる（dayBlocks）ので、ほかの枠と重ならない */
 #view .cal-body .blk.now{z-index:auto}
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */
 #view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}

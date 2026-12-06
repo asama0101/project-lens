@@ -1925,3 +1925,16 @@ test("受入 10: 今日へ・催促・予定変更・実績修正は openOnly �
   assert.match(fnSource("openPlan"), /openOnly\("tdPlan"/);
   assert.match(fnSource("openChase"), /openOnly\("tdChase"/);
 });
+
+test("受入 5: 描き直しで .tl-scroll の横の位置を保つ", () => {
+  const f = fnSource("render");
+  assert.ok(f.includes('.tl-scroll")?.scrollLeft'), "保存");
+  assert.ok(f.includes("tls.scrollLeft = tlLeft"), "復元");
+});
+
+test("theme.css: 時間軸だけが横にスクロールし、縦の内側スクロールを作らない", () => {
+  const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(sel)) ?? "";
+  const sc = rule(".sday .tl-scroll{");
+  assert.ok(sc.includes("overflow-x:auto") && sc.includes("overflow-y:hidden"), sc);
+  assert.ok(rule(".sday .tl-scroll .cal-body{").includes("min-width:calc(var(--lanes,1) * 220px)"));
+});
