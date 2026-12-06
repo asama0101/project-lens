@@ -513,7 +513,7 @@ function recordDayActual(d, task, slot, now) {
 }
 
 /**
- * 「今日の分を完了」: 実績（{ date, start, end }。3 つとも必須）だけを書く。状態・チェック・未来の予定の枠は変えない
+ * 完了の入力欄の「今日の分を記録」（チェックリストが残っているとき）: 実績（{ date, start, end }。3 つとも必須）だけを書く。状態・チェック・未来の予定の枠は変えない
  * （To Do・Waiting は、実績の規則で In Progress になる）。完了したタスクは断る。失敗は Error（入力のデータは変わらない）
  */
 export function completeToday(data, taskId, actual, now) {

@@ -2,7 +2,7 @@
 // 入力は変えず、新しいオブジェクトを返す。
 import { LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "./schema.js";
 
-export const PERSONAL_SETTINGS = ["holidays", "workdays", "selfEmails", "selfNames"];
+const PERSONAL_SETTINGS = ["holidays", "workdays", "selfEmails", "selfNames"];
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in obj).map((k) => [k, obj[k]]));
 

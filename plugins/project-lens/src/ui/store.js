@@ -139,6 +139,12 @@ export function createStore(deps = {}) {
       }
       const w = await handle.createWritable();
       await w.write(JSON.stringify(data, null, 2) + "\n");
+      // close() で一時ファイルが本体と入れ替わる。直前にもう一度確かめ、他が書いていたら捨てる。
+      // File System Access にはロックがなく、この確認と close() の間の数ミリ秒に他が書くのは、検出できない
+      if ((await handle.getFile()).lastModified !== loadedAt) {
+        await w.abort?.();
+        return { ok: false, reason: "conflict", message: "他で更新されました。再読込してください" };
+      }
       await w.close();
       loadedAt = (await handle.getFile()).lastModified;
       return { ok: true };

@@ -2,6 +2,7 @@
 // localStorage が使えない・壊れているときは、既定のまま動く。
 
 const KEY = "project-lens.prefs";
+// showPrio は、スケジュールでは使わない。保存済みの値を壊さないため、キーを残す
 export const DEFAULT_PREFS = { showPrio: true, showSkipped: false, showDue: true, hideDone: false, showClosed: false };
 
 /** localStorage。サイトのデータが止められているなど、使えないときは null */
@@ -28,7 +29,7 @@ export const savePrefs = (prefs, storage = browserStorage()) => write(storage, K
 
 // 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo"・ボードタブの "board" を含む）は、既定の gantt にする。
 const SCREEN_KEY = "project-lens.screen";
-export const SCREENS = ["gantt", "list", "schedule", "workload", "settings"];
+export const SCREENS = ["schedule", "gantt", "list", "workload", "settings"];
 
 export function loadScreen(storage = browserStorage()) {
   try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }
@@ -38,7 +39,7 @@ export const saveScreen = (screen, storage = browserStorage()) => write(storage,
 
 // 起動時の画面。"last" は前回の画面（loadScreen）、"schedule" は毎回スケジュール。一覧に無い値は "last"。
 const STARTUP_KEY = "project-lens.startup";
-export const STARTUPS = ["last", "schedule"];
+const STARTUPS = ["last", "schedule"];
 
 export function loadStartup(storage = browserStorage()) {
   try { const v = storage?.getItem(STARTUP_KEY); return STARTUPS.includes(v) ? v : "last"; } catch { return "last"; }

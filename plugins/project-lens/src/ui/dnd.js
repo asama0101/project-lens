@@ -1,7 +1,6 @@
 // ドラッグ&ドロップの「どこへ落とすと何が起きるか」の判断。DOM には触れない（落とし先の読み取りは app.js）。データは変えない。
 import { toMin, toHHMM } from "../core/dates.js";
 import { allSessions, ownerOf, addSession, moveSession } from "../core/sessions.js";
-import { updateMeeting } from "../core/schedule.js";
 import { groupSections } from "../core/groups.js";
 import { moveTask, moveSection, moveChecklistItem, moveProjectTo } from "./edit.js";
 import { snapStart } from "./views/schedule.js";
@@ -14,15 +13,10 @@ const unchanged = (data, fn) => { try { return fn() === data; } catch { return t
 export const asEdit = (fn) => (d) => { const r = fn(d); if (r.error) throw new Error(r.error); return r.data; };
 
 /**
- * 枠・会議・タスクのドロップ先の判定。drag: { kind: "mtg" | "sess" | "task", id }。date: 落とす日、at: 落とした位置の時刻（分）。
+ * 枠・会議・タスクのドロップ先の判定。drag: { kind: "sess" | "task", id }。date: 落とす日、at: 落とした位置の時刻（分）。
  * 戻り値: { st, end, error?, warning, next（data → data）, msg }
  */
 export function planDropAt(data, drag, { date, at }, now) {
-  if (drag.kind === "mtg") {
-    const m = data.events.find((o) => o.id === drag.id), dur = toMin(m.end) - toMin(m.start), st = snapStart(at, dur);
-    const clash = allSessions(data).some((s) => s.date === date && toMin(s.start) < st + dur && toMin(s.end) > st);
-    return { st, end: st + dur, warning: clash ? "配置済みの枠と重なっています" : "", next: (d) => updateMeeting(d, m.id, { date, start: toHHMM(st), end: toHHMM(st + dur) }), msg: `会議「${m.title}」を ${fmtMD(date)} ${hm(st)} に移動しました` };
-  }
   if (drag.kind === "sess") {
     const s = allSessions(data).find((x) => x.id === drag.id), dur = toMin(s.end) - toMin(s.start), st = snapStart(at, dur);
     const to = { date, start: toHHMM(st) };

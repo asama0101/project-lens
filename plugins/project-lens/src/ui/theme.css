@@ -60,7 +60,6 @@ details.subfold[open]>summary{margin-bottom:8px}
 details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .muted{color:var(--muted)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
-@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 /* 状態の見た目（LED のようなドット） */
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;vertical-align:baseline}
 .s-todo{border:2px solid var(--todo);background:transparent}
@@ -244,7 +243,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 
 /* 幅は画面サイズに追従(全画面で統一) */
 .wrap{max-width:none}
-.cols{grid-template-columns:minmax(0,1fr) 14px clamp(260px,22vw,340px)}
+.cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}
 .toolbar{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
 .cols>.panel>.toolbar{margin-bottom:10px}
 .gscroll{container-type:inline-size;--lw:230px;overflow-x:auto;padding-bottom:6px}
@@ -384,7 +383,7 @@ tr.hl td{transition:background .3s}
 .g-lane{width:var(--lanew)}
 
 .filebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
-/* ヘッダーの「＋ 追加」のメニュー（タスク追加・会議を追加・プロジェクトを追加）。開いている間だけ .pop を出す */
+/* ヘッダーの「＋ 追加」のメニュー（タスク追加・プロジェクトを追加）。開いている間だけ .pop を出す */
 .menu{position:relative}
 .menu .pop{position:absolute;left:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0003;min-width:190px;z-index:30;display:none}
 .menu.open .pop{display:block}
@@ -393,11 +392,7 @@ tr.hl td{transition:background .3s}
 /* 赤い欄（入力エラー）。依頼の帯は #view の外に描かれるので、同じ見た目をここにも置く */
 #claudebar .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 .chip-btn.pref[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:400}
-.cols.one{grid-template-columns:minmax(0,1fr) 14px}
-/* 右の列の開け閉めの取っ手。本体と右の列の境界線に置き、閉じても残る。900px 以下で列が 1 つに回り込むときは、横長の細い帯になる */
-.side-toggle{position:sticky;top:calc(var(--hh,0px) + var(--th,0px) + 8px);align-self:start;width:14px;height:64px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--line-soft);color:var(--muted);font:inherit;font-size:12px;line-height:1;cursor:pointer}
-.side-toggle:hover,.side-toggle:focus-visible{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-@media(max-width:900px){.cols,.cols.one{grid-template-columns:minmax(0,1fr)}.side-toggle{position:static;width:100%;height:20px}}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .note.err{color:var(--bad)}
 .btn.warm{background:var(--warn-soft);border-color:var(--warn);color:var(--ink);font-weight:700}
 .btn.warm:hover{border-color:var(--warn);color:var(--ink);filter:brightness(.95)}
@@ -419,6 +414,8 @@ code{font-family:var(--f-mono);font-size:12px;background:var(--line-soft);paddin
 /* 狭い画面では、週表示のカレンダーの中だけを横スクロールにする(ページ全体は横スクロールさせない) */
 .cal.wk{overflow-x:clip} /* clip はスクロールの枠を作らないので、日付の見出し（.dh）の sticky がページの縦スクロールに効く */
 @media (max-width:640px){#view .cal.wk{overflow-x:auto}} /* 狭い画面だけ横スクロール（この幅では、日付の見出しは固定しない）。末尾の節は @media を置かない規則なので、ここに #view 付きで置く */
+/* タスクの編集欄（案 B）の 1 列（900px 以下）。2 列の規則は、末尾近くの「スケジュールのタスク編集欄（案 B）」。末尾の節は @media を置かない規則なので、ここに置く。後ろの 2 列の規則に負けないよう、クラスを重ねて詳細度を上げる */
+@media(max-width:900px){#view .tedit .te-grid.te-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "attr" "memo" "ck" "pre";grid-template-rows:none}#view .tedit .te-attr.te-attr{padding-left:0;border-left:0}}
 .cal.wk .week{min-width:560px}
 
 /* 画面下端の「Claude Code に依頼する」の帯と引き出し（帯は常に出し、引き出しは開いたときだけ） */
@@ -521,11 +518,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdchase .tdlist>li{background:var(--surface);border-color:var(--warn)}
 .tf-cks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex-basis:100%}
 .tf-cks .ckedit{flex:1 1 100%}
-.tdform .seg{display:inline-flex;gap:0;flex-basis:100%}
-.tdform .seg .btn{border-radius:0}
-.tdform .seg .btn:first-child{border-radius:6px 0 0 6px}
-.tdform .seg .btn:last-child{border-radius:0 6px 6px 0}
-.tdform .seg .btn.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+/* 完了の入力欄: 時刻の部品と結果の 1 行は 1 行ずつ。保存とキャンセルは右。「Done にしますか」の確認は、その下の帯 */
+.tdform .tfield{flex-basis:100%}
+.tdform .tdout{flex-basis:100%;margin:0;color:var(--ink)}
+.tdform .tdbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
+.tdform .tdaskdone{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
+.tdform .tdaskdone .note{color:var(--ink);font-weight:700}
 .tdlist>li.part{background:var(--accent-soft)}
 .pill.tdone{background:var(--ok);color:#fff;border-color:transparent;font-weight:700}
 
@@ -573,6 +571,46 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .fileinfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px}
 .fileinfo dt{color:var(--muted)}
 .fileinfo dd{margin:0;overflow-wrap:anywhere}
+/* 日表示（スケジュール）: 1 日の列と右の領域 */
+.sday .dgrid{display:grid;grid-template-columns:calc(44px + (100% - 60px - clamp(260px,22vw,340px)) / 7) minmax(0,1fr);gap:16px;align-items:start}
+.sday .dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)} /* 操作の行は、週表示のパネルの内側と同じ幅（右の列と、列のすきま 16px の分だけ狭い）。「参加しない会議」と「週・日」のボタンが、週・日で同じ位置になる */
+.sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+@media(max-width:900px){.sday .stop{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}.sday .dcols{grid-template-columns:minmax(0,1fr)}}
+.tfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.tfield .tf-row,.tfield .tf-len,.tfield .tf-chips{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.tfield .tf-clock{width:5.5em;text-align:center}
+.tfield .tf-lenin{width:4em;text-align:center}
+.tfield .tf-sep{font-size:12px;color:var(--muted)}
+.tfield .tf-btn{padding:3px 8px;font-size:12px}
+.tfield .tf-err{flex-basis:100%;font-size:12px;color:var(--bad)}
+.tfield .tf-err:empty{display:none}
+.tfield .tf-note{flex-basis:100%}
+.tfield input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
+
+/* 実績の入力欄・時刻を直す欄: 部品の行、結果のバー、左下の「消す」「削除」の枠 */
+.actform .acrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex-basis:100%}
+.actform .acbarwrap{flex-basis:100%;min-width:0}
+.actform .acbarwrap:empty{display:none}
+.acbar{display:flex;flex-direction:column;gap:3px;max-width:520px}
+.acbar-axis{position:relative;height:14px;margin-left:34px;font-size:10px;color:var(--muted)}
+.acbar-axis span{position:absolute;transform:translateX(-50%)}
+.acbar-row{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.acbar-lb{width:28px;flex:none}
+.acbar-track{position:relative;flex:1;height:14px;background:var(--line-soft);border-radius:3px}
+.acbar-seg{position:absolute;top:1px;bottom:1px;border-radius:2px;box-sizing:border-box}
+.acbar-seg.plan{border:2px dashed var(--accent);background:transparent}
+.acbar-seg.act{background:var(--accent)}
+.acbar-out{position:absolute;top:0;font-size:10px;font-weight:400;color:var(--ink);line-height:14px;padding:0 3px;background:var(--surface);border-radius:2px}
+.acbar-out.l{left:0}
+.acbar-out.r{right:0}
+.acsum{flex-basis:100%;font-size:12px;color:var(--ink)}
+.actform .acfoot,.retime .acfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin-top:4px}
+.actform .acfoot .acbtns,.retime .acfoot .acbtns{margin-left:auto}
+.danger-zone{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--bad);border-radius:6px;background:var(--bad-soft)}
+.danger-zone .ask{color:var(--bad);max-width:none}
+.danger-zone .btn:disabled{opacity:.55}
+
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
 #banner:not(:empty){margin-block:8px}
@@ -580,7 +618,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view section.panel > .pstick{padding-top:20px}
 #view section.panel > .gtop{padding-top:22px}
 #view section.panel > .stop{padding-top:16px}
-#view .cols>.side,#view .side-toggle{margin-top:8px}
+#view .cols>.side{margin-top:8px}
 /* チェックリストの進み具合（細い線と「済み/全体」）。この週のタスク候補・今日のタスク・ガントのラベルが使う */
 #view .ck-meter{display:flex;align-items:center;gap:6px}
 #view .ck-bar{display:block;width:72px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;flex:none}
@@ -681,11 +719,33 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view section.pg{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:0 16px 16px}
 #view section.pg + section.pg{margin-top:16px}
 #view section.pg > .pgstick{padding-top:18px}
-/* スケジュールのタスク編集欄の「詳細を開く」: 詳細の項目（繰り返し・削除・チェックリスト・前のタスク）は、軽い欄のあとの別の入れ物（全幅の行）に出し、その中で折り返して並べる。
-   軽い欄とボタンの行は、詳細の開閉で位置も大きさも変わらない。開閉のボタンは、長い方の文字（詳細を閉じる、6 字）の幅を最小にし、文字が変わっても隣を押さない */
-#view .tedit .tedit-detail{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;border-top:1px dashed var(--line);padding-top:8px}
-#view .tedit [data-tedit-full]{min-width:calc(6em + 26px)}
-#view #mtgslot:not(:empty){scrollbar-gutter:stable} /* 詳細を開いて欄の中のスクロールバーが出ても、軽い欄の幅が変わらない（出ると 15px 狭まった。実測） */
+/* スケジュールのタスク編集欄（案 B）: 左に本文（件名・メモ・チェックリスト・前のタスク）、右に属性（状態・待ち先・期限・開始…）の 2 列。HTML の順は、1 列のときの順（件名・属性・メモ・チェックリスト・前のタスク）で、2 列は grid-area で並べる */
+#view .tedit .te-grid{flex-basis:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);grid-template-areas:"title attr" "memo attr" "ck attr" "pre attr";grid-template-rows:auto auto auto 1fr;gap:10px 18px;align-items:start}
+#view .tedit .te-title{grid-area:title}
+#view .tedit .te-attr{grid-area:attr;display:flex;flex-direction:column;gap:8px;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
+/* 右の列（.dayright）の中の編集欄は、列の幅が狭いので、画面の幅によらず 1 列にする（#mtgslot の全幅の編集欄は 2 列のまま） */
+#view .dayright .tedit .te-grid.te-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "attr" "memo" "ck" "pre";grid-template-rows:none}#view .dayright .tedit .te-attr.te-attr{padding-left:0;border-left:0}
+#view .tedit .te-memo{grid-area:memo}
+#view .tedit .te-ck{grid-area:ck}
+#view .tedit .te-pre{grid-area:pre;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+#view .tedit .te-title .in,#view .tedit .te-memo .in{width:100%;box-sizing:border-box;min-width:0}
+#view .tedit .te-attr>label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+#view .tedit .te-attr>label.chk,#view .tedit .te-row>label.chk{flex-direction:row}
+#view .tedit .te-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-end}
+#view .tedit .te-row>label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+#view .tedit .te-st{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+#view .tedit .te-stg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#view .tedit .te-stb{padding:5px 8px;white-space:nowrap}
+#view .tedit .te-stb[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:700}
+#view .tedit .te-qrow{display:flex;flex-direction:column;gap:4px}
+#view .tedit .te-qrow>label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+#view .tedit .te-qb{display:flex;flex-wrap:wrap;gap:4px}
+#view .tedit .te-q{font-size:12px;padding:2px 8px}
+#view .tedit .te-span{font-size:12px}
+#view .tedit .te-foot{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;border-top:1px dashed var(--line);padding-top:8px}
+#view .tedit .te-right{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+#view .tedit .te-right .note{font-size:11px}
+#view #mtgslot:not(:empty){scrollbar-gutter:stable} /* 欄の中のスクロールバーが出ても、欄の幅が変わらない（出ると 15px 狭まった。実測） */
 
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
@@ -734,4 +794,3 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
 #view .bulk .in{background:var(--surface)}
 #view .tbl.edit td.bksel{width:2em}
-

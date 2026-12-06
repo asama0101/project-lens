@@ -8,13 +8,13 @@ const S = {
   data: null, openError: "",
   startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
+  askDel: null, askDelProject: null, askUnplan: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
-  sview: "week", sdate: clock().date, selSess: null, selMtg: null, mtgDraft: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
+  sview: "day", sdate: clock().date, selSess: null, selMtg: null, urgentDraft: null, fileInfo: null, chosenFiles: null, actDraft: null, taskEdit: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, tdMode: "done", tdEditCol: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, // 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）
+  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, tdEditCol: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, askClearAct: null, // askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。「実績を消す」の確認を出している枠の id（メモリのみ。askDelSess と同じ作法）。 実績つきの枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -53,7 +53,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, mtgDraft: S.mtgDraft, urgentDraft: S.urgentDraft, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showPrio: S.prefs.showPrio, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, mode: S.tdMode, plan: S.tdPlan, chase: S.tdChase, editCol: S.tdEditCol, retime: S.rtOpen } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), selSess: S.selSess, selMtg: S.selMtg, urgentDraft: S.urgentDraft, actDraft: S.actDraft, taskEdit: S.taskEdit, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, askClearAct: S.askClearAct, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, askDoneForm: S.askDoneForm, plan: S.tdPlan, chase: S.tdChase, editCol: S.tdEditCol, retime: S.rtOpen, askDel: S.askDelSess, askUnplan: S.askUnplan } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -110,8 +110,12 @@ function render() {
   if (S.taskEdit && (S.screen !== "schedule" || !S.data.tasks.some((t) => t.id === S.taskEdit.id))) { S.taskEdit = null; S.selSess = null; } // スケジュールの編集欄も同じ（編集欄は枠の選択と一緒なので、選択も外す）
   if (S.projSort && S.screen !== "gantt" && S.screen !== "list") S.projSort = false; // プロジェクトの並べ替えの窓は、ガント・リストにだけ出す（メモリのみ）
   if (S.bulkAct && S.screen !== "schedule") S.bulkAct = false; // 今日の未確認をまとめて実績にする確認は、スケジュールでだけ出す
-  if (S.askDelSess && (S.screen !== "schedule" || S.askDelSess !== S.selSess)) S.askDelSess = null; // 削除の確認は、その枠を選んでいる間だけ（枠の id は S.data.tasks で検証しない）
+  if (S.askClearAct && (S.screen !== "schedule" || S.askClearAct !== S.selSess)) S.askClearAct = null; // 「実績を消す」の確認も、その枠を選んでいる間だけ
+  if (S.askUnplan && (S.screen !== "schedule" || !allSessions(S.data).some((x) => x.id === S.askUnplan && x.kind === "planned" && !x.actual))) S.askUnplan = null; // 「外す」の確認は、その枠が（実績なしの予定として）あるうちだけ。読み直しで消えたら閉じる
+  if (S.askDelSess && (S.screen !== "schedule" || (S.askDelSess !== S.selSess && S.askDelSess !== S.rtOpen))) S.askDelSess = null; // 削除の確認は、その枠を選んでいる間だけ（枠の id は S.data.tasks で検証しない）
   if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 読み直しなどでタスクが無くなったら（開いた列が不正でも）、完了の入力欄を閉じる
+  const adt = S.askDoneForm && S.data?.tasks.find((t) => t.id === S.askDoneForm.id);
+  if (S.askDoneForm && (S.askDoneForm.id !== S.tdOpen || !adt || isClosed(adt) || !allChecked(adt))) S.askDoneForm = null; // 「Done にしますか」は、その完了の入力欄が開いていて、まだ Done にできる（未完了・全部済み）うちだけ。チェックを外す・読み直しで変われば閉じる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
   if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「時刻を直す」の欄は、スケジュールの右の列にだけある。枠が無くなったら（削除・読み直し）閉じる
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
@@ -120,7 +124,7 @@ function render() {
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
-  $("filebar").innerHTML = S.data ? `<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false" title="タスク・会議・プロジェクトを追加します">＋ 追加 ▾</button><div class="pop" role="menu"><button role="menuitem" data-urgent-open>タスク追加</button><button role="menuitem" data-mtgadd-open>会議を追加</button><button role="menuitem" data-addproject-open>プロジェクトを追加</button></div></div><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
+  $("filebar").innerHTML = S.data ? `<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false" title="タスク・プロジェクトを追加します">＋ 追加 ▾</button><div class="pop" role="menu"><button role="menuitem" data-urgent-open>タスク追加</button><button role="menuitem" data-addproject-open>プロジェクトを追加</button></div></div><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
   placeFileInfo();
   renderBar();
   // ガントの横スクロール位置(全プロジェクトで同じ)とページの縦の位置は、編集で描き直しても保つ(表示期間・絞り込みなどを変えたときだけ今日の位置へ戻す)。
@@ -195,7 +199,6 @@ function focusSelector(el) {
   if (d.ckdone) return q("data-ckdone", d.ckdone);
   if (d.ckdel) return q("data-ckdel", d.ckdel);
   if (d.cktoggle) return q("data-cktoggle", d.cktoggle);
-  if (d.pref) return `[data-pref="${CSS.escape(d.pref)}"]`; // 右の列の取っ手
   if (d.sdue !== undefined) return "[data-sdue]"; // 週表示の期限の行の開閉
   if (d.set) return q("data-set", d.set);
   // 規則の欄は、書き換えるとキーワードが変わるので、行の位置（data-ri。書き換えても並びは変わらない）で探す
@@ -290,7 +293,7 @@ function placeFileInfo() {
   pop.style.top = c.bottom - b.top + 6 + "px";
 }
 
-/** 札の詳細を閉じる。描き直さない（打ちかけの入力を消さないため。外を押した直後の描き直しは、押したものの処理に任せる） */
+/** 札の詳細を隠す。描き直さない（打ちかけの入力を消さないため。外を押した直後の描き直しは、押したものの処理に任せる） */
 function closeFileInfo() {
   if (!S.fileInfo) return;
   S.fileInfo = null;
@@ -470,15 +473,14 @@ function submitMsAdd(el) {
 }
 
 /* ---------- 選択と削除 ---------- */
-const clearSel = () => { S.selSess = null; S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.bulkAct = false; };
+const clearSel = () => { S.selSess = null; S.selMtg = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askDelSess = null; S.askClearAct = null; S.askUnplan = null; S.askDoneForm = null; S.bulkAct = false; };
 /** 作業枠を選ぶ（id が null なら外す）。規則は sessionSelection（編集欄も開く） */
-const selectSession = (id) => { Object.assign(S, sessionSelection(S.data, id, S.taskEdit)); };
+const selectSession = (id) => { Object.assign(S, sessionSelection(S.data, id)); };
 
 function deleteSelected({ key = false } = {}) {
   if (S.selMtg) {
     const m = S.data.events.find((o) => o.id === S.selMtg);
-    if (m && m.source === "mcp") { toast("予定表から取得した会議は削除できません。出席しない会議は「参加しない」にしてください"); return; }
-    if (m) { const id = m.id; S.selMtg = null; apply((d) => deleteMeeting(d, id), `会議「${m.title}」を削除しました`); return; }
+    if (m) { toast(`${m.source === "mcp" ? "予定表から取得した" : "手で追加した"}会議は削除できません。出席しない会議は「参加しない」にしてください`); return; }
   }
   const s = allSessions(S.data).find((x) => x.id === S.selSess);
   if (!s) { toast("削除する枠を選んでください"); return; }
@@ -491,7 +493,7 @@ function removeSelectedSession(s) {
   apply((d) => removeSession(d, s.id), `${s.title} の${s.kind === "actual" ? "実績の枠" : s.actual ? "枠（実績つき）" : "予定の枠"}を削除しました`);
 }
 
-/** 表示の好み（この週のタスク候補）を反転して保存する。この週のタスク候補を閉じると、パネル内にしか出ない確認待ちは出す場所がなくなるので捨てる */
+/** 表示の好みを反転して保存する。確認待ち（pendingDone）は、描き直しの前に捨てる */
 function togglePref(key) {
   S.pendingDone = null;
   S.prefs = { ...S.prefs, [key]: !S.prefs[key] };
@@ -544,17 +546,6 @@ function closeAddMenu() {
   m.querySelector("[data-addmenu]")?.setAttribute("aria-expanded", "false");
 }
 
-/** 会議の入力欄を開く（スケジュール画面の「＋ 会議を追加」と、ヘッダーの「＋ 追加」で共通）。スケジュール以外からは、今日のスケジュール画面へ移して開く */
-function openMeetingDraft() {
-  const { date: today, time } = clock();
-  clearSel(); S.tpop = null; S.pendingDone = null; S.ruleError = "";
-  if (S.screen !== "schedule") { S.screen = "schedule"; S.sdate = today; S.resetScroll = true; }
-  const base = S.sdate === today ? Math.ceil((toMin(time) + 1) / 60) * 60 : 10 * 60;
-  const st = Math.min(base, 22 * 60); // 1 時間の会議が 23:59 までに収まる、最後の正時
-  S.mtgDraft = { date: S.sdate, start: toHHMM(st), end: toHHMM(st + 60), title: "", skip: false };
-  render(); toast("会議の内容を入力して「追加」を押してください");
-}
-
 /** プロジェクトを 1 件足して、リストでその名前の欄を開く（ガント・リストの「＋ プロジェクトを追加」と、ヘッダーの「＋ 追加」で共通） */
 function addProjectNow() {
   const before = S.data.projects.map((p) => p.id);
@@ -569,7 +560,6 @@ $("filebar").addEventListener("click", async (e) => {
   if (fi) { S.fileInfo = S.fileInfo === fi.dataset.fileinfo ? null : fi.dataset.fileinfo; render(); return; }
   if (e.target.closest("[data-addmenu]")) { const m = $("addmenu"), open = !m.classList.contains("open"); m.classList.toggle("open", open); m.querySelector("[data-addmenu]").setAttribute("aria-expanded", String(open)); return; }
   if (e.target.closest("[data-urgent-open]")) { closeAddMenu(); openUrgent(); return; }
-  if (e.target.closest("[data-mtgadd-open]")) { closeAddMenu(); openMeetingDraft(); return; }
   if (e.target.closest("[data-addproject-open]")) { closeAddMenu(); addProjectNow(); return; }
   if (e.target.closest("[data-refresh]")) {
     await sync.whenIdle();
@@ -603,7 +593,7 @@ document.addEventListener("click", (e) => {
   if (S.fileInfo && !e.target.closest(".fileinfo,[data-fileinfo]")) closeFileInfo(); // 札の詳細は、外のクリックで閉じる（以降の処理は、そのまま続ける）
   if (S.projSort && !e.target.closest(".psort,[data-projsort]")) { S.projSort = false; render(); return; } // 並べ替えの窓は、窓と「並べ替え」の外のクリックで閉じる（↑↓で描き直しても、キャプチャ段階なので中の判定を誤らない）
   if (S.tpop && !view.contains(e.target)) { S.tpop = null; render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
-  if (view.contains(e.target) || !(S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.taskEdit)) return;
+  if (view.contains(e.target) || !(S.selSess || S.selMtg || S.urgentDraft || S.taskEdit)) return;
   if (e.target.closest("[data-delsel],[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return; // 「＋ 追加」のメニューの項目は、それぞれの開く処理（openUrgent など）が外す（スケジュール画面で開いていれば、打った入力を残す）
   clearSel();
   render();
@@ -611,7 +601,6 @@ document.addEventListener("click", (e) => {
 
 view.addEventListener("click", (e) => {
   const q = (sel) => e.target.closest(sel);
-  if (q("[data-pref]")) { togglePref("showPrio"); return; } // 右の列の取っ手
   if (q("[data-tpopclose]")) { S.tpop = null; render(); return; }
   if (q("[data-projsort]")) { S.projSort = !S.projSort; render(); return; } // プロジェクトの並べ替えの窓を開閉する
   const pm = q("[data-projmv]");
@@ -626,7 +615,7 @@ view.addEventListener("click", (e) => {
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = false;
   // 欄外のクリックで、枠・会議の選択と追加中の下書きを外す
-  if ((S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.taskEdit) && !q("[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsel],[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-mtgadd],[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear]")) { clearSel(); cleared = true; }
+  if ((S.selSess || S.selMtg || S.urgentDraft || S.taskEdit) && !q("[data-dragsess],[data-actbar],[data-ghost],[data-mtg],[data-mact],[data-mghost],[data-delsel],[data-delsessok],[data-delsessno],.mtgform,.actform,.retime,[data-actsave],[data-actclear],[data-mtgact],[data-mtgactclear],[data-askclear],[data-askclearno],[data-tdunplan],[data-tdunplanok],[data-tdunplanno],[data-delsessask],[data-acclose],[data-retimecancel],[data-qdue],[data-qexp],[data-qst]")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
   const now = clock();
 
@@ -726,52 +715,58 @@ view.addEventListener("click", (e) => {
   if (rto) { const id = rto.dataset.rtopen; S.rtOpen = S.rtOpen === id ? null : id; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : null; render(); return; }
   const tw = q("[data-tdweek]"); if (tw) { moveTodoWeek(addDays(S.todoWeek, 7 * +tw.dataset.tdweek)); return; }
   if (q("[data-tdweek-today]")) { moveTodoWeek(mondayOf(today)); return; }
-  // 完了の入力欄。「今日の分を完了」（data-tdmodeopen="today"）と「完了」（"done"）で開く。同じ行の同じボタンをもう一度押すと閉じる。編集欄は閉じる
+  // 完了の入力欄。行の「完了」で開く。同じ行のボタンをもう一度押すと閉じる。編集欄は閉じる
   const tdo = q("[data-tdopen]");
-  if (tdo) { const id = tdo.dataset.tdopen, col = tdo.dataset.tdcol, m = tdo.dataset.tdmodeopen, same = S.tdOpen === id && S.tdCol === col && S.tdMode === m; S.tdOpen = same ? null : id; S.tdCol = same ? null : col; S.tdMode = m; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.tdOpen ? '[data-tf="start"]' : null; render(); return; }
-  const tdm = q("[data-tdmode]"); // 入力欄の「今日の分を完了」⇔「タスクを完了」の切り替え。入力は残す
-  if (tdm) { S.tdDraft = tdFormDraft(tdm.closest(".tdform"), S.tdOpen); S.tdMode = tdm.dataset.tdmode; render(); return; }
+  if (tdo) { const id = tdo.dataset.tdopen, col = tdo.dataset.tdcol, same = S.tdOpen === id && S.tdCol === col; S.tdOpen = same ? null : id; S.tdCol = same ? null : col; S.askDoneForm = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.tdEditCol = null; S.focusSel = S.tdOpen ? '[data-tf="start"]' : null; render(); return; }
   const tde = q("[data-tdedit]"); // 編集欄（ガント・リスト・スケジュールと同じ）。同じ行をもう一度押すと閉じる。完了・今日へ・催促の入力欄は閉じる
-  if (tde) { const id = tde.dataset.tdedit, col = tde.dataset.tdcol, same = S.taskEdit?.id === id && S.tdEditCol === col; S.taskEdit = same ? null : { id, full: false, askDel: false }; S.tdEditCol = same ? null : col; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; render(); return; }
+  if (tde) { const id = tde.dataset.tdedit, col = tde.dataset.tdcol, same = S.taskEdit?.id === id && S.tdEditCol === col; S.taskEdit = same ? null : { id, askDel: false }; S.tdEditCol = same ? null : col; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; render(); return; }
   const tdca = q("[data-tdckall]"); // 入力欄の「残りをすべてチェック」。ほかのチェックの操作と同じく、すぐタスクへ保存する
   if (tdca) { apply((d) => checkAllChecklist(d, tdca.dataset.tdckall)); return; }
-  const tds = q("[data-tdsave]"); // 完了の保存。入力欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に下書きへ写す
+  const tds = q("[data-tdsave]"); // 完了の保存。入力欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に下書きへ写す。時刻の部品のエラー（開始あり・終了が空など）は、部品の赤い文で止める
   if (tds) {
-    const id = tds.dataset.tdsave;
-    S.tdDraft = tdFormDraft(tds.closest(".tdform"), id);
-    const draft = S.tdDraft, title = taskTitle(id);
-    if (S.tdMode === "today") { // 今日の分: 実績だけを書く（状態・チェック・予定の枠は変えない）。チェックの条件を満たしていること
-      const why = S.ckBase?.id === id ? actualGate(S.data.tasks.find((x) => x.id === id), S.ckBase) : null;
+    const id = tds.dataset.tdsave, form = tds.closest(".tdform"), t = S.data.tasks.find((x) => x.id === id), title = taskTitle(id);
+    const { draft, error } = readTdForm(form, id);
+    if (error) { showTfError(form, error); return; }
+    if (!allChecked(t)) { // 今日の分を記録: チェックリストが残っている。実績だけを書く（確認なし。状態は実績の規則どおり）。開いてから 1 つ以上チェックしていること
+      const why = S.ckBase?.id === id ? actualGate(t, S.ckBase) : null;
       if (why) { toast(why); return; }
       if (apply((d) => completeToday(d, id, completeInput(draft).actual, now).data, null, { quiet: true })) {
-        askDone(id); S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
-        toast(`「${title}」の今日の分を記録しました`);
+        S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
+        toast(S.sdate === today ? `「${title}」の今日の分を記録しました` : `「${title}」の ${fmtMD(S.sdate)} の分を記録しました`);
       }
       return;
     }
+    try { completeTask(S.data, id, completeInput(draft), now); } catch (e) { showTfError(form, e.message); return; } // Done: 保存の検査（形式・今より後・重なり・閉じたプロジェクト）を、確認を出す前に試す（純関数。データは変えない）
+    S.askDoneForm = { id }; render();
+    return;
+  }
+  const tdk = q("[data-tddoneok]"); // 確認の「Done にする」: 入力欄の値を読み直して、completeTask を本実行（実績・状態・枠の解除を 1 回で。全部成功か全部失敗）
+  if (tdk) {
+    const id = tdk.dataset.tddoneok, { draft, error } = readTdForm(tdk.closest(".tdform"), id), title = taskTitle(id), before = S.data;
+    S.askDoneForm = null;
+    if (error) { render(); showTfError(view.querySelector(".tdform"), error); return; }
     let r;
-    const before = S.data;
     if (apply((d) => { r = completeTask(d, id, completeInput(draft), now); return r.data; }, null, { quiet: true })) {
       S.tdOpen = null; S.tdCol = null; S.tdDraft = null; queueClose(before); render();
       const sp = r.spawned ? S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned) : null;
-      toast(`「${title}」を ${draft.status} にしました${r.released ? `。未来の予定の枠 ${r.released} 件を解除しました` : ""}${sp ? `。次回（期限 ${fmtMD(sp.due)}）を作りました` : ""}`);
+      toast(`「${title}」を Done にしました${r.released ? `。未来の予定の枠 ${r.released} 件を解除しました` : ""}${sp ? `。次回（期限 ${fmtMD(sp.due)}）を作りました` : ""}`);
     }
     return;
   }
-  if (q("[data-tdcancel]")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render(); return; }
+  if (q("[data-tddoneno]")) { S.askDoneForm = null; render(); return; }
+  if (q("[data-tdcancel]")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.askDoneForm = null; render(); return; }
   const tdp = q("[data-tdplan]"); // 今日へ（右の列の行）。開閉。完了の入力欄は閉じる
   if (tdp) { const id = tdp.dataset.tdplan; if (S.tdPlan?.key === id) { S.tdPlan = null; S.focusSel = null; render(); } else openPlan(id); return; }
   const tps = q("[data-tdplansave]"); // 今日に入れる（今日の予定の枠を足す）。欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に S.tdPlan へ写す
   if (tps) {
-    const id = tps.dataset.tdplansave;
-    S.tdPlan = tdPlanDraft(tps.closest(".tdplan"), id);
-    const { start, minutes } = S.tdPlan, title = taskTitle(id);
-    if (firstBad(tps.closest(".tdplan"), [['[data-tp="start"]', "開始時刻", isTime(start), start]])) return;
-    const end = toHHMM(toMin(start) + minutes); // 23:59 を超えるときは、addSession のエラーに任せる
+    const id = tps.dataset.tdplansave, form = tps.closest(".tdplan"), tf = readTimeField(form, "tp");
+    S.tdPlan = tdPlanDraft(form, id);
+    if (tf.error) { showTfError(form, tf.error); return; }
+    const { start, end } = tf, title = taskTitle(id); // 23:59 を超えるときは、時刻の部品が先に断る
     let r;
-    if (apply((d) => { r = addSession(d, id, { date: today, start, end }); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) {
+    if (apply((d) => { r = addSession(d, id, { date: S.sdate, start, end }); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) {
       S.tdPlan = null; render();
-      toast(`「${title}」を今日の ${start}–${end} に入れました${r.warning ? `（${r.warning}）` : ""}`);
+      toast(S.sdate === today ? `「${title}」を今日の ${start}–${end} に入れました${r.warning ? `（${r.warning}）` : ""}` : `「${title}」を ${fmtMD(S.sdate)} の ${start}–${end} に入れました${r.warning ? `（${r.warning}）` : ""}`);
     }
     return;
   }
@@ -802,18 +797,18 @@ view.addEventListener("click", (e) => {
 
   /* スケジュール画面 */
   const sv = q("[data-sview]"); if (sv) { S.sview = sv.dataset.sview; render(); return; }
-  const nv = q("[data-nav]"); if (nv) { S.sdate = addDays(S.sdate, +nv.dataset.nav); render(); return; }
-  if (q("[data-sgoto]")) { S.sdate = today; render(); return; }
+  const nv = q("[data-nav]"); if (nv) { moveSdate(addDays(S.sdate, +nv.dataset.nav)); return; }
+  if (q("[data-sgoto]")) { moveSdate(today); return; }
   if (q("[data-sskip]")) { togglePref("showSkipped"); return; }
   if (q("[data-sdue]")) { togglePref("showDue"); return; }
-  const dy0 = q("[data-day]"); if (dy0) { S.sdate = dy0.dataset.day; S.sview = "day"; render(); return; }
+  const dy0 = q("[data-day]"); if (dy0) { S.sview = "day"; moveSdate(dy0.dataset.day); return; }
   const rts = q("[data-retimesave]"); // 枠の日付・開始・終了を入力で直す。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
   if (rts) {
-    const box = rts.closest(".retime"), f = (k) => box.querySelector(`[data-rt="${k}"]`)?.value.trim() ?? "";
-    const hhmm = (v) => /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, "0") : v; // 9:30 → 09:30
-    const slot = { date: f("date"), start: hhmm(f("start")), end: hhmm(f("end")) };
-    const bad = [["日付", "date", isDate(slot.date)], ["開始時刻", "start", isTime(slot.start)], ["終了時刻", "end", isTime(slot.end)]].find((x) => !x[2]);
-    if (bad) { badField(box.querySelector(`[data-rt="${bad[1]}"]`), f(bad[1]) ? `${bad[0]}の形が正しくありません（${bad[1] === "date" ? "2026-10-20" : "9:30 や 09:30"} の形）` : `${bad[0]}が空です`); return; }
+    const box = rts.closest(".retime"), date = box.querySelector('[data-rt="date"]')?.value.trim() ?? "";
+    if (!isDate(date)) { badField(box.querySelector('[data-rt="date"]'), date ? "日付の形が正しくありません（2026-10-20 の形）" : "日付が空です"); return; }
+    const tf = readTimeField(box, "rt");
+    if (tf.error) { showTfError(box, tf.error); return; }
+    const slot = { date, start: tf.start, end: tf.end };
     const sid = rts.dataset.retimesave; let warn;
     const edit = (d) => { const r = retimeSession(d, sid, slot, now); warn = r.warning; return r.data; };
     try { edit(S.data); } catch (e) { toast(e.message); return; }
@@ -822,13 +817,14 @@ view.addEventListener("click", (e) => {
   }
   const acs = q("[data-actsave]"); // 実績の保存。入力欄の値は、押したときに読む。data-actsave に枠の ID があれば、その予定の枠の actual を書く
   if (acs) {
-    const f = (k) => view.querySelector(`[data-ac="${k}"]`)?.value ?? "", sid = acs.dataset.actsave;
+    const form = acs.closest(".actform"), f = (k) => form.querySelector(`[data-ac="${k}"]`)?.value ?? "", sid = acs.dataset.actsave;
     const note = (r) => (r.statusChanged ? `（状態を In Progress にしました${r.from === "Waiting" ? "。待ち先の記録は外しました" : ""}）` : "");
     let r;
     if (sid) { // 失敗しても打った値が消えないよう、検査の前に下書きへ写す
-      const slot = { date: f("date"), start: f("start"), end: f("end") }, had = !!allSessions(S.data).find((x) => x.id === sid)?.actual;
+      const tf = readTimeField(form, "ac"), slot = { date: f("date"), start: tf.start, end: tf.end }, had = !!allSessions(S.data).find((x) => x.id === sid)?.actual;
       S.actDraft = { key: sid, task: "", ...slot };
-      if (firstBad(view, [['[data-ac="date"]', "日付", isDate(slot.date), slot.date], ['[data-ac="start"]', "開始時刻", isTime(slot.start), slot.start], ['[data-ac="end"]', "終了時刻", isTime(slot.end), slot.end]])) return;
+      if (firstBad(form, [['[data-ac="date"]', "日付", isDate(slot.date), slot.date]])) return;
+      if (tf.error) { showTfError(form, tf.error); return; }
       const tk = S.data.tasks.find((x) => x.id === allSessions(S.data).find((y) => y.id === sid)?.taskId), why = !had && tk && S.ckBase?.id === tk.id ? actualGate(tk, S.ckBase) : null; // 更新（実績が既にある枠）は、条件も確認も対象外
       if (why) { toast(why); return; }
       if (apply((d) => { r = recordSlotActual(d, sid, slot, now); return r.data; }, null, { quiet: true })) {
@@ -839,11 +835,25 @@ view.addEventListener("click", (e) => {
       return;
     }
   }
+  const apl = q("[data-acplan]"); // 「予定どおり」: 予定の開始と長さを時刻の部品へ入れる（日付は変えない）。連動は、部品の input の処理に任せる
+  if (apl) {
+    const box = apl.closest(".actform"), el = (k) => box.querySelector(`[data-ac="${k}"]`);
+    el("start").value = apl.dataset.planStart; el("len").value = apl.dataset.planLen;
+    el("len").dispatchEvent(new Event("input", { bubbles: true })); el("len").dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
+  const ask = q("[data-askclear]"); // 「実績を消す」: その場で確認（消す／やめる）を出す。確認の状態は S.askClearAct（描き直しで残る）
+  if (ask) { S.askClearAct = ask.dataset.askclear; render(); return; }
+  if (q("[data-askclearno]")) { S.askClearAct = null; render(); return; }
+  if (q("[data-acclose]")) { clearSel(); render(); return; } // 実績の入力欄の「キャンセル」: 枠の選択ごと閉じる
+  const dsa = q("[data-delsessask]"); // 時刻を直す欄の「この枠を削除」: その場で確認（削除する／やめる）を出す
+  if (dsa) { S.askDelSess = dsa.dataset.delsessask; render(); return; }
+  if (q("[data-retimecancel]")) { clearSel(); render(); return; }
   const acl = q("[data-actclear]"); // 予定の枠の実績（actual）だけを外す（予定の枠と選択は残る）
   if (acl) {
     const s = allSessions(S.data).find((x) => x.id === acl.dataset.actclear);
     if (s && apply((d) => { const r = clearActual(d, s.id); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) {
-      S.actDraft = null; S.askDelSess = null; render();
+      S.actDraft = null; S.askDelSess = null; S.askClearAct = null; render();
       toast(`${taskTitle(s.taskId)} の実績を消しました`);
     }
     return;
@@ -854,6 +864,17 @@ view.addEventListener("click", (e) => {
     if (s && apply((d) => { if (s.kind !== "planned") return removeSession(d, s.id); const r = clearActual(d, s.id); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) { render(); toast(`${taskTitle(s.taskId)} の実績を外しました`); }
     return;
   }
+  const tup = q("[data-tdunplan]"); // 右の列の今日の行の「外す」: その場で確認（外す／やめる）を出す。確認の状態は S.askUnplan（描き直しで残る）
+  if (tup) { S.askUnplan = tup.dataset.tdunplan; render(); return; }
+  const tuo = q("[data-tdunplanok]"); // 確認の「外す」: その枠だけを消す（状態・実績・ほかの枠は変えない）
+  if (tuo) {
+    const s = allSessions(S.data).find((x) => x.id === tuo.dataset.tdunplanok);
+    if (s && S.askUnplan === s.id && s.kind === "planned" && !s.actual) {
+      if (apply((d) => removeSession(d, s.id), null, { quiet: true })) { S.askUnplan = null; render(); toast(`${taskTitle(s.taskId)} の ${s.start}–${s.end} の枠を外しました`); }
+    } else { S.askUnplan = null; render(); }
+    return;
+  }
+  if (q("[data-tdunplanno]")) { S.askUnplan = null; render(); return; }
   const mact = q("[data-mtgact]"); // 会議の実績の保存（confirmed と actual を書く）
   if (mact) { const id = mact.dataset.mtgact, f = (k) => view.querySelector(`[data-ma="${k}"]`)?.value ?? "", span = { start: f("start"), end: f("end") }, upd = S.data.events.find((m) => m.id === id)?.confirmed === true; if (apply((d) => setMeetingActual(d, id, span, now), upd ? "会議の実績を更新しました" : "会議の実績を入れました")) S.actDraft = null; return; }
   const mclr = q("[data-mtgactclear]"); // 会議の実績を消す（actual を外し、confirmed を false に戻す）
@@ -873,26 +894,31 @@ view.addEventListener("click", (e) => {
   if (dsok) { const s = allSessions(S.data).find((x) => x.id === dsok.dataset.delsessok); if (s && S.askDelSess === s.id) removeSelectedSession(s); else { S.askDelSess = null; render(); } return; }
   if (q("[data-delsessno]")) { S.askDelSess = null; render(); return; }
   const sb = q("[data-dragsess],[data-actbar],[data-ghost]"); // 予定のブロック・実績のブロック・影は、同じ枠を選ぶ。右の列の完了・時刻を直す欄は閉じる（実績の欄を同時に 2 つ開くと、チェックの条件 S.ckBase が片方のタスクにしか付かない）
-  if (sb && !q("[data-rz]")) { const id = sb.dataset.dragsess ?? sb.dataset.actbar ?? sb.dataset.ghost; selectSession(S.selSess === id ? null : id); S.selMtg = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.rtOpen = null; render(); return; }
+  if (sb && !q("[data-rz]")) { const id = sb.dataset.dragsess ?? sb.dataset.actbar ?? sb.dataset.ghost; selectSession(S.selSess === id ? null : id); S.selMtg = null; S.urgentDraft = null; S.actDraft = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.rtOpen = null; render(); return; }
   const mb = q("[data-mtg],[data-mact],[data-mghost]"); // 予定の会議・実績の会議・影は、同じ会議を選ぶ
-  if (mb && !q("[data-rzm]")) { const id = mb.dataset.mtg ?? mb.dataset.mact ?? mb.dataset.mghost; S.selMtg = S.selMtg === id ? null : id; S.selSess = null; S.mtgDraft = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; render(); return; }
-  if (q("[data-mtgadd]")) { openMeetingDraft(); return; }
-  if (q("[data-mtgsave]")) {
-    const m = S.mtgDraft; let id;
-    const clash = allSessions(S.data).some((s) => s.date === m.date && toMin(s.start) < toMin(m.end) && toMin(s.end) > toMin(m.start));
-    if (apply((d) => { const r = addMeeting(d, m); id = r.id; return r.data; }, clash ? "会議を追加しました。配置済みの枠と重なっています" : "会議を追加しました")) { S.mtgDraft = null; S.selMtg = id; S.sdate = m.date; render(); }
-    return;
-  }
-  if (q("[data-mtgcancel]")) { S.mtgDraft = null; render(); return; }
+  if (mb) { const id = mb.dataset.mtg ?? mb.dataset.mact ?? mb.dataset.mghost; S.selMtg = S.selMtg === id ? null : id; S.selSess = null; S.urgentDraft = null; S.actDraft = null; S.taskEdit = null; render(); return; }
   if (q("[data-mtgclose]")) { S.selMtg = null; render(); return; }
   if (q("[data-urgsave]")) { submitUrgent(); return; }
-  if (q("[data-tedit-full]")) { S.taskEdit = { ...S.taskEdit, full: !S.taskEdit.full, askDel: false }; render(); return; }
+  const qd = q("[data-qdue]"); // 期限のボタン: 欄に日付を入れて、打ったときと同じ保存（change → onChange）を流す
+  if (qd) { setDateField(qd.dataset.id, "due", quickDates(clock().date)[qd.dataset.qdue]); return; }
+  const qe = q("[data-qexp]"); // 回答予定日の「N 日後」: 基準は今日
+  if (qe) { setDateField(qe.dataset.id, "expected", addDays(clock().date, +qe.dataset.qexp)); return; }
+  const qs = q("[data-qst]"); // 状態のボタン: 状態の変更の処理（待ち先・Done の確認を含む）
+  if (qs) { if (qs.dataset.qst !== S.data.tasks.find((x) => x.id === qs.dataset.id)?.status) changeStatus(qs.dataset.id, qs.dataset.qst); return; }
   if (q("[data-tedit-close]")) { clearSel(); render(); return; } // 編集欄は枠の選択と一緒に出るので、閉じると選択も外す
   if (q("[data-tedit-del]")) { S.taskEdit = { ...S.taskEdit, askDel: true }; render(); return; }
   if (q("[data-tedit-delno]")) { S.taskEdit = { ...S.taskEdit, askDel: false }; render(); return; }
   if (q("[data-urgcancel]")) { S.urgentDraft = null; render(); return; }
   if (cleared) render();
 });
+
+/** 見ている日（S.sdate）を動かす。右の領域の入力欄（完了・予定・時刻・催促・編集）は閉じる（下書きは残さない） */
+function moveSdate(date) {
+  S.sdate = date;
+  S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.rtOpen = null; S.askUnplan = null; S.askDoneForm = null;
+  if (S.tdEditCol) { S.taskEdit = null; S.tdEditCol = null; }
+  render();
+}
 
 /** 右の列の候補の週を動かす（カレンダーの週は動かさない。完了・今日へ・催促の入力欄は閉じる） */
 function moveTodoWeek(week) {
@@ -902,7 +928,7 @@ function moveTodoWeek(week) {
 
 /** 「今日へ」の入力欄を、そのタスクの行の下に開く（「今日へ」のボタンと、「今日のタスク」へのドロップで共通）。ほかの入力欄（完了・催促・時刻を直す・編集・タスク追加）は閉じる。ドロップはクリックの clearSel を通らないので、タスク追加もここで閉じる */
 function openPlan(id) {
-  S.tdPlan = { key: id, ...planDefault(clock()) }; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.urgentDraft = null; S.focusSel = '[data-tp="start"]';
+  S.tdPlan = { key: id, ...planDefault(clock(), S.sdate) }; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdChase = null; S.rtOpen = null; S.taskEdit = null; S.urgentDraft = null; S.focusSel = '[data-tp="start"]';
   render();
 }
 
@@ -924,13 +950,34 @@ function tdChaseDraft(form, key, mode) {
 /** 「今日へ」の入力欄（.tdplan）の値 → S.tdPlan（{ key, start, minutes }） */
 function tdPlanDraft(form, key) {
   const f = (k) => form?.querySelector(`[data-tp="${k}"]`)?.value ?? "";
-  return { key, start: f("start"), minutes: +f("minutes") };
+  return { key, start: f("start"), minutes: parseLength(f("len")) ?? (S.tdPlan?.key === key ? S.tdPlan.minutes : 60) };
 }
 
-/** 完了の入力欄（.tdform）の値 → 下書き（{ key, date, start, end, status }）。チェックは、操作のたびにタスクへ保存するので、持たない */
+/** 完了の入力欄（.tdform）の値 → 下書き（{ key, date, start, end }）。チェックは、操作のたびにタスクへ保存するので、持たない */
 function tdFormDraft(form, key) {
   const f = (k) => form?.querySelector(`[data-tf="${k}"]`)?.value ?? "";
-  return { key, date: f("date"), start: f("start"), end: f("end"), status: f("status") };
+  return { key, date: f("date"), start: f("start"), end: f("end") };
+}
+
+/** 完了の入力欄の保存の読み取り: 下書き（S.tdDraft）へ写し、時刻の部品を読む。draft の時刻は部品がそろえた値（開始が空なら空のまま）。error は部品の入力エラー */
+function readTdForm(form, key) {
+  S.tdDraft = tdFormDraft(form, key);
+  const tf = readTimeField(form, "tf");
+  return { draft: { ...S.tdDraft, start: tf.start, end: tf.end }, error: tf.error };
+}
+
+/** 完了の入力欄の結果の 1 行（data-tdout）を、いまの時刻の入力で書き直す（描き直さない。チェックの操作は、保存して描き直すので、そちらで変わる） */
+function updateTdOutcome(form) {
+  const out = form?.querySelector("[data-tdout]"), id = form?.querySelector("[data-tdsave]")?.dataset.tdsave, t = S.data?.tasks.find((x) => x.id === id);
+  if (!out || !t) return;
+  const tf = readTimeField(form, "tf");
+  out.textContent = completeOutcome(t, !tf.error && tf.start && tf.end ? tf : null, S.sdate === clock().date ? "今日" : "この日");
+}
+
+/** 時刻の部品の入力エラーを、部品の赤い文（tf-err）に出す。保存はしない */
+function showTfError(box, msg) {
+  const tf = box.classList.contains("tfield") ? box : box.querySelector(".tfield");
+  tf.querySelector("[data-tf-err]").textContent = msg;
 }
 
 /** 入力エラー: 通知に欄の名前つきの文言を出し、その欄を赤くして（日付欄は din.bad、ほかは in.bad）、フォーカスを移す。次に打つ・選ぶと赤を外す */
@@ -1082,6 +1129,13 @@ function submitCkAdd(el) {
 }
 /** 日本語入力の変換中か（変換を確定する Enter。isComposing が false になったあとの keydown は keyCode 229 で来る）。Enter で確定する欄は、これが真のとき確定しない */
 const imeActive = (e) => e.isComposing || e.keyCode === 229;
+/** 編集欄の「期限」「回答予定日」のボタン: 日付の欄に値を入れて、打ったときと同じ change を流す（日付の確定・保存・検査は、その欄の処理のまま） */
+function setDateField(id, f, date) {
+  const el = view.querySelector(`[data-f="${f}"][data-id="${id}"]`);
+  if (!el || el.disabled) return;
+  el.value = date;
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+}
 /**
  * 日付の欄（data-date）の確定: 打った文字（2026/10/20・20261020 など）を YYYY-MM-DD に直して el.value に入れる（以後の処理は、いつも YYYY-MM-DD を読む）。
  * 読めないときは、元の値に戻して通知し、false を返す（呼び出し側が、その確定を止める）。空は、欄ごとの扱いのまま通す
@@ -1191,11 +1245,6 @@ function onChange(el) {
   // 実績の欄も同じ。どの欄の下書きかを key で持ち、描き直しても入力を残す（保存の成功・キャンセル・選択の変更で消す）
   if (el.dataset.ac !== undefined || el.dataset.ma !== undefined) {
     const form = el.closest(".actform"), g = (a, k) => form?.querySelector(`[data-${a}="${k}"]`)?.value ?? "";
-    if (el.dataset.ac === "start") { // 開始時刻を変えたら、終了も同じ規則で動かす（開始が元の終了より後のとき、期間を保つ）
-      const endEl = form?.querySelector('[data-ac="end"]'), old = el.dataset.prev ?? el.defaultValue;
-      if (endEl && isTime(old) && isTime(el.value) && isTime(endEl.value)) endEl.value = followEndTime(old, endEl.value, el.value);
-      el.dataset.prev = el.value;
-    }
     const mid = form?.querySelector("[data-mtgact]")?.dataset.mtgact, sid = form?.querySelector("[data-actsave]")?.dataset.actsave;
     if (mid !== undefined || sid !== undefined) S.actDraft = { key: mid !== undefined ? `m:${mid}` : sid, task: g("ac", "task"), date: g("ac", "date"), start: g(mid !== undefined ? "ma" : "ac", "start"), end: g(mid !== undefined ? "ma" : "ac", "end") };
     return;
@@ -1204,13 +1253,9 @@ function onChange(el) {
   if (el.dataset.bkv !== undefined) { S.bk[el.dataset.bkv] = el.value; return; } // 帯の入力は、描き直しで消さないよう下書きに残す
   // スケジュールの右の列
   if (el.dataset.tf !== undefined) { // 完了の入力欄の下書き（描き直しても入力を残す）。この欄を開いたままのときだけ
-    const form = el.closest(".tdform"), key = form?.querySelector("[data-tdsave]")?.dataset.tdsave;
-    if (el.dataset.tf === "start") { // 開始時刻を変えたら、終了も同じ規則で動かす（実績の欄と同じ。開始が元の終了より後のとき、期間を保つ）
-      const endEl = form?.querySelector('[data-tf="end"]'), old = el.dataset.prev ?? el.defaultValue;
-      if (endEl && isTime(old) && isTime(el.value) && isTime(endEl.value)) endEl.value = followEndTime(old, endEl.value, el.value);
-      el.dataset.prev = el.value;
-    }
+    const form = el.closest(".tdform"), key = form?.querySelector("[data-tdsave]")?.dataset.tdsave; // 開始・長さ・終了の連動は、時刻の部品がする
     if (key && key === S.tdOpen) S.tdDraft = tdFormDraft(form, key);
+    updateTdOutcome(form); // 長さのボタン・「−」「＋」は change だけを出す
     return;
   }
   if (el.dataset.tp !== undefined) { // 「今日へ」の入力欄も同じ。この欄を開いたままのときだけ
@@ -1225,24 +1270,9 @@ function onChange(el) {
   }
   if (el.dataset.mt) {
     const f = el.dataset.mt, v = f === "skip" ? el.checked : el.value;
-    const m = S.mtgDraft ?? S.data.events.find((o) => o.id === S.selMtg);
+    const m = S.data.events.find((o) => o.id === S.selMtg);
     if (!m) return;
     const old = m[f];
-    if (f === "start" && v && toMin(v) >= toMin(m.end)) {
-      const end = toHHMM(Math.min(toMin(v) + (toMin(m.end) - toMin(m.start)), 23 * 60 + 45));
-      const endInput = view.querySelector('[data-mt="end"]');
-      if (S.mtgDraft) { S.mtgDraft = { ...m, start: v, end }; if (endInput) endInput.value = end; renderCal(); return; }
-      if (apply((d) => updateMeeting(d, m.id, { start: v, end }), "会議を更新しました", { partial: true }) && endInput) endInput.value = end;
-      return;
-    }
-    if (S.mtgDraft) {
-      if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
-      S.mtgDraft = { ...m, [f]: v };
-      if (toMin(S.mtgDraft.end) <= toMin(S.mtgDraft.start)) { S.mtgDraft = m; el.value = old; toast("終了は開始より後にしてください"); return; }
-      renderCal();
-      return;
-    }
-    if (!v && f !== "title" && f !== "skip" && f !== "projectId") { el.value = old; badField(el, `${{ date: "日付", start: "開始時刻", end: "終了時刻" }[f] ?? "入力"}が空です`); return; }
     if (!apply((d) => updateMeeting(d, m.id, { [f]: v }), f === "skip" ? (v ? "参加しない会議にしました。稼働に数えず、作業枠と重なっても注意しません" : "参加する会議に戻しました") : "会議を更新しました", { partial: true })) { el.value = old; }
     return;
   }
@@ -1272,10 +1302,10 @@ function onChange(el) {
     const before = S.data.tasks.find((t) => t.id === tid);
     if (!apply((d) => updateChecklistItem(d, tid, iid, { done }))) return;
     if (!done) { S.ckKept.delete(tid); return; } // 外したら、「続ける」の記録を消す（最後のチェックを入れ直すと、また確認する）
-    // 最後のチェックを入れたら「Done にしますか？」。実績フォーム（保存後の確認に任せる）と、右の列の「今日の分を完了」（実績の保存後に確認が出る）では出さない
+    // 最後のチェックを入れたら「Done にしますか？」。実績フォーム（保存後の確認に任せる）と、右の列の完了の入力欄（.tdform の中のチェック。結果の 1 行と保存ボタンが「Done にして保存」に変わるだけ）では出さない
     const c = clock(), actualOpen = S.screen === "schedule" && actualFormTask(S.data, { selSess: S.selSess, draft: S.actDraft, today: c.date, now: c })?.id === tid;
-    const todayPart = S.screen === "schedule" && S.tdOpen === tid && S.tdMode === "today";
-    if (!actualOpen && !todayPart && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
+    const inForm = !!el.closest(".tdform"); // apply で描き直したあとも、外れた古い要素の祖先で見分けられる
+    if (!actualOpen && !inForm && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
       const { future } = planDone(S.data, tid, "Done", c);
       S.pendingDone = { id: tid, status: "Done", stage: "last", n: future.length, future, open: [], checkAll: false };
       render();
@@ -1358,9 +1388,9 @@ view.addEventListener("dragstart", (e) => {
     e.dataTransfer.effectAllowed = "move";
     return;
   }
-  const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mg = e.target.closest("[data-dragmtg]"), mv = e.target.closest("[data-mvh]");
+  const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mv = e.target.closest("[data-mvh]");
   if (bl && sessLocked(bl.dataset.dragsess)) { e.preventDefault(); return; } // 完了したプロジェクトのタスクの枠は動かさない（描画で draggable を付けないが、念のため）
-  drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mg ? { kind: "mtg", id: mg.dataset.dragmtg } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
+  drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
   if (!drag) return;
   if (mv) e.dataTransfer.setDragImage(mv.closest("tr,.g-label"), 12, 12); // 動かしているタスクの見た目にする（ガントは、横に長い行ではなくラベルだけ）
   e.dataTransfer.setData("text/plain", drag.id);
@@ -1491,15 +1521,15 @@ view.addEventListener("drop", (e) => {
 });
 view.addEventListener("dragend", () => { clearOrderLine(); clearTdDrop(); drag = null; ghost?.remove(); ghost = null; hideTip(); });
 
-/* ---------- 枠・手入力の会議の下端ドラッグ(終了時刻を変える) ---------- */
+/* ---------- 枠の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {
-  const h = e.target.closest("[data-rz],[data-rzm]");
+  const h = e.target.closest("[data-rz]");
   if (!h || sessLocked(h.dataset.rz)) return; // 完了したプロジェクトのタスクの枠は、長さを変えない（描画でつまみを出さないが、念のため）
   e.preventDefault(); e.stopPropagation();
-  const isMtg = h.dataset.rzm !== undefined, id = isMtg ? h.dataset.rzm : h.dataset.rz, blk = h.closest(".blk");
+  const id = h.dataset.rz, blk = h.closest(".blk");
   blk.draggable = false; // つまみの操作中にブラウザ標準のドラッグが始まらないようにする
   const g = calendarGeometry();
-  const rec = isMtg ? S.data.events.find((o) => o.id === id) : findSession(id);
+  const rec = findSession(id);
   const a0 = Math.max(toMin(rec.start), g.h0);
   let end = null;
   const move = (ev) => {
@@ -1514,12 +1544,9 @@ view.addEventListener("mousedown", (e) => {
     blk.draggable = true;
     if (end == null) return;
     const e2 = toHHMM(end);
-    if (isMtg) apply((d) => updateMeeting(d, id, { end: e2 }), `会議「${rec.title}」の終了を ${hm(end)} に変更しました`);
-    else {
-      const at = clock();
-      const r = resizeSession(S.data, id, e2, at);
-      if (r.error) { toast(r.error); render(); } else apply(asEdit((d) => resizeSession(d, id, e2, at)), `終了を ${hm(end)} に変更しました${r.warning ? `(${r.warning})` : ""}`);
-    }
+    const at = clock();
+    const r = resizeSession(S.data, id, e2, at);
+    if (r.error) { toast(r.error); render(); } else apply(asEdit((d) => resizeSession(d, id, e2, at)), `終了を ${hm(end)} に変更しました${r.warning ? `(${r.warning})` : ""}`);
   };
   document.addEventListener("mousemove", move);
   document.addEventListener("mouseup", up);
@@ -1629,7 +1656,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
   if (e.key === "Escape" && S.projSort) { S.projSort = false; render(); return; }
-  if (e.key === "Escape" && S.screen === "schedule" && (S.selSess || S.selMtg || S.mtgDraft || S.urgentDraft || S.taskEdit)) { clearSel(); render(); }
+  if (e.key === "Escape" && S.screen === "schedule" && (S.selSess || S.selMtg || S.urgentDraft || S.taskEdit)) { clearSel(); render(); }
 });
 /** Enter で確定する欄（data-enter="名前"）の確定処理。Escape で取り消すのは、データを持つ欄ごと（ガントの追加欄は下、ほかの入力欄は document の Escape） */
 const ENTER = {
@@ -1787,5 +1814,7 @@ window.addEventListener("resize", () => {
   placeFileInfo();
 });
 
+installTimeFields(document);
+document.addEventListener("input", (e) => { const form = e.target.closest?.(".tdform"); if (form && e.target.closest(".tfield")) updateTdOutcome(form); }); // 完了の入力欄の結果の 1 行を、時刻を打つたびに書き直す（部品の連動のあとに登録する）
 render();
 startup();

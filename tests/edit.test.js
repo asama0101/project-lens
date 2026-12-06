@@ -1251,3 +1251,40 @@ test("moveProjectTo: 完了のプロジェクトも動かせる。ないプロ�
   assert.throws(() => moveProjectTo(load(), "ZZ", { beforeId: null }), /プロジェクト ZZ がありません/);
   assert.throws(() => moveProjectTo(load(), "AA", { beforeId: "ZZ" }), /プロジェクト ZZ がありません/);
 });
+
+const pastDayData = () => {
+  const d = load();
+  task(d, "AA-0004").checklist = [];
+  task(d, "AA-0004").sessions = [];
+  for (const [id, date, start, end] of [["P1", "2026-10-19", "13:00", "14:00"], ["P2", "2026-10-20", "09:00", "10:00"], ["P3", "2026-10-20", "15:00", "16:00"], ["P4", "2026-10-21", "13:00", "14:00"]]) plan(d, "AA-0004", { id, date, start, end });
+  return d;
+};
+
+test("completeTask: 過去の日の完了は、実績が見ている日の日付に入り、解除するのは今より後の予定の枠だけ（過去・今日の始まった枠・今日の後の枠・未来の枠）", () => {
+  const d = pastDayData(), now = { date: "2026-10-20", time: "10:20" };
+  const r = completeTask(d, "AA-0004", { actual: { date: "2026-10-19", start: "13:00", end: "14:00" }, status: "Done" }, now);
+  assert.equal(r.released, 2);
+  assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["P1", "P2"]);
+  assert.deepEqual(sessOf(r.data, "P1").actual, { date: "2026-10-19", start: "13:00", end: "14:00" });
+  assert.equal(task(r.data, "AA-0004").status, "Done");
+});
+
+test("completeToday: 過去の日の実績は、その日の日付で入る。予定の枠は解除しない", () => {
+  const r = editMod.completeToday(pastDayData(), "AA-0004", { date: "2026-10-19", start: "13:00", end: "14:00" }, { date: "2026-10-20", time: "10:20" });
+  assert.equal(sessOf(r.data, "P1").actual.date, "2026-10-19");
+  assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["P1", "P2", "P3", "P4"]);
+  assert.equal(task(r.data, "AA-0004").status, "In Progress");
+});
+
+test("completeToday: To Do・Waiting は In Progress になる（Waiting の待ち先は外れる）。In Progress はそのまま。予定の枠が無くても実績の枠を足す", () => {
+  const slot = { date: "2026-10-20", start: "08:00", end: "09:00" }, now = { date: "2026-10-20", time: "10:20" };
+  for (const [from, extra] of [["To Do", {}], ["Waiting", { waitingOn: { party: "取引先", since: "2026-10-10", expected: "2026-10-25" } }], ["In Progress", {}]]) {
+    const d = load();
+    Object.assign(task(d, "AA-0004"), { status: from, checklist: [{ id: "c1", text: "a", done: true }, { id: "c2", text: "b", done: false }], sessions: [], ...extra });
+    const r = editMod.completeToday(d, "AA-0004", slot, now), t = task(r.data, "AA-0004");
+    assert.equal(t.status, "In Progress", from);
+    assert.ok(!t.waitingOn, `${from}: 待ち先は外れる`);
+    assert.ok(t.sessions.some((s) => s.kind === "actual" && s.start === "08:00" && s.end === "09:00"), from);
+    assert.equal(task(d, "AA-0004").status, from, "入力は変えない");
+  }
+});

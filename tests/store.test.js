@@ -10,7 +10,7 @@ function fakeHandle(initial) {
     async createWritable() {
       if (h.failWrite) throw h.failWrite;
       let buf = "";
-      return { write: async (s) => { buf += s; }, close: async () => { h.text = buf; h.modified += 1; h.writes += 1; } };
+      return { write: async (s) => { buf += s; h.afterWrite?.(); }, abort: async () => { h.aborted = (h.aborted ?? 0) + 1; }, close: async () => { h.text = buf; h.modified += 1; h.writes += 1; } };
     },
     async queryPermission() { return h.perm; },
     async requestPermission() { return h.reqPerm ?? h.perm; },
@@ -111,6 +111,30 @@ test("save: 読込後にファイルが更新されていたら conflict で、�
   assert.equal(r.reason, "conflict");
   assert.equal(h.writes, 0);
   assert.equal(JSON.parse(h.text).a, 1);
+});
+
+test("save: write のあと close の前に他が更新したら、conflict。書き込みを確定せず、読込時点も変えない", async () => {
+  const h = fakeHandle({ a: 1 });
+  const s = mk(h);
+  await s.choose();
+  h.afterWrite = () => { h.modified += 5; }; // CLI が、確認のあとに書いた
+  const r = await s.save({ a: 2 });
+  assert.deepEqual([r.ok, r.reason], [false, "conflict"]);
+  assert.equal(h.writes, 0, "close しない");
+  assert.equal(h.aborted, 1, "abort で捨てる");
+  assert.equal(JSON.parse(h.text).a, 1);
+  h.afterWrite = null;
+  assert.equal((await s.save({ a: 3 })).reason, "conflict", "読込時点は進んでいないので、次も競合");
+});
+
+test("save: write のあとも変わっていなければ、これまでどおり ok", async () => {
+  const h = fakeHandle({ a: 1 });
+  const s = mk(h);
+  await s.choose();
+  assert.equal((await s.save({ a: 2 })).ok, true);
+  assert.equal(h.writes, 1);
+  assert.equal(h.aborted, undefined);
+  assert.equal((await s.save({ a: 3 })).ok, true);
 });
 
 test("reload: 最新を読み直すと、その後の保存が通る", async () => {
