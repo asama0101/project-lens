@@ -1,0 +1,123 @@
+// 作業中（data.running）の開始・取り消す・終了。すべて不変更新で、断るときは例外にする（呼び出し側が理由を表示する）。
+import { addDays, diffDays, toMin, toHHMM } from "../core/dates.js";
+import { LAST_END, MIN_LEN } from "../core/sessions.js";
+import { isClosed, isTaskInactive, lockReason } from "../core/schema.js";
+import { recordDayActual } from "./edit.js";
+
+const DAY = 24 * 60;
+
+/** 時刻を、超えない最大の 15 分の区切りへ切り下げる（"09:12" → "09:00"） */
+export const floorQuarter = (time) => toHHMM(Math.floor(toMin(time) / 15) * 15);
+
+/** 作業中が同じか（種別・タスクか会議の ID・日付・開始・枠 ID）。どちらも無ければ同じ */
+const sameRun = (a, b) => {
+  if (!a || !b) return !a && !b;
+  return a.kind === b.kind && a.taskId === b.taskId && a.eventId === b.eventId && a.date === b.date && a.start === b.start && a.slotId === b.slotId;
+};
+const needSame = (data, expect) => {
+  if (!sameRun(data.running, expect)) throw new Error("作業中が、ほかの端末で変わりました");
+};
+
+/**
+ * 作業中の開始（run.date・run.start）から、切り下げた終了（floored）までを、実績の区間にする（データを読まない純計算）。
+ * 長さが 15 分に満たなければ、開始を終了の 15 分前へ早める（全体に当ててから日ごとに分ける）。開始の日の 00:00 より前へ早められなければ、空にして dropped。
+ * 日ごとの切れ端は、前日は 23:59 まで、当日は 00:00 から。15 分に満たない切れ端は dropped（minutes は切れ端の長さ）
+ */
+export function spansOf(run, floored) {
+  const days = diffDays(floored.date, run.date);
+  const end = days * DAY + toMin(floored.time);
+  const start = Math.min(toMin(run.start), end - MIN_LEN);
+  if (start < 0) return { spans: [], dropped: [{ date: run.date, minutes: Math.max(0, end - toMin(run.start)) }] };
+  const spans = [], dropped = [];
+  for (let k = 0; k <= days; k++) {
+    const date = addDays(run.date, k);
+    const lo = Math.max(start - k * DAY, 0), hi = Math.min(end - k * DAY, LAST_END);
+    if (hi - lo >= MIN_LEN) spans.push({ date, start: toHHMM(lo), end: toHHMM(hi) });
+    else dropped.push({ date, minutes: Math.max(0, hi - lo) });
+  }
+  return { spans, dropped };
+}
+
+/**
+ * 作業中の表示と、「終了」を押せるか。作業中が無ければ null。
+ * 終了できない（「取り消す」だけ）: タスクが削除・完了・プロジェクトが完了・開始の日が今日の 2 日以上前か今日より後。会議が削除・参加しない・開始の日が今日でない
+ */
+export function runningInfo(data, now) {
+  const run = data.running;
+  if (!run) return null;
+  const days = diffDays(now.date, run.date);
+  let id, title, reason = "";
+  if (run.kind === "meeting") {
+    const m = data.events.find((e) => e.id === run.eventId);
+    [id, title] = [run.eventId, m?.title ?? "（削除された会議）"];
+    if (!m) reason = "削除された会議です";
+    else if (m.skip) reason = "参加しない会議です";
+    else if (days !== 0) reason = "今日でない日の会議です";
+  } else {
+    const t = data.tasks.find((x) => x.id === run.taskId);
+    [id, title] = [run.taskId, t?.title ?? "（削除されたタスク）"];
+    if (!t) reason = "削除されたタスクです";
+    else if (isClosed(t)) reason = "完了したタスクです";
+    else if (lockReason(data, t)) reason = lockReason(data, t);
+    else if (days >= 2) reason = "2 日以上前に開始した作業中です。完了の入力欄から入れ直してください";
+    else if (days < 0) reason = "開始の日が今日より後です";
+  }
+  return { kind: run.kind, id, title, date: run.date, start: run.start, canFinish: !reason, reason };
+}
+
+/**
+ * 今日の行に「開始」を出すか。target は { kind: "task", taskId } か { kind: "meeting", eventId }。ほかの作業中があっても開始できる（切り替え）。
+ * タスク: 今日に予定の枠か実績があり、完了していない、進行中のプロジェクトのタスクで、作業中でない。会議: 今日の、始まった、参加しない会議でない、実績の無い、作業中でない会議
+ */
+export function canStart(data, target, now) {
+  const run = data.running;
+  if (target.kind === "meeting") {
+    const m = data.events.find((e) => e.id === target.eventId);
+    if (!m || m.date !== now.date || m.start > now.time || m.skip || m.confirmed === true || m.actual) return { ok: false, reason: "開始できない会議です" };
+    if (run?.kind === "meeting" && run.eventId === m.id) return { ok: false, reason: "作業中です" };
+    return { ok: true };
+  }
+  const t = data.tasks.find((x) => x.id === target.taskId);
+  const today = (s) => s.date === now.date || s.actual?.date === now.date;
+  if (!t || isClosed(t) || isTaskInactive(data, t) || !(t.sessions ?? []).some(today)) return { ok: false, reason: "開始できないタスクです" };
+  if (run?.kind === "task" && run.taskId === t.id) return { ok: false, reason: "作業中です" };
+  return { ok: true };
+}
+
+/** 作業中にする（開始は floored）。expect（押した時点の作業中）が最新と違う・ほかの作業中がある・対象が無いは Error。状態は変えない */
+export function startRunning(data, target, floored, { slotId, expect } = {}) {
+  needSame(data, expect);
+  if (data.running) throw new Error("ほかの作業中があります");
+  if (target.kind === "meeting") {
+    if (!data.events.some((e) => e.id === target.eventId)) throw new Error(`会議 ${target.eventId} がありません`);
+    return { ...data, running: { kind: "meeting", eventId: target.eventId, date: floored.date, start: floored.time } };
+  }
+  if (!data.tasks.some((t) => t.id === target.taskId)) throw new Error(`タスク ${target.taskId} がありません`);
+  return { ...data, running: { kind: "task", taskId: target.taskId, date: floored.date, start: floored.time, ...(slotId && { slotId }) } };
+}
+
+/** 作業中を捨てる（実績は残らない）。最新の作業中が expect と違う・無いは Error */
+export function cancelRunning(data, { expect }) {
+  needSame(data, expect);
+  if (!data.running) throw new Error("作業中はありません");
+  const { running, ...rest } = data;
+  return rest;
+}
+
+/**
+ * 作業中を終了し、開始〜floored を実績にする（タスク）。日ごとに recordDayActual で書き（slotId は開始の日だけ）、1 日でも失敗したら Error（入力のデータは変わらない）。
+ * 15 分に満たない切れ端は書かず、notes に通知文を入れる。成功すれば、書いた分か実績にしなかった分が必ずあるので、作業中を消す。wrote は書いた実績の数（0 なら状態は変わらない）
+ */
+export function finishRunning(data, floored, { expect }) {
+  needSame(data, expect);
+  const run = data.running;
+  if (!run) throw new Error("作業中はありません");
+  const info = runningInfo(data, floored);
+  if (!info.canFinish) throw new Error(info.reason);
+  if (run.kind !== "task") throw new Error("会議の終了は、まだできません");
+  const { spans, dropped } = spansOf(run, floored);
+  let d = data;
+  for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined);
+  const { running, ...rest } = d;
+  return { data: rest, notes: dropped.map((x) => `${x.minutes} 分は、15 分未満のため、実績にしませんでした`), wrote: spans.length };
+}

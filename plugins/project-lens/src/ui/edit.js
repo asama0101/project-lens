@@ -506,9 +506,13 @@ export function confirmSlotsAsPlanned(data, ids, now) {
 
 const COMPLETE_STATUSES = ["To Do", "In Progress", "Done"];
 
-/** その日の実績を書く。その日の、実績のない予定の枠があれば、最初の枠の実績にする。なければ、実績の枠を足す */
-function recordDayActual(d, task, slot, now) {
-  const planned = (task.sessions ?? []).filter((s) => s.kind === "planned" && s.date === slot.date && !s.actual).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))[0];
+/**
+ * その日の実績を書く。slotId の予定の枠が残っていて、日付が slot.date と同じで、実績が無ければ、その枠の実績にする。
+ * そうでなければ、その日の、実績のない予定の枠があれば、最初の枠の実績にする。なければ、実績の枠を足す
+ */
+export function recordDayActual(d, task, slot, now, slotId) {
+  const own = slotId && (task.sessions ?? []).find((s) => s.id === slotId && s.kind === "planned" && s.date === slot.date && !s.actual);
+  const planned = own || (task.sessions ?? []).filter((s) => s.kind === "planned" && s.date === slot.date && !s.actual).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))[0];
   return (planned ? recordSlotActual(d, planned.id, slot, now) : recordActual(d, task.id, slot, now)).data;
 }
 

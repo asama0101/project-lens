@@ -1,0 +1,227 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { floorQuarter, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning } from "../plugins/project-lens/src/ui/running.js";
+
+const D7 = "2026-12-07", D8 = "2026-12-08";
+const task = (d, id = "T1") => d.tasks.find((t) => t.id === id);
+/** 最小のデータ。T1 は To Do・進行中のプロジェクト。sessions は T1 の枠 */
+const base = ({ sessions = [], t1 = {}, running, events = [], projectStatus = "進行中" } = {}) => ({
+  settings: {},
+  projects: [{ id: "P", name: "P", status: projectStatus }],
+  tasks: [
+    { id: "T1", projectId: "P", title: "機器の発注", status: "To Do", due: "2026-12-31", sessions, ...t1 },
+    { id: "T2", projectId: "P", title: "ログの収集", status: "To Do", due: "2026-12-31", sessions: [] },
+  ],
+  events,
+  ...(running && { running }),
+});
+const run = (date, start, extra = {}) => ({ kind: "task", taskId: "T1", date, start, ...extra });
+const at = (date, time) => ({ date, time });
+
+// ---- floorQuarter ----
+test("floorQuarter: 15 分の区切りへ切り下げる", () => {
+  assert.deepEqual(["09:12", "10:05", "23:59", "00:00", "09:15"].map(floorQuarter), ["09:00", "10:00", "23:45", "00:00", "09:15"]);
+});
+
+// ---- spansOf ----
+const sp = (r, f) => spansOf(r, f);
+test("spansOf: 09:12 開始・10:05 終了 → 09:00〜10:00", () => {
+  assert.deepEqual(sp(run(D7, floorQuarter("09:12")), at(D7, floorQuarter("10:05"))), { spans: [{ date: D7, start: "09:00", end: "10:00" }], dropped: [] });
+});
+test("spansOf: 0 分（終了 09:00）→ 開始を 15 分早めて 08:45〜09:00", () => {
+  assert.deepEqual(sp(run(D7, "09:00"), at(D7, "09:00")).spans, [{ date: D7, start: "08:45", end: "09:00" }]);
+});
+test("spansOf: 時計が戻って終了が開始より前 → 終了の 15 分前から", () => {
+  assert.deepEqual(sp(run(D7, "09:00"), at(D7, "08:00")).spans, [{ date: D7, start: "07:45", end: "08:00" }]);
+});
+test("spansOf: 00:00 開始・00:00 終了 → 空で、0 分を dropped", () => {
+  assert.deepEqual(sp(run(D7, "00:00"), at(D7, "00:00")), { spans: [], dropped: [{ date: D7, minutes: 0 }] });
+});
+test("spansOf: 23:45 開始・23:45 終了 → 23:30〜23:45", () => {
+  assert.deepEqual(sp(run(D7, "23:45"), at(D7, "23:45")).spans, [{ date: D7, start: "23:30", end: "23:45" }]);
+});
+test("spansOf: 12/7 23:00 → 12/8 00:15 → 23:00〜23:59 と 00:00〜00:15", () => {
+  assert.deepEqual(sp(run(D7, "23:00"), at(D8, "00:15")), { spans: [{ date: D7, start: "23:00", end: "23:59" }, { date: D8, start: "00:00", end: "00:15" }], dropped: [] });
+});
+test("spansOf: 12/7 23:45 → 12/8 00:15 → 前日の 14 分を dropped、00:00〜00:15 だけ", () => {
+  assert.deepEqual(sp(run(D7, "23:45"), at(D8, "00:15")), { spans: [{ date: D8, start: "00:00", end: "00:15" }], dropped: [{ date: D7, minutes: 14 }] });
+});
+test("spansOf: 12/7 23:00 → 12/8 00:00 → 23:00〜23:59 だけ、当日の 0 分を dropped", () => {
+  assert.deepEqual(sp(run(D7, "23:00"), at(D8, "00:00")), { spans: [{ date: D7, start: "23:00", end: "23:59" }], dropped: [{ date: D8, minutes: 0 }] });
+});
+test("spansOf: 12/7 23:45 → 12/8 00:00 → 0 件、dropped 2 件", () => {
+  assert.deepEqual(sp(run(D7, "23:45"), at(D8, "00:00")), { spans: [], dropped: [{ date: D7, minutes: 14 }, { date: D8, minutes: 0 }] });
+});
+
+// ---- runningInfo ----
+test("runningInfo: 作業中が無ければ null", () => {
+  assert.equal(runningInfo(base(), at(D7, "10:00")), null);
+});
+test("runningInfo: 当日・翌日は終了できる", () => {
+  const d = base({ running: run(D7, "09:00") });
+  assert.deepEqual(runningInfo(d, at(D7, "10:00")), { kind: "task", id: "T1", title: "機器の発注", date: D7, start: "09:00", canFinish: true, reason: "" });
+  assert.equal(runningInfo(d, at(D8, "00:10")).canFinish, true);
+});
+test("runningInfo: タスクの終了できない条件（Done・プロジェクトが完了・削除・2 日以上前・今日より後）", () => {
+  const r = run(D7, "09:00");
+  const no = (d, now = at(D7, "10:00")) => { const i = runningInfo(d, now); assert.equal(i.canFinish, false); assert.ok(i.reason); return i; };
+  no(base({ running: r, t1: { status: "Done" } }));
+  no(base({ running: r, projectStatus: "完了" }));
+  assert.equal(no({ ...base(), running: { ...r, taskId: "X" } }).title, "（削除されたタスク）");
+  no(base({ running: r }), at("2026-12-09", "08:00"));
+  no(base({ running: r }), at("2026-12-06", "23:00"));
+  assert.equal(runningInfo(base({ running: r, projectStatus: "保留" }), at(D7, "10:00")).canFinish, true); // 保留は含まない
+});
+test("runningInfo: 会議の終了できない条件（参加しない・削除・日付が違う）", () => {
+  const m = { id: "m1", date: D7, start: "10:00", end: "11:00", title: "定例", skip: false };
+  const r = { kind: "meeting", eventId: "m1", date: D7, start: "10:00" };
+  assert.deepEqual(runningInfo(base({ running: r, events: [m] }), at(D7, "10:30")), { kind: "meeting", id: "m1", title: "定例", date: D7, start: "10:00", canFinish: true, reason: "" });
+  assert.equal(runningInfo(base({ running: r, events: [{ ...m, skip: true }] }), at(D7, "10:30")).canFinish, false);
+  const gone = runningInfo(base({ running: r }), at(D7, "10:30"));
+  assert.deepEqual([gone.canFinish, gone.title], [false, "（削除された会議）"]);
+  assert.equal(runningInfo(base({ running: r, events: [m] }), at(D8, "00:10")).canFinish, false);
+});
+
+// ---- canStart ----
+test("canStart: 今日に枠のある未完了のタスクだけ開始できる", () => {
+  const today = [{ id: "S1", date: D7, start: "09:00", end: "10:00", kind: "planned" }];
+  const now = at(D7, "09:10"), t = { kind: "task", taskId: "T1" };
+  assert.equal(canStart(base({ sessions: today }), t, now).ok, true);
+  assert.equal(canStart(base({ sessions: [{ ...today[0], date: D8 }] }), t, now).ok, false); // 今日に枠が無い
+  assert.equal(canStart(base({ sessions: today, t1: { status: "Done" } }), t, now).ok, false);
+  assert.equal(canStart(base({ sessions: today, projectStatus: "保留" }), t, now).ok, false);
+  assert.equal(canStart(base({ sessions: today, running: run(D7, "09:00") }), t, now).ok, false); // 作業中のタスク
+  assert.equal(canStart(base({ sessions: today, running: { ...run(D7, "09:00"), taskId: "T2" } }), t, now).ok, true); // ほかの作業中は切り替え
+});
+test("canStart: 会議は今日の、始まった・参加しない会議でない・実績の無い会議だけ", () => {
+  const m = { id: "m1", date: D7, start: "10:00", end: "11:00", title: "定例", skip: false };
+  const t = { kind: "meeting", eventId: "m1" }, now = at(D7, "10:07");
+  assert.equal(canStart(base({ events: [m] }), t, now).ok, true);
+  assert.equal(canStart(base({ events: [m] }), t, at(D7, "09:59")).ok, false);
+  assert.equal(canStart(base({ events: [{ ...m, skip: true }] }), t, now).ok, false);
+  assert.equal(canStart(base({ events: [{ ...m, confirmed: true, actual: { start: "10:00", end: "10:30" } }] }), t, now).ok, false);
+  assert.equal(canStart(base({ events: [{ ...m, date: D8 }] }), t, at(D7, "12:00")).ok, false); // 今日の会議でない
+  assert.equal(canStart(base({ events: [m], running: { kind: "meeting", eventId: "m1", date: D7, start: "10:00" } }), t, now).ok, false);
+});
+
+// ---- startRunning ----
+test("startRunning: running を置き、状態は変えない。slotId は渡したときだけ", () => {
+  const d = base();
+  const a = startRunning(d, { kind: "task", taskId: "T1" }, at(D7, "09:00"), { expect: null });
+  assert.deepEqual(a.running, { kind: "task", taskId: "T1", date: D7, start: "09:00" });
+  assert.equal(task(a).status, "To Do");
+  assert.equal(d.running, undefined);
+  const b = startRunning(d, { kind: "task", taskId: "T1" }, at(D7, "09:00"), { slotId: "S2", expect: null });
+  assert.equal(b.running.slotId, "S2");
+  const m = startRunning(base({ events: [{ id: "m1", date: D7, start: "10:00", end: "11:00", title: "定例" }] }), { kind: "meeting", eventId: "m1" }, at(D7, "10:00"), { expect: null });
+  assert.deepEqual(m.running, { kind: "meeting", eventId: "m1", date: D7, start: "10:00" });
+});
+test("startRunning: ほかの作業中がある・expect が違うときは Error", () => {
+  const busy = base({ running: { ...run(D7, "08:00"), taskId: "T2" } });
+  assert.throws(() => startRunning(busy, { kind: "task", taskId: "T1" }, at(D7, "09:00"), { expect: null }));
+  assert.throws(() => startRunning(busy, { kind: "task", taskId: "T1" }, at(D7, "09:00"), { expect: busy.running }));
+});
+
+// ---- cancelRunning ----
+test("cancelRunning: running を消す。実績は触らない。expect が違う・無いは Error", () => {
+  const d = base({ running: run(D7, "09:00") });
+  const a = cancelRunning(d, { expect: run(D7, "09:00") });
+  assert.equal("running" in a, false);
+  assert.deepEqual(a.tasks, d.tasks);
+  assert.ok(d.running);
+  assert.throws(() => cancelRunning(d, { expect: run(D7, "09:15") }));
+  assert.throws(() => cancelRunning(d, { expect: { ...run(D7, "09:00"), slotId: "S1" } }));
+  assert.throws(() => cancelRunning(base(), { expect: run(D7, "09:00") }));
+});
+
+// ---- finishRunning ----
+const fin = (d, f) => finishRunning(d, f, { expect: d.running });
+const P = (id, date, start, end, extra = {}) => ({ id, date, start, end, kind: "planned", ...extra });
+
+test("finishRunning: 予定の枠が無い → 実績だけの枠。To Do は In Progress、running は消える", () => {
+  const d = base({ running: run(D7, "09:00") });
+  const r = fin(d, at(D7, "10:00"));
+  assert.deepEqual(task(r.data).sessions.map(({ date, start, end, kind }) => ({ date, start, end, kind })), [{ date: D7, start: "09:00", end: "10:00", kind: "actual" }]);
+  assert.equal(task(r.data).status, "In Progress");
+  assert.equal("running" in r.data, false);
+  assert.deepEqual([r.wrote, r.notes], [1, []]);
+  assert.ok(d.running); // 入力は変わらない
+});
+test("finishRunning: 予定の枠があれば、最初の実績の無い枠の actual に書く", () => {
+  const d = base({ sessions: [P("S2", D7, "13:00", "14:00"), P("S1", D7, "08:00", "09:00", { actual: { date: D7, start: "08:00", end: "08:30" } }), P("S3", D7, "11:00", "12:00")], running: run(D7, "09:00") });
+  const s = task(fin(d, at(D7, "10:00")).data).sessions;
+  assert.deepEqual(s.find((x) => x.id === "S3").actual, { date: D7, start: "09:00", end: "10:00" });
+  assert.equal(s.find((x) => x.id === "S2").actual, undefined);
+});
+test("finishRunning: slotId の枠が残っていれば、その枠（2 つ目の枠で開始）", () => {
+  const sessions = [P("S1", D7, "09:00", "10:00"), P("S2", D7, "13:00", "14:00")];
+  const s = task(fin(base({ sessions, running: run(D7, "13:00", { slotId: "S2" }) }), at(D7, "14:00")).data).sessions;
+  assert.deepEqual([s[0].actual, s[1].actual], [undefined, { date: D7, start: "13:00", end: "14:00" }]);
+});
+test("finishRunning: slotId の枠が消えた・実績が入った・日付が違う → 最初の実績の無い枠", () => {
+  const r = run(D7, "13:00", { slotId: "S2" });
+  const first = (sessions) => task(fin(base({ sessions, running: r }), at(D7, "14:00")).data).sessions.find((x) => x.id === "S1").actual;
+  const want = { date: D7, start: "13:00", end: "14:00" };
+  assert.deepEqual(first([P("S1", D7, "09:00", "10:00")]), want);
+  assert.deepEqual(first([P("S1", D7, "09:00", "10:00"), P("S2", D7, "13:00", "14:00", { actual: { date: D7, start: "12:00", end: "12:30" } })]), want);
+  assert.deepEqual(first([P("S1", D7, "09:00", "10:00"), P("S2", D8, "13:00", "14:00")]), want);
+});
+test("finishRunning: Waiting は In Progress になり、待ち先が外れる", () => {
+  const d = base({ running: run(D7, "09:00"), t1: { status: "Waiting", waitingOn: { party: "ベンダー", since: D7 } } });
+  const t = task(fin(d, at(D7, "10:00")).data);
+  assert.deepEqual([t.status, t.waitingOn], ["In Progress", null]);
+});
+test("finishRunning: チェックリストに未完了があっても書ける", () => {
+  const d = base({ running: run(D7, "09:00"), t1: { checklist: [{ id: "c1", text: "a", done: false }] } });
+  assert.equal(fin(d, at(D7, "10:00")).wrote, 1);
+});
+test("finishRunning: 重なる実績があれば Error（実績の時刻を出す）で、入力のデータは同じ", () => {
+  const d = base({ sessions: [{ id: "S9", date: D7, start: "09:30", end: "10:00", kind: "actual" }], running: run(D7, "09:00") });
+  const snap = structuredClone(d);
+  assert.throws(() => fin(d, at(D7, "10:00")), /09:30〜10:00/);
+  assert.deepEqual(d, snap);
+});
+test("finishRunning: 短い作業で早めた区間が重なるときも Error（受入 18）", () => {
+  const d = base({ sessions: [{ id: "S9", date: D7, start: "09:45", end: "10:00", kind: "actual" }], running: run(D7, "10:00") });
+  assert.throws(() => fin(d, at(D7, "10:00")), /09:45〜10:00/);
+});
+test("finishRunning: expect が違う・作業中が無いは Error", () => {
+  const d = base({ running: run(D7, "09:00") });
+  assert.throws(() => finishRunning(d, at(D7, "10:00"), { expect: run(D7, "08:45") }));
+  assert.throws(() => finishRunning(d, at(D7, "10:00"), { expect: null }));
+  assert.throws(() => finishRunning(base(), at(D7, "10:00"), { expect: run(D7, "09:00") }));
+});
+test("finishRunning: 終了できない作業中（Done のタスク・2 日以上前）は Error", () => {
+  assert.throws(() => fin(base({ running: run(D7, "09:00"), t1: { status: "Done" } }), at(D7, "10:00")));
+  assert.throws(() => fin(base({ running: run(D7, "09:00") }), at("2026-12-09", "10:00")));
+});
+test("finishRunning: 00:00〜00:14 の終了で早められない → 0 件、通知、running は消え、状態は変えない", () => {
+  const r = fin(base({ running: run(D7, "00:00") }), at(D7, "00:00"));
+  assert.deepEqual([r.wrote, r.notes], [0, ["0 分は、15 分未満のため、実績にしませんでした"]]);
+  assert.equal("running" in r.data, false);
+  assert.equal(task(r.data).status, "To Do");
+});
+test("finishRunning: 日またぎ。日ごとに書き、slotId は開始の日だけ。翌日は翌日の最初の枠", () => {
+  const sessions = [P("S1", D7, "20:00", "21:00"), P("S2", D7, "22:00", "23:00"), P("S3", D8, "09:00", "10:00")];
+  const r = fin(base({ sessions, running: run(D7, "23:00", { slotId: "S2" }) }), at(D8, "00:15"));
+  const s = task(r.data).sessions;
+  assert.deepEqual(s.map((x) => x.actual), [undefined, { date: D7, start: "23:00", end: "23:59" }, { date: D8, start: "00:00", end: "00:15" }]);
+  assert.deepEqual([r.wrote, r.notes], [2, []]);
+});
+test("finishRunning: 日またぎで前日の分が 14 分 → 前日は通知、当日だけ書く", () => {
+  const r = fin(base({ running: run(D7, "23:45") }), at(D8, "00:15"));
+  assert.deepEqual([r.wrote, r.notes], [1, ["14 分は、15 分未満のため、実績にしませんでした"]]);
+  assert.deepEqual(task(r.data).sessions.map(({ date, start, end }) => ({ date, start, end })), [{ date: D8, start: "00:00", end: "00:15" }]);
+});
+test("finishRunning: 日またぎで両日とも 15 分未満 → 0 件、通知 2 件、running は消え、状態は変えない", () => {
+  const r = fin(base({ running: run(D7, "23:45") }), at(D8, "00:00"));
+  assert.deepEqual([r.wrote, r.notes.length], [0, 2]);
+  assert.equal("running" in r.data, false);
+  assert.equal(task(r.data).status, "To Do");
+});
+test("finishRunning: 日またぎで 1 日でも重なれば 1 件も書かない", () => {
+  const d = base({ sessions: [{ id: "S9", date: D8, start: "00:00", end: "00:15", kind: "actual" }], running: run(D7, "23:00") });
+  const snap = structuredClone(d);
+  assert.throws(() => fin(d, at(D8, "00:15")), /00:00〜00:15/);
+  assert.deepEqual(d, snap);
+});
