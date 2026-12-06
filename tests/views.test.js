@@ -2396,12 +2396,12 @@ test("右の列: 入力欄のチェックリストは、各項目に並べ替え
   assert.ok(g.includes('data-ckadd="AA-0002"') && !g.includes("data-ckdel") && !g.includes("data-tdckall"), "項目が無くても追加の欄だけ出る");
 });
 
-test("右の列: 左の行（今日の枠あり）の完了のボタンは「完了」の 1 つだけ。今日の実績がある行は「今日の分は記録済み」の印と薄い背景", () => {
+test("右の列: 左の行（今日の枠あり）の完了のボタンは「完了」の 1 つだけ。今日の実績がある行は ✓ のバッジ（今日の分は記録済み）と薄い背景", () => {
   const html = tdHtml(tdData());
   const l = tdTodayRow(html, "AA-0002");
   assert.equal(count(l, /data-tdopen="/g), 1, l);
   assert.ok(l.includes('data-tdopen="AA-0002" data-tdcol="today" aria-expanded="false">完了</button>'), l);
-  assert.ok(!l.includes("今日の分は記録済み"), "実績が無ければ印は無い");
+  assert.ok(!l.includes("今日の分は記録済み") && !l.includes("regchk"), "実績が無ければバッジは無い");
   const d = tdData();
   d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", kind: "actual", date: TODAY, start: "08:00", end: "09:00" });
   const done = tdTodayRow(tdHtml(d), "AA-0002");
@@ -4256,7 +4256,8 @@ test("作業中のタスクの行: 1 行目（td-main）は件名と「終了」
   assert.ok(main.includes("td-title") && main.includes('data-tdopen="AA-0002"'), main);
   assert.match(main, /<span class="runbtns"><button[^>]*data-runfinish[^>]*>終了<\/button><button[^>]*data-runcancel[^>]*>取り消す<\/button><\/span>/, main);
   assert.ok(!main.includes('class="pill'), `札は 1 行目に無い: ${main}`);
-  assert.ok(pills.includes('<span class="pill runpill">作業中 09:00〜</span>') && pills.includes("記録済み") && pills.includes('<span class="note tdwhy">作業中です'), pills);
+  assert.ok(pills.includes('<span class="pill runpill">作業中 09:00〜</span>') && !pills.includes("記録済み") && pills.includes('<span class="note tdwhy">作業中です'), pills);
+  assert.ok(main.startsWith('<div class="td-main"><span class="regchk" title="今日の分は記録済み"'),`記録済みの ✓ は 1 行目の先頭: ${main}`);
   assert.ok(r.indexOf("td-pills") < r.indexOf("td-slots"), "2 行目は枠の行より上");
   assert.equal(count(r, /class="note tdwhy"/g), 1, "理由は 1 つ");
 });
@@ -4618,8 +4619,18 @@ test("この日の予定: 実績のある（確認済みの）会議の行は re
   for (const id of ["M1", "M2", "M4"]) assert.doesNotMatch(mtgRow(html, id), /<li class="[^"]*\brec\b/, id);
 });
 
-test("右の列: 「今日の分は記録済み」の印は、Done の札と同じく先頭に ✓ を付ける", () => {
+test("この日の予定: 今日の分が記録済みのタスクの行は、札でなく、登録済みの行と同じ ✓ のバッジ（regchk）を td-main の先頭に付ける", () => {
   const d = tdData();
   d.tasks.find((t) => t.id === "AA-0002").sessions.push({ id: "S9", kind: "actual", date: TODAY, start: "08:00", end: "09:00" });
-  assert.ok(tdTodayRow(tdHtml(d), "AA-0002").includes('<span class="pill tdone">✓ 今日の分は記録済み</span>'));
+  const r = tdTodayRow(tdHtml(d), "AA-0002");
+  assert.ok(r.includes('<div class="td-main"><span class="regchk" title="今日の分は記録済み" aria-label="今日の分は記録済み">✓</span><span class="pj">'), r);
+  assert.ok(!r.includes("pill tdone"), r);
+});
+
+test("この日の予定: 実績のある（参加した）会議の行は、td-main の先頭に ✓ のバッジ（この会議は記録済み）。参加しない会議・実績の無い会議には付けない", () => {
+  const d = plData();
+  d.events.find((m) => m.id === "M4").confirmed = true;
+  const html = tdHtml(d, { showSkipped: true });
+  assert.ok(mtgRow(html, "M3").includes('<div class="td-main"><span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span><span class="pj">'), mtgRow(html, "M3"));
+  for (const id of ["M1", "M2", "M4"]) assert.ok(!mtgRow(html, id).includes("regchk"), id);
 });

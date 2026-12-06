@@ -1217,8 +1217,7 @@ test("theme.css: 右の列（この日の予定・この週のタスク候補）
   assert.equal(rule(".tdlist>li.mtgrow"), ".tdlist>li.mtgrow{border-left:3px solid var(--meeting-edge)}");
   assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec)"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}", "期限超過の行（#view .tdlist>li.late）より詳細度が高く、赤の帯は残して背景だけグレー");
   assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}");
-  const tdone = rule(".pill.tdone");
-  assert.ok(tdone && !tdone.includes("var(--accent)") && tdone.includes("color:var(--muted)"), tdone);
+  assert.ok(!css.includes(".pill.tdone"), "「…の分は記録済み」の札は廃止（✓ のバッジ .regchk にした）");
 });
 
 test("app.js: render() の先頭で、入力欄のタスクが変わったときだけ S.ckBase を checkBase で作り直し、欄が無ければ null にする。右の列の完了の入力欄は S.tdOpen（モードによらず）", () => {

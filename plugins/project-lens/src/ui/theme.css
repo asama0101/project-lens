@@ -532,7 +532,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdform .tdbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
 .tdform .tdaskdone{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
 .tdform .tdaskdone .note{color:var(--ink);font-weight:700}
-.pill.tdone{background:var(--surface);color:var(--muted);border-color:var(--line)}
 
 /* 固定表示（ガント・リスト）: 画面のスクロールに対して、CSS の sticky で付ける */
 #view{overflow-anchor:none} /* 描き直しのたびに、ブラウザのスクロール位置の補正(スクロールアンカー)で縦の位置が数 px ずれるのを防ぐ。位置は render が戻す */
