@@ -2,6 +2,7 @@
 import { addDays, diffDays, toMin, toHHMM } from "../core/dates.js";
 import { LAST_END, MIN_LEN } from "../core/sessions.js";
 import { isClosed, isTaskInactive, lockReason } from "../core/schema.js";
+import { setMeetingActual } from "../core/schedule.js";
 import { recordDayActual } from "./edit.js";
 
 const DAY = 24 * 60;
@@ -105,7 +106,8 @@ export function cancelRunning(data, { expect }) {
 }
 
 /**
- * 作業中を終了し、開始〜floored を実績にする（タスク）。日ごとに recordDayActual で書き（slotId は開始の日だけ）、1 日でも失敗したら Error（入力のデータは変わらない）。
+ * 作業中を終了し、開始〜floored を実績にする。タスクは、日ごとに recordDayActual で書き（slotId は開始の日だけ）、1 日でも失敗したら Error（入力のデータは変わらない）。
+ * 会議は、setMeetingActual で書いて確認済みにする（ほかの実績との重なりは見ない）。会議に実績が既にあれば Error（作業中は残る）。
  * 15 分に満たない切れ端は書かず、notes に通知文を入れる。成功すれば、書いた分か実績にしなかった分が必ずあるので、作業中を消す。wrote は書いた実績の数（0 なら状態は変わらない）
  */
 export function finishRunning(data, floored, { expect }) {
@@ -114,10 +116,34 @@ export function finishRunning(data, floored, { expect }) {
   if (!run) throw new Error("作業中はありません");
   const info = runningInfo(data, floored);
   if (!info.canFinish) throw new Error(info.reason);
-  if (run.kind !== "task") throw new Error("会議の終了は、まだできません");
   const { spans, dropped } = spansOf(run, floored);
   let d = data;
-  for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined);
+  if (run.kind === "meeting") {
+    const m = data.events.find((e) => e.id === run.eventId);
+    if (m.confirmed === true || m.actual) throw new Error(`「${m.title}」に実績が既にあります`);
+    for (const s of spans) d = setMeetingActual(d, m.id, s, floored);
+  } else {
+    for (const s of spans) d = recordDayActual(d, d.tasks.find((t) => t.id === run.taskId), s, floored, s.date === run.date ? run.slotId : undefined);
+  }
   const { running, ...rest } = d;
   return { data: rest, notes: dropped.map((x) => `${x.minutes} 分は、15 分未満のため、実績にしませんでした`), wrote: spans.length };
+}
+
+/**
+ * 切り替え。前の作業中を floored で終了し、続けて target を floored で開始する。どちらかが Error なら全体が Error（入力のデータは変わらない）。
+ * expect は押した時点の作業中（前の作業の終了で確かめる）。Done の確認用の情報は返さない
+ */
+export function switchRunning(data, target, floored, { expect, slotId } = {}) {
+  const { data: d, notes } = finishRunning(data, floored, { expect });
+  return { data: startRunning(d, target, floored, { slotId, expect: null }), notes };
+}
+
+/** 切り替えの確認の本文。前の作業が終了できないときは canSwitch: false で、取り消しの案内 */
+export function switchPreview(data, target, floored) {
+  const info = runningInfo(data, floored);
+  if (!info.canFinish) return { text: `「${info.title}」が作業中です。先に取り消してください`, canSwitch: false };
+  const next = target.kind === "meeting" ? data.events.find((e) => e.id === target.eventId)?.title : data.tasks.find((t) => t.id === target.taskId)?.title;
+  const { spans } = spansOf(data.running, floored);
+  const note = !spans.length ? "。15 分未満のため、実績になりません" : spans[0].start !== data.running.start ? `。開始を ${spans[0].start} に早めて 15 分にします` : "";
+  return { text: `「${info.title}」を ${floored.time} で終了して実績にし、「${next}」を開始します${note}`, canSwitch: true };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { floorQuarter, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning } from "../plugins/project-lens/src/ui/running.js";
+import { floorQuarter, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview } from "../plugins/project-lens/src/ui/running.js";
 
 const D7 = "2026-12-07", D8 = "2026-12-08";
 const task = (d, id = "T1") => d.tasks.find((t) => t.id === id);
@@ -224,4 +224,115 @@ test("finishRunning: 日またぎで 1 日でも重なれば 1 件も書かな�
   const snap = structuredClone(d);
   assert.throws(() => fin(d, at(D8, "00:15")), /00:00〜00:15/);
   assert.deepEqual(d, snap);
+});
+
+// ---- 会議の finishRunning ----
+const M = (extra = {}) => ({ id: "m1", date: D7, start: "10:00", end: "11:00", title: "定例", skip: false, confirmed: false, ...extra });
+const mrun = (start, date = D7) => ({ kind: "meeting", eventId: "m1", date, start });
+const mtg = (d) => d.events.find((e) => e.id === "m1");
+
+test("finishRunning: 会議 10:00 開始・10:50 終了 → 10:00〜10:45 の実績、確認済み、running は消える（受入 14）", () => {
+  const d = base({ events: [M()], running: mrun("10:00") });
+  const r = fin(d, at(D7, floorQuarter("10:50")));
+  assert.deepEqual([mtg(r.data).actual, mtg(r.data).confirmed], [{ start: "10:00", end: "10:45" }, true]);
+  assert.equal("running" in r.data, false);
+  assert.deepEqual([r.wrote, r.notes], [1, []]);
+  assert.equal(mtg(d).actual, undefined); // 入力は変わらない
+});
+test("finishRunning: 会議 10:00 開始・10:05 終了 → 09:45〜10:00（予定の開始より前になる）", () => {
+  const r = fin(base({ events: [M()], running: mrun("10:00") }), at(D7, floorQuarter("10:05")));
+  assert.deepEqual(mtg(r.data).actual, { start: "09:45", end: "10:00" });
+});
+test("finishRunning: 会議に実績が既にある → Error、running は残り、データは同じ", () => {
+  for (const extra of [{ confirmed: true, actual: { start: "10:00", end: "10:30" } }, { confirmed: true }]) {
+    const d = base({ events: [M(extra)], running: mrun("10:00") });
+    const snap = structuredClone(d);
+    assert.throws(() => fin(d, at(D7, "10:45")), /実績が既にあります/);
+    assert.deepEqual(d, snap);
+  }
+});
+test("finishRunning: 会議 00:00 開始・00:00 終了 → 実績にせず通知、running は消え、会議は変わらない", () => {
+  const d = base({ events: [M({ start: "00:00", end: "01:00" })], running: mrun("00:00") });
+  const r = fin(d, at(D7, "00:00"));
+  assert.deepEqual([r.wrote, r.notes], [0, ["0 分は、15 分未満のため、実績にしませんでした"]]);
+  assert.equal("running" in r.data, false);
+  assert.deepEqual(mtg(r.data), mtg(d));
+});
+test("finishRunning: 会議の実績は、タスクの実績と重なっても書ける", () => {
+  const d = base({ sessions: [{ id: "S9", date: D7, start: "10:00", end: "10:30", kind: "actual" }], events: [M()], running: mrun("10:00") });
+  assert.deepEqual(mtg(fin(d, at(D7, "10:45")).data).actual, { start: "10:00", end: "10:45" });
+});
+
+// ---- switchRunning / switchPreview ----
+const T2 = { kind: "task", taskId: "T2" }, MT = { kind: "meeting", eventId: "m1" };
+const sw = (d, target, f, opt = {}) => switchRunning(d, target, f, { expect: d.running, ...opt });
+const spans = (d, id = "T1") => task(d, id).sessions.map((s) => s.actual ?? { date: s.date, start: s.start, end: s.end });
+
+test("switchPreview: A（09:00〜）から 10:05 に B → 確認の本文（受入 17）", () => {
+  const d = base({ running: run(D7, "09:00") });
+  assert.deepEqual(switchPreview(d, T2, at(D7, floorQuarter("10:05"))), { text: "「機器の発注」を 10:00 で終了して実績にし、「ログの収集」を開始します", canSwitch: true });
+});
+test("switchRunning: A の 09:00〜10:00 が実績、B が 10:00 から作業中。Done の確認の情報は返さない", () => {
+  const d = base({ running: run(D7, "09:00") });
+  const r = sw(d, T2, at(D7, "10:00"));
+  assert.deepEqual(Object.keys(r).sort(), ["data", "notes"]);
+  assert.deepEqual(spans(r.data), [{ date: D7, start: "09:00", end: "10:00" }]);
+  assert.deepEqual(r.data.running, { kind: "task", taskId: "T2", date: D7, start: "10:00" });
+  assert.deepEqual(r.notes, []);
+  assert.deepEqual(d.running, run(D7, "09:00")); // 入力は変わらない
+});
+test("switchRunning: slotId を渡せば、次の作業中に付く", () => {
+  const r = sw(base({ running: run(D7, "09:00") }), T2, at(D7, "10:00"), { slotId: "S5" });
+  assert.equal(r.data.running.slotId, "S5");
+});
+test("switch: A が 10:00 開始・10:05 切り替え → 添え書き、09:45〜10:00", () => {
+  const d = base({ running: run(D7, "10:00") });
+  assert.equal(switchPreview(d, T2, at(D7, "10:00")).text, "「機器の発注」を 10:00 で終了して実績にし、「ログの収集」を開始します。開始を 09:45 に早めて 15 分にします");
+  assert.deepEqual(spans(sw(d, T2, at(D7, "10:00")).data), [{ date: D7, start: "09:45", end: "10:00" }]);
+});
+test("switch: 00:00〜00:14 の切り替え → 「実績になりません」、前は捨て、次は開始", () => {
+  const d = base({ running: run(D7, "00:00") });
+  assert.equal(switchPreview(d, T2, at(D7, "00:00")).text, "「機器の発注」を 00:00 で終了して実績にし、「ログの収集」を開始します。15 分未満のため、実績になりません");
+  const r = sw(d, T2, at(D7, "00:00"));
+  assert.deepEqual([task(r.data).sessions, r.notes, r.data.running.taskId], [[], ["0 分は、15 分未満のため、実績にしませんでした"], "T2"]);
+});
+test("switchRunning: A の時間が実績と重なる → Error でデータは同じ", () => {
+  const d = base({ sessions: [{ id: "S9", date: D7, start: "09:30", end: "10:00", kind: "actual" }], running: run(D7, "09:00") });
+  const snap = structuredClone(d);
+  assert.throws(() => sw(d, T2, at(D7, "10:00")), /09:30〜10:00/);
+  assert.deepEqual(d, snap);
+});
+test("switchRunning: expect が違えば Error", () => {
+  const d = base({ running: run(D7, "09:00") });
+  assert.throws(() => switchRunning(d, T2, at(D7, "10:00"), { expect: run(D7, "08:45") }));
+});
+test("switch: 前の作業が終了できない → canSwitch: false、本文は取り消しの案内。実行は Error（受入 20）", () => {
+  const d = base({ running: run(D7, "09:00"), t1: { status: "Done" } });
+  assert.deepEqual(switchPreview(d, T2, at(D7, "10:00")), { text: "「機器の発注」が作業中です。先に取り消してください", canSwitch: false });
+  assert.throws(() => sw(d, T2, at(D7, "10:00")));
+});
+test("switch: 会議 → タスク。会議の実績を書いて確認済み、タスクが作業中", () => {
+  const d = base({ events: [M()], running: mrun("10:00") });
+  assert.equal(switchPreview(d, { kind: "task", taskId: "T1" }, at(D7, "10:45")).text, "「定例」を 10:45 で終了して実績にし、「機器の発注」を開始します");
+  const r = sw(d, { kind: "task", taskId: "T1" }, at(D7, "10:45"));
+  assert.deepEqual([mtg(r.data).actual, mtg(r.data).confirmed], [{ start: "10:00", end: "10:45" }, true]);
+  assert.deepEqual(r.data.running, { kind: "task", taskId: "T1", date: D7, start: "10:45" });
+});
+test("switch: タスク → 会議", () => {
+  const d = base({ events: [M()], running: run(D7, "09:00") });
+  assert.equal(switchPreview(d, MT, at(D7, "10:00")).text, "「機器の発注」を 10:00 で終了して実績にし、「定例」を開始します");
+  const r = sw(d, MT, at(D7, "10:00"));
+  assert.deepEqual(spans(r.data), [{ date: D7, start: "09:00", end: "10:00" }]);
+  assert.deepEqual(r.data.running, { kind: "meeting", eventId: "m1", date: D7, start: "10:00" });
+});
+test("switch: 会議に実績が既にある → Error でデータは同じ", () => {
+  const d = base({ events: [M({ confirmed: true, actual: { start: "10:00", end: "10:30" } })], running: mrun("10:00") });
+  const snap = structuredClone(d);
+  assert.throws(() => sw(d, T2, at(D7, "10:45")));
+  assert.deepEqual(d, snap);
+});
+test("switchRunning: 日をまたいだ前の作業は、日ごとに書いて、次を翌日の E で開始", () => {
+  const r = sw(base({ running: run(D7, "23:00") }), T2, at(D8, "00:15"));
+  assert.deepEqual(spans(r.data), [{ date: D7, start: "23:00", end: "23:59" }, { date: D8, start: "00:00", end: "00:15" }]);
+  assert.deepEqual(r.data.running, { kind: "task", taskId: "T2", date: D8, start: "00:15" });
 });
