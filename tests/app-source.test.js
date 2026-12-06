@@ -1610,14 +1610,15 @@ test("会議の選択と、会議の実績・編集の欄、行の「外す」�
   assert.ok(!src.includes("会議は削除できません"), "会議を消せない通知");
 });
 
-test("欄・確認は openOnly で 1 つだけ開く。確認は、それを出す欄を開いたままにする。clearSel は closePanes と画面だけの状態をまとめて消す", () => {
+test("欄・確認は openOnly で 1 つだけ開く。確認は、それを出す欄を開いたままにする。clearSel は closePanes と画面だけの状態をまとめて消す（S.mtgSkipped は除く）", () => {
   const cp = src.split("\n").find((l) => l.startsWith("const closePanes = ")) ?? "";
   for (const k of ["rtOpen", "actFix", "tdOpen", "tdCol", "tdDraft", "tdPlan", "tdChase", "mtgSet", "askDelSess", "askActClear", "askMtgClear", "askDoneForm"]) assert.ok(cp.includes(`S.${k} = null`), k);
   const oo = fnSource("openOnly");
   assert.match(oo, /closePanes\(\)/);
   assert.match(src, /const PANE_OF = \{ askDelSess: "rtOpen", askActClear: "actFix", askMtgClear: "actFix" \}/);
   const cs = src.split("\n").find((l) => l.startsWith("const clearSel = ")) ?? "";
-  for (const k of ["closePanes()", "S.urgentDraft = null", "S.mtgSkipped = new Set()", "S.highlight = null", "S.bulkAct = false"]) assert.ok(cs.includes(k), k);
+  for (const k of ["closePanes()", "S.urgentDraft = null", "S.highlight = null", "S.bulkAct = false"]) assert.ok(cs.includes(k), k);
+  assert.ok(!cs.includes("mtgSkipped"), "「参加しない」直後の行は、別の日へ移る・読み直すときだけ消える（clearSel では消さない）");
   for (const k of ["actFix: null", "askActClear: null", "askMtgClear: null", "mtgSet: null", "mtgSkipped: new Set()", "highlight: null"]) assert.ok(src.includes(k), `S の初期値 ${k}`);
   // 開く経路は、すべて openOnly を通る
   for (const [attr, kind] of [["data-rtopen", "rtOpen"], ["data-actfix", "actFix"], ["data-mtgfix", "actFix"], ["data-mtgset", "mtgSet"], ["data-delsessask", "askDelSess"], ["data-actclearask", "askActClear"], ["data-mtgclearask", "askMtgClear"], ["data-tdopen", "tdOpen"]]) {
@@ -1683,6 +1684,7 @@ test("会議の「参加しない」は全体の描き直しで行い、直後�
   assert.ok(!/partial/.test(src), "partial の描き直しは無い");
   assert.match(fnSource("moveSdate"), /S\.mtgSkipped = new Set\(\)/);
   assert.match(fnSource("reloadFile"), /S\.mtgSkipped = new Set\(\)/);
+  for (const k of ['q("[data-nav]")', 'q("[data-sgoto]")', 'q("[data-day]")']) assert.ok((src.split("\n").find((l) => l.includes(k)) ?? "").includes("moveSdate("), `${k}: 日付の移動は moveSdate を通る（S.mtgSkipped を空にする）`);
 });
 
 test("会議の設定: プロジェクトの select（data-mt=projectId・data-mtid）は、その場で updateMeeting の projectId を保存する", () => {

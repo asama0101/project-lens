@@ -477,7 +477,7 @@ function openOnly(kind, value) {
 }
 /** 欄か確認が開いているか（Esc で閉じる対象） */
 const anyPane = () => !!(S.rtOpen || S.actFix || S.tdOpen || S.tdPlan || S.tdChase || S.mtgSet);
-const clearSel = () => { closePanes(); S.urgentDraft = null; S.mtgSkipped = new Set(); S.highlight = null; S.bulkAct = false; };
+const clearSel = () => { closePanes(); S.urgentDraft = null; S.highlight = null; S.bulkAct = false; };
 function removeSelectedSession(s) {
   S.askDelSess = null;
   apply((d) => removeSession(d, s.id), `${s.title} の${s.kind === "actual" ? "実績の枠" : s.actual ? "枠（実績つき）" : "予定の枠"}を削除しました`);
