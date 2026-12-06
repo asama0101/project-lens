@@ -4243,6 +4243,49 @@ test("受入 25: 作業中の会議の行は「作業中 10:00〜」と「終了
   assert.equal(count(r, /<button/g), 5, r);
 });
 
+const tdMainOf = (r) => r.match(/<div class="td-main">[^]*?<\/div>/)?.[0] ?? "";
+const tdPillsOf = (r) => r.match(/<div class="td-pills">[^]*?<\/div>/)?.[0] ?? "";
+
+test("作業中のタスクの行: 1 行目（td-main）は件名と「終了」「取り消す」（1 組）・「完了」、札（作業中の印も）と理由は 2 行目（td-pills）", () => {
+  const d = plData();
+  d.running = { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" };
+  plS2(d).actual = { date: TODAY, start: "09:00", end: "09:30" };
+  const r = tdTodayRow(tdHtml(d), "AA-0002");
+  assert.match(r, /<li class="td-row[^"]* running"/, r);
+  const main = tdMainOf(r), pills = tdPillsOf(r);
+  assert.ok(main.includes("td-title") && main.includes('data-tdopen="AA-0002"'), main);
+  assert.match(main, /<span class="runbtns"><button[^>]*data-runfinish[^>]*>終了<\/button><button[^>]*data-runcancel[^>]*>取り消す<\/button><\/span>/, main);
+  assert.ok(!main.includes('class="pill'), `札は 1 行目に無い: ${main}`);
+  assert.ok(pills.includes('<span class="pill runpill">作業中 09:00〜</span>') && pills.includes("記録済み") && pills.includes('<span class="note tdwhy">作業中です'), pills);
+  assert.ok(r.indexOf("td-pills") < r.indexOf("td-slots"), "2 行目は枠の行より上");
+  assert.equal(count(r, /class="note tdwhy"/g), 1, "理由は 1 つ");
+});
+
+test("作業中でない行は、札を td-main に置いたまま（td-pills・running なし）", () => {
+  const r = tdTodayRow(tdHtml(plData()), "AA-0002");
+  assert.ok(tdMainOf(r).includes('class="pill') && !r.includes("td-pills") && !r.includes(" running") && !r.includes("runbtns"), r);
+});
+
+test("作業中の会議の行: 1 行目は件名と「終了」「取り消す」（1 組）とほかのボタン、作業中の印は 2 行目", () => {
+  const d = plData();
+  d.running = { kind: "meeting", eventId: "M1", date: TODAY, start: "10:00" };
+  const r = mtgRow(tdHtml(d), "M1");
+  assert.match(r, /<li class="td-row mtgrow[^"]* running"/, r);
+  const main = tdMainOf(r);
+  assert.match(main, /<span class="runbtns"><button[^>]*data-runfinish[^>]*>終了<\/button><button[^>]*data-runcancel[^>]*>取り消す<\/button><\/span>/, main);
+  assert.ok(main.includes('data-mtgskip="M1"') && !main.includes("runpill"), main);
+  assert.ok(tdPillsOf(r).includes('<span class="pill runpill">作業中 10:00〜</span>'), r);
+  assert.ok(!mtgRow(tdHtml(plData()), "M1").includes("td-pills"), "作業中でない会議の行は変えない");
+});
+
+test("theme.css: 作業中の行の件名は 1 行で「…」に縮み、「終了」「取り消す」の組は折り返さない", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  const title = /\.tdlist>li\.running \.td-main \.td-title\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  for (const p of ["white-space:nowrap", "overflow:hidden", "text-overflow:ellipsis", "min-width:0", "flex:1 1 0"]) assert.ok(title.includes(p), `${p}: ${title}`);
+  assert.match(css, /\.runbtns\{[^}]*display:inline-flex[^}]*white-space:nowrap[^}]*flex:none/);
+  assert.match(css, /\.td-pills\{[^}]*display:flex[^}]*flex-wrap:wrap/);
+});
+
 test("会議の行: 実績修正の欄（actFix が m:<ID>）と会議の設定の欄（プロジェクトの選択だけ）が、行の下に開く", () => {
   const d = plData();
   const f = mtgRow(tdHtml(d, { actFix: "m:M3" }), "M3");
