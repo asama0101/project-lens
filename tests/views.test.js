@@ -467,77 +467,6 @@ test("actAskTask: 確認の対象のタスク。未チェックが無く完了�
   assert.equal(actAskTask(askData({ checklist: undefined, status: "Done" }), { id: "AA-0005" }), null);
 });
 
-test("会議フォーム: 下書き（key が m:<会議 ID>）の実績の開始・終了で描く。別の会議の下書きは使わない", () => {
-  const d = noSessions();
-  const html = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1", actDraft: { key: "m:m1", start: "09:45", end: "10:15" } });
-  assert.match(html, /<input[^>]*data-ma="start"[^>]*value="09:45"/);
-  assert.match(html, /<input[^>]*data-ma="end"[^>]*value="10:15"/);
-  assert.match(renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1", actDraft: { key: "m:m2", start: "09:45", end: "10:15" } }), /<input[^>]*data-ma="start"[^>]*value="09:30"/);
-});
-
-// ---- 実績の欄（予定の枠と会議で、同じ部品・同じ位置・同じ並び） ----
-const mtgslotOf = (html) => /<div id="mtgslot">([\s\S]*?)<\/div><div (?:class="dgrid"><div )?id="calslot">/.exec(html)[1];
-const ACTBOX = '<div class="actform" role="group" aria-label="実績の入力">';
-/** 実績の欄の並び（ラベル・日付・開始・終了・ボタンの順）を、印の列にする */
-const actOrder = (box) => [...box.matchAll(/class="(aclb|acdt|acbtns)"|data-(?:ac|ma)="(date|start|end)"|data-(actsave|askclear|mtgact|mtgactclear)=/g)].map((m) => m[1] ?? m[2] ?? m[3]);
-/** #mtgslot の先頭の実績の欄（次の欄の始まりまで） */
-const actBoxOf = (slot) => { const rest = slot.slice(ACTBOX.length); const end = rest.search(/<div class="(mtgform|ask|retime)/); return end < 0 ? rest : rest.slice(0, end); };
-const slotWithAct = () => sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00", actual: { date: TODAY, start: "08:15", end: "09:30" } }), { selSess: "S9" });
-const mtgSel = (id, d = noSessions()) => renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: id });
-
-test("実績の欄: 会議を選ぶと、#mtgslot の先頭に .actform の欄で出す。編集の欄（会議の編集欄）はその下。枠（selSess）を渡しても欄は出ない", () => {
-  const slot = mtgslotOf(slotWithAct());
-  assert.ok(!slot.includes(ACTBOX) && !slot.includes("data-tedit") && !slot.includes("te-grid"), "枠を選ぶ経路は無い");
-  const mtg = mtgslotOf(mtgSel("m1"));
-  assert.ok(mtg.startsWith(ACTBOX), mtg.slice(0, 200));
-  const form = mtg.indexOf('<div class="mtgform"');
-  assert.ok(form > mtg.indexOf('data-mtgactclear="m1"'), "会議の編集欄は実績の欄の下");
-  for (const k of ['data-mt="title"', 'data-mt="date"', 'data-mt="start"', 'data-mt="end"', 'data-mt="projectId"', 'data-mt="skip"', "data-mtgclose"]) assert.ok(mtg.indexOf(k) > form, k);
-  assert.ok(!mtgslotOf(mtgSel("m2")).includes("data-delsel"), "手で足した会議にも、会議を削除は無い");
-  const box = actBoxOf(mtg);
-  assert.ok(!box.includes("data-mt="), "実績の欄に会議の編集の項目は無い");
-  assert.ok(!mtg.slice(form).includes("data-ma=") && !mtg.slice(form).includes("data-mtgact"), "会議の編集欄に実績の項目は無い");
-});
-
-test("実績の欄: 並びは「実績」のラベル・日付（文字）・開始・終了・ボタン（保存か更新、あれば消す）。ボタンは右端の入れ物（.acbtns）", () => {
-  const mBox = actBoxOf(mtgslotOf(mtgSel("m1")));
-  assert.deepEqual(actOrder(mBox), ["aclb", "acdt", "start", "end", "acbtns", "mtgact", "mtgactclear"], mBox);
-  assert.ok(mBox.includes('<span class="aclb">実績</span>'));
-  assert.match(mBox, /<label>開始<input[^>]*data-ma="start"/);
-  assert.match(mBox, /<label>終了<input[^>]*data-ma="end"/);
-  assert.ok(mBox.includes('data-mtgact="m1">実績を更新</button>'), "確認済みは「実績を更新」");
-  const d = noSessions(); d.events.find((e) => e.id === "m1").confirmed = false;
-  const mNew = actBoxOf(mtgslotOf(mtgSel("m1", d)));
-  assert.ok(mNew.includes('data-mtgact="m1">実績を保存</button>'), mNew);
-  assert.ok(!mNew.includes("data-mtgactclear"));
-});
-
-test("実績の欄: 説明の行（.note）が、ラベルの行の前にある。件名はエスケープし、実績の有無で「入れます」「更新します」", () => {
-  const d = noSessions(); Object.assign(d.events.find((e) => e.id === "m1"), { title: "定例<b>&", confirmed: false });
-  const mBox = actBoxOf(mtgslotOf(mtgSel("m1", d)));
-  const n = mBox.indexOf('<span class="note" style="flex-basis:100%;margin:0">');
-  assert.ok(n >= 0 && n < mBox.indexOf('class="aclb"'), mBox);
-  assert.ok(mBox.includes("「定例&lt;b&gt;&amp;」の実績を入れます") && !mBox.includes("<b>&"), mBox);
-  assert.ok(actBoxOf(mtgslotOf(mtgSel("m1"))).includes("「NW運用定例」の実績を更新します"), "確認済みの会議");
-});
-
-test("実績の欄: 会議の日付は文字（入力欄でない）。枠の実績の日付の入力欄（data-ac=\"date\"）は出ない", () => {
-  const mBox = actBoxOf(mtgslotOf(mtgSel("m1")));
-  const dt = /<span class="acdt">([\s\S]*?)<\/span>/.exec(mBox)?.[1];
-  assert.ok(dt && dt.includes("10/20") && !dt.includes("<input"), mBox);
-  assert.ok(!mBox.includes('data-ac="date"') && !mBox.includes("data-date"), "会議の実績の欄に日付の入力欄は無い");
-  assert.ok(!slotWithAct().includes('data-ac="date"'), "枠の実績の入力欄は出ない");
-});
-
-test("実績の欄: 始まっていない・参加しない会議には出ない。下書きの値は、会議の実績の欄に出る", () => {
-  const d = noSessions();
-  d.events.find((e) => e.id === "m2").skip = true;
-  assert.ok(!mtgslotOf(mtgSel("m2", d)).includes(ACTBOX), "参加しない会議");
-  assert.ok(!mtgslotOf(renderSchedule(d, TODAY, { view: "day", date: "2026-10-21", now: NOW15, selMtg: "m3" })).includes(ACTBOX), "未来の会議");
-  const dr = mtgslotOf(renderSchedule(noSessions(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1", actDraft: { key: "m:m1", start: "09:45", end: "10:15" } }));
-  assert.ok(dr.startsWith(ACTBOX));
-  assert.match(actBoxOf(dr), /<input[^>]*data-ma="start"[^>]*value="09:45"/);
-});
 
 test("meetingBlocks: actual を持つ会議は、実績の時刻に data-mact の 1 つだけ（文字は「実績 開始-終了 ✓」、title に予定の時刻）。ドラッグ・伸縮の属性なし。時刻が予定と違うときだけ、予定の時刻に影（data-mghost）", () => {
   const d = noSessions();
@@ -565,8 +494,6 @@ test("meetingBlocks: actual を持つ会議は、実績の時刻に data-mact �
     assert.ok(!h.includes('data-mghost="m2"'), `${view}: 予定と同じ時刻なら影なし`);
     assert.ok(h.indexOf('data-mghost="m1"') < h.indexOf('data-mact="m1"'), `${view}: 影は実績のブロックのうしろ（先に描く）`);
   }
-  const sel = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1" });
-  assert.ok(/class="blk mtg act[^"]*\bsel\b[^"]*"[^>]*data-mact="m1"/.test(sel), "選択中");
 });
 
 test("meetingBlocks: confirmed: true で actual の無い会議は、予定の時刻に act の class で出る（data-mact ではない）。手動の会議もドラッグ・伸縮できない", () => {
@@ -626,15 +553,14 @@ test("renderSchedule: 凡例は上の操作の行（週・日の見出しの横�
   }
 });
 
-test("renderSchedule: どの会議もドラッグ・伸縮できない、参加しない会議は skip 表示、MCP 会議は編集不可の注意", () => {
+test("renderSchedule: どの会議もドラッグ・伸縮できない、参加しない会議は skip 表示", () => {
   const d = load();
   d.events.find((e) => e.id === "m1").skip = true;
-  const html = sched(d, { selMtg: "m1", showSkipped: true });
+  const html = sched(d, { showSkipped: true });
   assert.ok(!/data-mtg="m2"[^>]*draggable/.test(html));
   assert.ok(!/data-mtg="m1"[^>]*draggable/.test(html));
   assert.ok(!html.includes("data-rzm"));
   assert.ok(html.includes("blk mtg skip"));
-  assert.ok(html.includes("予定表から取得した会議です") && html.includes("data-mt=\"title\" value=\"NW運用定例\" placeholder=\"会議名\" style=\"min-width:200px\" disabled"));
 });
 
 test("renderSchedule: 優先リストはドラッグ可で、置いた回数と実績時間を出す。早朝の会議も表示する（勤務時間の切り詰めはない）", () => {
@@ -817,9 +743,7 @@ test("renderSchedule: 参加しない会議は、showSkipped が true のとき�
     assert.ok(!hide.includes("skipsw") && /data-sskip aria-pressed="false"/.test(hide), `${view}: 凡例を出さず、ボタンは押していない`);
     assert.ok(show.includes("blk mtg skip") && show.includes("skipsw") && /data-sskip aria-pressed="true"/.test(show), `${view}: 出すとき`);
   }
-  const sel = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, selMtg: "m2" });
-  assert.ok(sel.includes('data-mtg="m2"') && sel.includes("sel"), "選択中の参加しない会議は、隠していても出す（見えない会議を削除・編集しないため）");
-  assert.ok(!renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, selMtg: "m1" }).includes('data-mtg="m2"'), "ほかの会議を選んでいるときは、隠したまま");
+  assert.ok(!renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, selMtg: "m2" }).includes('data-mtg="m2"'), "会議の選択は廃止した（selMtg を渡しても、隠した会議は出ない）");
 });
 
 test("会議ブロック: プロジェクト名と（規則|手動）を日表示に出す。未設定は『プロジェクト未設定』", () => {
@@ -831,38 +755,6 @@ test("会議ブロック: プロジェクト名と（規則|手動）を日表�
   assert.ok(renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15 }).includes("プロジェクト: 拠点B 回線増設（手動）"));
 });
 
-test("会議フォーム: プロジェクト選択があり、mcp の会議でも disabled でない（件名は disabled のまま）。先頭の選択肢は規則で付く名前", () => {
-  const d = noSessions();
-  const mcp = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1" });
-  const sel = /<select[^>]*data-mt="projectId"[^>]*>/.exec(mcp)?.[0];
-  assert.ok(sel, "プロジェクト選択");
-  assert.ok(!/disabled/.test(sel));
-  assert.ok(/<input[^>]*data-mt="title"[^>]*disabled/.test(mcp));
-  assert.ok(mcp.includes("プロジェクトは、規則で自動に付き"));
-  const manual = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" });
-  assert.ok(manual.includes("自動（規則）→ 本社コアSW更改"));
-  assert.ok(mcp.includes("自動（規則）→ 未設定"));
-  d.events.find((e) => e.id === "m2").projectId = "AB"; d.events.find((e) => e.id === "m2").projectBy = "manual";
-  const chosen = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" });
-  assert.ok(/<option value="AB" selected>/.test(chosen));
-});
-
-test("会議フォーム: 選んだ会議（mcp・manual）に、実績の開始・終了（初期値は実績、無ければ予定）と data-mtgact。参加しない・未来の会議には出さない", () => {
-  const d = noSessions();
-  const m1 = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1" });
-  assert.match(m1, /<input[^>]*data-ma="start"[^>]*value="09:30"/);
-  assert.match(m1, /<input[^>]*data-ma="end"[^>]*value="10:30"/);
-  assert.ok(m1.includes('data-mtgact="m1">実績を更新</button>'), "確認済みの会議は「実績を更新」");
-  assert.ok(!/<input[^>]*data-ma="start"[^>]*disabled/.test(m1), "予定表から取得した会議でも、実績は入れられる");
-  d.events.find((e) => e.id === "m2").actual = { start: "13:15", end: "14:30" };
-  const m2 = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" });
-  assert.match(m2, /<input[^>]*data-ma="start"[^>]*value="13:15"/);
-  assert.match(m2, /<input[^>]*data-ma="end"[^>]*value="14:30"/);
-  assert.ok(m2.includes('data-mtgact="m2"'));
-  d.events.find((e) => e.id === "m2").skip = true;
-  assert.ok(!renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" }).includes("data-mtgact"), "参加しない会議");
-  assert.ok(!renderSchedule(d, TODAY, { view: "day", date: "2026-10-21", now: NOW15, selMtg: "m3" }).includes("data-mtgact"), "未来の会議");
-});
 
 test("サマリー: 未確認の会議も件数に入り（内訳つき）、一括で実績にするボタン（data-confirmall）は出さない。凡例に未確認の会議", () => {
   const d = noSessions();
@@ -2198,11 +2090,10 @@ test("日付の欄は、すべて文字の欄（data-date）と「📅」。見�
     list: renderProjects(d, TODAY, { filter: "AA", view: "list" }),
     pop: renderProjects(d, TODAY, { filter: "AA", view: "gantt", tpop: { id: "AA-0005", x: 0, y: 0 } }),
     panel: renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, tpop: { id: "AA-0005", x: 0, y: 0 } }),
-    mtg: sched(d, { selMtg: "m2" }),
     urgent: sched(d, { urgentDraft: { start: TODAY, due: "", title: "", projectId: "" } }),
     settings: setv(d),
   };
-  const want = { list: ['data-f="due"', 'data-f="start"', 'data-f="expected"', 'data-pf="start"', 'data-pf="due"', 'data-mf="date"'], pop: ['data-f="due"', 'data-f="start"'], panel: ['data-f="due"', 'data-f="start"'], mtg: ['data-mt="date"'], urgent: ['data-ug="start"', 'data-ug="due"'], settings: ["data-hnew", "data-hto", "data-wnew"] };
+  const want = { list: ['data-f="due"', 'data-f="start"', 'data-f="expected"', 'data-pf="start"', 'data-pf="due"', 'data-mf="date"'], pop: ['data-f="due"', 'data-f="start"'], panel: ['data-f="due"', 'data-f="start"'], urgent: ['data-ug="start"', 'data-ug="due"'], settings: ["data-hnew", "data-hto", "data-wnew"] };
   for (const [k, html] of Object.entries(pages)) {
     const typeDate = html.match(/<input[^>]*type="date"[^>]*>/g) ?? [];
     assert.ok(typeDate.every((x) => x.includes('class="dpick-in"')), `${k}: ${typeDate.join(" ")}`);
@@ -2327,8 +2218,8 @@ test("renderCalendar: 実績を持たない予定の枠・実績だけの枠・�
   const same = {
     S3: ["2026-10-21", '<div class="blk task plan" draggable="true" tabindex="0" data-dragsess="S3" style="top:58.333%;height:calc(8.333% - 2px)" title="切替手順書の作成(予定)"><span class="tm">14:00-16:00</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S3" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S3"'],
     S2: ["2026-10-19", '<div class="blk task act" draggable="true" tabindex="0" data-dragsess="S2" style="top:41.667%;height:calc(6.250% - 2px)" title="切替手順書の作成(実績)"><span class="tm">10:00-11:30 ✓</span><span class="ttl">切替手順書の作成</span><i class="rz" data-rz="S2" aria-label="終了時刻を変更"></i></div>', 'data-dragsess="S2"'],
-    m2: [TODAY, '<div class="blk mtg   " data-mtg="m2" tabindex="0" style="top:54.167%;height:calc(4.167% - 2px)" title="ベンダーX 打合せ"><span class="tm">13:00-14:00</span>ベンダーX 打合せ</div>', 'data-mtg="m2"'],
-    m3: ["2026-10-21", '<div class="blk mtg   " data-mtg="m3" tabindex="0" style="top:41.667%;height:calc(4.167% - 2px)" title="部内会議(予定表から取得)"><span class="tm">10:00-11:00</span>部内会議</div>', 'data-mtg="m3"'],
+    m2: [TODAY, '<div class="blk mtg  " data-mtg="m2" tabindex="0" style="top:54.167%;height:calc(4.167% - 2px)" title="ベンダーX 打合せ"><span class="tm">13:00-14:00</span>ベンダーX 打合せ</div>', 'data-mtg="m2"'],
+    m3: ["2026-10-21", '<div class="blk mtg  " data-mtg="m3" tabindex="0" style="top:41.667%;height:calc(4.167% - 2px)" title="部内会議(予定表から取得)"><span class="tm">10:00-11:00</span>部内会議</div>', 'data-mtg="m3"'],
   };
   for (const [id, [date, want, attr]] of Object.entries(same)) assert.equal(blkOf(renderCalendar(d, TODAY, { view: "week", date, now: NOW }), attr), want, id);
 });
@@ -2949,17 +2840,6 @@ test("今日の未確認をまとめて予定どおりにする: bulkAct に枠�
   assert.ok(box(true).includes("2 件"), "true は全部");
 });
 
-test("会議フォーム: 「実績を消す」（data-mtgactclear）は、確認済みの会議にだけ出る。未確認・参加しない会議には出ない", () => {
-  const d = noSessions();
-  const html = (o) => renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW15, ...o });
-  const m2 = d.events.find((e) => e.id === "m2");
-  m2.confirmed = false;
-  assert.ok(!html({ selMtg: "m2" }).includes("data-mtgactclear"), "未確認");
-  m2.confirmed = true;
-  assert.ok(html({ selMtg: "m2" }).includes('data-mtgactclear="m2">実績を消す</button>'), "確認済み");
-  m2.skip = true;
-  assert.ok(!html({ selMtg: "m2" }).includes("data-mtgactclear"), "参加しない");
-});
 
 // ---- 現在時刻の線・いまのブロック・今日の強調 ----
 const blkTag = (h, a) => new RegExp(`<div class="blk[^>]*${a}[^>]*>`).exec(h)?.[0] ?? "";
@@ -3913,24 +3793,6 @@ test("renderSchedule: 操作の行に「＋ 会議を追加」が無い（週・
   }
 });
 
-test("meetingForm: 会議を選んだときの欄に「追加」「キャンセル」（data-mtgsave・data-mtgcancel）が無い", () => {
-  const m = mtgslotOf(renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" }));
-  assert.ok(!m.includes("data-mtgsave") && !m.includes("data-mtgcancel"));
-  assert.ok(m.includes("data-mtgclose"));
-});
-
-test("meetingForm: 手で足した会議を選ぶと、件名・日付・開始・終了が disabled、「会議を削除」が無く、注記は手で追加した会議の文。プロジェクト・参加しないは使える", () => {
-  const f = mtgslotOf(renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m2" }));
-  const tag = (k) => new RegExp(`<[^>]*data-mt="${k}"[^>]*>`).exec(f)?.[0] ?? "";
-  for (const k of ["title", "date", "start", "end"]) assert.ok(/\bdisabled\b/.test(tag(k)), `${k}: ${tag(k)}`);
-  for (const k of ["projectId", "skip"]) assert.ok(tag(k) && !/\bdisabled\b/.test(tag(k)), `${k}: ${tag(k)}`);
-  assert.ok(!f.includes("data-delsel"));
-  assert.ok(f.includes("手で追加した会議です。件名と時間は変更できません。"));
-  assert.ok(!f.includes("予定表から取得した会議です") && !f.includes("ドラッグして移動"));
-  assert.ok(f.includes('data-mtgact="m2"'), "始まった会議なので実績の欄が出る");
-  const g = mtgslotOf(renderSchedule(load(), TODAY, { view: "day", date: TODAY, now: NOW15, selMtg: "m1" }));
-  assert.ok(g.includes("予定表から取得した会議です。") && !g.includes("手で追加した会議です"));
-});
 
 test("renderSchedule: 会議を選んでも、操作の行に削除のボタンは出ない", () => {
   for (const selMtg of ["m2", "m1"]) {
@@ -4144,13 +4006,9 @@ test("今日の行: 閉じたプロジェクトのタスクは、今日のタス
 });
 
 // ---- 入力欄の作り替え（時刻の部品。タスク 3）----
-test("会議の実績の入力（data-ma）は type=time のまま。枠の実績の入力欄（data-ac）・「予定どおり」（data-acplan）は出ない", () => {
+test("枠の実績の入力欄（data-ac）・「予定どおり」（data-acplan）は出ない", () => {
   const html = sched(withPlan({ id: "S9", date: TODAY, start: "08:00", end: "09:00" }), { selSess: "S9" });
   assert.ok(!html.includes('class="actform"') && !html.includes("data-ac=") && !html.includes("data-acplan"), "枠を選ぶ経路は無い");
-  const d = load(); d.events.find((m) => m.date === TODAY && m.start <= "10:15") ?? d.events.push({ id: "M9", title: "定例", date: TODAY, start: "09:00", end: "10:00" });
-  const mid = d.events.find((m) => m.date === TODAY && m.start <= "10:15").id;
-  const mh = sched(d, { selMtg: mid });
-  assert.match(mh, /type="time"[^>]*data-ma="start"/);
 });
 
 // 右の列の行の「時刻を直す」の欄（renderSideFull の opts.retime = 枠の ID、確認は opts.askDel）。枠を選ぶ経路は無い
@@ -4383,4 +4241,17 @@ test("この日の予定: highlight に合う行に、クラス focus を付け�
   assert.match(t, /<li class="[^"]*\bfocus\b[^"]*"[^>]*data-tdrow="AA-0002"/);
   assert.ok(!/class="[^"]*\bfocus\b/.test(mtgRow(t, "M1")));
   assert.match(tdHtml(plData(), { highlight: "meeting:M1" }), /<li class="[^"]*\bfocus\b[^"]*" data-mtgrow="M1"/);
+});
+
+test("カレンダーの会議のブロック・影は、押しても何も開かない: selMtg・actDraft を渡しても、会議の実績の欄・編集の欄は出ず、ブロックに選択の印（sel）も付かない。凡例に「選択中」は無い", () => {
+  const d = load();
+  Object.assign(d.events.find((e) => e.id === "m1"), { confirmed: true, actual: { start: "09:35", end: "10:20" } });
+  for (const view of ["day", "week"]) {
+    for (const id of ["m1", "m2"]) {
+      const h = renderSchedule(d, TODAY, { view, date: TODAY, now: NOW15, selMtg: id, actDraft: { key: `m:${id}`, start: "09:45", end: "10:15" } });
+      assert.equal(h, renderSchedule(d, TODAY, { view, date: TODAY, now: NOW15 }), `${view} ${id}: 何も変わらない`);
+      for (const k of ['aria-label="実績の入力"', 'aria-label="会議の編集"', "data-mtgact", "data-mtgclose", 'data-ma="', 'data-mt="title"', "選択中", "sw sel"]) assert.ok(!h.includes(k), `${view} ${id}: ${k}`);
+      assert.ok(!/class="blk mtg[^"]*\bsel\b/.test(h), `${view} ${id}: 選択の印`);
+    }
+  }
 });

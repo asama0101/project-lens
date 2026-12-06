@@ -317,7 +317,6 @@ tr.hl td{transition:background .3s}
 .g-axis.day span.tdy small{color:var(--bad)}
 .legend .ms{background:var(--ink);opacity:.9}
 
-.blk.task.sel{outline:2px solid var(--ink);outline-offset:1px;z-index:4}
 .blk.task:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .blk.task{cursor:grab}
 .blk.task[data-actbar]{cursor:pointer}
@@ -332,16 +331,13 @@ tr.hl td{transition:background .3s}
 .sw.act{background:color-mix(in srgb,var(--ok) 22%,var(--surface));border:1px solid var(--ok);border-left-width:4px}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
-.sw.sel{background:transparent;outline:2px solid var(--ink);outline-offset:-1px}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
 
 .blk.mtg{cursor:pointer}
 .blk.mtg.skip{opacity:.6;background:transparent;border:1px dashed var(--muted);text-decoration:line-through}
-.blk.mtg.sel{outline:2px solid var(--ink);outline-offset:1px;z-index:4}
 .blk.mtg:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mtgform,.actform{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:12px}
 .mtgform label,.actform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-.mtgform label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px}
 .retime{background:var(--warn-soft);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-bottom:12px}
 .retime .rthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
 .retime .rtrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:6px 0}
@@ -350,10 +346,8 @@ tr.hl td{transition:background .3s}
 .retime .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 .mtgform .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 /* 実績の欄（予定の枠と会議で共通）: 「実績」のラベル・日付（会議は文字）・開始・終了・ボタン（右端）。下端をそろえる行で、文字は入力欄の文字の高さに合わせる */
-.actform .aclb{font-size:13px;font-weight:700;color:var(--ink);padding-bottom:5px}
-.actform .acdt{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-.actform .acdt b{font-size:13px;font-weight:400;color:var(--ink);padding:5px 0}
-.actform .acbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
+.acdt{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.acdt b{font-size:13px;font-weight:400;color:var(--ink);padding:5px 0}
 .sw.skipsw{background:transparent;border:1px dashed var(--muted)}
 .blk.mtg.skip{right:auto;width:46%;z-index:3;background:var(--surface)}
 

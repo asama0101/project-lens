@@ -422,13 +422,13 @@ test("retimeSession: 会議と重なると warning を返す（moveSession と�
   assert.equal(retimeSession(d, "SX", { date: "2026-10-21", start: "09:00", end: "09:45" }, NOW0).warning, undefined);
 });
 
-test("retimeSession: 重なり・休みの日・23:59 超え・終了≦開始は例外で、欄の名前が入る。実績つきの枠は「実績を消す」を促す例外", () => {
+test("retimeSession: 重なり・休みの日・23:59 超え・終了≦開始は例外で、欄の名前が入る。実績つきの枠は「実績修正で実績を外す」を促す例外", () => {
   const d = load();
   assert.throws(() => retimeSession(d, "S20", { date: "2026-10-22", start: "11:00", end: "12:30" }, NOW), /開始・終了: .*重なっています/, "S5（10:00-12:00）と重なる");
   assert.throws(() => retimeSession(d, "S5", { date: "2026-10-24", start: "10:00", end: "12:00" }, NOW), /日付: .*置けません/, "土曜");
   assert.throws(() => retimeSession(d, "S5", { date: "2026-10-22", start: "10:00", end: "10:00" }, NOW), /終了は開始より後/);
   assert.throws(() => retimeSession(d, "S5", { date: "2026-10-22", start: "10:00", end: "24:00" }, NOW), /終了は 23:59 までにしてください/);
-  assert.throws(() => retimeSession(d, "S8", { date: "2026-10-15", start: "09:00", end: "10:00" }, NOW), /先に「実績を消す」/);
+  assert.throws(() => retimeSession(d, "S8", { date: "2026-10-15", start: "09:00", end: "10:00" }, NOW), /先に、実績修正で実績を外してください/);
   assert.throws(() => retimeSession(d, "S99", { date: "2026-10-22", start: "09:00", end: "10:00" }, NOW), /S99/);
 });
 

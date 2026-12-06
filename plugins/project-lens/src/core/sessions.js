@@ -133,7 +133,7 @@ export function resizeSession(data, sessionId, end, now) {
 
 /**
  * 入力欄から、予定の枠の日付・開始・終了をまとめて直す。検査（重なり・休みの日・23:59・実績は今より後へ動かせない）は moveSession・resizeSession と同じ（check）。
- * 開始だけが変わった（終了の入力が元の終了のまま）ときは、終了を followEndTime で動かす。実績（actual）を持つ枠は、先に「実績を消す」が要る。
+ * 開始だけが変わった（終了の入力が元の終了のまま）ときは、終了を followEndTime で動かす。実績（actual）を持つ枠は、先に実績修正で実績を外す必要がある。
  * 戻り値は { data, warning? }（会議と重なるときの warning は moveSession と同じ。保存はする）。
  * 失敗は例外（メッセージに欄の名前「日付」「開始」「終了」を入れる）。時刻の形（HH:MM）の検査は呼び出し側で行う。
  */
@@ -141,7 +141,7 @@ export function retimeSession(data, sessionId, { date, start, end }, now) {
   const cur = findSession(data, sessionId);
   if (!cur) throw new Error(`枠 ${sessionId} がありません`);
   if (lockReason(data, cur)) throw new Error(lockReason(data, cur));
-  if (cur.actual) throw new Error("実績があるので、先に「実績を消す」を押してください");
+  if (cur.actual) throw new Error("実績があるので、先に、実績修正で実績を外してください");
   const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
   const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
   if (cur.kind === "actual" && startsLater(next, now)) fail("実績は、今より後の時間には動かせません");
