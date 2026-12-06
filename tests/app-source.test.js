@@ -339,7 +339,7 @@ test("app.js: 描き直しで、ガントの横のスクロール位置（scroll
   assert.match(fn, /window\.scrollY/);
   assert.match(fn, /window\.scrollTo\(0, /);
   assert.match(fn, /view\.style\.minHeight/, "描き直しの間、ページが縮んで scrollY が飛ばないようにする");
-  assert.doesNotMatch(fn, /scrollTop/, "枠は縦にスクロールしない");
+  assert.doesNotMatch(fn.replace('const wkTop = view.querySelector(".cal.wk")?.scrollTop;', "").replace("if (wk && wkTop != null) wk.scrollTop = wkTop;", ""), /scrollTop/, "ガントの枠は縦にスクロールしない（縦の位置を戻すのは、週表示のカレンダーの枠だけ）");
   const al = stk.slice(stk.indexOf("function alignGScrolls"), stk.indexOf("function alignGScrolls") + 600);
   assert.match(al, /scrollLeft - /, "差があるときだけ代入する（ループしない）");
   assert.match(stk, /classList\.contains\("gscroll"\)\) return;\s+if \(aligned\.get\(gs\) === gs\.scrollLeft\)/, "そろえたときに起きる scroll は、そろえ直さない（動いている枠を引き戻さない）");
@@ -684,11 +684,15 @@ test("app.js: 読み直しの描き直しを、打ちかけの入力の間は待
   assert.match(src, /if \(d\.ug\) return q\("data-ug", d\.ug\)/, "欄を移ったときの描き直しでも、フォーカスを保つ");
 });
 
-test("app.js: スケジュールを開いたとき（resetScroll）は、今の時刻によらず、08:00 が固定の段（stackBottom）のすぐ下に来るまでページを縦にスクロールする", () => {
+test("app.js: スケジュールを開いたとき（resetScroll）と、日表示・週表示を切り替えたときは、今の時刻によらず 08:00 へ。日表示はページを、固定の段（stackBottom）のすぐ下まで。週表示は、カレンダーの枠（.cal.wk）の scrollTop を、日付の見出し・期限の行（--dh-h・--due-h）のすぐ下まで動かす", () => {
   const r = fnSource("render");
-  assert.ok(r.includes('if (reset && S.screen === "schedule") scrollToMorning();'), r);
-  const fn = src.slice(src.indexOf("function scrollToMorning()"), src.indexOf("function scrollToMorning()") + 700);
+  assert.match(r, /morning = reset \|\| \(wkTop == null\) !== !wk;/);
+  assert.ok(r.includes('if (morning && S.screen === "schedule") scrollToMorning();'), r);
+  const fn = fnSource("scrollToMorning");
   assert.ok(fn.includes("pc(MORNING)") && fn.includes("stackBottom()") && !fn.includes("clock()"), fn);
+  assert.match(fn, /const wk = view\.querySelector\("\.cal\.wk"\);/);
+  assert.match(fn, /wk\.scrollTop = Math\.max\(0, wk\.scrollTop \+ y - wk\.getBoundingClientRect\(\)\.top - cssPx\("--dh-h"\) - cssPx\("--due-h"\)\);/);
+  assert.ok(fn.indexOf("wk.scrollTop =") < fn.indexOf("stackBottom()"), "週表示は枠を動かし、ページの位置の計算には進まない");
   assert.match(src, /const MORNING = 8 \* 60;/);
   assert.ok(!src.includes("scrollToNow"));
 });
@@ -756,21 +760,53 @@ test("sticky.js・theme.css: スケジュールは、ヘッダー・操作の行
   assert.match(stk, /root\.setProperty\("--slot-h", `\$\{view\.querySelector\("#mtgslot"\)\?\.offsetHeight \?\? 0\}px`\)/);
   assert.match(stk, /root\.setProperty\("--dh-h", `\$\{view\.querySelector\("\.cal\.wk \.week \.dh"\)\?\.offsetHeight \?\? 0\}px`\)/);
   assert.ok(css.includes("#view .stop{position:sticky;top:var(--hh,0px);z-index:9;"));
-  assert.ok(css.includes("#view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px) - var(--dh-h,0px) - var(--due-h,0px)));overflow-y:auto;"), "入力欄は、積んだ高さが画面の 55% を超えないよう、欄の中でスクロールする（下端の帯があっても、カレンダーに約 40% 残す）");
-  assert.ok(css.includes("#view .cal.wk .week .dh{top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px))}"));
-  assert.ok(css.includes("#view .cal.wk .week:first-child>div:first-child{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px));"));
+  assert.ok(css.includes("#view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px)));overflow-y:auto;"), "入力欄は、積んだ高さが画面の 55% を超えないよう、欄の中でスクロールする。週表示の日付の見出し・期限の行は、カレンダーの枠の中に固定するので、引かない");
+  assert.ok(css.includes("#view .cal.wk .week .dh{top:0}"), "日付の見出しは、カレンダーの枠の中の上端に固定する");
+  assert.ok(css.includes("#view .cal.wk .week:first-child>div:first-child{position:sticky;top:0;"));
   assert.ok(css.includes("@media (max-width:640px){#view .cal.wk{overflow-x:auto}}"));
   assert.ok(!/\n\.cal\.wk \.week:first-child/.test(css) && !css.includes("@media (max-width:640px){.cal.wk{"), "#view の外の規則として残さない");
 });
 
-test("app.js: stackBottom は --hh・--stop-h・--slot-h・--dh-h・--due-h の和（固定の段の下端）", () => {
-  const fn = src.slice(src.indexOf("function stackBottom()"), src.indexOf("function stackBottom()") + 400);
-  for (const k of ["--hh", "--stop-h", "--slot-h", "--dh-h", "--due-h"]) assert.ok(fn.includes(`"${k}"`), k);
+test("受入 28・theme.css: 週表示のカレンダーの枠（.cal.wk）は、縦の高さの上限（画面の高さから固定の段を引いた値の約半分。下限 240px）で、中で縦にスクロールする（横は隠す。640px 以下は横スクロール）", () => {
+  assert.ok(css.includes("#view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}"));
+  assert.ok(css.includes(".cal.wk{overflow-x:hidden}") && !css.includes(".cal.wk{overflow-x:clip}"), "clip は縦の auto と組み合わせると hidden になる。明示する");
+});
+
+test("app.js: stackBottom は --hh・--stop-h・--slot-h の和（固定の段の下端）。週表示の日付の見出し・期限の行（--dh-h・--due-h）は、カレンダーの枠の中に固定するので、足さない", () => {
+  const fn = fnSource("stackBottom");
+  for (const k of ["--hh", "--stop-h", "--slot-h"]) assert.ok(fn.includes(`"${k}"`), k);
+  for (const k of ["--dh-h", "--due-h"]) assert.ok(!fn.includes(`"${k}"`), k);
+});
+
+test("受入 28: render は、週表示のカレンダーの枠の scrollTop を、描き直しの前に控えて、描き直しのあとに戻す（ブロックを動かしても位置が戻らない）", () => {
+  const r = fnSource("render");
+  const save = r.indexOf('const wkTop = view.querySelector(".cal.wk")?.scrollTop;'), draw = r.indexOf("view.innerHTML = renderBody();"), back = r.indexOf("if (wk && wkTop != null) wk.scrollTop = wkTop;"), morn = r.indexOf("scrollToMorning();");
+  assert.ok(save > 0 && draw > save && back > draw && morn > back, `${save} ${draw} ${back} ${morn}`);
+});
+
+test("受入 28: S.wkDay は、描き直しのたびに、見ている週（S.sdate の週）の中にあるかを見て、無い・週の外なら、今日（週に今日が無ければ月曜）に選び直す。scheduleOpts で渡す。clearSel・moveSdate・reloadFile では消さない", () => {
+  const r = fnSource("render");
+  assert.ok(r.includes("if (!S.wkDay || mondayOf(S.wkDay) !== calWeek) S.wkDay = mondayOf(clock().date) === calWeek ? clock().date : calWeek;"), r);
+  assert.ok(r.indexOf("S.wkDay = mondayOf") < r.indexOf("view.innerHTML = renderBody();"));
+  assert.match(lineOf("const scheduleOpts = "), /wkDay: S\.wkDay/);
+  for (const f of ["moveSdate", "reloadFile"]) assert.ok(!fnSource(f).includes("wkDay"), f);
+  assert.ok(!lineOf("const clearSel = ").includes("wkDay") && !lineOf("const closePanes = ").includes("wkDay"));
+});
+
+test("受入 27・28: 週表示でブロックを押したとき、選んだ日が変わったときだけ欄・確認を閉じる。強調は、押した行（キー）の class だけを外す", () => {
+  const f = fnSource("focusBlock");
+  assert.match(f, /if \(day && day !== S\.wkDay\) \{ S\.wkDay = day; closePanes\(\); \}/);
+  assert.ok(!f.includes('querySelectorAll("[data-tdrow].focus,[data-mtgrow].focus")'), "ほかの行の class は触らない");
+  assert.match(f, /view\.querySelectorAll\(sel\)\.forEach\(\(r\) => r\.classList\.remove\("focus"\)\)/);
+});
+
+test("theme.css: 週表示の「選んだ日の予定」の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）", () => {
+  assert.ok(css.includes("#view .wkplan .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
 });
 
 test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見出しの下（--dh-h）に固定し、高さを --due-h に測る。開いたセルは高さの上限で、中でスクロールする。開閉（data-sdue）は showDue を反転して保存する", () => {
   assert.match(stk, /root\.setProperty\("--due-h", `\$\{view\.querySelector\("\.cal\.wk \.week \.duehd"\)\?\.offsetHeight \?\? 0\}px`\)/);
-  assert.ok(css.includes("#view .cal.wk .week>.duehd,#view .cal.wk .week>.duecell,#view .cal.wk .week>.dueoff{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--dh-h,0px));z-index:7;"));
+  assert.ok(css.includes("#view .cal.wk .week>.duehd,#view .cal.wk .week>.duecell,#view .cal.wk .week>.dueoff{position:sticky;top:var(--dh-h,0px);z-index:7;"), "カレンダーの枠の中で、日付の見出しのすぐ下");
   assert.match(css, /#view \.cal\.wk \.week>\.duecell\{max-height:96px;overflow-y:auto/);
   assert.ok(src.includes('if (q("[data-sdue]")) { togglePref("showDue"); return; }'));
   assert.ok(src.includes("showDue: S.prefs.showDue"), "scheduleOpts に渡す");
@@ -779,7 +815,7 @@ test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見
 test("app.js: スケジュールの描き直しでは、カレンダー（#calslot）の画面上の位置を保つ（入力欄が開いて上に高さが足されても、押した枠が動かない）", () => {
   const r = fnSource("render");
   assert.match(r, /const calTop = S\.screen === "schedule" \? view\.querySelector\("#calslot"\)\?\.getBoundingClientRect\(\)\.top : null;/);
-  assert.match(r, /if \(calTop != null && !reset && S\.screen === "schedule"\)/);
+  assert.match(r, /else if \(calTop != null && S\.screen === "schedule"\)/, "08:00 へ動かすとき（morning）以外");
 });
 
 

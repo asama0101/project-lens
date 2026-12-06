@@ -59,7 +59,7 @@ export function syncSticky() {
   root.setProperty("--hh", `${topbar.offsetHeight}px`);
   const tool = view.querySelector(".ptool");
   root.setProperty("--th", `${tool ? tool.offsetHeight : 0}px`);
-  // スケジュールは、ヘッダーの下に、操作の行（.stop）・入力欄（#mtgslot）・週表示の日付の見出し・期限の行を積んで固定する。それぞれの高さを測り、下の段の top に足す
+  // スケジュールは、ヘッダーの下に、操作の行（.stop）・入力欄（#mtgslot）を積んで固定する。週表示の日付の見出し・期限の行は、カレンダーの枠（.cal.wk）の中に固定する。それぞれの高さを測り、下の段の top に足す
   root.setProperty("--stop-h", `${view.querySelector(".stop")?.offsetHeight ?? 0}px`);
   root.setProperty("--slot-h", `${view.querySelector("#mtgslot")?.offsetHeight ?? 0}px`);
   root.setProperty("--dh-h", `${view.querySelector(".cal.wk .week .dh")?.offsetHeight ?? 0}px`);

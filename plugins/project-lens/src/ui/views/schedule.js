@@ -9,7 +9,7 @@ import { todayTaskIds } from "./prio.js";
 import { statusCellHtml } from "./project.js";
 import { renderTaskPop } from "./taskpop.js";
 import { lateInfoOf } from "../../core/metrics.js";
-import { urgentForm, renderSideFull, renderWeekSide, runText } from "./todo.js";
+import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText } from "./todo.js";
 import { runningInfo, switchPreview, canStart } from "../running.js";
 import { todayTotalsHtml } from "./workload.js";
 
@@ -229,7 +229,7 @@ export function renderCalendar(data, today, opts) {
       ? dueByDay.map((due) => `<div class="duecell">${due.map((t) => `<div style="display:flex;gap:6px;align-items:baseline"><i class="dot ${STATUS_UI[t.status]?.dot ?? ""}${t.due < today ? " is-late" : ""}"></i><span${isImportantMark(t) ? ' class="impt"' : ""}>${esc(t.title)}</span></div>`).join("") || '<span class="muted">—</span>'}</div>`).join("")
       : `<div class="dueoff">この週の期限 ${dueByDay.flat().length} 件</div>`;
     cal = `<div class="cal wk"><div class="week"><div></div>${heads}${dueToggle}${dues}<div class="hrs">${hoursHtml(g)}</div>${cols}</div></div>
-      <p class="note" style="margin:8px 0 0">日付を押すと1日表示に切り替わります。枠の時刻の変更・削除は、1日表示の右の列（「この日のタスク」）で行います。</p>`;
+      <p class="note" style="margin:8px 0 0">日付を押すと1日表示に切り替わります。枠の時刻の変更・実績の修正は、下の「選んだ日の予定」でできます。</p>`;
   } else {
     const nowLine = nowLineHtml(date, g, ctx);
     const offKinds = data.settings?.countWeekendsAndHolidays === true ? "休み" : "土日・日本の祝日・休み"; // 土日祝を営業日に数える設定のときは、手動の休みだけが休みの日
@@ -260,10 +260,11 @@ export function runningBarHtml(data, now, ctx = {}) {
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
  * @param opts.urgentDraft 追加中のタスクの下書き / opts.tpop 右の列の「編集」で開く窓 { id, x, y, askDel }
- * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は week だけ読む） { week, open, col, draft, askDoneForm, plan, chase, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）
+ * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は、右の列は week だけ読み、「選んだ日の予定」に全体を渡す） { week, open, col, draft, askDoneForm, plan, chase, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない）
  * @param opts.showDue   false なら週表示の期限の行を閉じる（既定は開く）
  * @param opts.askSwitch 切り替えの確認 { target, slotId, floored }（上の固定の段の作業中の行の中に出す。runningBarHtml）
+ * @param opts.wkDay     週表示で選んだ日（カレンダーの下の「選んだ日の予定」に出す）。無い・週の外なら、今日（週に今日が無ければ月曜）
  */
 export function renderSchedule(data, today, opts) {
   const { view = "week", date = today } = opts;
@@ -287,12 +288,15 @@ export function renderSchedule(data, today, opts) {
     <div class="summary"><span>実績 <b class="mono">${hours.toFixed(1)}時間</b></span><span>予定 <b class="mono">${planned}件</b></span>${unconf ? `<span class="pill wait">未確認 ${unconf}件（作業枠 ${unconfS}・会議 ${unconfM}）</span>` : ""}${bulkBtn}</div>`;
   const pt = opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null; // 右の列の「編集」で開く窓（ガントと同じ。ID は出さない）
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds: view === "week" ? new Set() : new Set(todayTaskIds(data, date)) }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
+  const sideOpts = { ...opts.side, now, showSkipped: opts.showSkipped === true, pendingWait: opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }; // 窓を開いているタスクの確認は、窓の中に出す（行と二重にしない）
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
-    : renderSideFull(data, today, { ...opts.side, week: weekStartOf(date), day: date, now, showSkipped: opts.showSkipped === true, pendingWait: opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }); // 窓を開いているタスクの確認は、窓の中に出す（行と二重にしない）
+    : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date });
   const head = `<div class="stop">${nav}${runningBarHtml(data, now, { askSwitch: opts.askSwitch })}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>${pop}`;
-  return `<div class="cols"><section class="panel">${head}${cal}${todayTotalsHtml(data, today)}</section>${side}</div>${pop}`;
+  const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（日表示の「この日の予定」と同じ部品・同じ状態）
+  const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, { ...sideOpts, weekView: true })}</section>`;
+  return `<div class="cols"><section class="panel">${head}${cal}${plan}${todayTotalsHtml(data, today)}</section>${side}</div>${pop}`;
 }
 

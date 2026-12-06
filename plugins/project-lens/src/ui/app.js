@@ -53,7 +53,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, askSwitch: S.askSwitch, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, askDoneForm: S.askDoneForm, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, askDel: S.askDelSess, actFix: S.actFix, askActClear: S.askActClear, askMtgClear: S.askMtgClear, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, askDoneForm: S.askDoneForm, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, askDel: S.askDelSess, actFix: S.actFix, askActClear: S.askActClear, askMtgClear: S.askMtgClear, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -121,6 +121,7 @@ function render() {
   if (S.rtOpen && (S.screen !== "schedule" || !allSessions(S.data).some((s) => s.id === S.rtOpen))) S.rtOpen = null; // 「時刻を直す」の欄は、スケジュールの右の列にだけある。枠が無くなったら（削除・読み直し）閉じる
   if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null; // 催促の入力欄は、そのタスクが催促の対象でなくなったら（保存・読み直し・状態の変更）閉じる
   const calWeek = mondayOf(S.sdate); if (calWeek !== lastCalWeek) { lastCalWeek = calWeek; S.todoWeek = calWeek; } // カレンダーの週を動かしたら、候補もその週にする（右の列の ← → 今週は、候補の週だけを動かす）
+  if (!S.wkDay || mondayOf(S.wkDay) !== calWeek) S.wkDay = mondayOf(clock().date) === calWeek ? clock().date : calWeek; // 週表示で選んだ日は、見ている週の中にあるかぎり保つ（描き直し・読み直し・日表示との行き来）。週が変わったときだけ、今日（週に今日が無ければ月曜）に選び直す
   dropLockedStates(); syncCkBase(); dropStaleAsk();
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
@@ -133,6 +134,7 @@ function render() {
   const prevCount = view.querySelectorAll(".gscroll").length;
   const calTop = S.screen === "schedule" ? view.querySelector("#calslot")?.getBoundingClientRect().top : null; // スケジュールは、カレンダーの画面上の位置を保つ（上の入力欄が開閉しても、押した枠が動かない）
   const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, chipsLeft = view.querySelector(".chips-row")?.scrollLeft ?? 0;
+  const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
   const keepFocus = focusSelector(document.activeElement);
   try {
@@ -168,8 +170,10 @@ function render() {
   }
   window.scrollTo(0, prevY); view.style.minHeight = "";
   syncSticky();
-  if (reset && S.screen === "schedule") scrollToMorning();
-  else if (calTop != null && !reset && S.screen === "schedule") { const nt = view.querySelector("#calslot")?.getBoundingClientRect().top; if (nt != null) window.scrollBy(0, nt - calTop); }
+  const wk = view.querySelector(".cal.wk"), morning = reset || (wkTop == null) !== !wk; // 画面を開いたときと、日表示・週表示を切り替えたとき（枠の有無が変わる）は、08:00 へ
+  if (wk && wkTop != null) wk.scrollTop = wkTop;
+  if (morning && S.screen === "schedule") scrollToMorning();
+  else if (calTop != null && S.screen === "schedule") { const nt = view.querySelector("#calslot")?.getBoundingClientRect().top; if (nt != null) window.scrollBy(0, nt - calTop); }
   drawAllDeps();
   placeTaskPop();
   if (S.hlId) {
@@ -227,20 +231,27 @@ function scrollToday(smooth) {
   }));
 }
 
-/** スケジュールの固定の段（ヘッダー・操作の行・入力欄・週表示の日付の見出し・期限の行）の下端（画面の y）。syncSticky が測った高さの和 */
+/** syncSticky が測った高さ（CSS の変数。px） */
+const cssPx = (k) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(k)) || 0;
+/** スケジュールのページの固定の段（ヘッダー・操作の行・入力欄）の下端（画面の y）。週表示の日付の見出し・期限の行は、カレンダーの枠（.cal.wk）の中に固定するので、足さない */
 function stackBottom() {
-  const cs = getComputedStyle(document.documentElement), px = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
-  return px("--hh") + px("--stop-h") + px("--slot-h") + px("--dh-h") + px("--due-h");
+  return cssPx("--hh") + cssPx("--stop-h") + cssPx("--slot-h");
 }
 
-/** スケジュールを開いたとき（画面の切り替え・ファイルを開いたとき・「＋ 追加」のタスク追加）に、時間の軸の先頭に見せる時刻（分） */
+/** スケジュールを開いたとき（画面の切り替え・ファイルを開いたとき・「＋ 追加」のタスク追加）と、日表示・週表示を切り替えたときに、時間の軸の先頭に見せる時刻（分） */
 const MORNING = 8 * 60;
-/** スケジュールを開いたとき、今の時刻によらず、08:00 が固定の段（ヘッダー・操作の行・入力欄・週表示の日付の見出し・期限の行）のすぐ下（10px 下）に来るまで、ページを縦にスクロールする（時間の軸は 00:00〜24:00 で、先頭は夜中のため） */
+/**
+ * 今の時刻によらず、08:00 を見せる（時間の軸は 00:00〜24:00 で、先頭は夜中のため）。10px 下げて、08:00 の目盛りの文字が段に隠れないようにする。
+ * 日表示: 08:00 がページの固定の段（stackBottom）のすぐ下に来るまで、ページを縦にスクロールする。
+ * 週表示: カレンダーの枠（.cal.wk）の中を、08:00 が日付の見出し・期限の行（--dh-h・--due-h）のすぐ下に来るまで動かし、ページは先頭へ戻す（枠が画面に入る）
+ */
 function scrollToMorning() {
   const grid = view.querySelector(".cal-grid, .week .hrs");
   if (!grid) return;
-  const r = grid.getBoundingClientRect();
-  window.scrollTo(0, Math.max(0, window.scrollY + r.top + r.height * calendarGeometry().pc(MORNING) / 100 - stackBottom() - 10)); // 10px 下げて、08:00 の目盛りの文字が段に隠れないようにする
+  const r = grid.getBoundingClientRect(), y = r.top + r.height * calendarGeometry().pc(MORNING) / 100 - 10;
+  const wk = view.querySelector(".cal.wk");
+  if (wk) { wk.scrollTop = Math.max(0, wk.scrollTop + y - wk.getBoundingClientRect().top - cssPx("--dh-h") - cssPx("--due-h")); window.scrollTo(0, 0); return; }
+  window.scrollTo(0, Math.max(0, window.scrollY + y - stackBottom()));
 }
 
 /* ---------- 保存 ---------- */
@@ -742,7 +753,7 @@ view.addEventListener("click", (e) => {
       if (why) { toast(why); return; }
       if (apply((d) => completeToday(d, id, completeInput(draft).actual, now).data, null, { quiet: true })) {
         S.tdOpen = null; S.tdCol = null; S.tdDraft = null; render();
-        toast(S.sdate === today ? `「${title}」の今日の分を記録しました` : `「${title}」の ${fmtMD(S.sdate)} の分を記録しました`);
+        toast(rowDay() === today ? `「${title}」の今日の分を記録しました` : `「${title}」の ${fmtMD(rowDay())} の分を記録しました`);
       }
       return;
     }
@@ -914,11 +925,14 @@ function focusBlock(blk) {
   }
   S.highlight = { key, until: Date.now() + HIGHLIGHT_MS };
   render();
-  view.querySelector(`.focus[${kind === "meeting" ? "data-mtgrow" : "data-tdrow"}="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+  const sel = `.focus[${kind === "meeting" ? "data-mtgrow" : "data-tdrow"}="${CSS.escape(id)}"]`;
+  view.querySelector(sel)?.scrollIntoView({ block: "nearest" });
   clearTimeout(hlTimer);
-  hlTimer = setTimeout(() => { if (S.highlight?.key === key) S.highlight = null; view.querySelectorAll("[data-tdrow].focus,[data-mtgrow].focus").forEach((r) => r.classList.remove("focus")); }, HIGHLIGHT_MS);
+  hlTimer = setTimeout(() => { if (S.highlight?.key === key) S.highlight = null; view.querySelectorAll(sel).forEach((r) => r.classList.remove("focus")); }, HIGHLIGHT_MS);
 }
 
+/** 「この日の予定」の行の日: 日表示は見ている日、週表示は選んだ日（カレンダーの下の「選んだ日の予定」） */
+const rowDay = () => (S.sview === "week" ? S.wkDay : S.sdate);
 /** 見ている日（S.sdate）を動かす。右の領域の欄・確認は閉じる（下書きは残さない）。「参加しない」を押した直後の行と、行の強調も消す */
 function moveSdate(date) {
   S.sdate = date;
@@ -977,7 +991,7 @@ function updateTdOutcome(form) {
   const out = form?.querySelector("[data-tdout]"), id = form?.querySelector("[data-tdsave]")?.dataset.tdsave, t = S.data?.tasks.find((x) => x.id === id);
   if (!out || !t) return;
   const tf = readTimeField(form, "tf");
-  out.textContent = completeOutcome(t, !tf.error && tf.start && tf.end ? tf : null, S.sdate === clock().date ? "今日" : "この日");
+  out.textContent = completeOutcome(t, !tf.error && tf.start && tf.end ? tf : null, rowDay() === clock().date ? "今日" : "この日");
 }
 
 /** 時刻の部品の入力エラーを、部品の赤い文（tf-err）に出す。保存はしない */

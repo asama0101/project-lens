@@ -4455,3 +4455,46 @@ test("受入 27: data-focus は、タスクの枠・実績のブロック・会�
   const nb = c7RunBlks(c7Cal(c7Run(load(), { kind: "task", taskId: "AA-0005", date: TODAY, start: "09:00" }), C7.at("10:15")))[0];
   assert.ok(!nb.includes("data-focus"), `今日に枠の無いタスクの作業中（行が無い）: ${nb}`);
 });
+
+/* ---------- 週表示の「選んだ日の予定」（SPEC start-stop。受入 27・28） ---------- */
+const wkPlan = (html) => html.match(/<section class="panel wkplan"[^]*?<\/section>/)?.[0] ?? "";
+const wkS = (d, o = {}) => renderSchedule(d, TODAY, { view: "week", date: TODAY, now: TD_NOW, ...o });
+
+test("受入 28: 週表示は、カレンダーの下（合計の上）に「選んだ日の予定（M/D）」を出す。選んだ日（wkDay）が無いときは今日。中は「この日の予定」と同じ行。右の列は候補だけ", () => {
+  const html = wkS(plData(), { showSkipped: true }), p = wkPlan(html);
+  assert.ok(p.includes('<h2 id="h-wp">選んだ日の予定（10/20）</h2>'), p.slice(0, 200));
+  for (const s of ['data-mtgrow="M1"', 'data-mtgrow="M3"', 'data-tdrow="AA-0002"', 'data-tdrow="AA-0007"']) assert.ok(p.includes(s), s);
+  assert.equal(p.replace(/<section class="panel wkplan"[^>]*><h2[^>]*>[^<]*<\/h2>/, "").replace(/<\/section>$/, ""), dayPlanHtml(plData(), TODAY, TODAY, { now: TD_NOW, showSkipped: true, weekView: true }), "日表示と同じ部品（weekView の案内）");
+  const cal = html.indexOf('<div id="calslot">'), pi = html.indexOf('<section class="panel wkplan"'), tot = html.indexOf('<section class="todaysum"');
+  assert.ok(cal >= 0 && pi > cal && tot > pi, `${cal} ${pi} ${tot}`);
+  const side = html.slice(html.indexOf('<div class="side full wkside">'));
+  assert.ok(!side.includes("wkplan") && !side.includes('id="h-td"'), "右の列は候補だけ");
+  assert.ok(!sched(plData()).includes("wkplan") && !sched(plData()).includes("選んだ日の予定"), "日表示には出さない");
+});
+
+test("受入 28: 選んだ日（wkDay）が見ている週の中なら、その日を出す。週の外か無いときは、今日（週に今日が無ければ月曜）", () => {
+  const head = (o) => /<h2 id="h-wp">([^<]*)<\/h2>/.exec(wkPlan(wkS(plData(), o)))?.[1];
+  assert.equal(head({ wkDay: "2026-10-22" }), "選んだ日の予定（10/22）");
+  const p22 = wkPlan(wkS(plData(), { wkDay: "2026-10-22" }));
+  assert.ok(!p22.includes('data-mtgrow="M1"') && p22.includes("この日に予定のあるタスクはありません。候補をカレンダーへドラッグします"), p22);
+  assert.equal(head({ wkDay: "2026-10-27" }), "選んだ日の予定（10/20）", "週の外は今日");
+  assert.equal(head({ date: "2026-10-28" }), "選んだ日の予定（10/26）", "週に今日が無ければ月曜");
+  assert.equal(head({ date: "2026-10-28", wkDay: "2026-10-20" }), "選んだ日の予定（10/26）");
+  assert.equal(head({ date: "2026-10-28", wkDay: "2026-10-30" }), "選んだ日の予定（10/30）");
+});
+
+test("受入 28: 「選んだ日の予定」は、日表示と同じ状態（opts.side）で描く（強調・予定変更の欄）。「開始」は今日の行にだけ", () => {
+  const p = wkPlan(wkS(plData(), { side: { highlight: "task:AA-0002", retime: "S2" } }));
+  assert.match(p, /<li class="[^"]*\bfocus\b[^"]*" data-tdrow="AA-0002"/);
+  assert.ok(p.includes('data-rt="start"'), "予定変更の欄が開く");
+  assert.ok(p.includes('data-runstart="task:AA-0002"'), "今日の行に開始");
+  const d = plData(); plS2(d).date = "2026-10-21";
+  const p21 = wkPlan(wkS(d, { wkDay: "2026-10-21" }));
+  assert.ok(p21.includes('data-tdrow="AA-0002"') && !p21.includes("data-runstart"), "今日でない日には開始が無い");
+});
+
+test("週表示の注記: 「日付を押すと1日表示に切り替わります。枠の時刻の変更・実績の修正は、下の「選んだ日の予定」でできます」。古い文は無い", () => {
+  const html = wkS(plData());
+  assert.ok(html.includes("日付を押すと1日表示に切り替わります。枠の時刻の変更・実績の修正は、下の「選んだ日の予定」でできます"));
+  assert.ok(!html.includes("1日表示の右の列"));
+});
