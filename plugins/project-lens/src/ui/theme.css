@@ -116,7 +116,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .hour span{position:absolute;left:0;top:-9px;background:var(--surface);padding-right:4px}
 .cal-body{position:absolute;left:44px;right:0;top:0;bottom:0}
 .blk{position:absolute;left:2px;right:2px;border-radius:5px;padding:2px 6px;font-size:12px;line-height:1.35;overflow:hidden}
-.blk.mtg{background:var(--meeting);color:var(--meeting-ink)}
+.blk.mtg{background:var(--meeting);color:var(--ink)}
 .blk.task{background:var(--plan-bg);color:var(--ink);border:1px solid var(--accent);border-left-width:4px}
 .blk .tm{font-family:var(--f-mono);font-size:10px;opacity:.8;display:block}
 .week .blk .tm{white-space:nowrap}

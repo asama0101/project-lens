@@ -1940,6 +1940,11 @@ test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指�
   assert.ok(!css.includes(".sw.mtgun"));
 });
 
+test("theme.css: カレンダーの会議の枠の文字は、タスクの枠と同じ --ink（--meeting-ink は札 .kindtag.mtg だけ）", () => {
+  assert.ok(css.includes(".blk.mtg{background:var(--meeting);color:var(--ink)}"));
+  assert.ok(!css.includes(".blk.mtg{background:var(--meeting);color:var(--meeting-ink)}"));
+});
+
 test("theme.css: カレンダーの予定と会議の背景は、実績のグレー（--line-soft）と見分けられるよう少し濃い。予定は --plan-bg（--accent-soft は選択・強調に残す）、会議は --meeting と緑の細い枠（--meeting-line）。3 か所の配色に同じ変数。凡例・札・この日の予定の帯も同じ変数", () => {
   const block = (re) => css.match(re)[1];
   const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
