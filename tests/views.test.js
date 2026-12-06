@@ -3242,7 +3242,7 @@ test("右の列: plan を渡すと、その行の下に、開始・長さ（15/3
   const html = tdHtml(tdData(), { plan: { key: "AA-0001", start: "10:30", minutes: 45 } }), f = tdRow(html, "AA-0001");
   assert.match(f, /data-tp="start"[^>]*value="10:30"/);
   assert.match(f, /data-tp="len"[^>]*value="45"/);
-  for (const a of ['data-tf-chip="60"', 'data-tdplansave="AA-0001"', "data-tdplancancel", "今日に入れる", "キャンセル"]) assert.ok(f.includes(a), a);
+  for (const a of ['data-tdplansave="AA-0001"', "data-tdplancancel", "今日に入れる", "キャンセル"]) assert.ok(f.includes(a), a);
   assert.ok(f.indexOf("data-tdplan=") < f.indexOf('data-tp="start"'), "行の下");
   assert.ok(f.includes('data-tdplan="AA-0001" aria-expanded="true"'), "開いた印");
   assert.ok(!tdRegdRow(html, "AA-0002").includes("data-tp=") && !tdRow(html, "AA-0003").includes("data-tp="), "ほかの行");
@@ -4436,7 +4436,7 @@ test("planForm（「この日へ」）: 開始と長さが時刻の部品（data
   assert.match(p, /data-tp="start"[^>]*value="10:30"/);
   assert.match(p, /data-tp="len"[^>]*value="45"/);
   assert.match(p, /data-tp="end"[^>]*value="11:15"/);
-  assert.ok(p.includes('data-tf-chip="45"') && !p.includes('data-tp="minutes"'));
+  assert.ok(!p.includes("data-tf-chip") && !p.includes('data-tp="minutes"'));
 });
 
 test("retimeForm: 閉じたプロジェクトのタスクの枠（lock の理由あり）は、入力欄・「この枠を削除」・保存を押せなくして、理由を出す", () => {

@@ -579,7 +579,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
 @media(max-width:900px){.sday .stop{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}.sday .dcols{grid-template-columns:minmax(0,1fr)}}
 .tfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
-.tfield .tf-row,.tfield .tf-len,.tfield .tf-chips{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.tfield .tf-row,.tfield .tf-len{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
 .tfield .tf-clock{width:5.5em;text-align:center}
 .tfield .tf-lenin{width:4em;text-align:center}
 .tfield .tf-sep{font-size:12px;color:var(--muted)}

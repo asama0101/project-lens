@@ -1,7 +1,7 @@
 // 入力欄の時刻の部品（開始・長さ・終了と、長さのボタン）の画面とイベント。連動の計算は core/timefield.js。
-// 値の変換は純関数（applyEdit・applyStep・applyChip・readValues）に置き、DOM の部分は薄く保つ。
+// 値の変換は純関数（applyEdit・applyStep・readValues）に置き、DOM の部分は薄く保つ。
 import { esc } from "./common.js";
-import { parseClock, parseLength, stepLength, relink, LEN_CHIPS } from "../core/timefield.js";
+import { parseClock, parseLength, stepLength, relink } from "../core/timefield.js";
 import { toMin } from "../core/dates.js";
 
 const isEmpty = (s) => String(s ?? "").trim() === "";
@@ -19,12 +19,6 @@ export function applyStep(vals, dir) {
   const len = parseLength(vals.len);
   if (!len) return { values: vals, error: null };
   const r = relink({ ...vals, len: String(stepLength(len, dir)) }, "len");
-  return r.error ? { values: vals, error: r.error } : { values: clean(r), error: null };
-}
-
-/** 長さのボタン。その分を長さに入れる（超えるときは、「＋」と同じく長さも終了も変えず、エラーを出す） */
-export function applyChip(vals, min) {
-  const r = relink({ ...vals, len: String(min) }, "len");
   return r.error ? { values: vals, error: r.error } : { values: clean(r), error: null };
 }
 
@@ -68,7 +62,6 @@ export function timeFieldHtml({ attr, start, end, len, allowEmptyStart = false, 
     `<span class="tf-sep">開始</span>` +
     `<span class="tf-len">${btn('data-tf-step="-1"', "−", "長さを 15 分短く")}${inp("len", "tf-lenin", "長さ（分）", v.len, ' placeholder="90"')}${btn('data-tf-step="1"', "＋", "長さを 15 分長く")}<span class="tf-sep">分</span></span>` +
     `<span class="tf-sep">〜</span>${inp("end", "tf-clock", "終了", v.end, ' inputmode="numeric" placeholder="11:00"')}</span>` +
-    `<span class="tf-chips">${LEN_CHIPS.map((m) => btn(`data-tf-chip="${m}"`, m === 60 ? "1h" : m === 90 ? "1.5h" : m === 120 ? "2h" : `${m}分`, `長さを ${m} 分にする`)).join("")}</span>` +
     `<span class="tf-err" data-tf-err role="alert"></span>` +
     (note ? `<span class="note tf-note">${esc(note)}</span>` : "") +
     `</div>`;
@@ -151,11 +144,11 @@ export function installTimeFields(root) {
     if (n && n !== e.target.value) e.target.value = n;
   });
   root.addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-tf-step],[data-tf-chip]");
+    const b = e.target.closest?.("[data-tf-step]");
     const box = b?.closest(".tfield");
     if (!box || b.disabled) return;
     const vals = readBox(box);
-    const r = b.hasAttribute("data-tf-step") ? applyStep(normalizeClocks(vals), +b.dataset.tfStep) : applyChip(normalizeClocks(vals), +b.dataset.tfChip);
+    const r = applyStep(normalizeClocks(vals), +b.dataset.tfStep);
     show(box, r, null, "len");
     field(box, "len").dispatchEvent(new Event("change", { bubbles: true })); // 値を書いたことを、下書きの保存（app.js の change の処理）へ知らせる
   });

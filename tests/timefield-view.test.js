@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { timeFieldHtml, writeTargets, applyEdit, applyStep, applyChip, normalizeClocks, readValues } from "../plugins/project-lens/src/ui/timefield.js";
+import { timeFieldHtml, writeTargets, applyEdit, applyStep, normalizeClocks, readValues } from "../plugins/project-lens/src/ui/timefield.js";
 
 const v = (start, len, end) => ({ start, len, end });
 
@@ -10,7 +10,7 @@ test("timeFieldHtml: 開始・長さ・終了・長さのボタン・エラー�
   assert.match(h, /data-ac="start"[^>]*value="09:00"/);
   assert.match(h, /data-ac="len"[^>]*value="90"/);
   assert.match(h, /data-ac="end"[^>]*value="10:30"/);
-  for (const m of [15, 30, 45, 60, 90, 120]) assert.match(h, new RegExp(`data-tf-chip="${m}"`));
+  assert.ok(!h.includes("data-tf-chip"), "長さのボタン（15 分・30 分…）は無い");
   assert.match(h, /data-tf-step="-1"/);
   assert.match(h, /data-tf-step="1"/);
   assert.match(h, /data-tf-err/);
@@ -21,7 +21,7 @@ test("timeFieldHtml: 開始・長さ・終了・長さのボタン・エラー�
 test("timeFieldHtml: disabled は入力・ボタンすべてに付く", () => {
   const h = timeFieldHtml({ attr: "rt", start: "09:00", end: "10:00", disabled: true });
   const tags = h.match(/<(input|button)\b[^>]*>/g);
-  assert.ok(tags.length >= 11);
+  assert.equal(tags.length, 5, "入力 3 つと「−」「＋」");
   for (const t of tags) assert.match(t, /disabled/);
 });
 
@@ -82,20 +82,12 @@ test("applyStep: 長さが空・不正なら何もしない。23:59 を超える
   assert.match(r.error, /23:59/);
 });
 
-test("applyChip: 長さのボタンは長さを入れて終了を動かす。超えるときはエラー", () => {
-  assert.deepEqual(applyChip(v("09:00", "60", "10:00"), 120).values, v("09:00", "120", "11:00"));
-  const r = applyChip(v("23:00", "45", "23:45"), 120);
-  assert.match(r.error, /23:59/);
-  assert.deepEqual(r.values, v("23:00", "45", "23:45")); // 長さも終了も変えない
-});
-
 test("writeTargets: ボタンは長さを含む全欄に書く。入力中の欄は上書きしない", () => {
   assert.deepEqual(writeTargets(null), ["start", "len", "end"]);
   assert.deepEqual(writeTargets("len"), ["start", "end"]);
   const r = applyStep(v("09:00", "50", "09:50"), 1);
   assert.equal(r.values.len, "60");
   assert.ok(writeTargets(null).includes("len"));
-  assert.equal(applyChip(v("09:00", "50", "09:50"), 120).values.len, "120");
 });
 
 test("normalizeClocks: 開始・終了だけ HH:MM にそろえる（不正はそのまま）", () => {

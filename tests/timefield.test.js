@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MIN_LEN } from "../plugins/project-lens/src/core/sessions.js";
-import { LEN_CHIPS, parseClock, parseLength, stepLength, relink, quickDates } from "../plugins/project-lens/src/core/timefield.js";
+import { parseClock, parseLength, stepLength, relink, quickDates } from "../plugins/project-lens/src/core/timefield.js";
 
 test("relink: 編集した欄が正しく兄弟の欄が不正なら、黙って何も変えない", () => {
   const r = relink({ start: "09:00", len: "abc", end: "10:00" }, "start");
@@ -9,9 +9,8 @@ test("relink: 編集した欄が正しく兄弟の欄が不正なら、黙って
   assert.equal(r.end, "10:00");
 });
 
-test("MIN_LEN・LEN_CHIPS", () => {
+test("MIN_LEN", () => {
   assert.equal(MIN_LEN, 15);
-  assert.deepEqual(LEN_CHIPS, [15, 30, 45, 60, 90, 120]);
 });
 
 test("parseClock: 9:30・09:30・930・0930（区切りなしの 3〜4 桁）を受ける", () => {
