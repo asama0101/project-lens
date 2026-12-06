@@ -1457,6 +1457,15 @@ test("受入 3: 作業中の欄（.runpane）の中のチェックでは、最�
   assert.ok(/const inForm = !!el\.closest\("[^"]*\.runpane[^"]*"\)/.test(b), b);
 });
 
+test("受入 5・見直し 2: finishRun・cancelRun は、作業中のタスクの S.pendingDone・S.pendingWait を捨てる（欄が閉じたあと、行の下に確認を出し直さない）", () => {
+  const drop = fnSource("dropPaneAsks");
+  assert.ok(drop.includes("if (S.pendingDone?.id === info.id) S.pendingDone = null") && drop.includes("if (S.pendingWait === info.id) S.pendingWait = null") && drop.includes('info.kind !== "task"'), drop);
+  for (const name of ["finishRun", "cancelRun"]) {
+    const b = fnSource(name), i = b.indexOf("dropPaneAsks(info)");
+    assert.ok(i > 0 && i > b.indexOf("if (apply(") && i < b.lastIndexOf("render()"), `${name}: 成功したあと、描き直しの前に捨てる: ${b}`);
+  }
+});
+
 test("最後のチェックの Done の確認: 「残りをすべてチェック」（data-ckall・data-tdckall）は確認を立てない。ckKept は loaded で空に戻す", () => {
   const i = src.indexOf('const tdca = q("[data-tdckall]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("if (tdca)", i)));
   assert.ok(i > 0 && !a.includes("lastCheckAsk") && !a.includes('stage: "last"'), a);

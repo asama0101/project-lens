@@ -280,7 +280,7 @@ export function renderSchedule(data, today, opts) {
     <div class="summary"><span>実績 <b class="mono">${hours.toFixed(1)}時間</b></span><span>予定 <b class="mono">${planned}件</b></span>${unconf ? `<span class="pill wait">未確認 ${unconf}件（作業枠 ${unconfS}・会議 ${unconfM}）</span>` : ""}${bulkBtn}</div>`;
   const pt = opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null; // 右の列の「編集」で開く窓（ガントと同じ。ID は出さない）
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds: view === "week" ? new Set() : new Set(todayTaskIds(data, date)) }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
-  const sideOpts = { ...opts.side, now, showSkipped: opts.showSkipped === true, pendingWait: opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }; // 窓を開いているタスクの確認は、窓の中に出す（行と二重にしない）
+  const sideOpts = { ...opts.side, now, showSkipped: opts.showSkipped === true, pendingWait: opts.tpop?.id === opts.pendingWait ? null : opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }; // 窓を開いているタスクの確認（待ち先の入力も）は、窓の中に出す（行・作業中の欄と二重にしない）
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
     : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date });

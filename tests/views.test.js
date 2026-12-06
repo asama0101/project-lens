@@ -4410,7 +4410,7 @@ test("受入 2: 今日の作業中のタスクの行は、1 行目に「終了�
   assert.ok(pane.startsWith('<div class="runpane" role="group" aria-label="作業中">'), pane);
   assert.equal(count(pane, /data-ckdone=/g), 2, pane);
   assert.equal(count(pane, /data-runcancel/g), 1, pane);
-  assert.ok(btnOf(pane, "data-runcancel").includes(">取り消す<") && pane.includes('<div class="rp-status"></div>'), pane);
+  assert.ok(btnOf(pane, "data-runcancel").includes(">取り消す<") && pane.includes('<div class="rp-status"><select'), pane);
   assert.ok(r.indexOf("td-slots") < r.indexOf("runpane"), "欄は枠の行の下");
 });
 
@@ -4421,11 +4421,11 @@ test("作業中の欄のある行は、欄の文字を選べるよう、ドラ�
   assert.match(tdTodayRow(tdHtml(d, { day: D21 }), "AA-0002"), /^<li[^>]*draggable="true" data-dragtask="AA-0002"/);
 });
 
-test("受入 2: チェックリストの無いタスクの欄は、チェックリストを出さず「取り消す」だけ（状態の置き場は Task 3）", () => {
+test("受入 2: チェックリストの無いタスクの欄は、チェックリストを出さず、状態の選択と「取り消す」だけ", () => {
   const pane = paneOf(tdTodayRow(tdHtml(runAt(plData(), { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" })), "AA-0002"));
   assert.ok(pane && !pane.includes("ckedit") && !pane.includes("data-ckdone"), pane);
   assert.equal(count(pane, /<button/g), 1, pane);
-  assert.ok(btnOf(pane, "data-runcancel"), pane);
+  assert.ok(btnOf(pane, "data-runcancel") && pane.includes('data-f="status" data-id="AA-0002"'), pane);
 });
 
 test("受入 2・15: 作業中でない行・今日でない日（日表示・週表示の dayPlanHtml(weekView: true)）の行に .runpane は出ない", () => {
@@ -4460,6 +4460,61 @@ test("受入 7: 作業中の会議の行の下の欄は「取り消す」だけ�
   assert.equal(count(pane, /<button/g), 1, pane);
   assert.ok(btnOf(pane, "data-runcancel").includes(">取り消す<") && !pane.includes("ckedit") && !pane.includes("rp-status"), pane);
   assert.ok(!tdMainOf(r).includes("data-runcancel"), r);
+});
+
+/* ---------- 作業中の欄の状態の選択（.rp-status。SPEC forms-inline 受入 2・3・4・6） ---------- */
+/** 作業中の欄（.runpane）だけ（「取り消す」まで）。rowIn は確認の <li> で切れるので、出力全体から切り出す */
+const paneOnly = (html) => {
+  const i = html.indexOf('<div class="runpane"'), end = "data-runcancel>取り消す</button></div>";
+  return i < 0 ? "" : html.slice(i, html.indexOf(end, i) + end.length);
+};
+
+test("受入 2: 欄に状態の選択（To Do / In Progress / Waiting / Done の 4 つ）。select は data-f=\"status\" と data-id。いまの状態が選ばれている", () => {
+  const d = ckData(), st = d.tasks.find((t) => t.id === "AA-0002").status;
+  const sel = paneOnly(tdHtml(d)).match(/<div class="rp-status">(<select[^]*?<\/select>)/)?.[1] ?? "";
+  assert.ok(/^<select class="in" data-f="status" data-id="AA-0002"/.test(sel), sel);
+  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done"]);
+  assert.ok(sel.includes(`<option selected>${st}</option>`), sel);
+  assert.ok(!sel.includes(" disabled"), "開いたプロジェクトなら押せる");
+});
+
+test("受入 4: pendingWait が作業中のタスクなら、欄の中に待ち先の入力（data-waitparty・data-waitok）", () => {
+  const h = tdHtml(ckData(), { pendingWait: "AA-0002" }), pane = paneOnly(h);
+  assert.ok(pane.includes('data-waitparty="AA-0002"') && pane.includes('data-waitok="AA-0002"') && pane.includes("data-waitno"), pane);
+  assert.ok(!pane.includes('data-f="status"'), "確認の間は select の代わりに出す（リスト・ガントの窓と同じ）");
+  assert.equal(count(h, /data-waitok=/g), 1, "欄の外には出ない");
+});
+
+test("受入 4: pendingDone（stage: \"check\"）なら、欄の中に「残りをすべてチェックして Done にする」、（stage: \"future\"）なら「解除して Done にする」。行の下（欄の外）には出ない", () => {
+  const check = { id: "AA-0002", status: "Done", n: 0, future: [], open: ["二"], stage: "check", checkAll: false };
+  const h1 = tdHtml(ckData(), { pendingDone: check }), p1 = paneOnly(h1);
+  assert.ok(btnOf(p1, 'data-ckall="AA-0002"').includes(">残りをすべてチェックして Done にする<") && p1.includes("data-doneno"), p1);
+  assert.equal(count(h1, /data-ckall=/g), 1, "欄の外の data-ckall は 0");
+  const future = { id: "AA-0002", status: "Done", n: 1, future: ["S2"], open: [], stage: "future", checkAll: false };
+  const h2 = tdHtml(ckData(), { pendingDone: future }), p2 = paneOnly(h2);
+  assert.ok(btnOf(p2, 'data-doneok="AA-0002"').includes(">解除して Done にする<"), p2);
+  assert.equal(count(h2, /data-doneok=/g), 1, "欄の外の data-doneok は 0");
+});
+
+test("受入 3: 閉じたプロジェクトのタスクの作業中は、状態の select が disabled（行は todayTasks が除くので出ない。欄は lockReason を statusCellHtml に渡す）", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/ui/views/todo.js", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("function runPaneHtml("), src.indexOf("\n}\n", src.indexOf("function runPaneHtml(")));
+  assert.ok(/statusCellHtml\(t, \{[^}]*\}, false, \{ inline: true, lock: lockReason\(data, t\) \}\)/.test(fn), fn);
+  const t = ckData().tasks.find((x) => x.id === "AA-0002");
+  assert.ok(/<select[^>]*data-f="status"[^>]*disabled/.test(statusCellHtml(t, { todayIds: new Set() }, false, { inline: true, lock: "理由" })), "statusCellHtml は lock で select を disabled にする");
+});
+
+test("受入 4: 作業中のタスクの編集の窓を開いて Waiting を選んだときは、待ち先の入力は窓の中だけ（欄と二重にしない。submitWait が最初の入力を読むため）", () => {
+  const h = renderSchedule(ckData(), TODAY, { view: "day", date: TODAY, now: TD_NOW, tpop: { id: "AA-0002", x: 0, y: 0 }, pendingWait: "AA-0002" });
+  assert.equal(count(h, /data-waitparty=/g), 1, h);
+  assert.ok(paneOnly(h).includes('data-f="status"') && !paneOnly(h).includes("data-waitparty"), paneOnly(h));
+});
+
+test("受入 6: 作業中でない行の状態の札は <span>（button・data-f・data-* の操作の属性を持たない）", () => {
+  const h = tdHtml(ckData()), r = tdTodayRow(h, "AA-0007");
+  const pill = r.match(/<(\w+) class="pill (?:off|ok|wait|done)"[^>]*>/)?.[0] ?? "";
+  assert.ok(pill.startsWith("<span ") && !/data-|role=|tabindex/.test(pill), `札: ${pill} / ${r}`);
+  assert.ok(!r.includes('data-f="status"'), r);
 });
 
 // ---- タスク 7: カレンダーの作業中のブロック・▶ ■ ✕・ブロックの data-focus ----

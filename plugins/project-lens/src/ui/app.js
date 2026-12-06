@@ -1064,6 +1064,7 @@ function finishRun() {
   let r;
   if (apply((d) => (r = finishRunning(d, floored, { expect })).data, null, { quiet: true })) {
     if (info.kind === "task" && r.wrote) askDone(info.id);
+    dropPaneAsks(info);
     render();
     toast(runMsg(r.wrote ? `「${info.title}」の実績を入れました` : `「${info.title}」の作業中を終えました`, r.notes));
   }
@@ -1074,7 +1075,14 @@ function cancelRun() {
   const info = runningInfo(S.data, clock());
   if (!info) { toast("作業中はありません"); render(); return; }
   const expect = seenRun();
-  apply((d) => cancelRunning(d, { expect }), `「${info.title}」の作業中を取り消しました`);
+  if (apply((d) => cancelRunning(d, { expect }), `「${info.title}」の作業中を取り消しました`, { quiet: true })) { dropPaneAsks(info); render(); }
+}
+
+/** 「終了」「取り消す」で作業中の欄が閉じるので、欄の中に出していた、そのタスクの確認（Done の確認・待ち先の入力）を捨てる（閉じたあと、行の下に出し直さない） */
+function dropPaneAsks(info) {
+  if (info.kind !== "task") return;
+  if (S.pendingDone?.id === info.id) S.pendingDone = null;
+  if (S.pendingWait === info.id) S.pendingWait = null;
 }
 
 /** 切り替えの確認の「終了して開始する」。押した時刻の切り下げが確認の時刻と違えば（15 分の境目をまたいだ）、実行せず、新しい時刻で確認を出し直す。Done の確認は出さない */

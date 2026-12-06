@@ -990,6 +990,17 @@ test("applyStatus: 状態・チェックをすべて済み・予定の枠の解�
   assert.deepEqual([task(a, "AA-0005").status, task(a, "AA-0005").sessions.some((x) => x.id === "S90"), task(a, "AA-0005").checklist.every((c) => c.done)], ["Done", false, true]);
 });
 
+test("見直し 3: applyStatus で Done → To Do に戻すと doneAt は null、running は残る", () => {
+  const d = load();
+  const t = task(d, "AA-0005");
+  t.status = "Done"; t.doneAt = TODAY;
+  d.running = { kind: "task", taskId: "AA-0005", date: TODAY, start: "09:00" };
+  const a = applyStatus(d, "AA-0005", "To Do", {}, TODAY);
+  assert.equal(task(a, "AA-0005").status, "To Do");
+  assert.equal(task(a, "AA-0005").doneAt, null);
+  assert.deepEqual(a.running, d.running);
+});
+
 test("bulkUpdate(project): 除外の理由は通知に収まる短さ（moveToProject の長文を使わない）", () => {
   const r = bulkUpdate(load(), ["AA-0007"], { kind: "project", projectId: "AC" }, at("10:15"));
   assert.equal(reasonOf(r, "AA-0007"), "前のタスク・次のタスクがあります");

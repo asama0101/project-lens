@@ -20,6 +20,7 @@ import { allChecked, checklistCount, checklistOf } from "../../core/checklist.js
 import { esc, fmtMD, wdJa, overText, dateInputHtml, suggestWaitHtml, projectChoices } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
 import { checklistEditorHtml } from "./checklist.js";
+import { statusCellHtml } from "./project.js";
 import { lateInfoOf } from "../../core/metrics.js";
 
 const SLOT_STEP = 15;
@@ -93,11 +94,12 @@ const runBtnsHtml = (data, now) => {
 
 /**
  * 作業中の行の下の欄（見ている日が今日の、data.running の行にだけ出す。画面の状態は持たない）。item は { kind: "task", task } か { kind: "meeting", meeting }。
- * タスクは、チェックリスト（項目があるときだけ。押すとすぐ保存。閉じたプロジェクトなら押せない）・状態の選択の置き場（rp-status）・「取り消す」。会議は「取り消す」だけ
+ * タスクは、チェックリスト（項目があるときだけ。押すとすぐ保存。閉じたプロジェクトなら押せない）・状態の選択（rp-status。リスト・ガントと同じ statusCellHtml。待ち先の入力・Done の確認も、この中に出す）・「取り消す」。会議は「取り消す」だけ
  */
 function runPaneHtml(data, item, ctx) {
   const t = item.kind === "task" ? item.task : null;
-  const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: lockReason(data, t) }) : ""}<div class="rp-status"></div>` : "";
+  const status = t ? statusCellHtml(t, { pendingWait: ctx.statusOpts.pendingWait, pendingDone: ctx.statusOpts.pendingDone, todayIds: new Set() }, false, { inline: true, lock: lockReason(data, t) }) : "";
+  const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: lockReason(data, t) }) : ""}<div class="rp-status">${status}</div>` : "";
   return `<div class="runpane" role="group" aria-label="作業中">${body}<button class="btn" data-runcancel>取り消す</button></div>`;
 }
 
@@ -182,7 +184,7 @@ function completeForm(data, t, day, todayDate, now, draft, askDone) {
  * 未完了の行は、カレンダーへもドラッグできる（data-dragtask）。この日の予定の行は、枠ごとに「予定変更」（予定の枠。data-rtopen）と「実績修正」（実績のある枠。data-actfix）を付け、ctx.retime・ctx.actFix の枠の下に、その欄を出す。
  * 見ている日が今日の行は、「開始」（canStart）か、作業中のタスクなら「終了」と、行の下の作業中の欄（runPaneHtml。「取り消す」はこの中）。作業中のタスクは「完了」を押せず、完了の入力欄を出さない。
  * 作業中の行（running）は、札（作業中の印も）と理由を 2 行目（td-pills）へ移し、1 行目は件名（「…」で縮む）とボタンだけにする（「終了」が次の行へ落ちないように）。
- * 未来の予定の枠を解除する確認（pendingDone）も、この日の予定の行に出す（行の「編集」の窓を開いているタスクは、その窓の状態の欄に出す）
+ * 未来の予定の枠を解除する確認（pendingDone）も、この日の予定の行に出す（行の「編集」の窓を開いているタスクは、その窓の状態の欄に、作業中の欄のある行は、その欄の中に出す）
  */
 function row(data, r, ctx, why = []) {
   const t = r.task, id = esc(t.id);
@@ -215,7 +217,7 @@ function row(data, r, ctx, why = []) {
     <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${done || ctx.col === "week" ? "" : `<button class="btn${todayDone || run ? "" : " primary"}" data-tdopen="${id}" data-tdcol="${ctx.col}" aria-expanded="${open}"${doneOff}>完了</button>`}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${run ? `<div class="td-pills">${pills}${runWhy}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map((s) => slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s)).join("")}</div>` : ""}${pane ? runPaneHtml(data, { kind: "task", task: t }, ctx) : ""}
-    ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
+    ${rtSlot && rtSlot.kind === "planned" ? retimeForm({ ...rtSlot, title: t.title }, { lock: lockReason(data, t) }) : ""}${real ? actualFixForm({ id: afSlot.id, title: t.title, kind: real.kind, ...act }, { lock: lockReason(data, t) }) : ""}${r.slots && !pane && ctx.statusOpts.pendingDone?.id === t.id ? doneAskHtml(ctx.statusOpts.pendingDone) : ""}
     ${why.length ? `<div class="td-why">${why.map(esc).join("・")}</div>` : ""}
     <div class="td-meta">${t.due ? dueLateHtml(fmtMD(t.due), late) : ""}${r.checked ? `<span>チェック <b class="mono">${progress(r)}</b></span>` : ""}<span>予定 <b class="mono">${r.planned}</b> 分</span><span>実績 <b class="mono">${r.actual}</b> 分</span></div>
     ${open ? completeForm(data, t, ctx.day, ctx.today, ctx.now, ctx.draft, ctx.askDoneForm?.id === t.id) : planOpen ? planForm(t, ctx.plan, dayLabel) : ""}
