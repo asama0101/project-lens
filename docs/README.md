@@ -25,6 +25,10 @@
 | adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 
 ## 実装計画（どの順で作るか）
-進行中の計画はない。完了した計画は `plans/archive/` にある（台帳には載せない）。
+| 文書 | 内容 |
+|---|---|
+| plans/day-timeline.md | スケジュール日表示の統合（案 B）の実装 |
+
+完了した計画は `plans/archive/` にある（台帳には載せない）。
 
 開発者向けの仕様と設計判断は、[development.md](development.md) と `development/` にある。
