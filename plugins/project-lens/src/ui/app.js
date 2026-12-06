@@ -1403,7 +1403,7 @@ function onChange(el) {
     }
     if (f === "expected") { apply((d) => updateTask(d, id, { waitingOn: { party: t.waitingOn.party, since: t.waitingOn.since, expected: el.value } }, today), "変更を保存しました"); return; }
     if (f === "group" || f === "subgroup") S.hlId = id; // 該当グループへ移った行を強調して見失わないようにする
-    apply((d) => updateTask(d, id, { [f]: f === "important" ? el.checked : el.value }, today), "変更を保存しました");
+    apply((d) => updateTask(d, id, { [f]: el.value }, today), "変更を保存しました");
   }
 }
 

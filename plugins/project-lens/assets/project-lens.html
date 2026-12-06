@@ -226,17 +226,11 @@ label{font-size:13px}
 .g-row{display:flex;gap:12px;align-items:stretch;border-bottom:1px solid var(--line-soft)}
 .g-label{position:sticky;left:0;z-index:4;flex:none;width:230px;background:var(--surface)}
 .g-lane{flex:none}
-/* 重要: 左端に太い青緑の縦線と、行の薄い青緑の背景（期限超過の赤と区別する）。縦線は横スクロールで流れないよう、固定のラベルに付ける */
 .g-row>.g-label{padding-left:9px}
 .mv{cursor:grab;color:var(--muted);user-select:none;margin-right:4px}
 .mv:hover{color:var(--ink)}
 tr.drop-before>td,.g-row.drop-before>.g-label,.g-row.drop-before>.g-lane{box-shadow:inset 0 2px 0 var(--accent)}
 tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow:inset 0 -2px 0 var(--accent)}
-.g-label.imp-high::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent)}
-.g-label.imp-high{background:var(--accent-soft)}
-.g-row:has(>.g-label.imp-high){background:var(--accent-soft)} /* :has() 非対応のブラウザでも、上の規則（ラベル）が捨てられないよう、分ける */
-.imp-key{display:inline-block;height:12px;margin-right:6px;vertical-align:middle}
-.imp-key.hi{width:5px;background:var(--accent)}
 .g-head{border-bottom:1px solid var(--line);position:relative;z-index:6;background:var(--surface)} /* 日付軸は、下の「固定表示」の節で、枠の外の複製（.gstrip）を sticky にして固定する */
 .g-axis{height:24px;position:relative}
 .g-axis span.yr{font-weight:700;color:var(--ink);border-left-color:var(--ink)}
@@ -275,7 +269,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
   .tbl.edit td{display:block;padding:0;border:0}
   .tbl.edit td::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted)}
   .tbl.edit td[data-l=""]::before,.tbl.edit td[data-l="ID"]::before{display:none}
-  .tbl.edit td:nth-child(4),.tbl.edit td:nth-child(13){grid-column:1/-1}
+  .tbl.edit td[data-l="件名"],.tbl.edit td[data-l="メモ"]{grid-column:1/-1}
   #view .tbl.edit tr.ck-tr>td{grid-column:1/-1;padding-left:0} /* チェックリストの展開行は全幅 */
   .tbl.edit tr.askrow>td{grid-column:1/-1}
 }
@@ -656,14 +650,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .ask.warn-ck ul{margin:6px 0;padding-left:18px}
 #view .ck-row .gx{opacity:1;position:static;min-width:32px;min-height:32px;color:var(--muted)}
 
-/* リストの重要の印: ガントの imp-high と同じ（左端に太い青緑の線と、薄い青緑の背景） */
-#view .tbl tr.imp td:first-child{box-shadow:inset 5px 0 0 var(--accent)}
-#view .tbl tr.imp{background:var(--accent-soft)}
-
-
-/* スケジュールの重要の印: 枠は太字の件名だけ、期限の行は青緑の太字の件名だけ（線は付けない） */
-#view .blk.imp .ttl{font-weight:700}
-#view .impt{color:var(--accent);font-weight:700}
 
 /* スケジュールのタスク編集欄（#mtgslot）。会議の入力欄（.mtgform）と同じ、ラベル付きの項目が折り返して並ぶ形。窓（.tpop）は縦のまま */
 /* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・タスク追加・タスクの編集欄。#mtgslot）を積んで固定する（高さは sticky.js が測る。週表示の日付の見出しは、カレンダーの枠の中に固定する）。
@@ -751,17 +737,15 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .latenote{display:block;color:var(--bad-ink);font-weight:700;font-size:11px;white-space:nowrap}
 #view .td-meta .latenote{display:inline;margin-left:4px}
 #view .g-lane .gwait-lab.afterdue{margin-left:130px} /* 期限の日付が「▲ N 日超過」で長くなる分、待ち先の文字を右へずらす */
-/* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景。重要（青緑）と重なるときは、青緑の帯の内側に赤の帯を並べる。赤の背景を優先する */
+/* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景 */
 #view .g-label.late-lab{background:var(--bad-soft)}
 #view .g-row:has(>.g-label.late-lab){background:var(--bad-soft)}
 #view .g-label.late-lab::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--bad)}
-#view .g-label.imp-high.late-lab::after{left:5px}
 #view .tbl tr.late{background:var(--bad-soft)}
 #view .tbl tr.late td:first-child{box-shadow:inset 5px 0 0 var(--bad)}
-#view .tbl tr.imp.late td:first-child{box-shadow:inset 5px 0 0 var(--accent),inset 10px 0 0 var(--bad)}
 /* プロジェクトの状態（section の data-pst）: 保留・完了は、見出しの背景を薄い色にする（sticky なので不透明な色）。
    完了は名前と期間を薄く。合計バーは、保留＝灰の斜線の破線の枠、完了＝薄い灰の塗り。
-   配下のタスクの行は薄くする（遅れ・重要の帯も一緒に）。見出し行・マイルストーン行・全体バー行・日付軸は薄くしない */
+   配下のタスクの行は薄くする（遅れの帯も一緒に）。見出し行・マイルストーン行・全体バー行・日付軸は薄くしない */
 #view section.pg[data-pst="保留"] .pgstick,#view section.pg[data-pst="保留"] .pg-head,#view section.panel[data-pst="保留"] > .pstick{background:var(--pj-hold-bg)}
 #view section.pg[data-pst="完了"] .pgstick,#view section.pg[data-pst="完了"] .pg-head,#view section.panel[data-pst="完了"] > .pstick{background:var(--pj-done-bg)}
 #view section.pg[data-pst="完了"] :is(.proj-name,.proj-term){opacity:.65}
@@ -1038,7 +1022,7 @@ return { isRepeat, nextRepeatDue };
 })();
 
 /* src/core/schema.js */
-const { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, isImportantMark, validate } = (() => {
+const { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, validate } = (() => {
 // data.json の検証。errors は保存してはいけない不整合、warnings は保存を止めない注意。
 
 
@@ -1087,9 +1071,6 @@ const lockReason = (data, t) => {
 /** 閉じたプロジェクト自体の項目を編集しようとしたときの拒否の理由。開いていれば null */
 const lockReasonOfProject = (p) =>
   isProjectClosed(p) ? "完了したプロジェクトは編集できません。状態を戻すと編集できます" : null;
-
-/** 重要の印を出すタスクか（重要で、終わっていない） */
-const isImportantMark = (t) => t.important === true && !isClosed(t);
 
 /** 同じ日の枠が重なるか（端が接するだけは重ならない） */
 const overlap = (a, b) => toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
@@ -1216,7 +1197,6 @@ function validate(data, now = nowLocal()) {
     if (t.start != null && !isDate(t.start)) err(`タスク ${t.id}: 開始日の形式が不正です (${t.start})`);
     if (t.doneAt != null && !isDate(t.doneAt)) err(`タスク ${t.id}: 完了日の形式が不正です (${t.doneAt})`);
     if (t.repeat != null && !isRepeat(t.repeat)) err(`タスク ${t.id}: 繰り返し (repeat) は、{ unit: "week" } か { unit: "month", day: 1〜31 } にしてください`);
-    if (t.important !== undefined && t.important !== true) err(`タスク ${t.id}: 重要 (important) は true にするか、項目を消してください`);
     checkChecklist(t, `タスク ${t.id}`);
     const preds = t.predecessors ?? [];
     for (const pid of preds) {
@@ -1355,7 +1335,7 @@ function validate(data, now = nowLocal()) {
   return { errors, warnings };
 }
 
-return { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, isImportantMark, validate };
+return { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, validate };
 })();
 
 /* src/core/checklist.js */
@@ -2115,7 +2095,7 @@ function openDownstream(tasks, id) {
 
 /**
  * 優先順位（右の列とスケジュールの候補の並び順）。対象は Done 以外。前のタスクが未完了（data.tasks にあって完了していない）のものも含め、理由の先頭に「前のタスク待ち」を入れる（点数は変えない）。
- * 点数 = 期限超過 100 + 期限点 × 倍率 + 重要(important: true で 12)
+ * 点数 = 期限超過 100 + 期限点 × 倍率
  *   期限点 = 残り 30 日以内なら (30−残り日数)×1.5（超過した分も加算）、それより先は 0
  *   倍率   = 1 + min(未チェックの項目数, 10)/10（Waiting は 1）
  * 次のタスクの数は、点数には使わず、理由の表示だけに残す。Waiting の催促は、回答予定日を過ぎたときだけ +40（理由にも出す）。
@@ -2135,7 +2115,6 @@ function rankTasks(data, today) {
     if (left >= 0 && left <= 30) reasons.push(left === 0 ? "期限は今日" : `期限まで ${left}日`);
     const blocked = openDownstream(data.tasks, t.id);
     if (blocked) reasons.push(`次のタスク ${blocked} 件を止めている`);
-    if (t.important === true) { score += 12; reasons.push("重要"); }
     let action = "work";
     if (waiting) {
       action = "chase";
@@ -2513,7 +2492,7 @@ function splitData(data) {
   return { shared, personal };
 }
 
-/** 2 つのファイルを 1 つのデータへ戻す。共有に無い taskId の枠は orphanSessions に入れる。廃止したプロジェクトの状態（計画中・中止）とタスクの状態（Cancelled）は今の状態にする（次の保存で書き換わる） */
+/** 2 つのファイルを 1 つのデータへ戻す。共有に無い taskId の枠は orphanSessions に入れる。廃止したプロジェクトの状態（計画中・中止）とタスクの状態（Cancelled）は今の状態にし、廃止したタスクの重要（important）は捨てる（次の保存で書き換わる） */
 function mergeData(shared, personal) {
   const ids = new Set(shared.tasks.map((t) => t.id));
   // 個人ファイルに残っている、廃止した ToDo（personal.todos）と、その ToDo の枠は捨てる（orphanSessions にも入れない）。保存し直すと消える
@@ -2530,7 +2509,7 @@ function mergeData(shared, personal) {
   return {
     ...shared,
     projects: shared.projects.map((p) => (Object.hasOwn(LEGACY_PROJECT_STATUS, p?.status) ? { ...p, status: LEGACY_PROJECT_STATUS[p.status] } : p)),
-    tasks: shared.tasks.map((t) => ({ ...t, ...(Object.hasOwn(LEGACY_TASK_STATUS, t?.status) ? { status: LEGACY_TASK_STATUS[t.status] } : {}), sessions: byTask.get(t.id) ?? [] })),
+    tasks: shared.tasks.map(({ important: _, ...t }) => ({ ...t, ...(Object.hasOwn(LEGACY_TASK_STATUS, t?.status) ? { status: LEGACY_TASK_STATUS[t.status] } : {}), sessions: byTask.get(t.id) ?? [] })),
     reviews: personal.reviews ?? {},
     events: events ?? [],
     settings: { ...(shared.settings ?? {}), ...(personal.settings ?? {}) },
@@ -3404,7 +3383,7 @@ function predecessorCandidates(data, taskId) {
 }
 
 /**
- * patch: title / status / due / start / important / memo / group / subgroup / predecessors / waitingOn
+ * patch: title / status / due / start / memo / group / subgroup / predecessors / waitingOn
  * 状態を Done にすると doneAt に today、他へ戻すと null。Waiting は待ち先が必須で、外れると waitingOn は null。
  */
 function updateTask(data, taskId, patch, today = nowLocal().date) {
@@ -3425,7 +3404,6 @@ function updateTask(data, taskId, patch, today = nowLocal().date) {
       // 新しい開始が元の期限より後なら、期限が期間を保って動く（patch に期限があるときは、その期限を使う）
       if (n.start && !("due" in patch) && isDate(t.due)) n.due = followEndDate(t.start || taskStart(data, taskId), t.due, n.start);
     }
-    if ("important" in patch) { if (patch.important) n.important = true; else delete n.important; }
     if ("repeat" in patch) {
       const r = patch.repeat;
       if (r == null) delete n.repeat;
@@ -3773,10 +3751,9 @@ const insertAfter = (data, afterId, task) => {
   return { ...data, tasks: [...data.tasks.slice(0, i + 1), task, ...data.tasks.slice(i + 1)] };
 };
 
-/** 引き継ぐ項目（件名のほかに、大項目・中項目・重要・メモ・チェックリスト。チェックリストは全項目を未チェックに戻す） */
+/** 引き継ぐ項目（件名のほかに、大項目・中項目・メモ・チェックリスト。チェックリストは全項目を未チェックに戻す） */
 const carriedFields = (t) => {
   const extra = { memo: t.memo ?? "" };
-  if (t.important === true) extra.important = true;
   for (const k of ["group", "subgroup"]) if (t[k] != null) extra[k] = t[k];
   if (t.checklist?.length) extra.checklist = newChecklist(t.checklist.map((c) => c.text));
   return extra;
@@ -4694,7 +4671,7 @@ const CLOSED_HIDDEN = "完了したプロジェクトを隠しています。『
 
 const GANTT_WINDOWS = [["m1", "1か月"], ["m3", "3か月"], ["m6", "6か月"], ["y1", "1年"], ["all", "全期間"]];
 
-const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="position:static;display:inline-block;width:22px;height:10px"></i>To Do</span><span><i class="gbar b-prog" style="position:static;display:inline-block;width:22px;height:10px"></i>In Progress</span><span><i class="gbar b-wait" style="position:static;display:inline-block;width:22px;height:10px"></i>Waiting</span><span><i class="gbar b-done" style="position:static;display:inline-block;width:22px;height:10px"></i>Done</span><span><i class="gbar gsum" style="position:static;display:inline-block;width:22px;height:8px"></i>プロジェクト全体</span><span><i class="ms" style="position:static;display:inline-block;transform:rotate(45deg);width:9px;height:9px"></i>マイルストーン</span><span><i class="imp-key hi"></i>重要（行を薄い青緑で塗る）</span><span>開始日は、未入力なら前のタスクの期限から</span></div>`;
+const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="position:static;display:inline-block;width:22px;height:10px"></i>To Do</span><span><i class="gbar b-prog" style="position:static;display:inline-block;width:22px;height:10px"></i>In Progress</span><span><i class="gbar b-wait" style="position:static;display:inline-block;width:22px;height:10px"></i>Waiting</span><span><i class="gbar b-done" style="position:static;display:inline-block;width:22px;height:10px"></i>Done</span><span><i class="gbar gsum" style="position:static;display:inline-block;width:22px;height:8px"></i>プロジェクト全体</span><span><i class="ms" style="position:static;display:inline-block;transform:rotate(45deg);width:9px;height:9px"></i>マイルストーン</span><span>開始日は、未入力なら前のタスクの期限から</span></div>`;
 
 function tools(win, hideDone) {
   const seg = GANTT_WINDOWS.map(([k, l]) => `<button data-gwin="${k}" aria-pressed="${win === k}">${l}</button>`).join("");
@@ -4882,8 +4859,8 @@ function renderGantt(data, projectIds, today, opts = {}) {
       } else {
         const name = `<button class="g-name" data-gedit="${esc(t.id)}" title="クリックで編集">${esc(t.title)}</button>`;
         const del = locked ? "" : `<button class="gx" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">×</button>`;
-        const li = lateInfoOf(data, t, today), imp = (isImportantMark(t) ? " imp-high" : "") + (li.overdue || li.lapsed ? " late-lab" : ""); // 重要は青緑の帯、遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない // 重要の印。完了したタスクには付けない（isImportantMark）
-        lab = `<div class="g-label${imp}" data-mvrow="${esc(t.id)}">${opts.filtering || locked ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
+        const li = lateInfoOf(data, t, today), lateLab = li.overdue || li.lapsed ? " late-lab" : ""; // 遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない
+        lab = `<div class="g-label${lateLab}" data-mvrow="${esc(t.id)}">${opts.filtering || locked ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
       }
       return `<div class="g-row">${lab}<div class="g-lane" ${laneStyle}>${bar}<span class="g-due mono${lateInfoOf(data, t, today).overdue ? " lt" : ""}" style="left:${x(addDays(r.end, 1))}">${fmtMD(t.due)}${lateInfoOf(data, t, today).overdue ? ` ▲ ${lateInfoOf(data, t, today).overdue} 日超過` : ""}</span>${wait}</div></div>`;
     };
@@ -5328,7 +5305,7 @@ function startInputHtml(data, t) {
 
 /**
  * 編集の項目 1 つの入力部分（ラベルは含まない）。窓とスケジュールの編集欄が共用する。リストの「繰り返し」の列も使う。
- * name = title|projectId|start|due|important|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
+ * name = title|projectId|start|due|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
  * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）
  */
 function taskFieldHtml(data, t, name, { ids = true } = {}) {
@@ -5343,7 +5320,6 @@ function taskFieldHtml(data, t, name, { ids = true } = {}) {
     }
     case "start": return startInputHtml(data, t);
     case "due": return dateInputHtml({ value: t.due, attrs, label: "期限" });
-    case "important": return `<input type="checkbox" ${attrs} ${t.important === true ? "checked" : ""}>`;
     case "memo": return `<input class="in" ${attrs} value="${esc(t.memo ?? "")}" placeholder="メモ">`;
     case "party": return t.status === "Waiting" ? `<input class="in" ${attrs} value="${esc(t.waitingOn?.party ?? "")}" placeholder="ベンダー・部署名"${ids ? ` aria-label="${id} の待ち先"` : ""}>` : "";
     case "expected": return t.status === "Waiting" ? dateInputHtml({ value: t.waitingOn?.expected ?? "", cls: "in sm", attrs: `${attrs}${lock ? "" : ` title="回答予定日"${t.waitingOn?.party ? "" : " disabled"}`}${ids ? ` aria-label="${id} の回答予定日"` : ""}`, label: "回答予定日" }) : "";
@@ -5354,7 +5330,7 @@ function taskFieldHtml(data, t, name, { ids = true } = {}) {
 
 /**
  * 窓の編集の項目の HTML（縦に並べる）。ids が false なら ID を出さない（スケジュール）。
- * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・重要・繰り返し・メモ
+ * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・繰り返し・メモ
  */
 function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
   const f = (name) => taskFieldHtml(data, t, name, { ids });
@@ -5368,7 +5344,7 @@ function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
     <div class="tp-r">${field("開始", f("start"))}${field("期限", f("due"))}</div>
     ${checklistEditorHtml(t, { lock })}
     <div class="tp-f"><span class="muted">前のタスク</span>${predEditHtml(data, t, { ids })}</div>
-    <div class="tp-r">${field("重要", f("important"))}${field("繰り返し", f("repeat"))}</div>
+    ${field("繰り返し", f("repeat"))}
     ${field("メモ", f("memo"))}`;
 }
 
@@ -5453,7 +5429,7 @@ function renderList(data, p, today, opts) {
   const allTasks = data.tasks.filter((t) => t.projectId === p.id);
   const tasks = opts.filtering ? filterTasks(allTasks, { q: opts.q, status: opts.status }) : allTasks; // 進捗・削除の件数は、絞り込みによらず全タスク
   const labels = groupLabels(data.settings);
-  const heads = ["", "ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "繰り返し", "前のタスク", "待ち先", "重要", "メモ", "チェック", ""];
+  const heads = ["", "ID", labels.group, labels.subgroup, "件名", "プロジェクト", "状態", "開始", "期限", "チェック", "前のタスク", "待ち先", "繰り返し", "メモ", ""];
   const cols = heads.length; // 全幅の行（グループ・チェックリスト・確認）の colspan
   const rowOf = (t) => {
     const lock = lockReason(data, t), off = lockAttr(lock); // 完了したプロジェクトのタスクは、行の入力欄・ボタンをすべて disabled、⠿ を出さない
@@ -5464,7 +5440,7 @@ function renderList(data, p, today, opts) {
       : "";
     const delCell = `<button class="btn" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除"${off}>削除</button>`; // 確認は、狭い欄に入れず、全幅の行（askrow）に出す
     const li = lateInfoOf(data, t, today), late = li.overdue > 0;
-    const rowCls = [isImportantMark(t) ? "imp" : "", li.overdue || li.lapsed ? "late" : ""].filter(Boolean).join(" ");
+    const rowCls = li.overdue || li.lapsed ? "late" : "";
     return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"${off}></td><td class="id" data-l="ID">${opts.filtering || lock ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
       <td data-l="${esc(labels.group)}"><input class="in gi" data-f="group" data-id="${esc(t.id)}" value="${esc(t.group ?? "")}" aria-label="${esc(t.id)} の${esc(labels.group)}"${off}></td>
       <td data-l="${esc(labels.subgroup)}"><input class="in gi" data-f="subgroup" data-id="${esc(t.id)}" value="${esc(t.subgroup ?? "")}" aria-label="${esc(t.id)} の${esc(labels.subgroup)}"${off}></td>
@@ -5473,12 +5449,11 @@ function renderList(data, p, today, opts) {
       <td data-l="状態">${statusCellHtml(t, opts, late, { inline: false, lock })}</td>
       <td data-l="開始">${startInputHtml(data, t)}</td>
       <td data-l="期限">${dateInputHtml({ value: t.due, attrs: `data-f="due" data-id="${esc(t.id)}" aria-label="${esc(t.id)} の期限"${off}`, label: "期限" })}${li.overdue ? `<span class="latenote">▲ ${li.overdue} 日超過</span>` : ""}</td>
-      <td data-l="繰り返し">${taskFieldHtml(data, t, "repeat")}</td>
+      <td data-l="チェック">${checkCell(t, opts, lock)}</td>
       <td data-l="前のタスク">${predEditHtml(data, t)}</td>
       <td data-l="待ち先"><input class="in" data-f="party" data-id="${esc(t.id)}" value="${esc(t.waitingOn?.party ?? "")}" placeholder="${t.status === "Waiting" ? "ベンダー・部署名" : "—"}" ${lock || t.status === "Waiting" ? "" : "disabled"} aria-label="${esc(t.id)} の待ち先"${off}>${needParty}${dateInputHtml({ value: t.waitingOn?.expected ?? "", cls: "in sm", attrs: `data-f="expected" data-id="${esc(t.id)}"${lock ? off : ` title="回答予定日" ${t.status === "Waiting" && t.waitingOn?.party ? "" : "disabled"}`} aria-label="${esc(t.id)} の回答予定日"`, label: "回答予定日" })}${li.lapsed ? `<span class="latenote">${overText(li.lapsed)}</span>` : ""}</td>
-      <td data-l="重要"><input type="checkbox" data-f="important" data-id="${esc(t.id)}" ${t.important === true ? "checked" : ""} aria-label="${esc(t.id)} を重要にする"${off}></td>
+      <td data-l="繰り返し">${taskFieldHtml(data, t, "repeat")}</td>
       <td data-l="メモ"><input class="in" data-f="memo" data-id="${esc(t.id)}" value="${esc(t.memo ?? "")}" placeholder="メモ" aria-label="${esc(t.id)} のメモ"${off}></td>
-      <td data-l="チェック">${checkCell(t, opts, lock)}</td>
       <td data-l="">${delCell}</td></tr>${(() => { const ask = askHtml(t, opts) + delAsk; return ask ? `<tr class="askrow"><td colspan="${cols}"><div class="askwrap">${ask}</div></td></tr>` : ""; })()}${opts.checkOpen?.has(t.id) ? `<tr class="ck-tr" data-ckpanel="${esc(t.id)}"><td colspan="${cols}">${checklistEditorHtml(t, { lock })}</td></tr>` : ""}`;
   };
   // (大項目, 中項目) ごとに見出し行を入れて並べる。「＋」はそのグループへ追加する入口なので、0 件でも「（なし）」を出す
@@ -6069,7 +6044,6 @@ function sessionBlocks(data, d, full, g, ctx) {
     const c = bar ? "act" : KIND_CLS[sessionKind(s, ctx.now, ctx.actuals)];
     const task = data.tasks.find((x) => x.id === s.taskId);
     const st = full ? ` <span class="stt">${STATUS_JA[task.status] ?? ""}</span>` : "";
-    const imp = isImportantMark(task) ? " imp" : ""; // 重要の印。完了したタスクには付けない（isImportantMark）
     const len = toMin(t.end) - toMin(t.start);
     const short = len < SHORT_MIN ? " short" : "";
     const lock = lockReason(data, task);
@@ -6081,7 +6055,7 @@ function sessionBlocks(data, d, full, g, ctx) {
     const plan = bar ? `予定 ${fmtMD(s.date)} ${s.start}-${s.end}` : ""; // 実績のブロックに添える予定の時刻
     const note = bar && len >= PLAN_NOTE_MIN && differs(s, s.actual) ? `<span class="pl">${esc(plan)}</span>` : "";
     const nw = nowMark(ctx, d, t);
-    return `<div class="blk task ${c}${imp}${short}${nw.cls}${lock ? " locked" : ""}" ${attrs} style="top:${g.tp(toMin(t.start))};height:${g.ht(toMin(t.start), toMin(t.end))}${side}" title="${esc(s.title)}(${KIND_JA[c]})${bar ? ` ${esc(plan)}` : ""}${lock ? ` ${esc(lock)}` : ""}"><span class="tm">${nw.tag}${bar ? "実績 " : ""}${esc(t.start)}-${esc(t.end)}${c === "act" ? " ✓" : c === "unconf" ? " 未確認" : ""}</span><span class="ttl">${esc(s.title)}</span>${st}${note}${run}${bar || lock ? "" : `<i class="rz" data-rz="${esc(s.id)}" aria-label="終了時刻を変更"></i>`}</div>`;
+    return `<div class="blk task ${c}${short}${nw.cls}${lock ? " locked" : ""}" ${attrs} style="top:${g.tp(toMin(t.start))};height:${g.ht(toMin(t.start), toMin(t.end))}${side}" title="${esc(s.title)}(${KIND_JA[c]})${bar ? ` ${esc(plan)}` : ""}${lock ? ` ${esc(lock)}` : ""}"><span class="tm">${nw.tag}${bar ? "実績 " : ""}${esc(t.start)}-${esc(t.end)}${c === "act" ? " ✓" : c === "unconf" ? " 未確認" : ""}</span><span class="ttl">${esc(s.title)}</span>${st}${note}${run}${bar || lock ? "" : `<i class="rz" data-rz="${esc(s.id)}" aria-label="終了時刻を変更"></i>`}</div>`;
   }).join("");
   return { ghosts, html };
 }
@@ -6163,7 +6137,7 @@ function renderCalendar(data, today, opts) {
     const dueOpen = opts.showDue !== false;
     const dueToggle = `<div class="duehd"><button class="duetg" data-sdue aria-expanded="${dueOpen}" title="期限の行を${dueOpen ? "閉じます" : "開きます"}">期限 ${dueOpen ? "▾" : "▸"}</button></div>`;
     const dues = dueOpen
-      ? dueByDay.map((due) => `<div class="duecell">${due.map((t) => `<div style="display:flex;gap:6px;align-items:baseline"><i class="dot ${STATUS_UI[t.status]?.dot ?? ""}${t.due < today ? " is-late" : ""}"></i><span${isImportantMark(t) ? ' class="impt"' : ""}>${esc(t.title)}</span></div>`).join("") || '<span class="muted">—</span>'}</div>`).join("")
+      ? dueByDay.map((due) => `<div class="duecell">${due.map((t) => `<div style="display:flex;gap:6px;align-items:baseline"><i class="dot ${STATUS_UI[t.status]?.dot ?? ""}${t.due < today ? " is-late" : ""}"></i><span>${esc(t.title)}</span></div>`).join("") || '<span class="muted">—</span>'}</div>`).join("")
       : `<div class="dueoff">この週の期限 ${dueByDay.flat().length} 件</div>`;
     cal = `<div class="cal wk"><div class="week"><div></div>${heads}${dueToggle}${dues}<div class="hrs">${hoursHtml(g)}</div>${cols}</div></div>
       <p class="note" style="margin:8px 0 0">日付を押すと1日表示に切り替わります。枠の時刻の変更・実績の修正は、下の「選んだ日の予定」でできます。</p>`;
@@ -7900,7 +7874,7 @@ function onChange(el) {
     }
     if (f === "expected") { apply((d) => updateTask(d, id, { waitingOn: { party: t.waitingOn.party, since: t.waitingOn.since, expected: el.value } }, today), "変更を保存しました"); return; }
     if (f === "group" || f === "subgroup") S.hlId = id; // 該当グループへ移った行を強調して見失わないようにする
-    apply((d) => updateTask(d, id, { [f]: f === "important" ? el.checked : el.value }, today), "変更を保存しました");
+    apply((d) => updateTask(d, id, { [f]: el.value }, today), "変更を保存しました");
   }
 }
 

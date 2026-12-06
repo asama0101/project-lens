@@ -381,12 +381,12 @@ test("renderCalendar(week): 期限の行は、日付の見出し（.dh）のす�
   assert.ok(!day.includes("data-sdue") && !day.includes("duecell"), "日表示には期限の行が無い（変えない）");
 });
 
-test("renderCalendar(week): 期限の行の重要のタスクの件名に impt が付く", () => {
+test("renderCalendar(week): 古いデータの important: true でも、期限の行の件名に印（impt）は付かない（重要は廃止）", () => {
   const d = load();
   const t = d.tasks.find((x) => x.id === "AB-0002");
   t.important = true;
   const html = renderCalendar(d, TODAY, { view: "week", date: TODAY, now: NOW });
-  assert.ok(html.includes(`<span class="impt">${t.title}</span>`));
+  assert.ok(html.includes(`<span>${t.title}</span>`) && !html.includes("impt"));
 });
 
 test("まとめて予定どおりにする: 完了したプロジェクトの過ぎた未確認の枠は、対象にも未確認の札にも入れない。開いているプロジェクトの枠は入れる", () => {
@@ -575,16 +575,12 @@ test("renderSchedule: 優先リストはドラッグ可で、置いた回数と�
   assert.ok(html.includes("早朝作業"));
 });
 
-test("リスト: 「重要」のチェックボックスとメモを編集できる。重要で未完了の行にだけ印（imp）が付く", () => {
+test("リスト: メモを編集できる。古いデータの important: true でも、重要の列・入力・行の印（imp）は無い（重要は廃止）", () => {
   const d = load();
-  for (const [id, imp, st] of [["AA-0001", true, "Done"], ["AA-0002", true, "Done"], ["AA-0003", true, "Waiting"], ["AA-0004", false, "To Do"]]) {
-    const t = d.tasks.find((x) => x.id === id); if (imp) t.important = true; else delete t.important; t.status = st;
-  }
+  d.tasks.find((x) => x.id === "AA-0003").important = true;
   const html = renderProjects(d, TODAY, { filter: "AA", view: "list" });
-  assert.ok(/<tr class="imp[^"]*" data-row="AA-0003"/.test(html));
-  for (const id of ["AA-0001", "AA-0002", "AA-0004"]) assert.ok(!new RegExp(`<tr class="imp[^"]*" data-row="${id}"`).test(html), id);
-  assert.ok(/<input type="checkbox" data-f="important" data-id="AA-0003" checked/.test(html), "AA-0003 は重要");
-  assert.ok(/<input type="checkbox" data-f="important" data-id="AA-0004"(?! checked)/.test(html), "AA-0004 は重要でない");
+  assert.ok(!/<tr class="[^"]*\bimp\b/.test(html), "行の印は無い");
+  assert.ok(!html.includes('data-f="important"') && !html.includes("<th>重要</th>") && !html.includes('data-l="重要"'));
   assert.ok(!html.includes("重要度") && !html.includes('data-f="importance"'));
   assert.ok(html.includes('data-f="memo" data-id="AA-0003" value="納期回答待ち"'));
 });
@@ -1290,31 +1286,28 @@ test("renderGantt: タスクのバー・プロジェクト全体のバーの右�
   near(+/class="g-due mono" style="left:([\d.]+)%/.exec(sumRow)[1], edge(P.due), "プロジェクト全体の期限の表示");
 });
 
-test("renderGantt: 重要で未完了のタスクのラベルにだけ印（imp-high）が付き、重要でない・完了したタスクには付かない", () => {
+test("renderGantt: 古いデータの important: true でも、ラベルに重要の印（imp-high）は付かず、凡例にも重要は無い（重要は廃止）", () => {
   const d = load();
-  const set = (id, imp, status) => { const t = d.tasks.find((x) => x.id === id); if (imp) t.important = true; else delete t.important; t.status = status; };
-  set("AA-0001", true, "Done"); set("AA-0002", true, "Done"); set("AA-0003", true, "Waiting"); set("AA-0004", false, "To Do"); set("AA-0005", true, "In Progress"); set("AA-0006", false, "To Do");
+  d.tasks.find((x) => x.id === "AA-0005").important = true;
   const html = gantt(d, ["AA"]);
-  const label = (id) => /<div class="g-label([^"]*)"/.exec(html.split('<div class="g-row">').find((r) => r.includes(`data-gt="${id}"`)))[1];
-  assert.deepEqual(["AA-0001", "AA-0002", "AA-0003", "AA-0004", "AA-0005", "AA-0006"].map((id) => label(id).includes("imp-high")), [false, false, true, false, true, false]);
+  assert.ok(!html.includes("imp-high") && !html.includes("imp-key") && !html.includes("重要"));
 });
 
-test("遅れの行: 期限超過・回答予定日の超過の未完了のタスクに、ガントのラベルは late-lab、リストの行は late が付く。重要と重なれば両方。遅れの無い行・完了した行には付かない", () => {
+test("遅れの行: 期限超過・回答予定日の超過の未完了のタスクに、ガントのラベルは late-lab、リストの行は late が付く。遅れの無い行・完了した行には付かない", () => {
   const d = load();
   const set = (id, o) => Object.assign(d.tasks.find((x) => x.id === id), o);
   set("AA-0001", { status: "Done", due: "2026-10-01" }); // 完了は付かない
   set("AA-0002", { status: "To Do", due: "2026-10-10" }); // 期限超過
   set("AA-0003", { status: "Waiting", due: "2026-12-31", waitingOn: { party: "X", since: "2026-10-01", expected: "2026-10-15" } }); // 回答予定日の超過だけ
   set("AA-0004", { status: "To Do", due: "2026-12-31" }); // 遅れなし
-  set("AA-0005", { status: "In Progress", due: "2026-10-12", important: true }); // 期限超過 + 重要
+  set("AA-0005", { status: "In Progress", due: "2026-10-12" }); // 期限超過
   const g = gantt(d, ["AA"]);
   const label = (id) => /<div class="g-label([^"]*)"/.exec(g.split('<div class="g-row">').find((r) => r.includes(`data-gt="${id}"`)))[1];
   assert.deepEqual(["AA-0001", "AA-0002", "AA-0003", "AA-0004", "AA-0005"].map((id) => label(id).includes("late-lab")), [false, true, true, false, true]);
-  assert.ok(label("AA-0005").includes("imp-high") && label("AA-0005").includes("late-lab"), "重要と遅れは両方");
   const l = renderProjects(d, TODAY, { filter: "AA", view: "list" });
   const cls = (id) => new RegExp(`<tr(?: class="([^"]*)")? data-row="${id}"`).exec(l)?.[1] ?? "";
   assert.deepEqual(["AA-0001", "AA-0002", "AA-0003", "AA-0004", "AA-0005"].map((id) => cls(id).split(" ").includes("late")), [false, true, true, false, true]);
-  assert.equal(cls("AA-0005"), "imp late");
+  assert.equal(cls("AA-0005"), "late");
 });
 
 test("renderGantt: 開始も前のタスクもない（期限だけの）タスクは点で、期限の日のマスの中央に置く。期限の表示は翌日の左端", () => {
@@ -1376,9 +1369,10 @@ test("renderTaskPop: 件名・メモ・ID はエスケープされ、窓には�
   const html = renderTaskPop(d, { id: "AA-0004", x: 10.4, y: 20.6 }, "<select>状態</select>");
   assert.ok(!html.includes("<img src=x") && !html.includes("<script>x"));
   for (const k of ["title", "start", "due", "memo"]) assert.ok(html.includes(`data-f="${k}" data-id="AA-0004"`), k);
-  assert.ok(html.includes('type="checkbox" data-f="important" data-id="AA-0004"') && !html.includes("重要度"));
   d.tasks.find((x) => x.id === "AA-0004").important = true;
-  assert.ok(/data-f="important" data-id="AA-0004" checked/.test(renderTaskPop(d, { id: "AA-0004", x: 0, y: 0 }, "")), "重要なら checked");
+  const old = renderTaskPop(d, { id: "AA-0004", x: 0, y: 0 }, "");
+  assert.ok(!old.includes('data-f="important"') && !old.includes("重要"), "重要の欄は無い（古いデータの important: true でも）");
+  assert.ok(old.includes('data-f="repeat" data-id="AA-0004"'), "繰り返しの欄は残る");
   assert.ok(html.includes('data-goto="AA-0004"') && html.includes('data-del="AA-0004"') && html.includes("data-addpre=\"AA-0004\"") || html.includes('data-rmpre="AA-0004|AA-0003"'));
   assert.ok(html.includes("left:10px;top:21px") && html.includes("<select>状態</select>"));
   assert.equal(renderTaskPop(d, { id: "ZZ", x: 0, y: 0 }, ""), "");
@@ -1679,11 +1673,22 @@ test("renderProjects(list): 列「チェック」。閉じていれば ▸ M/N�
   assert.equal(count(open, /data-ckpanel=/g), 1);
 });
 
-test("renderProjects(list): 「繰り返し」の列。見出しは期限の次で、行ごとに繰り返しの select（aria-label つき）。「詳細」のボタンも行も無い", () => {
+test("renderProjects(list): 期限のあとの列は チェック・前のタスク・待ち先・繰り返し・メモ・削除 の順で、行のセルも同じ順", () => {
+  const html = renderProjects(load(), TODAY, { view: "list", filter: "AA" });
+  const heads = [...html.slice(html.indexOf("<thead>"), html.indexOf("</thead>")).matchAll(/<th>([^<]*)<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(heads.slice(heads.indexOf("期限") + 1), ["チェック", "前のタスク", "待ち先", "繰り返し", "メモ", ""]);
+  const rows = [...html.matchAll(/<tr[^>]*data-row="[^"]+"[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+  assert.ok(rows.length >= 7);
+  for (const row of rows) {
+    const cells = [...row.matchAll(/<td[^>]*data-l="([^"]*)"/g)].map((m) => m[1]);
+    assert.deepEqual(cells.slice(cells.indexOf("期限") + 1), ["チェック", "前のタスク", "待ち先", "繰り返し", "メモ", ""], row.slice(0, 80));
+    assert.equal(cells.length, heads.length, "セルの数は見出しと同じ");
+  }
+});
+
+test("renderProjects(list): 「繰り返し」の列。行ごとに繰り返しの select（aria-label つき）。「詳細」のボタンも行も無い", () => {
   const d = load();
   const html = renderProjects(d, TODAY, { view: "list", filter: "AA" });
-  const head = html.slice(html.indexOf("<thead>"), html.indexOf("</thead>"));
-  assert.ok(head.indexOf("<th>期限</th><th>繰り返し</th><th>前のタスク</th>") >= 0, "期限の次");
   assert.equal(count(html, /data-f="repeat"/g), count(html, /data-row="/g), "行ごとに 1 つ");
   assert.ok(html.includes('data-f="repeat" data-id="AA-0005" aria-label="AA-0005 の繰り返し"'));
   assert.ok(html.includes('<td data-l="繰り返し">'));
@@ -1926,7 +1931,7 @@ test("renderTaskPop: プロジェクトの選択欄に、プロジェクトな�
   assert.ok(x.includes('<option value="" selected>プロジェクトなし</option>'));
 });
 
-test("renderCalendar: 重要で未完了のタスクの枠に imp、期限の行の件名に impt。Done には付けない", () => {
+test("renderCalendar: 古いデータの important: true でも、枠に imp、期限の行の件名に impt は付かない（重要は廃止）", () => {
   const d = load();
   const A7 = d.tasks.find((t) => t.id === "AA-0007");
   A7.important = true;
@@ -1938,12 +1943,12 @@ test("renderCalendar: 重要で未完了のタスクの枠に imp、期限の行
   for (const view of ["day", "week"]) {
     const html = renderSchedule(d, TODAY, { view, date: TODAY, now: NOW });
     const blk = (id) => html.match(new RegExp(`<div class="blk task [^"]*"[^>]*data-dragsess="${id}"`))[0];
-    assert.match(blk("S10"), /class="blk task plan imp[ "]/, `${view}: 重要の枠は imp（予定の class は残る）`);
+    assert.doesNotMatch(blk("S10"), /\bimp\b/, `${view}: 未完了の枠にも付けない`);
     assert.doesNotMatch(blk("S11"), /\bimp\b/, `${view}: Done の枠には付けない`);
     assert.match(html, /data-dragsess="S10"[^>]*><span class="tm">[^<]*<\/span><span class="ttl">/, `${view}: 件名は span.ttl に入り、時刻 .tm の外にある`);
   }
   const wk = renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW });
-  assert.ok(wk.includes(`<span class="impt">${A7.title}</span>`), "期限の行の件名に impt");
+  assert.ok(!wk.includes("impt"), "期限の行の件名に impt は付かない");
 });
 
 test("日程変更の履歴: 原因の選択欄（data-logcause）は出さず、取り込み・依頼の原因は表示する", () => {
@@ -1962,7 +1967,8 @@ test("スケジュール: 枠を選ぶ経路は無く、タスクの編集欄も
   assert.ok(!sched(d, {}).includes("data-tpop"), "窓は、開くまで出ない");
   const pop = sched(d, { tpop: { id: "AA-0007", x: 10, y: 20 } });
   assert.ok(pop.includes('data-tpop') && pop.includes('data-tpopclose'), "tpop を渡すと、ガントと同じ窓");
-  for (const f of ["title", "due", "start", "important", "projectId", "memo", "repeat"]) assert.ok(pop.includes(`data-f="${f}" data-id="AA-0007"`), f);
+  for (const f of ["title", "due", "start", "projectId", "memo", "repeat"]) assert.ok(pop.includes(`data-f="${f}" data-id="AA-0007"`), f);
+  assert.ok(!pop.includes('data-f="important"'), "重要の欄は無い");
   for (const x of ["data-addpre", "data-ckadd", "前のタスク", "data-goto", 'data-del="AA-0007"']) assert.ok(pop.includes(x), x);
   assert.ok(!sched(d, { tpop: { id: "ZZ", x: 0, y: 0 } }).includes("data-tpop"), "対象のタスクが無いときは出さない");
 });
@@ -3012,7 +3018,6 @@ test("renderTaskPop: 窓の項目の入力は、今までと同じ属性・値",
   const h = renderTaskPop(load(), { id: "AA-0007", x: 0, y: 0 }, "");
   assert.ok(/<input class="in" data-f="title" data-id="AA-0007" value="[^"]*">/.test(h));
   assert.ok(/<select class="in sm" data-f="projectId" data-id="AA-0007">/.test(h));
-  assert.ok(/<input type="checkbox" data-f="important" data-id="AA-0007" >|<input type="checkbox" data-f="important" data-id="AA-0007" checked>/.test(h));
   assert.ok(/<input class="in" data-f="memo" data-id="AA-0007" value="[^"]*" placeholder="メモ">/.test(h));
   assert.ok(/<select class="in sm" data-f="repeat" data-id="AA-0007" aria-label="AA-0007 の繰り返し"><option value="">なし<\/option>/.test(h));
   assert.ok(/data-f="due" data-id="AA-0007"/.test(h) && /data-f="start" data-id="AA-0007"/.test(h));
@@ -3546,7 +3551,7 @@ const closedAA = (status = "完了") => {
 test("閉じたプロジェクトのリスト: タスクの入力欄・選択・チェック・ボタンはすべて disabled（title に理由）。⠿・＋・チェックの × は出さない。見出しに説明。状態の選択だけ有効", () => {
   const html = renderProjects(closedAA(), TODAY, { view: "list", filter: "AA", checkOpen: new Set(["AA-0005"]) });
   const fs = tagsWith(html, "data-f=");
-  assert.equal(fs.length, 7 * 12, "7 行 × 12 項目（大項目・中項目・件名・プロジェクト・状態・開始・期限・繰り返し・待ち先・回答予定日・重要・メモ）");
+  assert.equal(fs.length, 7 * 11, "7 行 × 11 項目（大項目・中項目・件名・プロジェクト・状態・開始・期限・繰り返し・待ち先・回答予定日・メモ）");
   for (const tag of fs) assert.ok(isOff(tag) && tag.includes(`title="${LOCK_T}"`), tag);
   for (const a of ["data-bksel=", "data-del=", "data-ckdone=", "data-cktext=", "data-ckadd=", "data-addpre="]) {
     const tags = tagsWith(html, a);
@@ -3614,7 +3619,7 @@ test("閉じたプロジェクトのタスクの窓（renderTaskPop）: 開け�
   const pop = html.slice(html.indexOf("data-tpop "));
   assert.ok(pop.includes("AA-0005"), "窓は開く");
   const fs = tagsWith(pop, "data-f=");
-  assert.ok(fs.length >= 8, `${fs.length}`);
+  assert.ok(fs.length >= 7, `${fs.length}`);
   for (const tag of fs) assert.ok(isOff(tag) && tag.includes(`title="${LOCK_T}"`), tag);
   for (const a of ["data-ckdone=", "data-cktext=", "data-ckadd=", "data-del="]) for (const tag of tagsWith(pop, a)) assert.ok(isOff(tag), tag);
   assert.ok(!pop.includes("data-ckmv=") && !pop.includes("data-ckdel=") && !pop.includes("data-rmpre="));

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 
 const src = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
 // トップレベルの関数 name の全文（行頭の `function name` から、行頭の `}` まで）。固定の文字数で切ると、関数が伸びたときに、検査の対象が黙って欠ける
@@ -872,10 +872,6 @@ test("app.js: 文字・状態の絞り込み（S.tq・S.tstatus）は、メモ�
   assert.doesNotMatch(src, /savePrefs\([^)]*tq|localStorage[^\n]*tq/, "保存しない");
 });
 
-test("theme.css: スケジュールの重要の枠は、件名の太字だけ（色・左の線は付けない。実績の塗りつぶしの上でも読める）", () => {
-  assert.ok(css.includes("#view .blk.imp .ttl{font-weight:700}"));
-  assert.ok(!/\.blk\.imp\{[^}]*box-shadow/.test(css), "左の線（box-shadow）は持たない");
-});
 
 test("theme.css: いまのブロックは「いま」の文字だけ（赤い外枠を持たない）。現在時刻の線は 1 つの見た目（.nowline.off などの違いを持たない）で、クリックを通す", () => {
   assert.ok(!/\.blk\.now\{[^}]*box-shadow/.test(css), "外枠（box-shadow）を持たない");
@@ -1194,10 +1190,13 @@ test("右の列: S.tdChase は clearSel・週の移動・render() の検証（�
   assert.ok(src.includes('for (const k of ["tf", "tdckadd", "tp", "ch"])'));
 });
 
-test("theme.css: 「重要」は青緑（--accent・--accent-soft）の帯と背景で、期限超過の赤（--bad）と区別する。重要の印に --bad を使わない", () => {
-  for (const sel of [".g-label.imp-high::before", ".g-label.imp-high{", ".g-row:has(>.g-label.imp-high)", ".imp-key.hi", "#view .tbl tr.imp", "#view .impt"]) {
-    const line = css.split("\n").find((l) => l.includes(sel));
-    assert.ok(line && /var\(--accent(-soft)?\)/.test(line) && !line.includes("var(--bad"), `${sel}: ${line}`);
+test("重要の廃止: src に important・isImportantMark・重要の印の class（imp-high・imp-key・imp・impt）が残っていない", () => {
+  const dir = new URL("../plugins/project-lens/src/", import.meta.url);
+  const files = readdirSync(dir, { recursive: true }).filter((f) => /\.(js|css|html)$/.test(f));
+  assert.ok(files.length > 10);
+  for (const f of files) {
+    const text = readFileSync(new URL(f.replaceAll("\\", "/"), dir), "utf8").replaceAll("!important", "").replace("({ important: _, ...t })", "").replace("重要（important）", ""); // 読み込みで捨てる 1 か所（core/split.js の mergeData）と、その説明は除く
+    assert.doesNotMatch(text, /\bimportant\b|isImportantMark|imp-high|imp-key|\.imp\b|\bimpt\b|"imp"|" imp"/, f);
   }
 });
 

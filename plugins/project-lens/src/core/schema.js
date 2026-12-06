@@ -47,9 +47,6 @@ export const lockReason = (data, t) => {
 export const lockReasonOfProject = (p) =>
   isProjectClosed(p) ? "完了したプロジェクトは編集できません。状態を戻すと編集できます" : null;
 
-/** 重要の印を出すタスクか（重要で、終わっていない） */
-export const isImportantMark = (t) => t.important === true && !isClosed(t);
-
 /** 同じ日の枠が重なるか（端が接するだけは重ならない） */
 const overlap = (a, b) => toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
 
@@ -175,7 +172,6 @@ export function validate(data, now = nowLocal()) {
     if (t.start != null && !isDate(t.start)) err(`タスク ${t.id}: 開始日の形式が不正です (${t.start})`);
     if (t.doneAt != null && !isDate(t.doneAt)) err(`タスク ${t.id}: 完了日の形式が不正です (${t.doneAt})`);
     if (t.repeat != null && !isRepeat(t.repeat)) err(`タスク ${t.id}: 繰り返し (repeat) は、{ unit: "week" } か { unit: "month", day: 1〜31 } にしてください`);
-    if (t.important !== undefined && t.important !== true) err(`タスク ${t.id}: 重要 (important) は true にするか、項目を消してください`);
     checkChecklist(t, `タスク ${t.id}`);
     const preds = t.predecessors ?? [];
     for (const pid of preds) {

@@ -51,7 +51,7 @@ export function predecessorCandidates(data, taskId) {
 }
 
 /**
- * patch: title / status / due / start / important / memo / group / subgroup / predecessors / waitingOn
+ * patch: title / status / due / start / memo / group / subgroup / predecessors / waitingOn
  * 状態を Done にすると doneAt に today、他へ戻すと null。Waiting は待ち先が必須で、外れると waitingOn は null。
  */
 export function updateTask(data, taskId, patch, today = nowLocal().date) {
@@ -72,7 +72,6 @@ export function updateTask(data, taskId, patch, today = nowLocal().date) {
       // 新しい開始が元の期限より後なら、期限が期間を保って動く（patch に期限があるときは、その期限を使う）
       if (n.start && !("due" in patch) && isDate(t.due)) n.due = followEndDate(t.start || taskStart(data, taskId), t.due, n.start);
     }
-    if ("important" in patch) { if (patch.important) n.important = true; else delete n.important; }
     if ("repeat" in patch) {
       const r = patch.repeat;
       if (r == null) delete n.repeat;
@@ -420,10 +419,9 @@ const insertAfter = (data, afterId, task) => {
   return { ...data, tasks: [...data.tasks.slice(0, i + 1), task, ...data.tasks.slice(i + 1)] };
 };
 
-/** 引き継ぐ項目（件名のほかに、大項目・中項目・重要・メモ・チェックリスト。チェックリストは全項目を未チェックに戻す） */
+/** 引き継ぐ項目（件名のほかに、大項目・中項目・メモ・チェックリスト。チェックリストは全項目を未チェックに戻す） */
 const carriedFields = (t) => {
   const extra = { memo: t.memo ?? "" };
-  if (t.important === true) extra.important = true;
   for (const k of ["group", "subgroup"]) if (t[k] != null) extra[k] = t[k];
   if (t.checklist?.length) extra.checklist = newChecklist(t.checklist.map((c) => c.text));
   return extra;

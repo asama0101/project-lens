@@ -42,6 +42,18 @@ test("mergeData: 旧い「中止」のプロジェクトは「完了」、「Can
   assert.deepEqual(t0, o0, "status 以外（doneAt・checklist・sessions）は変えない");
 });
 
+test("mergeData: 廃止した重要（important）は、読むときに捨てる（入力は変えない。次の保存で消える）", () => {
+  const { shared, personal } = splitData(sample());
+  shared.tasks[0].important = true;
+  shared.tasks[1].important = false;
+  const copy = structuredClone(shared);
+  const d = mergeData(shared, personal);
+  assert.deepEqual(shared, copy);
+  assert.ok(d.tasks.every((t) => !("important" in t)));
+  assert.deepEqual(d, mergeData(splitData(sample()).shared, personal), "ほかは変えない");
+  assert.ok(splitData(d).shared.tasks.every((t) => !("important" in t)), "次の保存で書かない");
+});
+
 test("dataFromTexts: 計画中のプロジェクトを含むファイルも、進行中として開く", () => {
   const { shared, personal } = splitData(sample());
   shared.projects[1].status = "計画中";

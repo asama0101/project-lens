@@ -50,7 +50,7 @@ test("updateTask: 不正な値は例外（件名・日付・開始>期限・循�
   assert.throws(() => updateTask(d, "AA-0005", { start: "2027-01-10", due: "2026-12-25" }, TODAY), "開始>期限（期限も渡したときは、その期限で判定する）");
   assert.throws(() => updateTask(d, "AA-0004", { predecessors: ["AA-0007"] }, TODAY), "次のタスクを前のタスクにすると循環");
   assert.throws(() => updateTask(d, "ZZ", { memo: "x" }, TODAY));
-  assert.equal(task(updateTask(d, "AA-0004", { important: true, memo: "m", title: " 新件名 " }, TODAY), "AA-0004").title, "新件名");
+  assert.equal(task(updateTask(d, "AA-0004", { memo: "m", title: " 新件名 " }, TODAY), "AA-0004").title, "新件名");
 });
 
 test("updateTask: 開始が元の期限より後になると、期限が期間を保って動く。そうでなければ期限は変わらない", () => {
@@ -74,12 +74,10 @@ test("updateTask: 開始日が空のタスクは、前のタスクから決ま�
   assert.equal(span("2027-01-04", n.due), span(s0, "2026-11-27"));
 });
 
-test("updateTask: important は true で付き、false で項目が消える", () => {
+test("updateTask: 廃止した important は patch にあっても書かない", () => {
   const d = load();
   const on = updateTask(d, "AA-0003", { important: true }, TODAY);
-  assert.equal(task(on, "AA-0003").important, true);
-  const off = updateTask(on, "AA-0003", { important: false }, TODAY);
-  assert.equal("important" in task(off, "AA-0003"), false);
+  assert.equal("important" in task(on, "AA-0003"), false);
 });
 
 test("updateProject: 状態・期限・開始日。開始>期限と空の名前は例外", () => {

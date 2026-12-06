@@ -25,7 +25,7 @@ test("nextRepeatDue: 毎月は指定の日で、短い月は月末に丸める�
   assert.equal(nextRepeatDue(month(5), "2026-12-05", "2026-12-01"), "2027-01-05");
 });
 
-// AA-0005 に定例の設定・チェックリスト・重要・メモを付けて Done にしたデータ
+// AA-0005 に定例の設定・チェックリスト・メモ（と、古いデータに残った important）を付けて Done にしたデータ
 function doneRepeating(extra = {}) {
   let d = load();
   const id = d.tasks.find((t) => t.status !== "Done").id;
@@ -44,7 +44,8 @@ test("spawnNextRepeat: Done にした定例タスクの次回を 1 件作り、�
   const n = out.tasks.find((t) => !d.tasks.some((x) => x.id === t.id));
   assert.equal(n.status, "To Do");
   assert.equal(n.due, nextDueOf(src));
-  assert.deepEqual([n.title, n.projectId, n.group, n.subgroup, n.important, n.memo], [src.title, src.projectId, "G", "S", true, "メモ"]);
+  assert.deepEqual([n.title, n.projectId, n.group, n.subgroup, n.memo], [src.title, src.projectId, "G", "S", "メモ"]);
+  assert.equal("important" in n, false, "廃止した重要は引き継がない");
   assert.deepEqual(n.repeat, WEEK);
   assert.deepEqual(n.checklist, [{ id: "c1", text: "一つ目", done: false }, { id: "c2", text: "二つ目", done: false }]);
   assert.deepEqual([n.predecessors, n.waitingOn, n.sessions, n.start, n.doneAt], [[], null, [], null, null]);

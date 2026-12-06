@@ -55,8 +55,8 @@ const T = (id, due, extra = {}) => ({ id, projectId: "AA", title: id, due, statu
 function rankData() {
   const tasks = [
     T("AA-0001", "2026-10-16", { status: "Waiting", waitingOn: { party: "ベンダーA", since: "2026-10-11" } }),
-    T("AA-0002", "2026-10-23", { important: true }),
-    T("AA-0003", "2026-10-21", { important: true }),
+    T("AA-0002", "2026-10-23"),
+    T("AA-0003", "2026-10-21"),
     T("AA-0004", "2026-10-22"),
   ];
   const direct = (parent, n) => { for (let i = 0; i < n; i++) tasks.push(T(`${parent}-s${i}`, "2027-03-01", { predecessors: [parent] })); };
@@ -69,7 +69,7 @@ function rankData() {
 
 test("rankTasks: 手計算の点数と順序", () => {
   const r = rankTasks(rankData(), "2026-10-20");
-  assert.deepEqual(r.slice(0, 4).map((x) => [x.taskId, x.score]), [["AA-0001", 151], ["AA-0003", 55.5], ["AA-0002", 52.5], ["AA-0004", 42]]);
+  assert.deepEqual(r.slice(0, 4).map((x) => [x.taskId, x.score]), [["AA-0001", 151], ["AA-0003", 43.5], ["AA-0004", 42], ["AA-0002", 40.5]]);
   assert.ok(r.slice(4).every((x) => x.score === 0 && x.reasons[0] === "前のタスク待ち"), "残りは前のタスク待ちの 0 点");
 });
 
@@ -80,7 +80,6 @@ test("rankTasks: Waiting は chase で待ち先名を含み、理由は日本語
   assert.ok(r1.reasons.includes("期限超過 4日"));
   assert.ok(r1.reasons.includes("次のタスク 4 件を止めている"));
   assert.equal(rankTasks(rankData(), "2026-10-20")[1].action, "work");
-  assert.ok(rankTasks(rankData(), "2026-10-20")[1].reasons.includes("重要"));
 });
 
 test("rankTasks: Done は含まれない。前のタスクが未完了のタスクも含まれ、理由の先頭に「前のタスク待ち」が入る", () => {
@@ -129,11 +128,13 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 test("rankTasks: 期限点 (30−残り日数)×1.5 に、未チェック n 件の倍率 1+min(n,10)/10 をかける", () => {
   near(scoreOf([T("AA-0024", "2026-10-25", { checklist: CK(3) })]), 48.75);
   near(scoreOf([T("AA-0024", "2026-10-25")]), 37.5);
-  near(scoreOf([T("AA-0024", "2026-10-25", { important: true })]), 49.5);
   near(scoreOf([T("AA-0024", "2026-10-20")]), 45);
-  near(scoreOf([T("AA-0024", "2026-10-25", { important: true })]) - scoreOf([T("AA-0024", "2026-10-25")]), 12);
+});
+
+test("rankTasks: 古いデータの important: true は点数にも理由にも効かない（重要は廃止）", () => {
+  near(scoreOf([T("AA-0024", "2026-10-25", { important: true })]), 37.5);
   const r = rankTasks({ ...base(), tasks: [T("AA-0024", "2026-10-25", { important: true })] }, "2026-10-20");
-  assert.ok(r[0].reasons.includes("重要"));
+  assert.ok(!r[0].reasons.includes("重要"));
 });
 
 test("rankTasks: 済みの項目は数えない。未チェックが 10 件を超えても倍率は 2.0 まで", () => {

@@ -28,7 +28,7 @@ export function startInputHtml(data, t) {
 
 /**
  * 編集の項目 1 つの入力部分（ラベルは含まない）。窓とスケジュールの編集欄が共用する。リストの「繰り返し」の列も使う。
- * name = title|projectId|start|due|important|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
+ * name = title|projectId|start|due|memo|party|expected|repeat。party・expected は状態が Waiting のときだけ（expected は待ち先が空なら disabled）。
  * ids が false なら、aria-label に ID を出さない（スケジュールの編集欄）。完了したプロジェクトのタスクは、どの項目も disabled（title に理由）
  */
 export function taskFieldHtml(data, t, name, { ids = true } = {}) {
@@ -43,7 +43,6 @@ export function taskFieldHtml(data, t, name, { ids = true } = {}) {
     }
     case "start": return startInputHtml(data, t);
     case "due": return dateInputHtml({ value: t.due, attrs, label: "期限" });
-    case "important": return `<input type="checkbox" ${attrs} ${t.important === true ? "checked" : ""}>`;
     case "memo": return `<input class="in" ${attrs} value="${esc(t.memo ?? "")}" placeholder="メモ">`;
     case "party": return t.status === "Waiting" ? `<input class="in" ${attrs} value="${esc(t.waitingOn?.party ?? "")}" placeholder="ベンダー・部署名"${ids ? ` aria-label="${id} の待ち先"` : ""}>` : "";
     case "expected": return t.status === "Waiting" ? dateInputHtml({ value: t.waitingOn?.expected ?? "", cls: "in sm", attrs: `${attrs}${lock ? "" : ` title="回答予定日"${t.waitingOn?.party ? "" : " disabled"}`}${ids ? ` aria-label="${id} の回答予定日"` : ""}`, label: "回答予定日" }) : "";
@@ -54,7 +53,7 @@ export function taskFieldHtml(data, t, name, { ids = true } = {}) {
 
 /**
  * 窓の編集の項目の HTML（縦に並べる）。ids が false なら ID を出さない（スケジュール）。
- * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・重要・繰り返し・メモ
+ * 件名・プロジェクト・状態・（Waiting なら待ち先・回答予定日）・開始・期限・チェックリスト・前のタスク・繰り返し・メモ
  */
 function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
   const f = (name) => taskFieldHtml(data, t, name, { ids });
@@ -68,7 +67,7 @@ function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
     <div class="tp-r">${field("開始", f("start"))}${field("期限", f("due"))}</div>
     ${checklistEditorHtml(t, { lock })}
     <div class="tp-f"><span class="muted">前のタスク</span>${predEditHtml(data, t, { ids })}</div>
-    <div class="tp-r">${field("重要", f("important"))}${field("繰り返し", f("repeat"))}</div>
+    ${field("繰り返し", f("repeat"))}
     ${field("メモ", f("memo"))}`;
 }
 
