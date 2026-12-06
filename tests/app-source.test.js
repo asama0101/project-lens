@@ -1207,6 +1207,17 @@ test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad�
   assert.equal(names(/:root\[data-theme="dark"\]\{([^}]*)\}/), light, "ダーク（指定）");
 });
 
+test("theme.css: 右の列（この日の予定・この週のタスク候補）の行の色は、カレンダーに合わせる。期限超過の行は、左の赤の帯と札だけで、背景は面の色（薄い赤を使わない）、期限の文字は赤にしない。会議の行の左の線は会議の灰、今日の分を記録済みの行の背景は面の色", () => {
+  const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
+  const late = rule("#view .tdlist>li.late");
+  assert.ok(late.includes("border-left:6px solid var(--bad)") && late.includes("background:var(--surface)") && !late.includes("--bad-soft"), late);
+  assert.ok(!css.includes("li.late.part{background:color-mix"), "記録済みの期限超過の行も薄い赤にしない");
+  const due = rule("#view .duelate");
+  assert.ok(due && !due.includes("var(--bad"), due);
+  assert.equal(rule(".tdlist>li.mtgrow"), ".tdlist>li.mtgrow{border-left:3px solid var(--meeting-edge)}");
+  assert.equal(rule(".tdlist>li.part"), ".tdlist>li.part{background:var(--surface)}");
+});
+
 test("app.js: render() の先頭で、入力欄のタスクが変わったときだけ S.ckBase を checkBase で作り直し、欄が無ければ null にする。右の列の完了の入力欄は S.tdOpen（モードによらず）", () => {
   const r = fnSource("render"), f = fnSource("syncCkBase");
   assert.ok(r.includes("syncCkBase();") && r.indexOf("syncCkBase();") < r.indexOf("view.innerHTML = "), "描く前に決める");

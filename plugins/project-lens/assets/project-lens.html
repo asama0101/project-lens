@@ -517,7 +517,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdlist .actform{margin:0}
 .tdrt{min-height:22px;padding:0 8px;font-size:11px}
 /* この日の予定: 会議の行（左の線で会議と分かる）・参加しない会議（取り消し線）・作業中の印・ブロックから引いた行の強調・行の下の欄 */
-.tdlist>li.mtgrow{border-left:3px solid var(--accent)}
+.tdlist>li.mtgrow{border-left:3px solid var(--meeting-edge)}
 .tdlist>li.mtgrow.skip{opacity:.55}
 .tdlist>li.mtgrow.skip .td-title{text-decoration:line-through}
 .pill.runpill{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:700}
@@ -539,7 +539,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tdform .tdbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
 .tdform .tdaskdone{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
 .tdform .tdaskdone .note{color:var(--ink);font-weight:700}
-.tdlist>li.part{background:var(--accent-soft)}
+.tdlist>li.part{background:var(--surface)}
 .pill.tdone{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:700}
 
 /* 固定表示（ガント・リスト）: 画面のスクロールに対して、CSS の sticky で付ける */
@@ -741,9 +741,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
-#view .duelate{color:var(--bad);font-weight:700}
-#view .tdlist>li.late{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface));padding-left:8px}
-#view .tdlist>li.late.part{background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
+#view .duelate{color:var(--muted);font-weight:700}
+#view .tdlist>li.late{border-left:6px solid var(--bad);background:var(--surface);padding-left:8px}
 #view .g-due.lt{color:var(--bad-ink);font-weight:700;font-size:12px}
 #view .latenote{display:block;color:var(--bad-ink);font-weight:700;font-size:11px;white-space:nowrap}
 #view .td-meta .latenote{display:inline;margin-left:4px}
@@ -4602,7 +4601,7 @@ const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">${t.sta
 const lateBadgesHtml = (info) =>
   (info.lapsed ? `<span class="latebadge">回答予定 ${overText(info.lapsed)}</span>` : "") + (info.overdue ? `<span class="latebadge">期限超過 ${info.overdue}日</span>` : "");
 
-/** 期限の表示。期限を過ぎていれば、赤の太字で日数を添える（`<b>` の中身は呼び出し側の日付） */
+/** 期限の表示。期限を過ぎていれば、太字で日数を添える（赤にしない。赤は行の帯と札だけ）（`<b>` の中身は呼び出し側の日付） */
 const dueLateHtml = (dueText, info) => (info.overdue ? `<span class="duelate">期限 <b class="mono">${dueText}</b>（${info.overdue} 日超過）</span>` : `<span>期限 <b class="mono">${dueText}</b></span>`);
 
 /** 理由の文章から、札にした理由（期限超過・回答予定日の超過）を除く */

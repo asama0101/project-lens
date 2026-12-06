@@ -12,7 +12,7 @@ export const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">
 export const lateBadgesHtml = (info) =>
   (info.lapsed ? `<span class="latebadge">回答予定 ${overText(info.lapsed)}</span>` : "") + (info.overdue ? `<span class="latebadge">期限超過 ${info.overdue}日</span>` : "");
 
-/** 期限の表示。期限を過ぎていれば、赤の太字で日数を添える（`<b>` の中身は呼び出し側の日付） */
+/** 期限の表示。期限を過ぎていれば、太字で日数を添える（赤にしない。赤は行の帯と札だけ）（`<b>` の中身は呼び出し側の日付） */
 export const dueLateHtml = (dueText, info) => (info.overdue ? `<span class="duelate">期限 <b class="mono">${dueText}</b>（${info.overdue} 日超過）</span>` : `<span>期限 <b class="mono">${dueText}</b></span>`);
 
 /** 理由の文章から、札にした理由（期限超過・回答予定日の超過）を除く */
