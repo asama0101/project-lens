@@ -125,7 +125,7 @@ const differs = (p, a) => a.start !== p.start || a.end !== p.end || (a.date ?? p
  * 戻りは [{ key, a, b, html }]（key は data-blk の値、a・b は描いた区間の分、html(laneCss) はブロック。laneCss は日表示の列の style の続き）
  */
 function meetingBlocks(data, d, g, ctx) {
-  return (data.events ?? []).filter((m) => m.date === d && (ctx.showSkipped || !m.skip))
+  return (data.events ?? []).filter((m) => m.date === d && (ctx.showSkipped || !m.skip || (ctx.dayView && ctx.mtgSkipped?.has(m.id))))
     .map((m) => (!m.skip && m.confirmed === true && m.actual ? meetingActualBlock(data, m, g, ctx) : meetingBlock(data, m, g, ctx)))
     .filter(Boolean);
 }
@@ -334,6 +334,7 @@ export function renderCalendar(data, today, opts) {
   const { view = "week", date = today } = opts;
   const ctx = { now: opts.now ?? { date: today, time: "00:00" }, showSkipped: opts.showSkipped === true, actuals: actualSlots(data) };
   ctx.dayView = view !== "week"; // 日表示の枠（中身とボタン）。週表示の枠は、件名と時刻だけ
+  ctx.mtgSkipped = ctx.dayView ? opts.side?.mtgSkipped ?? null : null; // 「参加しない」を押した直後の会議 ID（日表示は、設定が切でも枠を残す）
   ctx.btns = ctx.dayView && date === ctx.now.date; // 枠の「開始」「終了」「取り消す」は、見ている日が今日の日表示だけ
   const g = calendarGeometry();
   const isOff = offDayChecker(data.settings);

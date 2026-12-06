@@ -1658,6 +1658,11 @@ test("実績を外す・消すの確認の状態と結線は、app.js・todo.js 
   for (const f of [src, todo]) for (const k of ["askActClear", "askMtgClear", "actclearask", "actclearok", "actclearno", "mtgclearask", "mtgclearok", "mtgclearno", "この実績を外します", "この実績の枠を消します", "この会議の実績を消します"]) assert.ok(!f.includes(k), k);
 });
 
+test("見直し 4: 日付を送る（moveSdate）・読み直す（reloadFile）と S.mtgSkipped を空にする", () => {
+  assert.match(fnSource("moveSdate"), /S\.mtgSkipped = new Set\(\)/);
+  assert.match(fnSource("reloadFile"), /S\.mtgSkipped = new Set\(\)/);
+});
+
 test("会議の「参加しない」は全体の描き直しで行い、直後の行を S.mtgSkipped に残す。「参加に戻す」は skip: false。日付の移動・読み直しで S.mtgSkipped を空にする", () => {
   const a = src.indexOf('const msk = q("[data-mtgskip]")'), h = src.slice(a, a + 700);
   assert.ok(a > 0);

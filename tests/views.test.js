@@ -4932,6 +4932,32 @@ test("日表示の枠: 同じ時刻の会議とタスクの予定の枠は 2 列
   assert.deepEqual(tlOrder(h), ["m:m1", "S30", "m:m2", "S20"]);
 });
 
+const skipCal = (d, o = {}) => renderCalendar(d, TODAY, { view: "day", date: TODAY, now: C7.at("10:15"), ...o });
+const skipMtg = () => { const d = load(); mtgAt(d, "m2", "13:00", "14:00", { skip: true }); return d; };
+
+test("受入 14: 設定が切でも、mtgSkipped の会議は取り消し線の枠で残り、「参加に戻す」だけを持つ（見直し 4）", () => {
+  const h = skipCal(skipMtg(), { side: { mtgSkipped: new Set(["m2"]) } }), b = blkOf(h, 'data-blk="m:m2"');
+  assert.ok(b.includes("blk mtg skip") && b.includes("data-mtgunskip=\"m2\""), b);
+  for (const k of ["data-mtgskip=", "data-mtgset=", "data-mtgfix=", "data-runstart-block", "data-runfinish", "data-runcancel"]) assert.ok(!b.includes(k), `${k}: ${b}`);
+});
+
+test("受入 14: 設定が入なら、参加しない会議の枠がいつも出て「参加に戻す」を持つ", () => {
+  const b = blkOf(skipCal(skipMtg(), { showSkipped: true }), 'data-blk="m:m2"');
+  assert.ok(b.includes("blk mtg skip") && b.includes("data-mtgunskip=\"m2\""), b);
+});
+
+test("受入 4・見直し 4: 参加しない会議の枠も列に入る（同じ時刻のタスクの枠と 2 列）", () => {
+  const d = skipMtg();
+  d.tasks.find((t) => t.id === "AA-0005").sessions.push({ id: "S30", date: TODAY, start: "13:00", end: "14:00", kind: "planned" });
+  const h = skipCal(d, { side: { mtgSkipped: new Set(["m2"]) } });
+  assert.ok(tlStyle(h, "S30").endsWith(scheduleMod.laneStyle(0, 2)), tlStyle(h, "S30"));
+  assert.ok(tlStyle(h, "m:m2").endsWith(scheduleMod.laneStyle(1, 2)), tlStyle(h, "m:m2"));
+});
+
+test("受入 14: mtgSkipped が空なら、設定が切の参加しない会議は出ない", () => {
+  for (const o of [{}, { side: { mtgSkipped: new Set() } }, { side: { mtgSkipped: new Set(["m1"]) } }]) assert.ok(!skipCal(skipMtg(), o).includes('data-blk="m:m2"'), JSON.stringify(o));
+});
+
 test("日表示の枠: 作業中のブロックも列に入る（受入 4・見直し 5）", () => {
   const d = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "10:00" });
   d.tasks.find((t) => t.id === "AB-0002").sessions.push({ id: "S31", date: TODAY, start: "11:00", end: "11:15", kind: "planned" });
