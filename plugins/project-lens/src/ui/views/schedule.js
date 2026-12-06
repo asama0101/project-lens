@@ -9,7 +9,8 @@ import { todayTaskIds } from "./prio.js";
 import { statusCellHtml } from "./project.js";
 import { renderTaskPop } from "./taskpop.js";
 import { lateInfoOf } from "../../core/metrics.js";
-import { urgentForm, renderSideFull, renderWeekSide } from "./todo.js";
+import { urgentForm, renderSideFull, renderWeekSide, runText } from "./todo.js";
+import { runningInfo, switchPreview } from "../running.js";
 import { todayTotalsHtml } from "./workload.js";
 
 const SLOT_STEP = 15;
@@ -208,6 +209,22 @@ export function renderCalendar(data, today, opts) {
 }
 
 /**
+ * 上の固定の段（.stop）の、操作の行の下に出す作業中の 1 行（作業中が無ければ空）。見ている日・日表示・週表示に関わらず出す。
+ * 件名・開始（開始の日が今日でなければ日付つき）・「終了」「取り消す」。終了できない（runningInfo の canFinish が偽）ときは「取り消す」だけと理由。
+ * ctx.askSwitch（{ target, slotId, floored }）があり、切り替えられるときは、この行の中に切り替えの確認（本文は switchPreview。時刻は floored）を出す
+ */
+export function runningBarHtml(data, now, ctx = {}) {
+  const info = runningInfo(data, now);
+  if (!info) return "";
+  const btns = info.canFinish
+    ? `<button class="btn primary" data-runfinish>終了</button><button class="btn" data-runcancel>取り消す</button>`
+    : `<button class="btn" data-runcancel>取り消す</button><span class="note">${esc(info.reason)}</span>`;
+  const ask = ctx.askSwitch ? switchPreview(data, ctx.askSwitch.target, ctx.askSwitch.floored) : null;
+  const confirm = ask?.canSwitch ? `<div class="runask" role="alert"><span class="note">${esc(ask.text)}</span><button class="btn primary" data-runswitchok>終了して開始する</button><button class="btn" data-runswitchno>やめる</button></div>` : "";
+  return `<div class="runbar" role="group" aria-label="作業中"><span class="pill runpill">${esc(runText(info, now.date))}</span><b class="rbtitle">${esc(info.title)}</b>${btns}${confirm}</div>`;
+}
+
+/**
  * @param opts.view      "week" | "day"
  * @param opts.date      表示する日（週表示ではその日を含む週）
  * @param opts.now       {date, time}  現在時刻（過ぎた予定の判定に使う）
@@ -215,6 +232,7 @@ export function renderCalendar(data, today, opts) {
  * @param opts.side      右の列の状態（日表示は renderSideFull に渡す。週表示は week だけ読む） { week, open, col, draft, askDoneForm, plan, chase, retime }。週の省略は表示中の週（app.js は、カレンダーの週に付いて動く S.todoWeek を渡す）
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない）
  * @param opts.showDue   false なら週表示の期限の行を閉じる（既定は開く）
+ * @param opts.askSwitch 切り替えの確認 { target, slotId, floored }（上の固定の段の作業中の行の中に出す。runningBarHtml）
  */
 export function renderSchedule(data, today, opts) {
   const { view = "week", date = today } = opts;
@@ -241,7 +259,7 @@ export function renderSchedule(data, today, opts) {
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
     : renderSideFull(data, today, { ...opts.side, week: weekStartOf(date), day: date, now, showSkipped: opts.showSkipped === true, pendingWait: opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }); // 窓を開いているタスクの確認は、窓の中に出す（行と二重にしない）
-  const head = `<div class="stop">${nav}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
+  const head = `<div class="stop">${nav}${runningBarHtml(data, now, { askSwitch: opts.askSwitch })}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
   if (view === "day") return `<div class="sday"><section class="panel">${head}<div class="dgrid">${cal}${side}</div>${todayTotalsHtml(data, today)}</section></div>${pop}`;
   return `<div class="cols"><section class="panel">${head}${cal}${todayTotalsHtml(data, today)}</section>${side}</div>${pop}`;

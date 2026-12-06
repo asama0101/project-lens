@@ -656,6 +656,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .stop{position:sticky;top:var(--hh,0px);z-index:9;background:var(--surface);display:flow-root}
 #view .stop>.toolbar{margin-bottom:10px}
 #view .stop>.summary{margin-bottom:8px}
+/* 作業中の 1 行（.stop の中。操作の行・サマリーの下）と、その中の切り替えの確認。高さは .stop ごと sticky.js が測る（--stop-h） */
+#view .stop>.runbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px;padding:6px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
+#view .runbar .rbtitle{color:var(--ink)}
+#view .runbar>.note{margin:0}
+#view .runbar .runask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex-basis:100%;padding-top:6px;border-top:1px solid var(--line)}
+#view .runbar .runask .note{color:var(--ink);font-weight:700;margin:0}
 #view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px) - var(--dh-h,0px) - var(--due-h,0px)));overflow-y:auto;background:var(--surface);padding-top:4px}
 /* 作業枠・会議のブロックは、短い枠でも押せるよう、最低 14px の高さで描く（データは変えない） */
 #view .cal .blk{min-height:14px}

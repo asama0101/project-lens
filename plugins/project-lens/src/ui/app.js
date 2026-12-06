@@ -14,7 +14,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, actFix: null, askActClear: null, askMtgClear: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, // actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。askActClear: 「実績を外す」の確認の枠の id。askMtgClear: 会議の「実績を消す」の確認の会議 ID。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。askDelSess: 「時刻を直す」の欄で、枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）
+  todoWeek: mondayOf(clock().date), tdOpen: null, tdCol: null, tdDraft: null, tdPlan: null, tdChase: null, askDoneForm: null, rtOpen: null, ckBase: null, actAsk: null, bulkAct: false, askDelSess: null, actFix: null, askActClear: null, askMtgClear: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, // actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。askActClear: 「実績を外す」の確認の枠の id。askMtgClear: 会議の「実績を消す」の確認の会議 ID。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。askDoneForm: 完了の入力欄の「Done にしますか」の確認を出しているタスク（{ id }。メモリのみ。描き直しで残す）。askDelSess: 「時刻を直す」の欄で、枠の削除の確認を出している枠の id（メモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・完了の入力欄を開いているタスクと、開いた列（"today"）と、その下書き・「今日へ」の入力欄（{ key: タスクの id, start, minutes }。完了の入力欄とは同時に開かない）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。完了・「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「時刻を直す」を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の作業中の行の中に出す。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -53,7 +53,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, askDoneForm: S.askDoneForm, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, askDel: S.askDelSess, actFix: S.actFix, askActClear: S.askActClear, askMtgClear: S.askMtgClear, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askDelSess: S.askDelSess, askSwitch: S.askSwitch, bulkAct: S.bulkAct, side: { week: S.todoWeek, open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, askDoneForm: S.askDoneForm, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, askDel: S.askDelSess, actFix: S.actFix, askActClear: S.askActClear, askMtgClear: S.askMtgClear, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -113,6 +113,8 @@ function render() {
   if (S.mtgSet && (S.screen !== "schedule" || !S.data.events?.some((m) => m.id === S.mtgSet))) S.mtgSet = null; // 「会議の設定」は、その会議があるうちだけ
   if (S.askDelSess && (S.screen !== "schedule" || S.askDelSess !== S.rtOpen)) S.askDelSess = null; // 削除の確認は、「時刻を直す」を開いている枠だけ（枠の id は S.data.tasks で検証しない）
   if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 読み直しなどでタスクが無くなったら（開いた列が不正でも）、完了の入力欄を閉じる
+  if (S.tdOpen && S.data?.running?.kind === "task" && S.data.running.taskId === S.tdOpen) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; } // 作業中のタスクの行には、完了の入力欄を出さない（終了したあとに、開いたまま戻らない）
+  if (S.askSwitch && (S.screen !== "schedule" || !S.data?.running || !canStart(S.data, S.askSwitch.target, clock()).ok || !switchPreview(S.data, S.askSwitch.target, S.askSwitch.floored).canSwitch)) S.askSwitch = null; // 切り替えの確認は、読み直しなどで成り立たなくなったら（作業中が無い・前の作業を終了できない・次を開始できない）捨てる
   const adt = S.askDoneForm && S.data?.tasks.find((t) => t.id === S.askDoneForm.id);
   if (S.askDoneForm && (S.askDoneForm.id !== S.tdOpen || !adt || isClosed(adt) || !allChecked(adt))) S.askDoneForm = null; // 「Done にしますか」は、その完了の入力欄が開いていて、まだ Done にできる（未完了・全部済み）うちだけ。チェックを外す・読み直しで変われば閉じる
   if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null; // 「今日へ」の入力欄も同じ
@@ -465,7 +467,7 @@ function submitMsAdd(el) {
 
 /* ---------- 選択と削除 ---------- */
 /** 右の列の欄（予定変更・実績修正・完了・今日へ・催促・会議の設定）と確認（この枠を削除・実績を外す・会議の実績を消す）を、すべて閉じる。完了の入力欄の列・下書き・「Done にしますか」も */
-const closePanes = () => { S.rtOpen = null; S.actFix = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.mtgSet = null; S.askDelSess = null; S.askActClear = null; S.askMtgClear = null; S.askDoneForm = null; };
+const closePanes = () => { S.rtOpen = null; S.actFix = null; S.tdOpen = null; S.tdCol = null; S.tdDraft = null; S.tdPlan = null; S.tdChase = null; S.mtgSet = null; S.askDelSess = null; S.askActClear = null; S.askMtgClear = null; S.askDoneForm = null; S.askSwitch = null; };
 /** 欄の中に出す確認と、その欄（確認を開いても、その欄は閉じない） */
 const PANE_OF = { askDelSess: "rtOpen", askActClear: "actFix", askMtgClear: "actFix" };
 /** 欄か確認を 1 つだけ開く（S[kind] = value）。ほかの欄・確認は閉じる（SPEC: 同時に 1 つだけ） */
@@ -476,7 +478,7 @@ function openOnly(kind, value) {
   S[kind] = value;
 }
 /** 欄か確認が開いているか（Esc で閉じる対象） */
-const anyPane = () => !!(S.rtOpen || S.actFix || S.tdOpen || S.tdPlan || S.tdChase || S.mtgSet);
+const anyPane = () => !!(S.rtOpen || S.actFix || S.tdOpen || S.tdPlan || S.tdChase || S.mtgSet || S.askSwitch);
 const clearSel = () => { closePanes(); S.urgentDraft = null; S.highlight = null; S.bulkAct = false; };
 function removeSelectedSession(s) {
   S.askDelSess = null;
@@ -703,6 +705,13 @@ view.addEventListener("click", (e) => {
     setStatus(pd.id, pd.status, pd.future.filter((sid) => futurePlanned(S.data, pd.id, clock()).includes(sid)), !!pd.checkAll); // 確認を出してから始まった枠は消さない
     return;
   }
+
+  /* 作業中（右の列の行・上の固定の段の作業中の行） */
+  const rs = q("[data-runstart]"); if (rs) { const v = rs.dataset.runstart, k = v.indexOf(":"), kind = v.slice(0, k), id = v.slice(k + 1); startRun(kind === "meeting" ? { kind, eventId: id } : { kind: "task", taskId: id }); return; }
+  if (q("[data-runfinish]")) { finishRun(); return; }
+  if (q("[data-runcancel]")) { cancelRun(); return; }
+  if (q("[data-runswitchok]")) { switchRun(); return; }
+  if (q("[data-runswitchno]")) { S.askSwitch = null; render(); return; }
 
   /* スケジュールの右の列（今日のタスク・催促・この週のタスク候補） */
   const rto = q("[data-rtopen]"); // 「この日の予定」の行の「予定変更」。行の下に、その枠の日付・開始・終了の欄を開く（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
@@ -982,6 +991,75 @@ function submitUrgent() {
   if (apply((d) => { const a = addTaskFull(d, input); return suggest ? submitProjectSuggestion(a.data, a.id, now) : a.data; }, null, { quiet: true })) {
     S.urgentDraft = null; render();
     toast(`「${input.title}」を追加しました${suggest ? "。候補の提案を待っています" : ""}`);
+  }
+}
+
+/* ---------- 作業中（開始・終了・取り消す・切り替え） ---------- */
+/** 押した時刻 c（clock()）を 15 分に切り下げた { date, time }。押した時点で 1 回だけ取り、保存の編集に値で渡す */
+function flooredAt(c) {
+  return { date: c.date, time: floorQuarter(c.time) };
+}
+/** 押した時点の作業中（値で写す）。編集の expect に渡し、競合の当て直しで、最新のファイルの作業中と比べる（違えば Error で、競合のバナー） */
+function seenRun() {
+  return S.data.running ? { ...S.data.running } : null;
+}
+/** 開始・切り替えの対象（{ kind: "task", taskId } か { kind: "meeting", eventId }）の件名 */
+const targetTitle = (target) => (target.kind === "meeting" ? S.data.events.find((m) => m.id === target.eventId)?.title ?? target.eventId : taskTitle(target.taskId));
+/** 通知の文に、実績にしなかった分の通知（notes）を「。」でつなぐ */
+const runMsg = (msg, notes) => [msg, ...notes].join("。");
+
+/** 「開始」。押した時点で条件を確かめ直す。ほかの作業中があれば、切り替えの確認（S.askSwitch）を、上の固定の段の作業中の行の中に出す（別の「開始」を押すと差し替わる）。slotId は、タイムスケジュールの枠から押したときの枠 ID */
+function startRun(target, slotId) {
+  const now = clock(), floored = flooredAt(now);
+  const ok = canStart(S.data, target, now);
+  if (!ok.ok) { toast(ok.reason); render(); return; }
+  if (S.data.running) {
+    const p = switchPreview(S.data, target, floored);
+    if (!p.canSwitch) { toast(p.text); render(); return; } // 前の作業が「取り消す」だけの状態など: 確認は出さず、次も開始しない
+    openOnly("askSwitch", { target, slotId, floored }); render(); return;
+  }
+  const expect = seenRun();
+  apply((d) => startRunning(d, target, floored, { slotId, expect }), `「${targetTitle(target)}」を ${floored.time} から作業中にしました`);
+}
+
+/** 「終了」（行・上の固定の段）。開始〜押した時刻の切り下げを実績にする。実績を書いたタスクは、チェックが全部済みなら Done の確認（askDone）を出す（手動の「終了」だけ） */
+function finishRun() {
+  const now = clock(), floored = flooredAt(now), info = runningInfo(S.data, now);
+  if (!info) { toast("作業中はありません"); render(); return; }
+  if (!info.canFinish) { toast(info.reason); render(); return; }
+  const expect = seenRun();
+  let r;
+  if (apply((d) => (r = finishRunning(d, floored, { expect })).data, null, { quiet: true })) {
+    if (info.kind === "task" && r.wrote) askDone(info.id);
+    render();
+    toast(runMsg(r.wrote ? `「${info.title}」の実績を入れました` : `「${info.title}」の作業中を終えました`, r.notes));
+  }
+}
+
+/** 「取り消す」。確認なしで作業中を捨てる（実績は残らない） */
+function cancelRun() {
+  const info = runningInfo(S.data, clock());
+  if (!info) { toast("作業中はありません"); render(); return; }
+  const expect = seenRun();
+  apply((d) => cancelRunning(d, { expect }), `「${info.title}」の作業中を取り消しました`);
+}
+
+/** 切り替えの確認の「終了して開始する」。押した時刻の切り下げが確認の時刻と違えば（15 分の境目をまたいだ）、実行せず、新しい時刻で確認を出し直す。Done の確認は出さない */
+function switchRun() {
+  const ask = S.askSwitch;
+  if (!ask) { render(); return; }
+  const now = clock(), floored = flooredAt(now);
+  if (floored.date !== ask.floored.date || floored.time !== ask.floored.time) { S.askSwitch = { ...ask, floored }; render(); toast(`時刻が ${floored.time} に進んだので、確認を出し直しました`); return; }
+  S.askSwitch = null;
+  const ok = canStart(S.data, ask.target, now), p = switchPreview(S.data, ask.target, floored);
+  if (!ok.ok) { toast(ok.reason); render(); return; }
+  if (!p.canSwitch) { toast(p.text || "作業中はありません"); render(); return; }
+  const prev = runningInfo(S.data, now);
+  const expect = seenRun();
+  let r;
+  if (apply((d) => (r = switchRunning(d, ask.target, floored, { expect, slotId: ask.slotId })).data, null, { quiet: true })) {
+    render();
+    toast(runMsg(`「${prev.title}」を終了し、「${targetTitle(ask.target)}」を ${floored.time} から作業中にしました`, r.notes));
   }
 }
 
@@ -1609,7 +1687,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
   if (e.key === "Escape" && S.projSort) { S.projSort = false; render(); return; }
   // 右の列の欄・確認は、開いている 1 つを閉じる（確認なら確認だけ。欄は残す）。タスク追加の下書きは、そのあと
-  if (e.key === "Escape" && S.screen === "schedule" && (S.askDelSess || S.askActClear || S.askMtgClear)) { S.askDelSess = null; S.askActClear = null; S.askMtgClear = null; render(); return; }
+  if (e.key === "Escape" && S.screen === "schedule" && (S.askDelSess || S.askActClear || S.askMtgClear || S.askSwitch)) { S.askDelSess = null; S.askActClear = null; S.askMtgClear = null; S.askSwitch = null; render(); return; }
   if (e.key === "Escape" && S.screen === "schedule" && anyPane()) { closePanes(); render(); return; }
   if (e.key === "Escape" && S.screen === "schedule" && S.urgentDraft) { clearSel(); render(); }
 });

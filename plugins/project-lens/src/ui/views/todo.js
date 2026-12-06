@@ -92,7 +92,7 @@ const dayLabelOf = (ctx) => (ctx.viewDay === ctx.today ? "今日" : "この日")
 /** 作業中のタスクの「完了」を押せなくする理由 */
 const RUN_REASON = "作業中です。先に終了するか、取り消してください";
 /** 作業中の印の文: 開始の日が今日なら「作業中 09:00〜」、ほかは「12/6 23:00 から作業中」 */
-const runText = (run, today) => (run.date === today ? `作業中 ${run.start}〜` : `${fmtMD(run.date)} ${run.start} から作業中`);
+export const runText = (run, today) => (run.date === today ? `作業中 ${run.start}〜` : `${fmtMD(run.date)} ${run.start} から作業中`);
 /** 作業中の行の「終了」「取り消す」。終了できないとき（runningInfo の canFinish が偽）は、「終了」を押せなくして理由を title に出す */
 const runBtnsHtml = (data, now) => {
   const info = runningInfo(data, now);

@@ -1631,7 +1631,7 @@ test("欄・確認は openOnly で 1 つだけ開く。確認は、それを出�
 
 test("Esc は、開いている確認か欄の 1 つを閉じる（確認なら確認だけ）。タスク追加の下書きは、そのあと", () => {
   const k = src.slice(src.indexOf("/* ---------- キーボード ---------- */"), src.indexOf("/** Enter で確定する欄"));
-  assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && \(S\.askDelSess \|\| S\.askActClear \|\| S\.askMtgClear\)\) \{ S\.askDelSess = null; S\.askActClear = null; S\.askMtgClear = null; render\(\); return; \}/);
+  assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && \(S\.askDelSess \|\| S\.askActClear \|\| S\.askMtgClear \|\| S\.askSwitch\)\) \{ S\.askDelSess = null; S\.askActClear = null; S\.askMtgClear = null; S\.askSwitch = null; render\(\); return; \}/);
   assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && anyPane\(\)\) \{ closePanes\(\); render\(\); return; \}/);
   assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && S\.urgentDraft\) \{ clearSel\(\); render\(\); \}/);
 });
@@ -1701,4 +1701,61 @@ test("欄外のクリックで、タスク追加の下書きを外さない対�
 
 test("focusSelector は、実績修正の欄（data-af）も扱う", () => {
   assert.match(fnSource("focusSelector"), /if \(d\.af\) return q\("data-af", d\.af\);/);
+});
+
+/* ---------- 作業中の開始・終了・取り消す・切り替え（SPEC start-stop） ---------- */
+const lineOf = (k) => src.split("\n").find((l) => l.includes(k)) ?? "";
+
+test("作業中: 行・上の段のボタン（data-runstart・data-runfinish・data-runcancel・data-runswitchok・data-runswitchno）を結線する", () => {
+  assert.match(lineOf('q("[data-runstart]")'), /startRun\(/);
+  assert.match(lineOf('q("[data-runfinish]")'), /finishRun\(\)/);
+  assert.match(lineOf('q("[data-runcancel]")'), /cancelRun\(\)/);
+  assert.match(lineOf('q("[data-runswitchok]")'), /switchRun\(\)/);
+  assert.match(lineOf('q("[data-runswitchno]")'), /S\.askSwitch = null; render\(\);/);
+});
+
+test("作業中: 押した時点で clock() を取り、floorQuarter で切り下げ、押した時点の S.data.running を expect に、apply に値で渡す。条件は押した時点で確かめ直す", () => {
+  assert.match(fnSource("flooredAt"), /floorQuarter\(c\.time\)/);
+  assert.match(fnSource("seenRun"), /S\.data\.running \? \{ \.\.\.S\.data\.running \} : null/);
+  const st = fnSource("startRun");
+  assert.match(st, /canStart\(S\.data, target, now\)/);
+  assert.match(st, /apply\(\(d\) => startRunning\(d, target, floored, \{ slotId, expect \}\)/);
+  const fi = fnSource("finishRun");
+  assert.match(fi, /runningInfo\(S\.data, now\)/);
+  assert.match(fi, /if \(!info\.canFinish\) \{ toast\(info\.reason\);/);
+  assert.match(fi, /finishRunning\(d, floored, \{ expect \}\)/);
+  assert.match(fnSource("cancelRun"), /apply\(\(d\) => cancelRunning\(d, \{ expect \}\)/);
+  assert.match(fnSource("switchRun"), /switchRunning\(d, ask\.target, floored, \{ expect, slotId: ask\.slotId \}\)/);
+  for (const f of ["startRun", "finishRun", "cancelRun", "switchRun"]) assert.match(fnSource(f), /const expect = seenRun\(\)/, f);
+});
+
+test("作業中: ほかの作業中があるときの「開始」は、switchPreview で確かめ、切り替えられなければ通知だけ、そうでなければ openOnly で S.askSwitch を出す（差し替え）", () => {
+  const st = fnSource("startRun");
+  assert.match(st, /switchPreview\(S\.data, target, floored\)/);
+  assert.match(st, /if \(!p\.canSwitch\) \{ toast\(p\.text\);/);
+  assert.match(st, /openOnly\("askSwitch", \{ target, slotId, floored \}\)/);
+  assert.match(src, /askSwitch: null/, "S の初期値");
+  assert.match(lineOf("const closePanes = "), /S\.askSwitch = null/, "ほかの欄を開くと閉じる");
+  assert.match(lineOf("const anyPane = "), /S\.askSwitch/);
+  assert.match(lineOf("const scheduleOpts = "), /askSwitch: S\.askSwitch/);
+});
+
+test("受入 29: 「終了して開始する」で、切り下げた時刻が確認の時刻と違えば、実行せず、新しい時刻で確認を出し直す", () => {
+  const sw = fnSource("switchRun");
+  const i = sw.indexOf("floored.time !== ask.floored.time"), j = sw.indexOf("switchRunning(");
+  assert.ok(i > 0 && i < j, "比べてから実行する");
+  assert.match(sw, /S\.askSwitch = \{ \.\.\.ask, floored \}; render\(\);[^\n]*return;/);
+});
+
+test("作業中: 手動の「終了」だけ、実績を書いたタスクに askDone を出す（切り替えでは出さない）。通知は notes を添える", () => {
+  const fi = fnSource("finishRun");
+  assert.match(fi, /if \(info\.kind === "task" && r\.wrote\) askDone\(info\.id\);/);
+  assert.ok(!fnSource("switchRun").includes("askDone"), "切り替えでは Done の確認を出さない");
+  for (const f of ["finishRun", "switchRun"]) assert.match(fnSource(f), /runMsg\([^\n]*r\.notes\)/, f);
+});
+
+test("作業中: 描き直しで、作業中のタスクの完了の入力欄を閉じ、成り立たない切り替えの確認（作業中が無い・切り替えられない・開始できない）を捨てる", () => {
+  const r = fnSource("render");
+  assert.match(r, /S\.data\?\.running\?\.kind === "task" && S\.data\.running\.taskId === S\.tdOpen\) \{ S\.tdOpen = null;/);
+  assert.match(r, /if \(S\.askSwitch && \([^\n]*!S\.data\?\.running[^\n]*canStart\(S\.data, S\.askSwitch\.target, clock\(\)\)\.ok[^\n]*switchPreview\(S\.data, S\.askSwitch\.target, S\.askSwitch\.floored\)\.canSwitch\)\) S\.askSwitch = null;/);
 });

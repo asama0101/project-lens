@@ -4255,3 +4255,79 @@ test("カレンダーの会議のブロック・影は、押しても何も開�
     }
   }
 });
+
+/* ---------- 上の固定の段（.stop）の作業中の行と、切り替えの確認（SPEC start-stop） ---------- */
+const stopOf = (html) => html.match(/<div class="stop">[^]*?<div id="mtgslot">/)?.[0] ?? "";
+const runAt = (d, run) => { d.running = run; return d; };
+
+test("runningBarHtml: 作業中が無ければ空。.stop には作業中の行が出ない", () => {
+  assert.equal(scheduleMod.runningBarHtml(plData(), TD_NOW, {}), "");
+  assert.ok(!stopOf(renderSchedule(plData(), TODAY, { view: "day", date: TODAY, now: TD_NOW })).includes("runbar"));
+});
+
+test("受入 2・22: 作業中のタスクの行が、.stop の操作の行の下に、日表示・週表示・今日でない日でも出る（件名・「作業中 09:00〜」・終了・取り消す）", () => {
+  const d = runAt(plData(), { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" });
+  for (const o of [{ view: "day", date: TODAY }, { view: "week", date: TODAY }, { view: "day", date: D21 }]) {
+    const st = stopOf(renderSchedule(d, TODAY, { ...o, now: TD_NOW }));
+    const bar = st.slice(st.indexOf('class="runbar"'));
+    assert.ok(st.indexOf('class="toolbar"') < st.indexOf('class="runbar"'), `${o.view} ${o.date}: 操作の行の下`);
+    assert.ok(bar.includes("作業中 09:00〜") && bar.includes("予定のタスク"), bar);
+    assert.ok(btnOf(bar, "data-runfinish").includes(">終了<") && btnOf(bar, "data-runcancel").includes(">取り消す<"), bar);
+  }
+});
+
+test("受入 8: 開始の日が今日でなければ「10/19 23:00 から作業中」で、翌日は「終了」も押せる。翌々日以降・開始の日が今日より後は「取り消す」だけと理由", () => {
+  const d = runAt(plData(), { kind: "task", taskId: "AA-0002", date: D19, start: "23:00" });
+  const b = scheduleMod.runningBarHtml(d, TD_NOW, {});
+  assert.ok(b.includes("10/19 23:00 から作業中") && btnOf(b, "data-runfinish").includes(">終了<"), b);
+  for (const date of ["2026-10-18", D21]) {
+    const x = scheduleMod.runningBarHtml(runAt(plData(), { kind: "task", taskId: "AA-0002", date, start: "09:00" }), TD_NOW, {});
+    assert.ok(!x.includes("data-runfinish") && btnOf(x, "data-runcancel").includes(">取り消す<"), x);
+    assert.ok(x.includes(date === D21 ? "開始の日が今日より後です" : "2 日以上前に開始した作業中です"), x);
+  }
+});
+
+test("受入 11: 完了・削除されたタスク、削除された会議・参加しない会議の作業中は「取り消す」だけと理由。削除は「（削除されたタスク）」「（削除された会議）」", () => {
+  const done = plData(); done.tasks.find((t) => t.id === "AA-0002").status = "Done";
+  const cases = [
+    [runAt(done, { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" }), "完了したタスクです", "予定のタスク"],
+    [runAt(plData(), { kind: "task", taskId: "ZZ-9", date: TODAY, start: "09:00" }), "削除されたタスクです", "（削除されたタスク）"],
+    [runAt(plData(), { kind: "meeting", eventId: "MX", date: TODAY, start: "10:00" }), "削除された会議です", "（削除された会議）"],
+    [runAt(plData(), { kind: "meeting", eventId: "M4", date: TODAY, start: "08:00" }), "参加しない会議です", "不参加の会議"],
+  ];
+  for (const [d, why, title] of cases) {
+    const b = scheduleMod.runningBarHtml(d, TD_NOW, {});
+    assert.ok(!b.includes("data-runfinish") && b.includes("data-runcancel") && b.includes(why) && b.includes(title), b);
+  }
+  const m = scheduleMod.runningBarHtml(runAt(plData(), { kind: "meeting", eventId: "M1", date: TODAY, start: "10:00" }), TD_NOW, {});
+  assert.ok(m.includes("定例") && m.includes("作業中 10:00〜") && m.includes("data-runfinish"), "作業中の会議も出る");
+});
+
+test("受入 17・29: 切り替えの確認は作業中の行の中に、本文と「終了して開始する」「やめる」。時刻は askSwitch.floored（出し直しで新しい時刻）。短い作業は「早めて」を添える", () => {
+  const d = runAt(plData(), { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" });
+  const ask = { target: { kind: "task", taskId: "AA-0001" }, slotId: undefined, floored: { date: TODAY, time: "10:00" } };
+  const b = scheduleMod.runningBarHtml(d, TD_NOW, { askSwitch: ask });
+  assert.ok(b.includes("「予定のタスク」を 10:00 で終了して実績にし、「超過のタスク」を開始します"), b);
+  assert.ok(btnOf(b, "data-runswitchok").includes(">終了して開始する<") && btnOf(b, "data-runswitchno").includes(">やめる<"), b);
+  const again = scheduleMod.runningBarHtml(d, TD_NOW, { askSwitch: { ...ask, floored: { date: TODAY, time: "10:15" } } });
+  assert.ok(again.includes("を 10:15 で終了して実績にし"), again);
+  const short = scheduleMod.runningBarHtml(runAt(plData(), { kind: "task", taskId: "AA-0002", date: TODAY, start: "10:00" }), TD_NOW, { askSwitch: ask });
+  assert.ok(short.includes("開始を 09:45 に早めて 15 分にします"), short);
+  const mtg = scheduleMod.runningBarHtml(d, TD_NOW, { askSwitch: { ...ask, target: { kind: "meeting", eventId: "M1" } } });
+  assert.ok(mtg.includes("「定例」を開始します"), "次が会議");
+  const st = stopOf(renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW, askSwitch: ask }));
+  assert.ok(st.includes("data-runswitchok"), "renderSchedule の opts.askSwitch を .stop に渡す");
+});
+
+test("受入 20: 前の作業が「取り消す」だけの状態なら、切り替えの確認は出さない", () => {
+  const d = runAt(plData(), { kind: "task", taskId: "AA-0002", date: "2026-10-18", start: "09:00" });
+  const b = scheduleMod.runningBarHtml(d, TD_NOW, { askSwitch: { target: { kind: "task", taskId: "AA-0001" }, floored: { date: TODAY, time: "10:00" } } });
+  assert.ok(!b.includes("data-runswitchok") && b.includes("data-runcancel"), b);
+});
+
+test("受入 2・3: 作業中のタスクの行は、完了の入力欄を開いた状態（side.open）でも、欄を出さず「完了」を押せない", () => {
+  const d = runAt(plData(), { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" });
+  const h = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW, side: { open: "AA-0002", col: "today" } });
+  const r = rowIn(h, "AA-0002");
+  assert.ok(btnOf(r, 'data-tdopen="AA-0002"').includes(" disabled") && !r.includes("data-tdsave"), r);
+});
