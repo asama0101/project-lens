@@ -16,6 +16,52 @@ const SLOT_STEP = 15;
 /** これより短い枠・会議（分）は、時刻と件名を 1 行に並べる（class short） */
 const SHORT_MIN = 30;
 
+/** 日表示の 1 列の最小幅（px） */
+export const LANE_MIN_W = 220;
+/** 枠の最低の高さ（px）。描く高さがこれ以下の枠には、サイズ変更のつまみを付けない */
+export const BLK_MIN_PX = 20;
+/** 1 時間の高さ（px）。theme.css の --calh（2112px）と同じ */
+export const HOUR_PX = 88;
+
+/** 枠の描いた区間（分）。最低の高さに満たない枠は、その高さまで伸ばして見る */
+export const drawnSpan = (a, b) => [a, Math.max(b, a + (BLK_MIN_PX * 60) / HOUR_PX)];
+
+/** 重なる枠を横の列に分ける。items は [{ key, a, b }]（描いた区間の分）。重なりの塊ごとに列数 of を持つ */
+export function laneLayout(items) {
+  const lanes = new Map();
+  let max = 1, group = [], laneEnd = [], groupEnd = -Infinity;
+  const close = () => {
+    for (const k of group) lanes.get(k).of = laneEnd.length;
+    max = Math.max(max, laneEnd.length);
+    group = []; laneEnd = [];
+  };
+  const sorted = [...items].sort((x, y) => x.a - y.a || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+  for (const { key, a, b } of sorted) {
+    if (group.length && a >= groupEnd) { close(); groupEnd = -Infinity; }
+    let i = laneEnd.findIndex((e) => e <= a);
+    if (i < 0) i = laneEnd.length;
+    laneEnd[i] = b;
+    lanes.set(key, { lane: i, of: 0 });
+    group.push(key);
+    groupEnd = Math.max(groupEnd, b);
+  }
+  if (group.length) close();
+  return { lanes, max };
+}
+
+/** 列に置いた枠の style の続き（左端と幅。左右に 2px のすきま） */
+export const laneStyle = (lane, of) => `;left:calc(${lane} * 100% / ${of} + 2px);width:calc(100% / ${of} - 4px)`;
+
+/** 枠の大きさの段階。30 分未満は s15、描いた高さが 60px 未満は s30、それ以外は big */
+export const blkSize = (lenMin) => (lenMin < SHORT_MIN ? "s15" : (lenMin * HOUR_PX) / 60 < 60 ? "s30" : "big");
+
+/** 浮かぶカードの置き場。枠の直下（下端を超えれば直上）、横は枠の左端（右端を超えれば右端にそろえる） */
+export function cardPlace(blk, card, box) {
+  const left = Math.max(box.left, Math.min(blk.left, box.right - card.width));
+  const top = blk.bottom + card.height <= box.bottom ? blk.bottom : blk.top - card.height;
+  return { left, top };
+}
+
 /** 15 分刻みに丸め、その日（終了が 23:59 まで）に収める（開始の分を返す） */
 export function snapStart(minutes, durationMin) {
   const last = Math.floor((LAST_END - durationMin) / SLOT_STEP) * SLOT_STEP;
