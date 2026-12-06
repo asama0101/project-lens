@@ -89,11 +89,47 @@ const FUTURE_REASON = "まだ始まっていない日です";
 const dayLabelOf = (ctx) => (ctx.viewDay === ctx.today ? "今日" : "この日");
 /** 作業中の印の文: 開始の日が今日なら「作業中 09:00〜」、ほかは「12/6 23:00 から作業中」 */
 export const runText = (run, today) => (run.date === today ? `作業中 ${run.start}〜` : `${fmtMD(run.date)} ${run.start} から作業中`);
+/** 会議が始まっているか（開始が今より前）。「実績修正」を出す条件 */
+const meetingStarted = (m, now) => m.date < now.date || (m.date === now.date && m.start <= now.time);
+
+/**
+ * タスク・会議のボタンの出る条件（行と日表示の枠が、ここで同じに決める）。item は { kind: "task", task, slot }（slot は todayTasks の枠 { id, kind, actual }。行の単位では null）か { kind: "meeting", meeting }。ctx は { day, today, now }。
+ * 戻り: start・cancel・retime・skip・unskip・set は真偽。finish・actFix は、出さないとき null、出すときは { reason }（reason が空でなければ、押せなくして title に出す）
+ */
+export function dayActions(data, item, ctx) {
+  const isToday = ctx.day === ctx.today;
+  const none = { start: false, finish: null, cancel: false, retime: false, actFix: null, skip: false, unskip: false, set: false };
+  if (item.kind === "task") {
+    const t = item.task, slot = item.slot;
+    const run = data.running?.kind === "task" && data.running.taskId === t.id;
+    const info = isToday && run ? runningInfo(data, ctx.now) : null;
+    return {
+      ...none,
+      start: isToday && !run && t.status !== "Done" && canStart(data, { kind: "task", taskId: t.id }, ctx.now).ok,
+      finish: info ? { reason: info.canFinish ? "" : info.reason } : null,
+      cancel: isToday && run,
+      retime: !!slot && slot.kind === "planned" && !slot.actual,
+      actFix: slot && (slot.kind === "actual" || slot.actual) ? { reason: ctx.day > ctx.today ? FUTURE_REASON : "" } : null,
+    };
+  }
+  const m = item.meeting;
+  if (m.skip) return { ...none, unskip: true };
+  const run = data.running?.kind === "meeting" && data.running.eventId === m.id;
+  const info = isToday && run ? runningInfo(data, ctx.now) : null;
+  return {
+    ...none,
+    start: isToday && !run && canStart(data, { kind: "meeting", eventId: m.id }, ctx.now).ok,
+    finish: info ? { reason: info.canFinish ? "" : info.reason } : null,
+    cancel: isToday && run,
+    actFix: meetingStarted(m, ctx.now) ? { reason: "" } : null,
+    skip: true,
+    set: true,
+  };
+}
+
 /** 作業中の行の「終了」（runbtns）。終了できないとき（runningInfo の canFinish が偽）は、「終了」を押せなくして理由を title に出す。「取り消す」は行の下の欄（runPaneHtml） */
-const runBtnsHtml = (data, now) => {
-  const info = runningInfo(data, now);
-  return `<span class="runbtns"><button class="btn primary" data-runfinish${info.canFinish ? "" : ` disabled title="${esc(info.reason)}"`}>終了</button></span>`;
-};
+const runBtnsHtml = (finish) =>
+  `<span class="runbtns"><button class="btn primary" data-runfinish${finish.reason ? ` disabled title="${esc(finish.reason)}"` : ""}>終了</button></span>`;
 
 /**
  * 作業中の行の下の欄（見ている日が今日の、data.running の行にだけ出す。画面の状態は持たない）。item は { kind: "task", task } か { kind: "meeting", meeting }。
@@ -165,14 +201,16 @@ function row(data, r, ctx, why = []) {
   const still = !planOpen && !rtSlot && !afSlot && !pane; // 入力欄を開いた行（作業中の欄を含む）は、欄の文字を選べるよう動かさない
   const drag = canPlan && still ? ` draggable="true" data-tdrag="${id}" data-dragtask="${id}"` : !isClosed(t) && still ? ` draggable="true" data-dragtask="${id}"` : ""; // 「この日の予定」へドラッグして「今日へ」。カレンダーへも
   const todayDone = r.slots && !isClosed(t) && r.slots.some((s) => s.kind === "actual" || s.actual); // 今日の実績があれば「今日の分は記録済み」（保存する値は持たない）
-  const future = !!r.slots && ctx.day > ctx.today, off = future ? ` disabled title="${FUTURE_REASON}"` : "";
+  const future = !!r.slots && ctx.day > ctx.today;
   const late = lateInfoOf(data, t, ctx.today);
   const dayLabel = dayLabelOf(ctx);
-  const isToday = !!r.slots && ctx.day === ctx.today;
-  const runBtns = !isToday ? "" : run ? runBtnsHtml(data, ctx.now) : !done && canStart(data, { kind: "task", taskId: t.id }, ctx.now).ok ? `<button class="btn primary" data-runstart="task:${id}">開始</button>` : "";
-  const slotBtns = (s) => // 予定の枠は「予定変更」、実績のある枠（予定の枠の実績・実績だけの枠）は「実績修正」
-    (s.kind === "planned" && !s.actual ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
-    (s.kind === "actual" || s.actual ? `<button class="btn tdrt" data-actfix="${esc(s.id)}" aria-expanded="${s.id === ctx.actFix}" aria-label="${esc(s.actual?.start ?? s.start)} の実績修正"${off}>実績修正</button>` : "");
+  const rowAct = r.slots ? dayActions(data, { kind: "task", task: t, slot: null }, ctx) : null;
+  const runBtns = !rowAct ? "" : rowAct.finish ? runBtnsHtml(rowAct.finish) : rowAct.start ? `<button class="btn primary" data-runstart="task:${id}">開始</button>` : "";
+  const slotBtns = (s) => { // 予定の枠は「予定変更」、実績のある枠（予定の枠の実績・実績だけの枠）は「実績修正」
+    const a = dayActions(data, { kind: "task", task: t, slot: s }, ctx), off = a.actFix?.reason ? ` disabled title="${esc(a.actFix.reason)}"` : "";
+    return (a.retime ? `<button class="btn tdrt" data-rtopen="${esc(s.id)}" aria-expanded="${s.id === ctx.retime}" aria-label="${esc(s.start)} の枠の予定変更">予定変更</button>` : "") +
+      (a.actFix ? `<button class="btn tdrt" data-actfix="${esc(s.id)}" aria-expanded="${s.id === ctx.actFix}" aria-label="${esc(s.actual?.start ?? s.start)} の実績修正"${off}>実績修正</button>` : "");
+  };
   const lock = editLockReason(data, t);
   const slotLine = (s) => { // その枠の時刻の行。予定変更・実績修正を開いた枠は、その場入力に置き換える
     if (s === rtSlot) return retimeForm(s, { lock });
@@ -224,13 +262,14 @@ function meetingRow(data, m, ctx) {
   const id = esc(m.id), now = ctx.now, key = `m:${m.id}`;
   const run = data.running?.kind === "meeting" && data.running.eventId === m.id ? data.running : null;
   const has = m.confirmed === true; // 確認済み = 実績を持つ（枠の actual と同じ扱い）
-  const started = m.date < now.date || (m.date === now.date && m.start <= now.time);
+  const started = meetingStarted(m, now);
   const span = meetingActualSpan(m);
   const pname = (data.projects ?? []).find((p) => p.id === m.projectId)?.name;
   let btns = `<button class="btn" data-mtgunskip="${id}">参加に戻す</button>`;
   if (!m.skip) {
-    const runB = ctx.day !== ctx.today ? "" : run ? runBtnsHtml(data, now) : canStart(data, { kind: "meeting", eventId: m.id }, now).ok ? `<button class="btn primary" data-runstart="meeting:${id}">開始</button>` : "";
-    const fix = started ? `<button class="btn" data-mtgfix="${id}" aria-expanded="${ctx.actFix === key}">実績修正</button>` : "";
+    const a = dayActions(data, { kind: "meeting", meeting: m }, ctx);
+    const runB = a.finish ? runBtnsHtml(a.finish) : a.start ? `<button class="btn primary" data-runstart="meeting:${id}">開始</button>` : "";
+    const fix = a.actFix ? `<button class="btn" data-mtgfix="${id}" aria-expanded="${ctx.actFix === key}">実績修正</button>` : "";
     btns = `${runB}${fix}<button class="btn" data-mtgskip="${id}">参加しない</button><button class="btn" data-mtgset="${id}" aria-expanded="${ctx.mtgSet === m.id}">会議の設定</button>`;
   }
   const pills = `${m.skip ? `<span class="pill off">参加しない</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;

@@ -18,7 +18,7 @@ import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
-import { retimeForm, actualFixForm, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart, urgentForm } from "../plugins/project-lens/src/ui/views/todo.js";
+import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart, urgentForm } from "../plugins/project-lens/src/ui/views/todo.js";
 import { checkAllChecklist } from "../plugins/project-lens/src/ui/edit.js";
 
 
@@ -4760,4 +4760,33 @@ test("この日の予定: 実績のある予定の枠の行に「予定変更」
   plS2(d).actual = { date: TODAY, start: "15:00", end: "15:30" };
   const r = tdTodayRow(tdHtml(d), "AA-0002");
   assert.ok(!r.includes("data-rtopen") && r.includes('data-actfix="S2"'), r);
+});
+
+test("dayActions: タスクの行・枠の条件は「この日の予定」の行と同じ（受入 2）", () => {
+  const ctx = { day: TODAY, today: TODAY, now: { date: TODAY, time: "10:00" } };
+  const d = load(), t = d.tasks.find((x) => x.id === "AB-0002");
+  const slot = { id: "S20", kind: "planned", actual: null };
+  const a = dayActions(d, { kind: "task", task: t, slot }, ctx);
+  assert.equal(a.start, true); assert.equal(a.retime, true); assert.equal(a.actFix, null); assert.equal(a.finish, null);
+  d.running = { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00" };
+  const r = dayActions(d, { kind: "task", task: t, slot }, ctx);
+  assert.equal(r.start, false); assert.equal(r.cancel, true); assert.deepEqual(r.finish, { reason: "" });
+  const dn = load(); dn.tasks.find((x) => x.id === "AB-0002").status = "Done";
+  assert.equal(dayActions(dn, { kind: "task", task: dn.tasks.find((x) => x.id === "AB-0002"), slot }, ctx).start, false);
+  const act = dayActions(load(), { kind: "task", task: t, slot: { id: "S20", kind: "planned", actual: { start: "18:00", end: "19:00" } } }, ctx);
+  assert.equal(act.retime, false); assert.deepEqual(act.actFix, { reason: "" });
+  const f = dayActions(load(), { kind: "task", task: t, slot }, { ...ctx, day: "2026-10-21" });
+  assert.equal(f.start, false);
+  const fa = dayActions(load(), { kind: "task", task: t, slot: { id: "S20", kind: "actual", actual: null } }, { ...ctx, day: "2026-10-21" });
+  assert.equal(fa.actFix.reason, "まだ始まっていない日です");
+});
+
+test("dayActions: 会議（受入 2）", () => {
+  const ctx = { day: TODAY, today: TODAY, now: { date: TODAY, time: "10:00" } };
+  const d = load(), m2 = d.events.find((e) => e.id === "m2"), m1 = d.events.find((e) => e.id === "m1");
+  const a = dayActions(d, { kind: "meeting", meeting: m2 }, ctx);
+  assert.equal(a.start, true); assert.equal(a.actFix, null); assert.equal(a.skip, true); assert.equal(a.set, true); assert.equal(a.unskip, false);
+  assert.deepEqual(dayActions(d, { kind: "meeting", meeting: m1 }, ctx).actFix, { reason: "" });
+  const s = dayActions(d, { kind: "meeting", meeting: { ...m2, skip: true } }, ctx);
+  assert.deepEqual(s, { start: false, finish: null, cancel: false, retime: false, actFix: null, skip: false, unskip: true, set: false });
 });
