@@ -146,8 +146,8 @@ function sessionBlocks(data, d, full, g, ctx) {
 
 /**
  * 作業中のブロック（点線。背景は透明で、ほかのブロックを隠さない）。開始〜今の時刻の線。日をまたいだ作業中は、開始の日は開始〜その日の終わり（23:59）、今日は 00:00〜今。
- * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。行を引く属性は、その日に行があるとき（タスクはその日に枠か実績がある・会議はその日の会議）だけ。
- * ■ ✕ は、日表示・今日だけ（■ は「終了」を押せるときだけ）
+ * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title と上の固定の段）、押せないので行を引く属性も付けない。
+ * ■ ✕ は、日表示・今日だけ（■ は「終了」を押せるときだけ）。▶ と同じ右上隅（.bbtns）に置く
  */
 function runningBlock(data, d, g, ctx) {
   const info = runningInfo(data, ctx.now), run = data.running;
@@ -155,13 +155,8 @@ function runningBlock(data, d, g, ctx) {
   const today = ctx.now.date, n = toMin(ctx.now.time), st = toMin(info.start);
   const [a, b] = d === info.date && d === today ? [st, n] : d === info.date && d < today ? [st, LAST_END] : d === today && info.date < today ? [0, n] : [null, null];
   if (a === null || b < a) return "";
-  const t = run.kind === "task" ? data.tasks.find((x) => x.id === run.taskId) : null;
-  const row = run.kind === "meeting"
-    ? (data.events ?? []).some((m) => m.id === run.eventId && m.date === d && (ctx.showSkipped || !m.skip))
-    : !!t && !isTaskInactive(data, t) && (t.sessions ?? []).some((s) => s.date === d || s.actual?.date === d);
-  const focus = row ? ` data-focus="${run.kind}:${esc(info.id)}"` : "";
-  const btns = ctx.btns && d === today ? `${info.canFinish ? bbtn("data-runfinish", `「${info.title}」を終了`, "■") : ""}${bbtn("data-runcancel", `「${info.title}」の作業中を取り消す`, "✕")}` : "";
-  return `<div class="blk run${run.kind === "meeting" ? " rmtg" : ""}"${focus} style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(info.title)}(${esc(runText(info, today))})"><span class="rhd"><span class="tm">作業中</span>${btns}</span></div>`; // 列が狭いので、札は「作業中」だけ（開始の時刻は title と上の固定の段）
+  const btns = ctx.btns && d === today ? `<span class="bbtns">${info.canFinish ? bbtn("data-runfinish", `「${info.title}」を終了`, "■") : ""}${bbtn("data-runcancel", `「${info.title}」の作業中を取り消す`, "✕")}</span>` : "";
+  return `<div class="blk run${run.kind === "meeting" ? " rmtg" : ""}" style="top:${g.tp(a)};height:${g.ht(a, b)}" title="${esc(info.title)}(${esc(runText(info, today))})">${btns}</div>`;
 }
 
 /** その日の列の中身。影を先に描き（実績のブロックのうしろに出す）、会議・枠のブロック、作業中のブロック（いちばん上）を続ける */

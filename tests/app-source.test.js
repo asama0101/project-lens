@@ -1862,8 +1862,13 @@ test("受入 27: ブロックの押下では、タスク追加の下書きを消
 test("theme.css: 作業中のブロック（.blk.run）は点線・透明の背景で、押下を下のブロックへ通す（ほかのブロックを隠さない）。ブロックのボタン（.bbtn）は変数の色だけ", () => {
   const run = /#view \.blk\.run\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.match(run, /dotted/); assert.match(run, /background:transparent/); assert.match(run, /pointer-events:none/);
-  const hd = /#view \.blk\.run \.rhd\{[^}]*\}/.exec(css)?.[0] ?? "";
-  assert.match(hd, /pointer-events:auto/);
+  const bb = /#view \.blk \.bbtns\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.match(bb, /top:1px;right:2px/, "▶ ■ ✕ はブロックの右上隅");
+  const rb = /#view \.blk\.run \.bbtns\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.match(rb, /pointer-events:auto/, "作業中のブロックの ■ ✕ だけは押せる");
+  assert.ok(!/top:|right:/.test(rb), `作業中のブロックの ■ ✕ も、▶ と同じ右上隅（位置を上書きしない）: ${rb}`);
+  assert.ok(!css.includes(".rhd"), "「作業中」の札の規則は持たない");
+  assert.ok(Number(/z-index:(\d+)/.exec(run)?.[1]) > Number(/z-index:(\d+)/.exec(bb)?.[1]), "同じ時刻に始まるほかのブロックの ▶ より、作業中のブロックの ■ ✕ を上に出す");
   const b = /#view \.bbtn\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.ok(b && !/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(b), b);
 });
