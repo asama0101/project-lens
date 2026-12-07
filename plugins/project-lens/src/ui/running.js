@@ -47,6 +47,11 @@ export function tickAction({ screen, busy, fixed }) {
   return busy ? "line" : "redraw";
 }
 
+/** fn を呼び、例外が出ても出なくても、そのあとで arm（次の予約）を呼ぶ。例外は握りつぶさず、そのまま伝える */
+export function runThenRearm(fn, arm) {
+  try { fn(); } finally { arm(); }
+}
+
 /** 作業中が同じか（種別・タスクか会議の ID・日付・開始・枠 ID）。どちらも無ければ同じ */
 const sameRun = (a, b) => {
   if (!a || !b) return !a && !b;

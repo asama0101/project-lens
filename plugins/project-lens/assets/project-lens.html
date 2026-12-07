@@ -4088,7 +4088,7 @@ return { predecessorCandidates, updateTask, markChased, addChecklistItem, update
 })();
 
 /* src/ui/running.js */
-const { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview } = (() => {
+const { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, runThenRearm, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview } = (() => {
 // 作業中（data.running）の開始・取り消す・終了。すべて不変更新で、断るときは例外にする（呼び出し側が理由を表示する）。
 
 
@@ -4136,6 +4136,11 @@ function msToNextQuarter(date = new Date()) {
 function tickAction({ screen, busy, fixed }) {
   if (screen !== "schedule" || fixed) return "none";
   return busy ? "line" : "redraw";
+}
+
+/** fn を呼び、例外が出ても出なくても、そのあとで arm（次の予約）を呼ぶ。例外は握りつぶさず、そのまま伝える */
+function runThenRearm(fn, arm) {
+  try { fn(); } finally { arm(); }
 }
 
 /** 作業中が同じか（種別・タスクか会議の ID・日付・開始・枠 ID）。どちらも無ければ同じ */
@@ -4281,7 +4286,7 @@ function switchPreview(data, target, floored) {
   return { text: `「${info.title}」を ${floored.time} で終了して実績にし、「${next}」を開始します${note}`, canSwitch: true };
 }
 
-return { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview };
+return { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, runThenRearm, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview };
 })();
 
 /* src/ui/donecheck.js */
@@ -8517,7 +8522,7 @@ function tick() {
   moveNowLine();
   if (act === "redraw") { S.tickPending = false; render(); } else S.tickPending = true; // 入力などの最中は線だけ動かし、残りは 15 秒ごとの再試行で、閉じたあとに描く
 }
-function scheduleTick() { setTimeout(() => { tick(); scheduleTick(); }, msToNextQuarter()); }
+function scheduleTick() { setTimeout(() => runThenRearm(tick, scheduleTick), msToNextQuarter()); }
 if (!fixedClock) scheduleTick();
 setInterval(() => { if (S.tickPending && !busy()) { S.tickPending = false; render(); } }, 15000);
 

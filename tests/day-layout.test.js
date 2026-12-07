@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
-import { dueNowItems, elapsedText, msToNextQuarter, tickAction } from "../plugins/project-lens/src/ui/running.js";
+import { dueNowItems, elapsedText, msToNextQuarter, tickAction, runThenRearm } from "../plugins/project-lens/src/ui/running.js";
 import { belowCount, belowLimit, renderSchedule } from "../plugins/project-lens/src/ui/views/schedule.js";
 import { renderSideFull, runBandHtml, dueBandsHtml } from "../plugins/project-lens/src/ui/views/todo.js";
 
@@ -261,4 +261,12 @@ test("tickAction: スケジュール以外・固定の時計は何もしない�
   assert.equal(tickAction({ screen: "schedule", busy: false, fixed: true }), "none");
   assert.equal(tickAction({ screen: "schedule", busy: true, fixed: false }), "line");
   assert.equal(tickAction({ screen: "schedule", busy: false, fixed: false }), "redraw");
+});
+
+test("runThenRearm: fn が例外を投げても arm を呼び、例外はそのまま伝える", () => {
+  let armed = 0;
+  assert.throws(() => runThenRearm(() => { throw new Error("x"); }, () => armed++), /x/);
+  assert.equal(armed, 1);
+  runThenRearm(() => {}, () => armed++);
+  assert.equal(armed, 2);
 });

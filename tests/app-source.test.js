@@ -2133,7 +2133,7 @@ test("theme.css: .tl-more は時間軸の下端に貼り付く（position:sticky
 });
 
 test("app.js: tick は msToNextQuarter で次を予約し、固定の時計（?today=）では予約しない", () => {
-  assert.match(src, /setTimeout\(\(\) => \{ tick\(\); scheduleTick\(\); \}, msToNextQuarter\(\)\)/);
+  assert.match(src, /setTimeout\(\(\) => runThenRearm\(tick, scheduleTick\), msToNextQuarter\(\)\)/);
   assert.match(src, /const fixedClock = !!params\.get\("today"\)/);
   assert.match(src, /if \(!fixedClock\) scheduleTick\(\)/);
   assert.match(src, /tickAction\(\{ screen: S\.screen, busy: busy\(\), fixed: fixedClock \}\)/);

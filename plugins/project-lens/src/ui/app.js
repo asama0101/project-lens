@@ -1829,7 +1829,7 @@ function tick() {
   moveNowLine();
   if (act === "redraw") { S.tickPending = false; render(); } else S.tickPending = true; // 入力などの最中は線だけ動かし、残りは 15 秒ごとの再試行で、閉じたあとに描く
 }
-function scheduleTick() { setTimeout(() => { tick(); scheduleTick(); }, msToNextQuarter()); }
+function scheduleTick() { setTimeout(() => runThenRearm(tick, scheduleTick), msToNextQuarter()); }
 if (!fixedClock) scheduleTick();
 setInterval(() => { if (S.tickPending && !busy()) { S.tickPending = false; render(); } }, 15000);
 
