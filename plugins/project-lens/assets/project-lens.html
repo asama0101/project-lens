@@ -101,7 +101,6 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .todaytag{position:absolute;top:-2px;font-size:11px;color:var(--bad);transform:translateX(-50%);background:var(--surface);padding:0 4px;z-index:3}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:12px}
 .legend span{display:inline-flex;gap:6px;align-items:center}
-/* 優先リスト */
 /* テーブル */
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl th{font-weight:400;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -4547,9 +4546,8 @@ return { checklistEditorHtml };
 })();
 
 /* src/ui/views/prio.js */
-const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, projectCloseAskHtml, todayTaskIds } = (() => {
-// 行の部品（札・枠の時間・Done の確認・プロジェクトの完了の確認）と、今日のタスクの id（todayTaskIds）。スケジュール画面の右の列は todo.js の renderSideFull
-
+const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, projectCloseAskHtml } = (() => {
+// 行の部品（札・枠の時間・Done の確認・プロジェクトの完了の確認）。スケジュール画面の右の列は todo.js の renderSideFull
 
 
 
@@ -4595,17 +4593,7 @@ function doneAskHtml(pd) {
 const projectCloseAskHtml = (ask, name) =>
   `<div class="ask" role="alert" style="max-width:none"><b>プロジェクト ${esc(name)} を『${esc(ask.to)}』にしますか？</b> タスクが全部 Done になりました。<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-pcok="${esc(ask.projectId)}">${esc(ask.to)}にする</button><button class="btn" data-pcno>続ける</button></div></div>`;
 
-/** 今日の日付に作業枠（予定・実績・未確認）があるタスクを [{ t, slots }] で返す。未完了を最初の枠の開始順に、Done を末尾に */
-function todayList(data, today) {
-  const rows = data.tasks
-    .map((t) => ({ t, slots: (t.sessions ?? []).filter((s) => s.date === today).sort((a, b) => a.start.localeCompare(b.start)) }))
-    .filter((r) => r.slots.length);
-  return rows.sort((a, b) => isClosed(a.t) - isClosed(b.t) || a.slots[0].start.localeCompare(b.slots[0].start));
-}
-
-const todayTaskIds = (data, today) => todayList(data, today).map((r) => r.t.id);
-
-return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, projectCloseAskHtml, todayTaskIds };
+return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, projectCloseAskHtml };
 })();
 
 /* src/ui/views/gantt.js */
@@ -5359,7 +5347,7 @@ function askHtml(t, opts) {
   if (opts.pendingWait === t.id) {
     return `<div class="ask" style="max-width:none">待ち先を入力<input class="in" data-waitparty="${id}" data-enter="wait" placeholder="ベンダー・部署名" aria-label="${id} の待ち先"><div style="display:flex;gap:6px;margin-top:4px"><button class="btn" data-waitok="${id}">Waiting にする</button><button class="btn" data-waitno>やめる</button></div></div>`;
   }
-  if (opts.pendingDone?.id === t.id && !opts.todayIds?.has(t.id)) return doneAskHtml(opts.pendingDone);
+  if (opts.pendingDone?.id === t.id) return doneAskHtml(opts.pendingDone);
   return "";
 }
 
@@ -5646,7 +5634,7 @@ const runBtnsHtml = (finish) =>
  */
 function runPaneHtml(data, item, ctx) {
   const t = item.kind === "task" ? item.task : null;
-  const status = t ? statusCellHtml(t, { pendingWait: ctx.statusOpts.pendingWait, pendingDone: ctx.statusOpts.pendingDone, todayIds: new Set() }, false, { inline: true, lock: lockReason(data, t) }) : "";
+  const status = t ? statusCellHtml(t, { pendingWait: ctx.statusOpts.pendingWait, pendingDone: ctx.statusOpts.pendingDone }, false, { inline: true, lock: lockReason(data, t) }) : "";
   const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: editLockReason(data, t), ticks: !lockReason(data, t) }) : ""}<div class="rp-status">${status}</div>` : "";
   return `<div class="runpane" role="group" aria-label="作業中">${body}<button class="btn" data-runcancel>取り消す</button></div>`;
 }
@@ -5794,7 +5782,7 @@ function meetingRow(data, m, ctx) {
 /** 行の部品に渡す状態（候補と選んだ日の予定で共通）。opts は renderSideFull と同じ */
 const baseCtx = (data, today, opts) => {
   const { now, plan = null, pendingWait = null, pendingDone = null, retime = null, actFix = null, mtgSet = null, mtgSkipped = null, highlight = null, showSkipped = false } = opts;
-  return { plain: false, today, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  return { plain: false, today, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone } };
 };
 
 /**
@@ -6298,7 +6286,7 @@ function renderSchedule(data, today, opts) {
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="chip-btn pref" data-sskip aria-pressed="${opts.showSkipped === true}" title="「参加しない」にした会議を、カレンダーに出したり隠したりします">参加しない会議</button><div class="seg" role="group" aria-label="表示"><button data-sview="week" aria-pressed="${view === "week"}">週</button><button data-sview="day" aria-pressed="${view === "day"}">日</button></div></div></div>
     <div class="summary"><span>実績 <b class="mono">${hours.toFixed(1)}時間</b></span><span>予定 <b class="mono">${planned}件</b></span>${unconf ? `<span class="pill wait">未確認 ${unconf}件（作業枠 ${unconfS}・会議 ${unconfM}）</span>` : ""}${bulkBtn}</div>`;
   const pt = opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null; // 右の列の「編集」で開く窓（ガントと同じ。ID は出さない）
-  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { ...opts, todayIds: new Set() }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
+  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
   const sideOpts = { ...opts.side, now, showSkipped: opts.showSkipped === true, pendingWait: opts.tpop?.id === opts.pendingWait ? null : opts.pendingWait, pendingDone: opts.tpop?.id === opts.pendingDone?.id ? null : opts.pendingDone }; // 窓を開いているタスクの確認（待ち先の入力も）は、窓の中に出す（行・作業中の欄と二重にしない）
   const side = view === "week"
     ? renderWeekSide(data, today, { week: opts.side?.week ?? weekStartOf(date), now })
@@ -6593,7 +6581,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen はスケジュールの右の列で「予定変更」のその場入力を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -7203,7 +7191,7 @@ view.addEventListener("click", (e) => {
   if (ckt) { const id = ckt.dataset.cktoggle; if (S.checkOpen.has(id)) S.checkOpen.delete(id); else S.checkOpen.add(id); render(); return; }
   const ckd = q("[data-ckdel]");
   if (ckd) { const [tid, iid] = ckd.dataset.ckdel.split("|"); apply((d) => removeChecklistItem(d, tid, iid)); return; }
-  if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { closeCard(); render(); } // 浮かぶカードは、カードと持ち主の枠の外のクリックで閉じる（閉じたあと、押したものの操作もそのまま行う）
+  if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { S.cardFrom = null; closeCard(); render(); } // 浮かぶカードは、カードと持ち主の枠の外のクリックで閉じる（閉じたあと、押したものの操作もそのまま行う）
   const ge = q("[data-gedit]");
   if (ge) { const r = ge.getBoundingClientRect(); openTaskPop(ge.dataset.gedit, e.detail ? e.clientX : r.left, e.detail ? e.clientY : r.bottom); return; } // キーボード(detail 0)は、ボタンの位置に出す
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる

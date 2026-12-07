@@ -1945,7 +1945,7 @@ test("受入 6: 保存の成功は closeCard（S.rtOpen = null だけにしな�
 
 test("受入 6: カードと持ち主の枠の外のクリックで閉じ、押したものの操作を続ける", () => {
   const line = src.split(/\r?\n/).find((l) => l.includes("!q(\".tlcard\")")) ?? "";
-  assert.ok(line.includes('if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { closeCard(); render(); }'), line);
+  assert.ok(line.includes('if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { S.cardFrom = null; closeCard(); render(); }'), line); // 外側クリックでは cardFrom を捨てる（closeCard が focusSel を開いたボタンへ戻すと、押した欄からフォーカスが飛ぶ）
   assert.ok(!line.includes("return"), "閉じたあと、押したものの操作もそのまま行う");
   const click = src.slice(src.indexOf('view.addEventListener("click"'));
   assert.ok(click.indexOf('!q(".tlcard")') < click.indexOf('const rs = q("[data-runstart]")'), "ほかの操作より前");
@@ -1997,16 +1997,6 @@ test("受入 16: tl- の class を含む規則は、すべて .sday か #view .s
   const tl = sels.filter((s) => /\.tl-/.test(s));
   assert.ok(tl.length > 20, "tl- の規則を拾えている: " + tl.length);
   for (const s of tl) assert.ok(s.startsWith(".sday ") || s.startsWith("#view .sday "), s);
-});
-
-test("受入 16: main からの theme.css の差分に、週表示の規則（.week・.cal.wk・.wkplan）を含む行が無い", async (t) => {
-  const { spawnSync } = await import("node:child_process");
-  const r = spawnSync("git", ["diff", "main", "--", "plugins/project-lens/src/ui/theme.css"], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
-  if (r.status !== 0) return t.skip("ローカルに main が無い（git diff main が失敗）ので、比べられない");
-  const diff = r.stdout;
-  if (diff === "") return t.skip("main との theme.css の差分が空（統合済み）なので、比べる意味がない");
-  const changed = diff.split(/\r?\n/).filter((l) => /^[-+](?![-+])/.test(l));
-  assert.deepEqual(changed.filter((l) => /\.week|\.cal\.wk|\.wkplan/.test(l)), []);
 });
 
 test("受入 15: 日表示の押せる件名（button.tl-ttl）は、3em より縮めない（216px の列でも押せる。SPEC の縮め方の例外）。会議の件名（span）は 0 まで縮む", () => {

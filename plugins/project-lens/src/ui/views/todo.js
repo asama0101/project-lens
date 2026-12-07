@@ -138,7 +138,7 @@ const runBtnsHtml = (finish) =>
  */
 function runPaneHtml(data, item, ctx) {
   const t = item.kind === "task" ? item.task : null;
-  const status = t ? statusCellHtml(t, { pendingWait: ctx.statusOpts.pendingWait, pendingDone: ctx.statusOpts.pendingDone, todayIds: new Set() }, false, { inline: true, lock: lockReason(data, t) }) : "";
+  const status = t ? statusCellHtml(t, { pendingWait: ctx.statusOpts.pendingWait, pendingDone: ctx.statusOpts.pendingDone }, false, { inline: true, lock: lockReason(data, t) }) : "";
   const body = t ? `${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: editLockReason(data, t), ticks: !lockReason(data, t) }) : ""}<div class="rp-status">${status}</div>` : "";
   return `<div class="runpane" role="group" aria-label="作業中">${body}<button class="btn" data-runcancel>取り消す</button></div>`;
 }
@@ -286,7 +286,7 @@ function meetingRow(data, m, ctx) {
 /** 行の部品に渡す状態（候補と選んだ日の予定で共通）。opts は renderSideFull と同じ */
 const baseCtx = (data, today, opts) => {
   const { now, plan = null, pendingWait = null, pendingDone = null, retime = null, actFix = null, mtgSet = null, mtgSkipped = null, highlight = null, showSkipped = false } = opts;
-  return { plain: false, today, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone, todayIds: new Set() } };
+  return { plain: false, today, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone } };
 };
 
 /**

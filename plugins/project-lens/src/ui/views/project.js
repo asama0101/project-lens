@@ -26,7 +26,7 @@ function askHtml(t, opts) {
   if (opts.pendingWait === t.id) {
     return `<div class="ask" style="max-width:none">待ち先を入力<input class="in" data-waitparty="${id}" data-enter="wait" placeholder="ベンダー・部署名" aria-label="${id} の待ち先"><div style="display:flex;gap:6px;margin-top:4px"><button class="btn" data-waitok="${id}">Waiting にする</button><button class="btn" data-waitno>やめる</button></div></div>`;
   }
-  if (opts.pendingDone?.id === t.id && !opts.todayIds?.has(t.id)) return doneAskHtml(opts.pendingDone);
+  if (opts.pendingDone?.id === t.id) return doneAskHtml(opts.pendingDone);
   return "";
 }
 

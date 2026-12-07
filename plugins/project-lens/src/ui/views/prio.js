@@ -1,6 +1,5 @@
-// 行の部品（札・枠の時間・Done の確認・プロジェクトの完了の確認）と、今日のタスクの id（todayTaskIds）。スケジュール画面の右の列は todo.js の renderSideFull
+// 行の部品（札・枠の時間・Done の確認・プロジェクトの完了の確認）。スケジュール画面の右の列は todo.js の renderSideFull
 import { sessionKind } from "../../core/sessions.js";
-import { isClosed } from "../../core/schema.js";
 import { esc, fmtMD, overText } from "../common.js";
 
 const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done" };
@@ -44,13 +43,3 @@ export function doneAskHtml(pd) {
 /** プロジェクトの完了の確認（画面の先頭）。ask: { projectId, to: "完了" } */
 export const projectCloseAskHtml = (ask, name) =>
   `<div class="ask" role="alert" style="max-width:none"><b>プロジェクト ${esc(name)} を『${esc(ask.to)}』にしますか？</b> タスクが全部 Done になりました。<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn primary" data-pcok="${esc(ask.projectId)}">${esc(ask.to)}にする</button><button class="btn" data-pcno>続ける</button></div></div>`;
-
-/** 今日の日付に作業枠（予定・実績・未確認）があるタスクを [{ t, slots }] で返す。未完了を最初の枠の開始順に、Done を末尾に */
-function todayList(data, today) {
-  const rows = data.tasks
-    .map((t) => ({ t, slots: (t.sessions ?? []).filter((s) => s.date === today).sort((a, b) => a.start.localeCompare(b.start)) }))
-    .filter((r) => r.slots.length);
-  return rows.sort((a, b) => isClosed(a.t) - isClosed(b.t) || a.slots[0].start.localeCompare(b.slots[0].start));
-}
-
-export const todayTaskIds = (data, today) => todayList(data, today).map((r) => r.t.id);

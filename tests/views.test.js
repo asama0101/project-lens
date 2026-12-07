@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
 import { renderProjects, chipProjects, statusCellHtml, renderProjSort } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
-import { slotHtml, todayTaskIds, doneAskHtml, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
+import { slotHtml, doneAskHtml, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
@@ -16,6 +16,7 @@ import { renderSchedule, bulkActTargets, renderCalendar, snapStart, calendarGeom
 import * as scheduleMod from "../plugins/project-lens/src/ui/views/schedule.js";
 import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
+import { todayTasks } from "../plugins/project-lens/src/core/week.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
 import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart, urgentForm } from "../plugins/project-lens/src/ui/views/todo.js";
@@ -976,9 +977,9 @@ const dayPlan = (d, o = {}) => dayPlanHtml(d, TODAY, TODAY, { now: NOW, ...o, we
 /** 選んだ日の予定の、タスクの行を [{ id, html }] で返す */
 const items = (html) => [...html.matchAll(/<li[^>]*data-tdrow="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => ({ id: m[1], html: m[2] }));
 
-test("todayTaskIds・選んだ日の予定の今日のタスク: 今日に枠があるタスクだけを、最初の枠の開始順に出す。Done は薄く、ボタン無しで末尾。枠が無ければ空", () => {
+test("todayTasks・選んだ日の予定の今日のタスク: 今日に枠があるタスクだけを、最初の枠の開始順に出す。Done は薄く、ボタン無しで末尾。枠が無ければ空", () => {
   const { d, done } = withToday();
-  assert.deepEqual(todayTaskIds(d, TODAY).sort(), ["AA-0005", "AA-0007", "AB-0002", done.id].sort()); // AB-0002 は、サンプルが持つ今日の枠（登録済みのデモ）
+  assert.deepEqual(todayTasks(d, TODAY).map((r) => r.task.id).sort(), ["AA-0005", "AA-0007", "AB-0002", done.id].sort()); // AB-0002 は、サンプルが持つ今日の枠（登録済みのデモ）
   const html = dayPlan(d);
   assert.deepEqual(items(html).map((x) => x.id), ["AA-0005", "AA-0007", "AB-0002", done.id], "Done は末尾（開始は一番早くても）");
   const [a5, a7, , dn] = items(html);
@@ -988,7 +989,7 @@ test("todayTaskIds・選んだ日の予定の今日のタスク: 今日に枠が
   const bare = load(); // サンプルの今日の枠（AB-0002 の登録済みのデモ）を外す
   bare.tasks.find((t) => t.id === "AB-0002").sessions = bare.tasks.find((t) => t.id === "AB-0002").sessions.filter((x) => x.date !== TODAY);
   assert.deepEqual(items(dayPlan(bare)), [], "今日の枠が無ければ行は出ない");
-  assert.deepEqual(todayTaskIds(bare, TODAY), []);
+  assert.deepEqual(todayTasks(bare, TODAY), []);
 });
 
 test("選んだ日の予定では、終わっていない今日の行がドラッグできる（同じタスクをもう 1 つ置ける）。Done には付けない。ガント・リストには付けない", () => {
@@ -3706,7 +3707,7 @@ test("renderSchedule(week): 今日の枠のあるタスクの窓を開いたと�
 
 test("renderSchedule(day): 見ている日に枠のあるタスクの窓でも、Done の確認（未来の枠の解除）は窓の中に 1 つ出る（日表示にはそのタスクの行が無い）", () => {
   const { d } = withToday();
-  assert.ok(todayTaskIds(d, TODAY).includes("AA-0005"), "前提: 今日に枠がある");
+  assert.ok(todayTasks(d, TODAY).map((r) => r.task.id).includes("AA-0005"), "前提: 今日に枠がある");
   const html = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: NOW, tpop: { id: "AA-0005", x: 0, y: 0 }, pendingDone: { id: "AA-0005", status: "Done", n: 1, future: ["S3"] } });
   assert.equal(count(html, /data-doneok="AA-0005"/g), 1);
 });
@@ -4387,7 +4388,7 @@ test("受入 3: 閉じたプロジェクトのタスクの作業中は、状態�
   const fn = src.slice(src.indexOf("function runPaneHtml("), src.indexOf("\n}\n", src.indexOf("function runPaneHtml(")));
   assert.ok(/statusCellHtml\(t, \{[^}]*\}, false, \{ inline: true, lock: lockReason\(data, t\) \}\)/.test(fn), fn);
   const t = ckData().tasks.find((x) => x.id === "AA-0002");
-  assert.ok(/<select[^>]*data-f="status"[^>]*disabled/.test(statusCellHtml(t, { todayIds: new Set() }, false, { inline: true, lock: "理由" })), "statusCellHtml は lock で select を disabled にする");
+  assert.ok(/<select[^>]*data-f="status"[^>]*disabled/.test(statusCellHtml(t, {}, false, { inline: true, lock: "理由" })), "statusCellHtml は lock で select を disabled にする");
 });
 
 test("受入 4: 作業中のタスクの編集の窓を開いて Waiting を選んだときは、待ち先の入力は窓の中だけ（欄と二重にしない。submitWait が最初の入力を読むため）", () => {
