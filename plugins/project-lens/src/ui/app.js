@@ -209,6 +209,7 @@ function focusSelector(el) {
   if (d.bkv) return q("data-bkv", d.bkv); // 一括操作の日数・日付・移し先の欄
   if (d.rnewpj !== undefined) return "[data-rnewpj]";
   if (d.waitparty) return q("data-waitparty", d.waitparty);
+  if (d.waitexp) return q("data-waitexp", d.waitexp);
   if (d.tq !== undefined) return "[data-tq]"; // 検索欄・状態の絞り込み（上の帯）
   if (d.tstatus !== undefined) return "[data-tstatus]";
   if (d.ug) return q("data-ug", d.ug); // タスク追加の欄（読み直しで待たせた描き直しが、欄を移ったときに走る）
@@ -1188,8 +1189,11 @@ function submitWait(id) {
   const input = view.querySelector(`[data-waitparty="${id}"]`);
   const party = input.value.trim();
   if (!party) { badField(input, "待ち先が空です"); return; }
+  const exp = view.querySelector(`[data-waitexp="${id}"]`);
+  if (exp && !normalizeDateField(exp)) return; // 読めない日付は、通知して止める（待ち先の入力は残る）
+  const expected = exp?.value || undefined;
   S.pendingWait = null;
-  apply((d) => updateTask(d, id, { status: "Waiting", waitingOn: { party, since: clock().date } }, clock().date), `${taskTitle(id)} を Waiting にしました`);
+  apply((d) => updateTask(d, id, { status: "Waiting", waitingOn: { party, since: clock().date, ...(expected ? { expected } : {}) } }, clock().date), `${taskTitle(id)} を Waiting にしました`);
 }
 
 /* ---------- 入力の変更 ---------- */
@@ -1721,7 +1725,7 @@ const ENTER = {
   rule: () => addRule(),
   holiday: () => addHolidayFromInput(),
   extraday: () => addWorkdayFromInput(),
-  wait: (el) => submitWait(el.dataset.waitparty),
+  wait: (el) => submitWait(el.dataset.waitparty ?? el.dataset.waitexp),
   ckadd: (el) => submitCkAdd(el),
   bkdays: () => bulkRun("shift"),
   bkdate: () => bulkRun("date"),

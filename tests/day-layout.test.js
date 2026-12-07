@@ -315,3 +315,29 @@ test("theme.css: 浮かぶカードを出している間は、開始の時間で
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
   assert.ok(css.includes("#view #runband:has(>.rb-card) .rb-due,#view #runband:has(>.rb-card) .rb-more{visibility:hidden}"));
 });
+
+// Waiting にするときの確認（待ち先＋回答予定日）。確認の部品（askHtml）は、リスト・予定変更の窓・作業中の帯のカードで共有する
+test("Waiting の確認: 待ち先の隣に、回答予定日の日付欄（任意）が出る。Enter は待ち先と同じ確定", () => {
+  const w = runBandHtml(runTask(), bandCtx({ statusOpts: { pendingWait: "T1", pendingDone: null } }));
+  const card = w.slice(w.indexOf('<div class="rb-card"'));
+  assert.ok(card.includes('data-waitexp="T1"') && card.includes('data-date="1"') && card.includes('data-enter="wait"'), card);
+  assert.ok(card.includes("回答予定日") && card.includes("data-waitparty=\"T1\""), card);
+});
+
+test("Waiting の確認: 回答予定日を入れて確定すると、waitingOn.expected に入る（submitWait・ENTER・下書きの救出）", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
+  const i = src.indexOf("function submitWait(");
+  const body = src.slice(i, src.indexOf("\n}\n", i));
+  assert.ok(body.includes('data-waitexp="${id}"') && body.includes("normalizeDateField(") && /waitingOn:\s*\{\s*party,\s*since:[^}]*expected/.test(body), body);
+  assert.match(src, /wait: \(el\) => submitWait\(el\.dataset\.waitparty \?\? el\.dataset\.waitexp\)/);
+  assert.match(src, /if \(d\.waitexp\) return q\("data-waitexp", d\.waitexp\)/);
+  assert.ok(CONFIRM_PROMPT_SEL.includes("[data-waitexp]") || CONFIRM_PROMPT_SEL.includes("[data-waitparty]"));
+});
+
+test("theme.css: 作業中の帯は枠 3px・塗りを --plan-bg に、開始の時間ですの帯は枠を青緑に・背景を少し濃くする（新しい色変数は足さない）", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  const rb = css.split("\n").find((l) => l.startsWith("#view #runband .rb{"));
+  const due = css.split("\n").find((l) => l.startsWith("#view #runband .rb-due{"));
+  assert.ok(rb.includes("border:3px solid var(--accent)") && rb.includes("background:var(--plan-bg)"), rb);
+  assert.ok(due.includes("border:2px solid var(--accent)") && /background:color-mix\(in srgb,var\(--accent-soft\)[^;]*var\(--plan-bg\)/.test(due), due);
+});

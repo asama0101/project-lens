@@ -575,7 +575,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view #runband{max-height:calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2);overflow-y:auto} /* 低い窓で、帯（作業中の帯＋「開始の時間です」の帯 3 本＋「ほか N 件」）が時間軸を覆わないよう、固定の段の下の残りの半分までにし、中でスクロールする（1000×600 で、帯 352px が時間軸を 0 にした。実測） */
 #view #runband:has(>.rb-card){overflow:visible} /* 浮かぶカードを出している間は切らない（カードは帯の外へ重なる） */
 #view #runband:not(:empty){padding-bottom:8px}
-#view #runband .rb{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
+#view #runband .rb{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border:3px solid var(--accent);border-radius:8px;background:var(--plan-bg)}
 #view #runband .rb-r1{display:flex;align-items:center;gap:8px;min-width:0}
 #view #runband .rb-r1>:not(.rb-ttl){flex:none}
 #view #runband .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
@@ -585,7 +585,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view #runband .rb-r2 .ck-row,#view #runband .rb-r2 .ck-add{min-height:28px}
 #view #runband .rb-r2>select{flex:none;width:auto}
 #view #runband .rb-card{position:absolute;left:0;z-index:1;box-sizing:border-box;width:520px;max-width:100%;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 52px);overflow-y:auto} /* top を指定せず、元の位置（帯 .rb の直下。「開始の時間です」の帯の上に重なる）に出す。top:100% では「開始の時間です」の帯の下に出て、状態の選択から離れた（低い窓では画面の外。実測）。下端は、画面の下端の依頼の帯（.ib 52px）の上に収め、入らない低い窓では中でスクロールする（1000×600 の Done の確認のボタンが、依頼の帯の裏に入った。実測） */
-#view #runband .rb-due{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--accent-soft)}
+#view #runband .rb-due{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent-soft) 55%,var(--plan-bg))}
 #view #runband .rb-due>:not(.rb-ttl){flex:none}
 #view #runband .rb-due .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
 #view #runband .rb-more{margin-top:6px}
@@ -5443,7 +5443,7 @@ function statusCellHtml(t, opts, late, { inline = true, lock = null } = {}) {
 function askHtml(t, opts) {
   const id = esc(t.id);
   if (opts.pendingWait === t.id) {
-    return `<div class="ask" style="max-width:none">待ち先を入力<input class="in" data-waitparty="${id}" data-enter="wait" placeholder="ベンダー・部署名" aria-label="${id} の待ち先"><div style="display:flex;gap:6px;margin-top:4px"><button class="btn" data-waitok="${id}">Waiting にする</button><button class="btn" data-waitno>やめる</button></div></div>`;
+    return `<div class="ask" style="max-width:none">待ち先を入力<input class="in" data-waitparty="${id}" data-enter="wait" placeholder="ベンダー・部署名" aria-label="${id} の待ち先"><div style="margin-top:4px">回答予定日（任意） ${dateInputHtml({ attrs: `data-waitexp="${id}" data-enter="wait" aria-label="${id} の回答予定日"`, label: "回答予定日" })}</div><div style="display:flex;gap:6px;margin-top:4px"><button class="btn" data-waitok="${id}">Waiting にする</button><button class="btn" data-waitno>やめる</button></div></div>`;
   }
   if (opts.pendingDone?.id === t.id) return doneAskHtml(opts.pendingDone);
   return "";
@@ -6916,6 +6916,7 @@ function focusSelector(el) {
   if (d.bkv) return q("data-bkv", d.bkv); // 一括操作の日数・日付・移し先の欄
   if (d.rnewpj !== undefined) return "[data-rnewpj]";
   if (d.waitparty) return q("data-waitparty", d.waitparty);
+  if (d.waitexp) return q("data-waitexp", d.waitexp);
   if (d.tq !== undefined) return "[data-tq]"; // 検索欄・状態の絞り込み（上の帯）
   if (d.tstatus !== undefined) return "[data-tstatus]";
   if (d.ug) return q("data-ug", d.ug); // タスク追加の欄（読み直しで待たせた描き直しが、欄を移ったときに走る）
@@ -7895,8 +7896,11 @@ function submitWait(id) {
   const input = view.querySelector(`[data-waitparty="${id}"]`);
   const party = input.value.trim();
   if (!party) { badField(input, "待ち先が空です"); return; }
+  const exp = view.querySelector(`[data-waitexp="${id}"]`);
+  if (exp && !normalizeDateField(exp)) return; // 読めない日付は、通知して止める（待ち先の入力は残る）
+  const expected = exp?.value || undefined;
   S.pendingWait = null;
-  apply((d) => updateTask(d, id, { status: "Waiting", waitingOn: { party, since: clock().date } }, clock().date), `${taskTitle(id)} を Waiting にしました`);
+  apply((d) => updateTask(d, id, { status: "Waiting", waitingOn: { party, since: clock().date, ...(expected ? { expected } : {}) } }, clock().date), `${taskTitle(id)} を Waiting にしました`);
 }
 
 /* ---------- 入力の変更 ---------- */
@@ -8428,7 +8432,7 @@ const ENTER = {
   rule: () => addRule(),
   holiday: () => addHolidayFromInput(),
   extraday: () => addWorkdayFromInput(),
-  wait: (el) => submitWait(el.dataset.waitparty),
+  wait: (el) => submitWait(el.dataset.waitparty ?? el.dataset.waitexp),
   ckadd: (el) => submitCkAdd(el),
   bkdays: () => bulkRun("shift"),
   bkdate: () => bulkRun("date"),
