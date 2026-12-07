@@ -2048,7 +2048,7 @@ test("sticky.js: --band-h を測って root に入れる（#runband の offsetHe
 test("theme.css: .sday .dayright の top・max-height と、ブロックの scroll-margin-top が var(--band-h) を含む", () => {
   const dr = css.match(/\.sday \.dayright\{position:sticky;[^}]*\}/)?.[0] ?? "";
   assert.ok(dr.includes("top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)"), dr);
-  assert.ok(dr.includes("max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 24px)"), dr);
+  assert.ok(dr.includes("max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 76px)"), `下端は、画面の下端の依頼の帯（.ib-bar 52px）の上（24px + 52px）。列の末尾の見出し（「完了 N 件」）が帯の裏に入らない: ${dr}`);
   assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)"), "開始の直後のスクロールで、帯に隠れない");
   assert.ok(css.includes("#view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)}"), "日表示の右の列の行（候補）も");
   assert.ok(!css.includes(".runside"), "作業中の欄の規則は残さない");
@@ -2060,7 +2060,26 @@ test("theme.css: #runband は .stop・#mtgslot の下に貼り付き（sticky）
   const rules = css.split(/\r?\n/).filter((l) => /\.rb[-{ :,.]|#runband/.test(l) && /^(#|\.|@media)/.test(l)); // 規則の行（説明のコメントの行を除く）
   assert.ok(rules.length >= 4, rules.join("\n"));
   for (const l of rules) for (const sel of l.replace(/\/\*.*?\*\//g, "").replace(/^@media\([^)]*\)\{/, "").split("}").map((x) => x.split("{")[0].trim()).filter(Boolean)) for (const one of sel.split(",")) assert.ok(/^#view (#runband|\.sday )/.test(one.trim()), `${one} / ${l}`);
-  assert.match(css, /#view #runband \.rb-card\{position:absolute;left:0;top:100%;[^}]*width:520px;max-width:100%/);
+  assert.match(css, /#view #runband \.rb-card\{position:absolute;left:0;z-index:1;[^}]*width:520px;max-width:100%/);
+});
+
+test("theme.css: 低い窓（受入 29）: #runband は、固定の段の下の残りの半分までの高さで、中でスクロールする。浮かぶカード（.rb-card）を出している間は切らない。カードは帯（.rb）の直下（top を指定せず、元の位置）に出し、下端の依頼の帯の上に収める", () => {
+  assert.ok(css.includes("#view #runband{max-height:calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2);overflow-y:auto}"), "残りの半分まで");
+  assert.ok(css.includes("#view #runband:has(>.rb-card){overflow:visible}"), "カードを出している間は切らない");
+  const card = css.split(/\r?\n/).find((l) => l.startsWith("#view #runband .rb-card{")) ?? "";
+  assert.ok(card && !/(^|[{;])top:/.test(card.slice(card.indexOf("{"))), `top を指定しない（帯の下の「開始の時間です」の帯の下でなく、.rb の直下）: ${card}`);
+  assert.ok(card.includes("max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 52px);overflow-y:auto"), `カードの下端が、下端の依頼の帯（.ib 52px）の上に収まる（低い窓では中でスクロール）: ${card}`);
+});
+
+test("theme.css: 日表示の右の列の期限超過の候補のカード（li.late）は、左に赤の線（5px・--bad）。週表示の行（#view .tdlist>li.late）は変えない", () => {
+  assert.ok(css.includes("#view .sday .dayright .tdlist>li.late{box-shadow:inset 5px 0 0 var(--bad)}"));
+  assert.ok(css.includes("#view .tdlist>li.late{background:var(--surface)}"), "共通の規則はそのまま");
+});
+
+test("app.js: 帯のカードの外のクリックで閉じるとき、押した先がフォーカスを受ける部品（入力欄・ボタンなど）なら、状態の選択へフォーカスを戻さない", () => {
+  const ci = src.indexOf("if (S.screen === \"schedule\" && S.sview === \"day\" && (S.pendingWait || S.pendingDone) && view.querySelector(\".rb-card\")");
+  const line = src.slice(ci, src.indexOf("\n", ci));
+  assert.match(line, /closeRbCard\(\); if \(q\("input,select,textarea,button,a\[href\],\[tabindex\]"\)\) S\.focusSel = null; render\(\);/, line);
 });
 
 test("app.js: 切り替えの確認が出る（S.askSwitch が立つ）とき、S.pendingWait・S.pendingDone を null にする", () => {
@@ -2075,7 +2094,7 @@ test("app.js: Esc は、状態の確認（pendingWait・pendingDone）を閉じ�
   assert.match(src, /const closeRbCard = \(\) => \{ S\.pendingWait = S\.pendingDone = null; S\.focusSel = '\.rb \[data-f="status"\]'; \};/);
   const ci = src.indexOf("if (S.screen === \"schedule\" && S.sview === \"day\" && cardKey() && !q(\".tlcard\")");
   const click = src.slice(ci, src.indexOf("const pk = blockPressKind(q);", ci));
-  assert.match(click, /if \(S\.screen === "schedule" && S\.sview === "day" && \(S\.pendingWait \|\| S\.pendingDone\) && view\.querySelector\("\.rb-card"\) && !q\("\.rb-card,\.rb"\)\) \{ closeRbCard\(\); render\(\); \}/);
+  assert.match(click, /if \(S\.screen === "schedule" && S\.sview === "day" && \(S\.pendingWait \|\| S\.pendingDone\) && view\.querySelector\("\.rb-card"\) && !q\("\.rb-card,\.rb"\)\) \{ closeRbCard\(\); if \(q\("input,select,textarea,button,a\[href\],\[tabindex\]"\)\) S\.focusSel = null; render\(\); \}/);
 });
 
 test("app.js: 帯のカードの中の保存・キャンセルで閉じたあとも、状態の選択へフォーカスを戻す（render がカードの有無を見る）", () => {
