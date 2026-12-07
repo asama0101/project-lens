@@ -4589,7 +4589,8 @@ test("日表示の枠: 予定の枠に札・プロジェクト名・件名のボ
   const d = load(), h = c7Cal(d, C7.at("13:30"));
   const b = blkOf(h, 'data-blk="S20"'), tag = blkTag(h, 'data-blk="S20"');
   const pill = prioModule.statusPill(d.tasks.find((t) => t.id === "AB-0002"));
-  for (const s of ['<span class="kindtag task">', 'class="pj"', '<button class="tl-ttl" data-gedit="AB-0002"', 'class="tm"', pill, 'data-runstart-block="task:AB-0002" data-slot="S20"', 'data-rtopen="S20"', 'aria-label="ルータ設定の作成 の 開始"', 'aria-label="ルータ設定の作成 の 予定変更"']) assert.ok(b.includes(s), `${s}: ${b}`);
+  assert.ok(!b.includes("kindtag"), "日表示の枠に、札「タスク」「会議」は付けない");
+  for (const s of ['class="pj"', '<button class="tl-ttl" data-gedit="AB-0002"', 'class="tm"', pill, 'data-runstart-block="task:AB-0002" data-slot="S20"', 'data-rtopen="S20"', 'aria-label="ルータ設定の作成 の 開始"', 'aria-label="ルータ設定の作成 の 予定変更"']) assert.ok(b.includes(s), `${s}: ${b}`);
   assert.ok(!tag.includes("data-focus") && tag.includes('data-drag="S20"'), tag);
   // 会議・会議の実績のブロックにも、日表示では data-focus を付けない
   assert.ok(!blkTag(h, 'data-blk="m:m2"').includes("data-focus") && !blkTag(h, 'data-blk="m:m1"').includes("data-focus"), h);
@@ -4642,7 +4643,8 @@ test("日表示の枠: 会議は「開始」「実績修正」「参加しない
   };
   const h = check(load(), C7.at("13:30"), ["m1", "m2"]);
   const b = blkOf(h, 'data-blk="m:m2"');
-  for (const s of ['<span class="kindtag mtg">', 'class="pj"', '<span class="tl-ttl">ベンダーX 打合せ</span>', 'aria-label="ベンダーX 打合せ の 参加しない"', 'aria-label="ベンダーX 打合せ の 会議の設定"', 'aria-label="ベンダーX 打合せ の 実績修正"']) assert.ok(b.includes(s), `${s}: ${b}`);
+  assert.ok(!b.includes("kindtag"), "日表示の枠に、札「タスク」「会議」は付けない");
+  for (const s of ['class="pj"', '<span class="tl-ttl">ベンダーX 打合せ</span>', 'aria-label="ベンダーX 打合せ の 参加しない"', 'aria-label="ベンダーX 打合せ の 会議の設定"', 'aria-label="ベンダーX 打合せ の 実績修正"']) assert.ok(b.includes(s), `${s}: ${b}`);
   assert.ok(!b.includes("data-gedit"), b);
   check(load(), C7.at("10:15"), ["m1", "m2"]);
   const skip = load(); mtgAt(skip, "m2", "13:00", "14:00", { skip: true });

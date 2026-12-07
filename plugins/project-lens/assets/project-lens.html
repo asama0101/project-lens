@@ -6046,7 +6046,7 @@ function mtgDayBlk(data, m, o, ctx) {
     (a.set ? tlBtn(`data-mtgset="${id}"`, "会議の設定", m.title) : "");
   const pname = (data.projects ?? []).find((p) => p.id === m.projectId)?.name;
   const running = !m.skip && data.running?.kind === "meeting" && data.running.eventId === m.id;
-  const head = `<span class="kindtag mtg">会議</span><span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span>${ttl}${o.tm}${running ? `<span class="pill runpill">${esc(runText(data.running, ctx.now.date))}</span>` : ""}`;
+  const head = `<span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span>${ttl}${o.tm}${running ? `<span class="pill runpill">${esc(runText(data.running, ctx.now.date))}</span>` : ""}`;
   const size = blkSize(o.len);
   return `<div class="${o.cls} tl-${size}" data-blk="m:${id}" ${o.attrs}${run.cancel ? " data-runblk" : ""} style="${o.style}" title="${o.title} 予定 ${esc(m.start)}-${esc(m.end)}">${tlBody(size, ttl, head, btns)}</div>`;
 }
@@ -6137,7 +6137,7 @@ function sessionBlocks(data, d, g, ctx) {
     const pj = (data.projects ?? []).find((p) => p.id === task.projectId)?.name;
     const running = data.running?.kind === "task" && data.running.taskId === task.id;
     const pills = `${running ? `<span class="pill runpill">${esc(runText(data.running, ctx.now.date))}</span>` : statusPill(task)}${lateBadgesHtml(lateInfoOf(data, task, ctx.now.date))}${r?.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${r?.checked ? `<span class="tl-ck mono">${r.checked.done}/${r.checked.total}</span>` : ""}`;
-    const head = `<span class="kindtag task">タスク</span><span class="pj">${esc(pj ?? "プロジェクトなし")}</span>${ttl}${tm}${pills}`;
+    const head = `<span class="pj">${esc(pj ?? "プロジェクトなし")}</span>${ttl}${tm}${pills}`;
     const more = r ? `${task.due ? ` 期限 ${fmtMD(task.due)}` : ""} 予定 ${r.planned} 分 実績 ${r.actual} 分` : "";
     const size = blkSize(len);
     return `<div class="${cls} tl-${size}" data-blk="${esc(s.id)}" ${attrs}${run.cancel ? " data-runblk" : ""} style="${style}" title="${title}${esc(more)}">${tlBody(size, ttl, head, btns)}${rz}</div>`;
