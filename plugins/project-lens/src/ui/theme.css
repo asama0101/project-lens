@@ -505,7 +505,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 作業中の行の下の欄（チェックリスト・状態の選択・「取り消す」）。常に開く帯で、折りたたまない */
 .runpane{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 10px;border-top:1px solid var(--line);background:var(--accent-soft)}
 .runpane .ckedit{align-self:stretch}
-.tdlist>li.focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--accent-soft)}
 .tdlist .mtgset{margin:0}
 /* 催促の組: 黄色の背景と枠、見出しも黄色、行は白（面）。「催促した」は主ボタン（画面案どおり） */
 .tdchase{border-color:var(--warn);background:var(--warn-soft)}
@@ -677,7 +676,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 週表示の「選んだ日の予定」も、高さの上限をカレンダーの枠と同じ式にし、枠と欄を合わせて約 1 画面にする。見出しは欄の上に残し、行の一覧だけを中で縦にスクロールする（padding は、強調の outline を切らないため） */
 #view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}
 #view .wkplan>.tdlist{min-height:0;overflow-y:auto;padding:3px}
-#view .wkplan,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない。週表示は、行でなく欄に付ける（行に付けると、欄の中のスクロールでも固定の段の高さだけ離れる） */
+#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* 行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない */
 #view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:96px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）と「これより後に N 件」を押したとき、ページの固定の段と下端の帯（.ib 52px + .tl-more 36px + 余白 8px）に隠れない */
 #view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)} /* 日表示の右の列の行（900px 以下で積むとき）は、作業中の帯の下にも隠れない */
 /* 週表示の日付の見出しの行は、カレンダーの枠の中の上端に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
@@ -701,6 +700,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 30 分未満の枠・会議（short）は、時刻と件名を 1 行に並べ、上下の余白を詰める（15 分は 22px） */
 #view .cal .blk.short{padding-top:1px;padding-bottom:1px;white-space:nowrap;text-overflow:ellipsis}
 #view .cal .blk.short .tm{display:inline;margin-right:4px}
+/* 週表示の枠・会議: 件名は 1 行にし、収まらない分は「…」（日表示の枠と同じ。重なって列が細くなっても縦に崩れない）。30 分未満の枠のつまみは、日表示の 15 分の枠と同じく 4px */
+#view .cal.wk .blk{white-space:nowrap;text-overflow:ellipsis}
+#view .cal.wk .blk:not(.short) .tm{overflow:hidden;text-overflow:ellipsis}
+#view .cal.wk .blk.short .rz{height:4px}
+#view .cal.wk .blk.short .rz::after{display:none}
 /* 日表示の枠の中身（.tl-row: 札・プロジェクト名・件名・時刻・状態などの札。.tl-btns: 文字のボタン .tlb）。ボタンは、乗せた枠・Tab で入った枠にだけ出し（opacity:0 で隠すので Tab で届く。作業中の枠は、いつも出す）、出ているとき、全部見せる。幅が足りないときは、件名 → プロジェクト名 → 時刻 → 札の順に「…」で縮める。
    最低の高さは 20px。ボタンは枠の上辺側に置き、下端の掴み（.rz・高さ 6px）と重ねない（15 分の枠だけは、掴みを 4px にしてボタンの下端に重ねる）: 15 分の枠（tl-s15・20px）は件名と同じ行の右寄せ、30 分の枠（tl-s30・42px）は 上の線 1 + 件名 12 + 1 + ボタン 20 = 34px で .rz の上端 35px より上 */
 #view .sday .cal .blk{min-height:20px}
@@ -789,7 +793,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 今日のタスクに登録済みの候補（末尾の組）と、記録済みの行（今日の分は記録済みのタスク・実績のある会議）: 背景を沈ませ、件名を灰にする。期限超過の行も、面の色より、このグレーを優先する（詳細度 1,3,1） */
 #view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}
 #view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}
-/* 選んだ日の予定の作業中の行: 強調の行（.focus）と同じ水色の背景と枠を、作業中のあいだ出す。記録済みのグレー（上の 2 行）・遅れの行の面の色より強くし（詳細度 1,3,1 で後ろ）、左の帯は残す */
+/* 選んだ日の予定の作業中の行: 水色の背景と枠を、作業中のあいだ出す。記録済みのグレー（上の 2 行）・遅れの行の面の色より強くし（詳細度 1,3,1 で後ろ）、左の帯は残す */
 #view .tdlist>li.td-row.running{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:1px}
 #view .tdlist>li.td-row.running .td-title{color:var(--ink)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}

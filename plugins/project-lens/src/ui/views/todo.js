@@ -221,9 +221,8 @@ function row(data, r, ctx, why = []) {
     const act = s.actual ? { date: s.actual.date ?? s.date, start: s.actual.start, end: s.actual.end } : { date: s.date, start: s.start, end: s.end };
     return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }, { lock }) : slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
   };
-  const focus = r.slots && ctx.highlight === `task:${t.id}`;
   const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late, { overdue: !(ctx.col === "week" && !ctx.plain) })}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
-  return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
+  return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
     <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
     ${r.slots ? `<div class="td-slots mono">${r.slots.map(slotLine).join("")}</div>` : ""}${pane ? runPaneHtml(data, { kind: "task", task: t }, ctx) : ""}
@@ -276,7 +275,7 @@ function meetingRow(data, m, ctx) {
   }
   const pills = `${m.skip ? `<span class="pill off">参加しない</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   const fixForm = !m.skip && started && ctx.actFix === key ? actualFixForm({ id: m.id, kind: "meeting", date: m.date, start: span.start, end: span.end, has }) : ""; // 時刻の行（td-meta）を置き換える
-  return `<li class="td-row mtgrow${m.skip ? " skip" : has ? " rec" : ""}${ctx.highlight === `meeting:${m.id}` ? " focus" : ""}${run ? " running" : ""}" data-mtgrow="${id}">
+  return `<li class="td-row mtgrow${m.skip ? " skip" : has ? " rec" : ""}${run ? " running" : ""}" data-mtgrow="${id}">
     <div class="td-main">${has && !m.skip ? `<span class="regchk" title="この会議は記録済み" aria-label="この会議は記録済み">✓</span>` : ""}<span class="kindtag mtg">会議</span><span class="pj">${pname ? esc(pname) : "プロジェクト未設定"}</span><span class="td-title"${run ? ` title="${esc(m.title)}"` : ""}>${esc(m.title)}</span>${run ? "" : pills}${btns}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}
     ${fixForm || `<div class="td-meta"><span>会議 <b class="mono">${esc(m.start)}–${esc(m.end)}</b></span>${has && !m.skip ? `<span class="mono">実績 ${esc(span.start)}–${esc(span.end)}</span>` : ""}</div>`}
@@ -286,15 +285,15 @@ function meetingRow(data, m, ctx) {
 
 /** 行の部品に渡す状態（候補と選んだ日の予定で共通）。opts は renderSideFull と同じ */
 const baseCtx = (data, today, opts) => {
-  const { now, plan = null, pendingWait = null, pendingDone = null, retime = null, actFix = null, mtgSet = null, mtgSkipped = null, highlight = null, showSkipped = false } = opts;
-  return { plain: false, today, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, highlight, showSkipped, statusOpts: { pendingWait, pendingDone } };
+  const { now, plan = null, pendingWait = null, pendingDone = null, retime = null, actFix = null, mtgSet = null, mtgSkipped = null, showSkipped = false } = opts;
+  return { plain: false, today, plan, now, actuals: actualSlots(data), retime, actFix, mtgSet, mtgSkipped, showSkipped, statusOpts: { pendingWait, pendingDone } };
 };
 
 /**
  * 週表示の「選んだ日の予定」の一覧（<ul>）と、タスクの行が無いときの案内だけ（見出しは呼び出し側）。day の、タスクの行（todayTasks）と会議の行（data.events）を時刻順に並べる（同じ時刻は会議が先）。
  * 完了したタスクと参加しない会議は、最下部の組（組の中も時刻順）。タスクの時刻は、その日の最初の枠の開始（実績がその日なら実績の開始。その日の枠が無い作業中のタスクは、作業中の開始）。
  * 参加しない会議は、opts.showSkipped が真か、opts.mtgSkipped（Set。参加しないを押した直後の会議 ID）にあるときだけ出す。
- * opts は renderSideFull と同じ（now・retime・actFix・mtgSet・mtgSkipped・highlight・showSkipped・pendingDone）。
+ * opts は renderSideFull と同じ（now・retime・actFix・mtgSet・mtgSkipped・showSkipped・pendingDone）。
  * 案内は「候補をカレンダーへドラッグします」（週表示の候補には「今日へ」が無い）
  */
 export function dayPlanHtml(data, today, day, opts) {

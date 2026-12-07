@@ -14,7 +14,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cgOpen: new Map(), dueMore: false, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), askSwitch: null, wkDay: null, cgOpen: new Map(), dueMore: false, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -56,7 +56,7 @@ function startScreen() {
 /** 押した時点の画面のマイルストーン（{ name, date }）。保存の競合で当て直すとき、位置がずれても別のものに当たらないよう、編集に渡す。 */
 const msKey = (pid, i) => { const m = S.data.projects.find((p) => p.id === pid)?.milestones?.[i]; return m ? { name: m.name, date: m.date } : null; };
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, dueMore: S.dueMore, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null, cardDraft: S.cardDraft, cgOpen: S.cgOpen } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, dueMore: S.dueMore, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, cardDraft: S.cardDraft, cgOpen: S.cgOpen } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -515,7 +515,7 @@ function openOnly(kind, value) {
 }
 /** 欄か確認が開いているか（Esc で閉じる対象） */
 const anyPane = () => !!(S.rtOpen || S.actFix || S.tdPlan || S.tdChase || S.mtgSet || S.askSwitch);
-const clearSel = () => { closePanes(); S.urgentDraft = null; S.highlight = null; S.bulkAct = false; };
+const clearSel = () => { closePanes(); S.urgentDraft = null; S.bulkAct = false; };
 function removeSelectedSession(s) {
   apply((d) => removeSession(d, s.id), `${s.title} の${s.kind === "actual" ? "実績の枠" : s.actual ? "枠（実績つき）" : "予定の枠"}を削除しました`);
 }
@@ -639,11 +639,14 @@ view.addEventListener("click", (e) => {
   if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { S.cardFrom = null; closeCard(); render(); } // 浮かぶカードは、カードと持ち主の枠の外のクリックで閉じる（閉じたあと、押したものの操作もそのまま行う）
   if (S.screen === "schedule" && S.sview === "day" && (S.pendingWait || S.pendingDone) && view.querySelector(".rb-card") && !q(".rb-card,.rb")) { closeRbCard(); if (q("input,select,textarea,button,a[href],[tabindex]")) S.focusSel = null; render(); } // 作業中の帯のカードは、カードと帯の外のクリックで閉じる（同上）。押した先が入力欄・ボタンなどなら、フォーカスはそこに残す（状態の選択へ戻さない）
   const pk = blockPressKind(q);
-  const ge = q("[data-gedit]") ?? (S.screen === "schedule" && S.sview === "day" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag") ? q(".blk[data-blk]")?.querySelector("[data-gedit]") : null); // 日表示のタスクの枠は、件名を押したときと同じ（編集の窓）。ボタン・つまみ・ドラッグの直後は除く
+  const press = S.screen === "schedule" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag"); // カレンダーの押下（ボタン・つまみ・ドラッグとつまみの操作の直後を除く）
+  const wcol = press && S.sview === "week" ? q(".cal.wk .col[data-date]") : null;
+  const daySel = !!wcol && pickWkDay(wcol.dataset.date); // 週表示: 押した列（ブロック・列の空いた所）の日を選ぶ。タスクの枠は、続けて編集の窓も開く
+  const ge = q("[data-gedit]") ?? (press ? q(".blk")?.querySelector("[data-gedit]") : null); // タスクの枠は、件名を押したときと同じ（編集の窓。週表示・日表示）
   if (ge) { const r = ge.getBoundingClientRect(); openTaskPop(ge.dataset.gedit, e.detail ? e.clientX : r.left, e.detail ? e.clientY : r.bottom); return; } // キーボード(detail 0)は、ボタンの位置に出す
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
-  let cleared = false;
+  let cleared = daySel;
   // 欄外のクリックで、追加中の下書き（と右の列の欄）を外す。欄の中・カレンダーのブロック・上の固定の段の切り替えの確認の押下では外さない
   if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }
   const { date: today, time } = clock();
@@ -749,10 +752,6 @@ view.addEventListener("click", (e) => {
   if (q("[data-runswitchno]")) { S.askSwitch = null; render(); return; }
   const rsb = q("[data-runstart-block]"); if (rsb) { const v = rsb.dataset.runstartBlock, k = v.indexOf(":"), kind = v.slice(0, k), id = v.slice(k + 1); startRun(kind === "meeting" ? { kind, eventId: id } : { kind: "task", taskId: id }, rsb.dataset.slot); return; } // 日表示の枠の「開始」。タスクの枠から押したときは、その枠の ID を作業中に残す
 
-  /* 週表示のブロックの押下: 押したブロックの日を選び、その行へ移って強調する（日表示の枠は data-focus を持たないので、何もしない）。ボタン・つまみ・ドラッグとつまみの操作の直後の click では、しない。欄も開かない */
-  const fb = S.screen === "schedule" && Date.now() >= noBlockClickUntil && blockPressKind(q) === "block" ? q(".blk[data-focus]") : null;
-  if (fb) { focusBlock(fb); return; }
-
   /* スケジュールの枠・選んだ日の予定の行のボタンと、右の列（催促・この週のタスク候補） */
   const rto = q("[data-rtopen]"); // 「予定変更」（日表示は枠の浮かぶカード、週表示は選んだ日の予定の行）。その枠の時刻の行を、日付・開始・終了のその場入力に変える（同じ枠をもう一度押すと閉じる）。ほかの欄・確認は閉じる
   if (rto) { const id = rto.dataset.rtopen; openOnly("rtOpen", S.rtOpen === id ? null : id); S.focusSel = S.rtOpen ? '[data-rt="start"]:not([disabled])' : S.focusSel; if (S.rtOpen && S.sview === "day") S.cardFrom = `[data-rtopen="${CSS.escape(id)}"]`; render(); return; }
@@ -811,7 +810,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-sgoto]")) { moveSdate(today); return; }
   if (q("[data-sskip]")) { togglePref("showSkipped"); return; }
   if (q("[data-sdue]")) { togglePref("showDue"); return; }
-  const dy0 = q("[data-day]"); if (dy0) { S.sview = "day"; moveSdate(dy0.dataset.day); return; }
+  const dy0 = q("[data-day]"); if (dy0) { if (e.detail >= 2) { S.sview = "day"; moveSdate(dy0.dataset.day); } else { pickWkDay(dy0.dataset.day); render(); } return; } // 週表示の日付の見出し: 押すとその日を選び、ダブルクリック（2 回目の click）で、その日の日表示
   const rts = q("[data-retimesave]"); // 枠の日付・開始・終了を入力で直す。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
   if (rts) {
     const box = rts.closest(".inl"), date = box.querySelector('[data-rt="date"]')?.value.trim() ?? "";
@@ -889,28 +888,12 @@ view.addEventListener("click", (e) => {
   if (cleared) render();
 });
 
-/** 行の強調の長さ（ミリ秒。SPEC: 約 1.5 秒） */
-const HIGHLIGHT_MS = 1500;
-let noBlockClickUntil = 0; // ドラッグ・つまみの操作の直後の click では、ブロックの強調をしない（この時刻まで）
-let hlTimer = 0;
-/**
- * カレンダーのブロック（data-focus）を押したとき: 行の強調（S.highlight）を立てて描き直し、そのあとで、その行へ移る（scrollIntoView）。強調は約 1.5 秒で消す（描き直さず、class を外す）。
- * 週表示は、押したブロックの列の日を選ぶ（S.wkDay。日表示へは切り替えない。選んだ日が変わったら、開いている欄・確認を閉じる）
- */
-function focusBlock(blk) {
-  const key = blk.dataset.focus, k = key.indexOf(":"), kind = key.slice(0, k), id = key.slice(k + 1);
-  if (S.sview === "week") {
-    const day = blk.closest(".col[data-date]")?.dataset.date;
-    if (day && day !== S.wkDay) { S.wkDay = day; closePanes(); }
-  }
-  S.highlight = { key, until: Date.now() + HIGHLIGHT_MS };
-  render();
-  const sel = `.focus[${kind === "meeting" ? "data-mtgrow" : "data-tdrow"}="${CSS.escape(id)}"]`;
-  const row = view.querySelector(sel);
-  row?.scrollIntoView({ block: "nearest" });
-  row?.closest(".wkplan")?.scrollIntoView({ block: "nearest" }); // 週表示: 行は欄の中で見せ、欄はページの固定の段の下に見せる（欄の scroll-margin）
-  clearTimeout(hlTimer);
-  hlTimer = setTimeout(() => { if (S.highlight?.key === key) S.highlight = null; view.querySelectorAll(sel).forEach((r) => r.classList.remove("focus")); }, HIGHLIGHT_MS);
+let noBlockClickUntil = 0; // ドラッグ・つまみの操作の直後の click では、枠の押下（編集の窓・週表示の日の選択）をしない（この時刻まで）
+/** 週表示で選ぶ日（S.wkDay。カレンダーの下の「選んだ日の予定」）を day にする（日表示へは切り替えない）。変わったら、開いている欄・確認を閉じて true（描き直しは呼び手） */
+function pickWkDay(day) {
+  if (day === S.wkDay) return false;
+  S.wkDay = day; closePanes();
+  return true;
 }
 
 /** 行の日: 日表示は見ている日、週表示は選んだ日（カレンダーの下の「選んだ日の予定」） */
@@ -918,7 +901,7 @@ const rowDay = () => (S.sview === "week" ? S.wkDay : S.sdate);
 /** 見ている日（S.sdate）を動かす。右の領域の欄・確認は閉じる（下書きは残さない）。「参加しない」を押した直後の行と、行の強調も消す */
 function moveSdate(date) {
   S.sdate = date;
-  closePanes(); S.mtgSkipped = new Set(); S.highlight = null;
+  closePanes(); S.mtgSkipped = new Set();
   render();
 }
 
@@ -1569,7 +1552,7 @@ view.addEventListener("drop", (e) => {
   if (p.error) { toast(p.error); return; }
   apply((d) => p.next(d), `${p.msg}${p.warning ? `(${p.warning})` : ""}`);
 });
-view.addEventListener("dragend", () => { clearOrderLine(); drag = null; ghost?.remove(); ghost = null; hideTip(); noBlockClickUntil = Date.now() + 300; }); // ドラッグのあとの click では、ブロックの強調をしない
+view.addEventListener("dragend", () => { clearOrderLine(); drag = null; ghost?.remove(); ghost = null; hideTip(); noBlockClickUntil = Date.now() + 300; }); // ドラッグのあとの click では、枠の押下をしない
 
 /* ---------- 枠の下端ドラッグ(終了時刻を変える) ---------- */
 view.addEventListener("mousedown", (e) => {
@@ -1592,7 +1575,7 @@ view.addEventListener("mousedown", (e) => {
     document.removeEventListener("mouseup", up);
     hideTip();
     blk.draggable = true;
-    noBlockClickUntil = Date.now() + 300; // つまみを離したあとの click では、ブロックの強調をしない
+    noBlockClickUntil = Date.now() + 300; // つまみを離したあとの click では、枠の押下をしない
     if (end == null) return;
     const e2 = toHHMM(end);
     const at = clock();
@@ -1710,6 +1693,13 @@ view.addEventListener("mousedown", (e) => {
 });
 
 /* ---------- キーボード ---------- */
+// 週表示の日付の見出し: Shift+Enter で、その日の日表示（Enter は、ほかのボタンと同じく click になり、その日を選ぶ）
+view.addEventListener("keydown", (e) => {
+  const dh = e.key === "Enter" && e.shiftKey && !imeActive(e) ? e.target.closest?.("[data-day]") : null;
+  if (!dh) return;
+  e.preventDefault();
+  S.sview = "day"; moveSdate(dh.dataset.day);
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）

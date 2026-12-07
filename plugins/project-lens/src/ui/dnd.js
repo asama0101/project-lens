@@ -17,12 +17,11 @@ export const BLOCK_BTN = ".tlb";
 
 /**
  * カレンダーのブロックの押下の種類。closestOf(sel) は、押した要素から sel に合う祖先（自分を含む。なければ null）を返す（DOM の読み取りは app.js）。
- * "button": 枠の中のボタン（ドラッグ・強調を始めない）、"rz": 下端のつまみ、"block": 行を引けるブロック（週表示。data-focus）、"drag": ドラッグできる日表示の枠（data-drag。押しても何もしない）、null: それ以外
+ * "button": 枠の中のボタン（ドラッグを始めない）、"rz": 下端のつまみ、"drag": ドラッグできる枠（data-drag。週表示・日表示）、null: それ以外
  */
 export function blockPressKind(closestOf) {
   if (closestOf(BLOCK_BTN)) return "button";
   if (closestOf("[data-rz]")) return "rz";
-  if (closestOf(".blk[data-focus]")) return "block";
   return closestOf(".blk[data-drag]") ? "drag" : null;
 }
 

@@ -183,12 +183,25 @@ test("閉じたプロジェクト: 並べ替え・見出し・チェックの落
   assert.equal(planCkOrderAt(d, "AA-0005", "c4", ck, 0, true), null);
 });
 
-test("blockPressKind: .tlb は button、つまみは rz、data-focus のブロックは block、data-drag のブロックは drag、それ以外は null（受入 19）", () => {
+test("blockPressKind: .tlb は button、つまみは rz、data-drag のブロックは drag、それ以外は null（週表示・日表示で同じ。受入 19）", () => {
   const at = (...hits) => (sel) => (hits.includes(sel) ? {} : null);
   assert.equal(BLOCK_BTN, ".tlb");
   assert.equal(blockPressKind(at(".tlb", ".blk[data-drag]")), "button", "枠の中のボタンは、枠より先（ドラッグを始めない）");
   assert.equal(blockPressKind(at("[data-rz]", ".blk[data-drag]")), "rz");
-  assert.equal(blockPressKind(at(".blk[data-focus]")), "block", "週表示の枠");
-  assert.equal(blockPressKind(at(".blk[data-drag]")), "drag", "日表示の枠");
-  assert.equal(blockPressKind(at()), null, "行の無いブロック（data-focus・data-drag なし）");
+  assert.equal(blockPressKind(at(".blk[data-drag]")), "drag", "ドラッグできる枠");
+  assert.equal(blockPressKind(at(".blk[data-focus]")), null, "data-focus は、もう押下の種類にならない");
+  assert.equal(blockPressKind(at()), null, "ドラッグできないブロック（会議・実績・ロック）");
+});
+
+test("planDropAt(sess): 週表示の別の日の列へ落とすと、落とした列の日付と、15 分に丸めた時刻へ動かす。Done のタスクの枠は error で、next は当てない", () => {
+  const d = withSession();
+  const p = planDropAt(d, { kind: "sess", id: "s1" }, { date: "2026-11-26", at: 14 * 60 + 8 }, NOW);
+  assert.deepEqual([p.st, p.end, p.error], [14 * 60 + 15, 15 * 60 + 15, undefined]);
+  const moved = p.next(d).tasks.find((t) => t.id === "AA-0004").sessions[0];
+  assert.deepEqual([moved.date, moved.start, moved.end], ["2026-11-26", "14:15", "15:15"]);
+  const done = withSession();
+  done.tasks.find((t) => t.id === "AA-0004").status = "Done";
+  const q = planDropAt(done, { kind: "sess", id: "s1" }, { date: "2026-11-26", at: 14 * 60 }, NOW);
+  assert.ok(q.error, "Done のタスクの枠は動かせない");
+  assert.throws(() => q.next(done));
 });

@@ -795,26 +795,26 @@ test("受入 28: S.wkDay は、描き直しのたびに、見ている週（S.sd
   assert.ok(!lineOf("const clearSel = ").includes("wkDay") && !lineOf("const closePanes = ").includes("wkDay"));
 });
 
-test("受入 27・28: 週表示でブロックを押したとき、選んだ日が変わったときだけ欄・確認を閉じる。強調は、押した行（キー）の class だけを外す", () => {
-  const f = fnSource("focusBlock");
-  assert.match(f, /if \(day && day !== S\.wkDay\) \{ S\.wkDay = day; closePanes\(\); \}/);
-  assert.ok(!f.includes('querySelectorAll("[data-tdrow].focus,[data-mtgrow].focus")'), "ほかの行の class は触らない");
-  assert.match(f, /view\.querySelectorAll\(sel\)\.forEach\(\(r\) => r\.classList\.remove\("focus"\)\)/);
+test("受入 28: 週表示で日を選ぶ（pickWkDay）と、選んだ日が変わったときだけ欄・確認を閉じて true。日表示へは切り替えず、描き直しは呼び手。行の強調（S.highlight・focusBlock）は持たない", () => {
+  const f = fnSource("pickWkDay");
+  assert.match(f, /if \(day === S\.wkDay\) return false;/);
+  assert.match(f, /S\.wkDay = day; closePanes\(\);/);
+  assert.ok(!/S\.sview = |render\(/.test(f), f);
+  for (const k of ["focusBlock", "S.highlight", "HIGHLIGHT_MS", "data-focus"]) assert.ok(!src.includes(k), k);
 });
 
-test("theme.css: 週表示の「選んだ日の予定」の欄と、日表示の右の列（900px 以下で積むとき）の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）", () => {
-  assert.ok(css.includes("#view .wkplan,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
+test("theme.css: 日表示の右の列（900px 以下で積むとき）の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）。週表示の「選んだ日の予定」の欄には付けない（欄へ移る動きは無い）", () => {
+  assert.ok(css.includes("#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
+  assert.ok(!/#view \.wkplan[,{]/.test(css.replace(/#view \.wkplan\{margin-top/, "")), "欄の scroll-margin は無い");
   assert.ok(!css.includes("#view .wkplan .tdlist>li"), "欄の中の行には付けない（欄の中のスクロールでも、固定の段の高さだけ離れてしまう）");
 });
 
-test("theme.css・app.js: 週表示の「選んだ日の予定」は、見出しを欄の上に残し、行の一覧だけを欄の中で縦にスクロールする。欄の高さの上限は、カレンダーの枠と同じ式。描き直しでも一覧の位置を保ち、ブロックを押すと、行を一覧の中で、欄をページの中で見せる", () => {
+test("theme.css・app.js: 週表示の「選んだ日の予定」は、見出しを欄の上に残し、行の一覧だけを欄の中で縦にスクロールする。欄の高さの上限は、カレンダーの枠と同じ式。描き直しでも一覧の位置を保つ", () => {
   assert.ok(css.includes("#view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}"), "枠と同じ式・下限");
   assert.match(css, /#view \.wkplan>\.tdlist\{min-height:0;overflow-y:auto;/);
   const r = fnSource("render");
   assert.ok(r.includes('planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop'), r);
   assert.ok(r.indexOf("planTop =") < r.indexOf("view.innerHTML = renderBody();") && r.indexOf("plan.scrollTop = planTop") > r.indexOf("view.innerHTML = renderBody();"));
-  const f = fnSource("focusBlock");
-  assert.ok(f.indexOf("row?.scrollIntoView({ block: \"nearest\" });") > 0 && f.indexOf('row?.closest(".wkplan")?.scrollIntoView({ block: "nearest" });') > f.indexOf("row?.scrollIntoView"), f);
 });
 
 test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見出しの下（--dh-h）に固定し、高さを --due-h に測る。開いたセルは高さの上限で、中でスクロールする。開閉（data-sdue）は showDue を反転して保存する", () => {
@@ -927,13 +927,35 @@ test("右の列: 編集（data-gedit）は、ガントと同じ窓（openTaskPop
   assert.ok(/tpop: S\.tpop/.test(src.slice(src.indexOf("const scheduleOpts"), src.indexOf("const scheduleOpts") + 600)), "スケジュールにも窓の状態を渡す");
 });
 
-test("日表示のタスクの枠を押すと、件名を押したときと同じ編集の窓が開く。ボタン・つまみ・ドラッグの直後・週表示では開かない", () => {
-  const i = src.indexOf("const pk = blockPressKind(q);"), blk = src.slice(i, i + 520);
+test("タスクの枠を押すと、件名を押したときと同じ編集の窓が開く（週表示・日表示）。ボタン・つまみ・ドラッグとつまみの直後では開かない", () => {
+  const i = src.indexOf("const pk = blockPressKind(q);"), blk = src.slice(i, src.indexOf("if (ge) {", i));
   assert.ok(i > 0, "押下の種類を先に求める");
-  assert.ok(blk.includes('S.screen === "schedule" && S.sview === "day"'), "日表示だけ");
-  assert.ok(blk.includes("Date.now() >= noBlockClickUntil"), "ドラッグ・つまみの直後は開かない");
-  assert.ok(blk.includes('(pk === null || pk === "drag")'), "ボタン（button）・つまみ（rz）・週表示の行を引くブロック（block）は除く");
-  assert.ok(blk.includes('q(".blk[data-blk]")?.querySelector("[data-gedit]")'), "押した枠の件名のボタン（data-gedit）と同じ開き方");
+  assert.ok(blk.includes('const press = S.screen === "schedule" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag");'), "ボタン（button）・つまみ（rz）・ドラッグとつまみの直後は除く");
+  assert.ok(blk.includes('const ge = q("[data-gedit]") ?? (press ? q(".blk")?.querySelector("[data-gedit]") : null);'), "押した枠の件名（data-gedit）と同じ開き方。表示（週・日）で分けない");
+  assert.ok(!blk.includes('S.sview === "day"'), "日表示だけに限らない");
+});
+
+test("受入 28: 週表示で、カレンダーの列（ブロック・列の空いた所）を押すと、その列の日を選ぶ。タスクの枠は、続けて編集の窓も開く（選ぶのは窓を開くより先）。ボタン・つまみ・ドラッグの直後は選ばない", () => {
+  const i = src.indexOf("const pk = blockPressKind(q);"), blk = src.slice(i, src.indexOf("if (ge) {", i));
+  assert.ok(blk.includes('const wcol = press && S.sview === "week" ? q(".cal.wk .col[data-date]") : null;'), blk);
+  assert.ok(blk.includes("const daySel = !!wcol && pickWkDay(wcol.dataset.date);"), blk);
+  assert.ok(blk.indexOf("pickWkDay(") < blk.indexOf("const ge = "), "日を選んでから、窓を開く");
+  assert.ok(src.includes("let cleared = daySel;"), "会議のブロック・列の空いた所は、最後の描き直しで選んだ日を出す");
+});
+
+test("theme.css: 週表示の枠・会議の件名は 1 行で「…」（列が細くなっても縦に崩れない）。30 分未満の枠のつまみは、日表示の 15 分の枠と同じ 4px で、掴みの線を出さない", () => {
+  assert.ok(css.includes("#view .cal.wk .blk{white-space:nowrap;text-overflow:ellipsis}"));
+  assert.ok(css.includes("#view .cal.wk .blk:not(.short) .tm{overflow:hidden;text-overflow:ellipsis}"), "時刻の行（ブロックの行）も「…」");
+  assert.ok(css.includes("#view .cal.wk .blk.short .rz{height:4px}") && css.includes("#view .sday .blk.tl-s15 .rz{height:4px}"), "週表示・日表示で同じ 4px");
+  assert.ok(css.includes("#view .cal.wk .blk.short .rz::after{display:none}"));
+});
+
+test("受入 28: 週表示の日付の見出し（data-day）は、押すとその日を選び、ダブルクリック（2 回目の click）・Shift+Enter で、その日の日表示", () => {
+  const line = src.split("\n").find((l) => l.includes('q("[data-day]")')) ?? "";
+  assert.ok(line.includes('if (e.detail >= 2) { S.sview = "day"; moveSdate(dy0.dataset.day); } else { pickWkDay(dy0.dataset.day); render(); }'), line);
+  const k = src.slice(src.indexOf("/* ---------- キーボード ---------- */"));
+  assert.match(k, /const dh = e\.key === "Enter" && e\.shiftKey && !imeActive\(e\) \? e\.target\.closest\?\.\("\[data-day\]"\) : null;/);
+  assert.match(k, /e\.preventDefault\(\);\r?\n  S\.sview = "day"; moveSdate\(dh\.dataset\.day\);/, "Shift+Enter は click（選ぶ）にしない");
 });
 
 test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけの保護は画面によらない", () => {
@@ -1590,9 +1612,9 @@ test("欄・確認は openOnly で 1 つだけ開く。clearSel は closePanes �
   const oo = fnSource("openOnly");
   assert.match(oo, /closePanes\(\)/);
   const cs = src.split("\n").find((l) => l.startsWith("const clearSel = ")) ?? "";
-  for (const k of ["closePanes()", "S.urgentDraft = null", "S.highlight = null", "S.bulkAct = false"]) assert.ok(cs.includes(k), k);
+  for (const k of ["closePanes()", "S.urgentDraft = null", "S.bulkAct = false"]) assert.ok(cs.includes(k), k);
   assert.ok(!cs.includes("mtgSkipped"), "「参加しない」直後の行は、別の日へ移る・読み直すときだけ消える（clearSel では消さない）");
-  for (const k of ["actFix: null", "mtgSet: null", "mtgSkipped: new Set()", "highlight: null"]) assert.ok(src.includes(k), `S の初期値 ${k}`);
+  for (const k of ["actFix: null", "mtgSet: null", "mtgSkipped: new Set()"]) assert.ok(src.includes(k), `S の初期値 ${k}`);
   // 開く経路は、すべて openOnly を通る
   for (const [attr, kind] of [["data-rtopen", "rtOpen"], ["data-actfix", "actFix"], ["data-mtgfix", "actFix"], ["data-mtgset", "mtgSet"]]) {
     const line = src.split("\n").find((l) => l.includes(`q("[${attr}]")`) && l.includes("if (")) ?? src.slice(src.indexOf(`q("[${attr}]")`), src.indexOf(`q("[${attr}]")`) + 400);
@@ -1609,9 +1631,10 @@ test("Esc は、開いている確認か欄の 1 つを閉じる（確認なら�
   assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && S\.urgentDraft\) \{ clearSel\(\); render\(\); \}/);
 });
 
-test("右の列へ、実績修正・確認・会議の設定・参加しない直後・強調の状態を渡す", () => {
+test("右の列へ、実績修正・確認・会議の設定・参加しない直後の状態を渡す（行の強調は渡さない）", () => {
   const so = src.split("\n").find((l) => l.startsWith("const scheduleOpts = ")) ?? "";
-  for (const k of ["actFix: S.actFix", "mtgSet: S.mtgSet", "mtgSkipped: S.mtgSkipped", "highlight: "]) assert.ok(so.includes(k), k);
+  for (const k of ["actFix: S.actFix", "mtgSet: S.mtgSet", "mtgSkipped: S.mtgSkipped"]) assert.ok(so.includes(k), k);
+  assert.ok(!so.includes("highlight"), so);
 });
 
 test("実績修正（タスク）の保存: 予定の枠の実績は recordSlotActual、実績だけの枠は retimeSession。実際の枠の種別は allSessions で引く。失敗は欄を開いたまま", () => {
@@ -1754,12 +1777,11 @@ test("作業中: 描き直しで、成り立たない切り替えの確認（作
 // ---- タスク 7: カレンダーのブロックの「開始」「終了」「取り消す」と、押したときの強調 ----
 test("受入 19: ブロックの ▶（data-runstart-block）は、data-slot の枠 ID を渡して startRun(target, slotId) を呼ぶ。■ ✕ は上の段と同じ data-runfinish・data-runcancel", () => {
   assert.match(src, /const rsb = q\("\[data-runstart-block\]"\); if \(rsb\) \{[^\n]*startRun\(kind === "meeting" \? \{ kind, eventId: id \} : \{ kind: "task", taskId: id \}, rsb\.dataset\.slot\); return; \}/);
-  assert.ok(src.indexOf('q("[data-runstart-block]")') < src.indexOf("const fb = "), "ボタンの処理が、ブロックの押下より先");
+  assert.ok(src.includes('const press = S.screen === "schedule" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag");'), "枠の中のボタン（button）の押下は、枠の押下（編集の窓・日の選択）にしない");
 });
 
-test("受入 27: ブロックの押下は blockPressKind（dnd.js）で分ける。ボタン・つまみ・ドラッグ直後の click では強調しない。行を引けるブロックだけ focusBlock", () => {
-  assert.match(src, /const fb = S\.screen === "schedule" && Date\.now\(\) >= noBlockClickUntil && blockPressKind\(q\) === "block" \? q\("\.blk\[data-focus\]"\) : null;/);
-  assert.match(src, /if \(fb\) \{ focusBlock\(fb\); return; \}/);
+test("受入 27: ブロックの押下は blockPressKind（dnd.js）で分ける。ドラッグ・つまみの操作の直後の click は、枠の押下にしない", () => {
+  assert.match(src, /const pk = blockPressKind\(q\);/);
   assert.match(src, /view\.addEventListener\("dragend", \(\) => \{[^\n]*noBlockClickUntil = Date\.now\(\) \+ 300;/, "ドラッグのあとの click は無視");
   const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz]")'), src.indexOf("/* ---------- 前のタスクの強調"));
   assert.match(rz, /noBlockClickUntil = Date\.now\(\) \+ 300;/, "つまみの操作のあとの click も無視");
@@ -1773,16 +1795,10 @@ test("受入 19: ブロックのボタンの押下（mousedown）は、ブロッ
   assert.match(h, /document\.addEventListener\("mouseup", \(\) => \{ blk\.draggable = true; \}, \{ once: true \}\);/);
 });
 
-test("受入 27: focusBlock は、強調（S.highlight。約 1.5 秒）を立てて描き直したあとに、行へ scrollIntoView する。週表示は押したブロックの列の日を S.wkDay に入れる（日表示へは切り替えない）", () => {
-  const f = fnSource("focusBlock");
-  assert.match(f, /S\.highlight = \{ key, until: Date\.now\(\) \+ HIGHLIGHT_MS \};/);
-  assert.match(src, /const HIGHLIGHT_MS = 1500;/);
-  const r = f.indexOf("render();"), s = f.indexOf("scrollIntoView");
-  assert.ok(r > 0 && s > r, "描き直しのあとに移動する");
-  assert.match(f, /blk\.closest\("\.col\[data-date\]"\)\?\.dataset\.date/);
-  assert.match(f, /S\.wkDay = day;/);
-  assert.ok(!/S\.sview = /.test(f), "日表示へは切り替えない");
-  assert.match(f, /setTimeout\(/, "時間で強調を消す");
+test("受入 28: S.wkDay を変えるのは、週が変わったときの選び直し（render）と pickWkDay だけ", () => {
+  const sets = src.split("\n").filter((l) => /S\.wkDay = /.test(l));
+  assert.equal(sets.length, 2, sets.join("\n"));
+  assert.ok(sets.some((l) => l.includes("S.wkDay = mondayOf(clock().date)")) && sets.some((l) => l.includes("S.wkDay = day; closePanes();")), sets.join("\n"));
   assert.match(src, /wkDay: null/, "S の初期値");
   assert.ok(!lineOf("const clearSel = ").includes("wkDay"), "clearSel には入れない");
 });
