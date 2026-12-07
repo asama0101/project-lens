@@ -10,6 +10,19 @@ const DAY = 24 * 60;
 /** 時刻を、超えない最大の 15 分の区切りへ切り下げる（"09:12" → "09:00"） */
 export const floorQuarter = (time) => toHHMM(Math.floor(toMin(time) / 15) * 15);
 
+/** 作業中の開始（run.date・run.start）から now（{ date, time }）までの経過 "HH:MM"。負にはしない */
+export function elapsedText(run, now) {
+  const min = Math.max(0, diffDays(now.date, run.date) * DAY + toMin(now.time) - toMin(run.start));
+  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/** 次の :00・:15・:30・:45 までのミリ秒（ちょうどの刻みでは 15 分後）に 500 を足す（刻みを少し過ぎてから描くため） */
+export function msToNextQuarter(date = new Date()) {
+  const Q = 15 * 60000;
+  const t = (date.getMinutes() * 60 + date.getSeconds()) * 1000 + date.getMilliseconds();
+  return Q - (t % Q) + 500;
+}
+
 /** 作業中が同じか（種別・タスクか会議の ID・日付・開始・枠 ID）。どちらも無ければ同じ */
 const sameRun = (a, b) => {
   if (!a || !b) return !a && !b;

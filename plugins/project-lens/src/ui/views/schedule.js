@@ -27,6 +27,13 @@ export const HOUR_PX = 88;
 /** 枠の描いた区間（分）。最低の高さに満たない枠は、その高さまで伸ばして見る */
 export const drawnSpan = (a, b) => [a, Math.max(b, a + (BLK_MIN_PX * 60) / HOUR_PX)];
 
+/** 画面上の枠 items（{ key, top }）のうち、top が limit 以上の数 n と、その中で top が最小の key（同じなら先頭）。無ければ { n: 0, first: null } */
+export function belowCount(items, limit) {
+  const below = items.filter((i) => i.top >= limit);
+  const first = below.reduce((m, i) => (m && m.top <= i.top ? m : i), null);
+  return { n: below.length, first: first ? first.key : null };
+}
+
 /** 重なる枠を横の列に分ける。items は [{ key, a, b }]（描いた区間の分）。重なりの塊ごとに列数 of を持つ */
 export function laneLayout(items) {
   const lanes = new Map();

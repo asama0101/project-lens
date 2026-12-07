@@ -130,3 +130,37 @@ export function chaseTasks(data, today) {
   }
   return rows.sort((a, b) => (b.lapsedDays ?? -1) - (a.lapsedDays ?? -1) || (a.lapsedDays == null ? b.waitedDays - a.waitedDays : 0) || a.task.id.localeCompare(b.task.id));
 }
+
+const GROUP_LABEL = { overdue: "期限超過", due: "今週の期限", scheduled: "今週に予定あり" };
+
+/**
+ * 右の列の候補の組。rows は weekTasks の行から、完了（group "done"）と「この日に登録済み」を除いたもの。rankIndex は Map<taskId, 順位>（無いタスクは末尾）。
+ * 組の順は overdue → due → scheduled。組の中は順位の昇順（同じなら渡された順）。件数 0 の組は入れない
+ */
+export function candidateGroups(rows, rankIndex) {
+  const rank = (r) => rankIndex.get(r.task.id) ?? Infinity;
+  return ["overdue", "due", "scheduled"]
+    .map((key) => ({ key, label: GROUP_LABEL[key], rows: rows.filter((r) => r.group === key).sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1)) }))
+    .filter((g) => g.rows.length);
+}
+
+/**
+ * 「開始の時間です」の対象。now.date の予定のうち、開始時刻 ≦ now.time < 終了時刻で、まだ始めていない（作業中でない）もの。
+ * タスクは予定の枠で actual が無く Done でないもの、会議は参加する・確認済みでない・実績の無いもの。
+ * ui/running.js の canStart と同じ条件を、ここに書く（core から ui を読むと、build の MODULES の順序（core が先）に反する）。
+ * 並びは開始時刻の昇順、同じなら key（task:<枠の ID>・meeting:<会議の ID>）
+ */
+export function dueNowItems(data, now) {
+  const inside = (start, end) => start <= now.time && now.time < end;
+  const run = data.running;
+  const items = [];
+  for (const { task, slots } of todayTasks(data, now.date)) { // todayTasks が、進行中でないプロジェクトと、今日の枠の無いタスクを除く
+    if (task.status === "Done" || (run?.kind === "task" && run.taskId === task.id)) continue;
+    for (const slot of slots) if (slot.kind === "planned" && !slot.actual && inside(slot.start, slot.end)) items.push({ kind: "task", task, slot, key: `task:${slot.id}`, start: slot.start });
+  }
+  for (const meeting of data.events ?? []) {
+    if (meeting.date !== now.date || meeting.skip || meeting.confirmed === true || meeting.actual || !inside(meeting.start, meeting.end)) continue;
+    if (!(run?.kind === "meeting" && run.eventId === meeting.id)) items.push({ kind: "meeting", meeting, key: `meeting:${meeting.id}`, start: meeting.start });
+  }
+  return items.sort((a, b) => a.start.localeCompare(b.start) || a.key.localeCompare(b.key)).map(({ start, ...item }) => item);
+}
