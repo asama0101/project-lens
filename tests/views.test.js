@@ -5069,8 +5069,8 @@ test("renderSchedule(day): #runband が #mtgslot の後・時間軸の前にあ�
   const slot = page.indexOf('<div id="mtgslot">'), band = page.indexOf('<div id="runband">'), cal = page.indexOf('<div class="dgrid"><div id="calslot">');
   assert.ok(slot >= 0 && slot < band && band < cal, `${slot} ${band} ${cal}`);
   assert.ok(bandOf(page).startsWith('<div class="rb" role="group" aria-label="作業中">'), bandOf(page));
-  assert.equal(bandS(plData()), "", "作業中でなければ空の #runband");
-  assert.ok(renderSchedule(plData(), TODAY, { view: "day", date: TODAY, now: TD_NOW }).includes('<div id="runband"></div><div class="dgrid">'), "空でも置き場は残す");
+  assert.ok(!bandS(plData()).includes('class="rb"'), "作業中でなければ、作業中の帯は無い（「開始の時間です」の帯は別）");
+  assert.ok(renderSchedule(plData(), TODAY, { view: "day", date: TODAY, now: { date: TODAY, time: "06:00" } }).includes('<div id="runband"></div><div class="dgrid">'), "空でも置き場は残す（開始の時間でない時刻）");
   assert.equal(bandS(d, { date: D21 }), "", "今日でない日");
   for (const date of [TODAY, D21]) assert.ok(!renderSchedule(d, TODAY, { view: "week", date, now: TD_NOW }).includes("runband"), `週表示 ${date}`);
 });

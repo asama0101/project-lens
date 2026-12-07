@@ -10,7 +10,7 @@ import { statusCellHtml } from "./project.js";
 import { renderTaskPop } from "./taskpop.js";
 import { lateInfoOf } from "../../core/metrics.js";
 import { todayTasks } from "../../core/week.js";
-import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText, runBandHtml, dayActions, retimeForm, actualFixForm, meetingSetForm } from "./todo.js";
+import { urgentForm, renderSideFull, renderWeekSide, dayPlanHtml, runText, runBandHtml, dueBandsHtml, dayActions, retimeForm, actualFixForm, meetingSetForm } from "./todo.js";
 import { runningInfo, switchPreview } from "../running.js";
 
 const SLOT_STEP = 15;
@@ -419,7 +419,7 @@ export function renderSchedule(data, today, opts) {
     : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date }); // 日表示の右の列は、催促・候補（予定変更・実績修正・会議の設定は、時間軸の浮かぶカード tlCardHtml に開く）
   const head = `<div class="stop">${nav}${switchAskHtml(data, opts.askSwitch)}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
-  const band = `<div id="runband">${runBandHtml(data, { now, today, day: date, statusOpts: { pendingWait: sideOpts.pendingWait, pendingDone: sideOpts.pendingDone } })}</div>`; // 作業中の帯（日表示の、#mtgslot の下・時間軸の上の固定の段。帯の下の浮かぶカードも、この中）
+  const band = `<div id="runband">${runBandHtml(data, { now, today, day: date, statusOpts: { pendingWait: sideOpts.pendingWait, pendingDone: sideOpts.pendingDone } })}${date === today ? dueBandsHtml(data, now, opts.dueMore === true) : ""}</div>`; // 作業中の帯（日表示の、#mtgslot の下・時間軸の上の固定の段。帯の下の浮かぶカードも、この中）の下に、「開始の時間です」の帯
   if (view === "day") return `<div class="sday"><section class="panel">${head}${band}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（dayPlanHtml の行と、行の下のその場入力）
   const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, sideOpts)}</section>`;

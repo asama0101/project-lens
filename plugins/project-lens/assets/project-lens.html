@@ -583,6 +583,10 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view #runband .rb-r2 .ck-row,#view #runband .rb-r2 .ck-add{min-height:28px}
 #view #runband .rb-r2>select{flex:none;width:auto}
 #view #runband .rb-card{position:absolute;left:0;top:100%;z-index:1;box-sizing:border-box;width:520px;max-width:100%;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}
+#view #runband .rb-due{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--accent-soft)}
+#view #runband .rb-due>:not(.rb-ttl){flex:none}
+#view #runband .rb-due .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
+#view #runband .rb-more{margin-top:6px}
 @media(max-width:900px){#view #runband{width:auto}}
 /* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
    縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */
@@ -5558,7 +5562,7 @@ return { statusCellHtml, chipProjects, renderProjects, renderProjSort };
 })();
 
 /* src/ui/views/todo.js */
-const { urgentDefaultStart, urgentForm, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, renderSideFull, renderWeekSide } = (() => {
+const { urgentDefaultStart, urgentForm, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, dueBandsHtml, renderSideFull, renderWeekSide } = (() => {
 // スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
 // 日表示の時間軸の上の作業中の帯（runBandHtml。今日の日表示で作業中のときだけ。置き場は schedule.js の #runband）も、ここに置く。
 // タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
@@ -5924,6 +5928,21 @@ function runBandHtml(data, ctx) {
 }
 
 /**
+ * 日表示の「開始の時間です」の帯（#runband の中、作業中の帯の下。見ている日が今日（now.date）のときだけ。`dueNowItems` が空なら ""）。1 件 1 本（.rb-due）。閉じる手段は無い（終了時刻で消える）。
+ * 「開始」は、枠の「開始」と同じ結線（data-runstart-block・data-slot）。4 件以上は、先頭の 3 本と「ほか N 件」（data-duemore）。more が真なら全件（ボタンは閉じる側）
+ */
+function dueBandsHtml(data, now, more) {
+  const items = dueNowItems(data, now);
+  const shown = more ? items : items.slice(0, 3);
+  const band = (it) => {
+    const m = it.kind === "meeting", title = m ? it.meeting.title : it.task.title, span = m ? it.meeting : it.slot;
+    const target = m ? `meeting:${it.meeting.id}` : `task:${it.task.id}`;
+    return `<div class="rb-due" data-due="${esc(it.key)}"><span class="pill">開始の時間です</span><span class="rb-ttl">${esc(title)}</span><span class="mono">${span.start}–${span.end}</span><button class="btn primary" data-runstart-block="${esc(target)}"${m ? "" : ` data-slot="${esc(it.slot.id)}"`} aria-label="${esc(title)} の 開始">開始</button></div>`;
+  };
+  return shown.map(band).join("") + (items.length > 3 ? `<button class="btn rb-more" data-duemore aria-expanded="${more ? "true" : "false"}">${more ? "閉じる" : `ほか ${items.length - 3} 件`}</button>` : "");
+}
+
+/**
  * スケジュール画面の日表示の右の列: 「催促」の帯・「この週のタスク候補」（理由の組・この日に登録済み・完了。週の移動は無い）の順。見ている日の予定は、時間軸の枠に出す（この列には無い）。
  * 入力欄は data-td*・data-tp・data-ch（結線は app.js）
  * @param opts.week  候補の週の月曜日
@@ -5952,7 +5971,7 @@ function renderWeekSide(data, today, opts) {
   </div>`;
 }
 
-return { urgentDefaultStart, urgentForm, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, renderSideFull, renderWeekSide };
+return { urgentDefaultStart, urgentForm, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, dueBandsHtml, renderSideFull, renderWeekSide };
 })();
 
 /* src/ui/views/schedule.js */
@@ -6378,7 +6397,7 @@ function renderSchedule(data, today, opts) {
     : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date }); // 日表示の右の列は、催促・候補（予定変更・実績修正・会議の設定は、時間軸の浮かぶカード tlCardHtml に開く）
   const head = `<div class="stop">${nav}${switchAskHtml(data, opts.askSwitch)}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
-  const band = `<div id="runband">${runBandHtml(data, { now, today, day: date, statusOpts: { pendingWait: sideOpts.pendingWait, pendingDone: sideOpts.pendingDone } })}</div>`; // 作業中の帯（日表示の、#mtgslot の下・時間軸の上の固定の段。帯の下の浮かぶカードも、この中）
+  const band = `<div id="runband">${runBandHtml(data, { now, today, day: date, statusOpts: { pendingWait: sideOpts.pendingWait, pendingDone: sideOpts.pendingDone } })}${date === today ? dueBandsHtml(data, now, opts.dueMore === true) : ""}</div>`; // 作業中の帯（日表示の、#mtgslot の下・時間軸の上の固定の段。帯の下の浮かぶカードも、この中）の下に、「開始の時間です」の帯
   if (view === "day") return `<div class="sday"><section class="panel">${head}${band}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（dayPlanHtml の行と、行の下のその場入力）
   const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, sideOpts)}</section>`;
@@ -6668,7 +6687,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cgOpen: new Map(), cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cgOpen: new Map(), dueMore: false, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -6707,7 +6726,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null, cardDraft: S.cardDraft, cgOpen: S.cgOpen } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, dueMore: S.dueMore, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null, cardDraft: S.cardDraft, cgOpen: S.cgOpen } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -7405,6 +7424,7 @@ view.addEventListener("click", (e) => {
   if (afo || mfo) { const key = afo ? afo.dataset.actfix : `m:${mfo.dataset.mtgfix}`; openOnly("actFix", S.actFix === key ? null : key); S.focusSel = S.actFix ? '[data-af="start"]:not([disabled])' : S.focusSel; if (S.actFix && S.sview === "day") S.cardFrom = afo ? `[data-actfix="${CSS.escape(key)}"]` : `[data-mtgfix="${CSS.escape(mfo.dataset.mtgfix)}"]`; render(); return; }
   const mso = q("[data-mtgset]"); // 「会議の設定」。行の下に、プロジェクトの選択の欄を開く
   if (mso) { const id = mso.dataset.mtgset; openOnly("mtgSet", S.mtgSet === id ? null : id); if (S.mtgSet && S.sview === "day") { S.cardFrom = `[data-mtgset="${CSS.escape(id)}"]`; S.focusSel = '.tlcard [data-mt="projectId"]'; } render(); return; }
+  if (q("[data-duemore]")) { S.dueMore = !S.dueMore; render(); return; } // 「開始の時間です」の帯の「ほか N 件」（画面だけで持つ。ファイルには書かない）
   const cgt = q("[data-cgtoggle]"); // 右の列の組・登録済み・完了の開閉（画面だけで持つ。ファイルには書かない）
   if (cgt) { S.cgOpen.set(cgt.dataset.cgtoggle, cgt.getAttribute("aria-expanded") !== "true"); render(); return; }
   const tw = q("[data-tdweek]"); if (tw) { moveTodoWeek(addDays(S.todoWeek, 7 * +tw.dataset.tdweek)); return; }

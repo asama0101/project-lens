@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
 import { dueNowItems, elapsedText, msToNextQuarter } from "../plugins/project-lens/src/ui/running.js";
-import { belowCount } from "../plugins/project-lens/src/ui/views/schedule.js";
-import { renderSideFull, runBandHtml } from "../plugins/project-lens/src/ui/views/todo.js";
+import { belowCount, renderSchedule } from "../plugins/project-lens/src/ui/views/schedule.js";
+import { renderSideFull, runBandHtml, dueBandsHtml } from "../plugins/project-lens/src/ui/views/todo.js";
 
 const D = "2026-12-09";
 const row = (id, group) => ({ task: { id }, group });
@@ -170,4 +170,70 @@ test("runBandHtml: Waiting の確認（pendingWait）と Done の確認（pendin
   assert.ok(d.slice(d.indexOf('<div class="rb-card"')).includes('data-doneok="T1"') && !rbOf(d).includes("data-doneok"), d);
   assert.ok(!runBandHtml(runTask(), bandCtx()).includes("rb-card"), "確認が無い");
   assert.ok(!runBandHtml(runTask(), bandCtx({ statusOpts: { pendingWait: "T9", pendingDone: null } })).includes("rb-card"), "ほかのタスクの確認");
+});
+
+// 「開始の時間です」の帯（dueBandsHtml。#runband の中、作業中の帯の下）
+const dueOf = (data, more = false, time = "10:30", date = D) => dueBandsHtml(data, { date, time }, more);
+const manyDue = (n) => mk(Array.from({ length: n }, (_, i) => tk(`T${i + 1}`, [slot(`S${i + 1}`, "10:00", "11:00")])));
+
+test("dueBandsHtml: 出る条件（開始時刻〜終了時刻の前・まだ開始していない）。0 件は \"\"", () => {
+  const data = mk([tk("T1", [slot("S1", "10:00", "11:00")])]);
+  assert.equal(dueOf(data, false, "09:59"), "");
+  assert.ok(dueOf(data, false, "10:00").includes('class="rb-due"'));
+  assert.ok(dueOf(data, false, "10:59").includes('class="rb-due"'));
+  assert.equal(dueOf(data, false, "11:00"), "", "終了時刻で消える");
+  assert.equal(dueBandsHtml(mk([]), { date: D, time: "10:30" }, false), "");
+  assert.equal(dueOf(mk([tk("T1", [slot("S1", "10:00", "11:00", { actual: { date: D, start: "10:00", end: "10:30" } })])])), "", "開始済み");
+});
+
+test("dueBandsHtml: 1 件 1 本。札・件名・時刻・開始。閉じる手段が無い", () => {
+  const h = dueOf(mk([tk("T1", [slot("S1", "10:00", "11:00")], { title: "資料" })]));
+  assert.equal(h.match(/class="rb-due"/g)?.length, 1);
+  assert.ok(h.includes("開始の時間です") && h.includes('<span class="rb-ttl">資料</span>') && h.includes("10:00–11:00"), h);
+  assert.ok(!/data-runcancel|data-runfinish|閉じる|×/.test(h), h);
+  assert.equal(dueOf(manyDue(2)).match(/class="rb-due"/g)?.length, 2);
+});
+
+test("dueBandsHtml: 4 件以上は 3 本と「ほか N 件」。more で全件（ボタンは閉じる側）", () => {
+  const h = dueOf(manyDue(5));
+  assert.equal(h.match(/class="rb-due"/g)?.length, 3);
+  assert.ok(h.includes('<button class="btn rb-more" data-duemore aria-expanded="false">ほか 2 件</button>'), h);
+  assert.equal(dueOf(manyDue(3)).match(/data-duemore/g)?.length ?? 0, 0, "3 件は全部");
+  const all = dueOf(manyDue(5), true);
+  assert.equal(all.match(/class="rb-due"/g)?.length, 5);
+  assert.ok(/data-duemore aria-expanded="true">/.test(all), all);
+  assert.equal(dueOf(manyDue(3), true).match(/data-duemore/g)?.length ?? 0, 0);
+});
+
+test("dueBandsHtml: 会議は meeting:ID、タスクの枠は data-slot を持つ。aria-label は「件名 の 開始」", () => {
+  const h = dueOf(mk([tk("T1", [slot("S1", "10:00", "11:00")], { title: "資料" })], [mt("M1", "10:00", "11:00", { title: "定例" })]));
+  const m = h.match(/<button[^>]*data-runstart-block="meeting:M1"[^>]*>[^<]*<\/button>/)?.[0] ?? "";
+  const t = h.match(/<button[^>]*data-runstart-block="task:T1"[^>]*>[^<]*<\/button>/)?.[0] ?? "";
+  assert.ok(m.includes('aria-label="定例 の 開始"') && m.includes(">開始<") && !m.includes("data-slot"), m);
+  assert.ok(t.includes('aria-label="資料 の 開始"') && t.includes('data-slot="S1"') && t.includes("btn primary"), t);
+});
+
+test("dueBandsHtml: 件名は escape する", () => {
+  assert.ok(dueOf(mk([tk("T1", [slot("S1", "10:00", "11:00")], { title: "<b>x</b>" })])).includes("&lt;b&gt;x"));
+});
+
+const schedOf = (data, o = {}) => renderSchedule(data, D, { view: "day", date: D, now: NOW, ...o });
+const bandOf = (h) => h.slice(h.indexOf('<div id="runband">'), h.indexOf('<div class="dgrid">'));
+
+test("renderSchedule(day): 開始の時間です の帯は #runband の中。作業中のときも出る（作業中の帯の下）", () => {
+  const d = mk([tk("T1", [slot("S1", "10:00", "11:00")]), tk("T2", [slot("S2", "10:00", "11:00")])], [], { kind: "task", taskId: "T1", date: D, start: "09:00" });
+  const b = bandOf(schedOf(d));
+  assert.ok(b.includes('class="rb-due"') && b.includes('aria-label="作業中"'), b);
+  assert.ok(b.indexOf('class="rb"') < b.indexOf('class="rb-due"'), "作業中の帯の下");
+  assert.ok(!b.includes('data-runstart-block="task:T1"'), "作業中のタスクは対象外");
+  assert.ok(b.includes('data-runstart-block="task:T2"'), b);
+});
+
+test("renderSchedule(day): more（dueMore）が全件を出す。別の日・週表示では出ない", () => {
+  const d = manyDue(5);
+  assert.equal(bandOf(schedOf(d)).match(/class="rb-due"/g)?.length, 3);
+  assert.equal(bandOf(schedOf(d, { dueMore: true })).match(/class="rb-due"/g)?.length, 5);
+  const other = renderSchedule(d, D, { view: "day", date: "2026-12-10", now: NOW });
+  assert.ok(!bandOf(other).includes("rb-due"), "別の日");
+  assert.ok(!renderSchedule(d, D, { view: "week", date: D, now: NOW }).includes("rb-due"), "週表示");
 });

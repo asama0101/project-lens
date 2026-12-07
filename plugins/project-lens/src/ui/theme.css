@@ -576,6 +576,10 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view #runband .rb-r2 .ck-row,#view #runband .rb-r2 .ck-add{min-height:28px}
 #view #runband .rb-r2>select{flex:none;width:auto}
 #view #runband .rb-card{position:absolute;left:0;top:100%;z-index:1;box-sizing:border-box;width:520px;max-width:100%;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}
+#view #runband .rb-due{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--accent-soft)}
+#view #runband .rb-due>:not(.rb-ttl){flex:none}
+#view #runband .rb-due .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
+#view #runband .rb-more{margin-top:6px}
 @media(max-width:900px){#view #runband{width:auto}}
 /* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
    縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */

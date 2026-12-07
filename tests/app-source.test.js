@@ -2071,3 +2071,27 @@ test("app.js: 帯のカードの中の保存・キャンセルで閉じたあと
 test("app.js: stackBottom は作業中の帯の高さ（--band-h）も足す", () => {
   assert.ok(fnSource("stackBottom").includes('"--band-h"'));
 });
+
+// ---- 「開始の時間です」の帯（day-layout-v2 タスク 4） ----
+test("app.js: [data-duemore] の押下で S.dueMore（真偽。保存しない）を反転して描き直す", () => {
+  assert.ok(src.includes("dueMore: false"), "S に真偽で持つ");
+  const i = src.indexOf('q("[data-duemore]")');
+  assert.ok(i > 0, "ハンドラ");
+  const h = src.slice(i, src.indexOf("\n", i));
+  assert.ok(h.includes("S.dueMore = !S.dueMore") && h.includes("render()"), h);
+  assert.ok(/dueMore: S\.dueMore/.test(src), "scheduleOpts が渡す");
+  assert.ok(!/store\.[^\n]*dueMore|personal[^\n]*dueMore|dueMore[^\n]*personal/.test(src.replace(/\/\/.*$/gm, "")), "保存へ渡さない");
+});
+
+test("app.js: 帯の「開始」は、既存の [data-runstart-block] の結線（startRun。作業中があれば切り替えの確認）を通る", () => {
+  const i = src.indexOf('q("[data-runstart-block]")');
+  assert.ok(src.slice(i, src.indexOf("\n", i)).includes("startRun("));
+  assert.ok(fnSource("startRun").includes("openOnly(\"askSwitch\""));
+});
+
+test("theme.css: .rb-due は予定色（--accent-soft の背景・1px solid var(--line)）で、#view #runband の下。新しい CSS 変数を足さない", () => {
+  const l = css.split(/\r?\n/).filter((x) => x.includes(".rb-due"));
+  assert.ok(l.length && l.every((x) => x.startsWith("#view #runband ")), l.join("\n"));
+  assert.ok(l.some((x) => x.includes("background:var(--accent-soft)") && x.includes("border:1px solid var(--line)")), l.join("\n"));
+  assert.ok(!l.some((x) => /--[\w-]+\s*:/.test(x)), "変数を定義しない");
+});

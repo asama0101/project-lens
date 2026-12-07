@@ -15,7 +15,7 @@ import { weekTasks, todayTasks, chaseTasks, candidateGroups } from "../../core/w
 import { actualSlots, ACTUAL_PLAN_FIXED } from "../../core/sessions.js";
 import { isClosed, lockReason, editLockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
-import { canStart, runningInfo, elapsedText } from "../running.js";
+import { canStart, runningInfo, elapsedText, dueNowItems } from "../running.js";
 import { checklistOf } from "../../core/checklist.js";
 import { esc, fmtMD, wdJa, overText, dateInputHtml, suggestWaitHtml, projectChoices } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
@@ -360,6 +360,21 @@ export function runBandHtml(data, ctx) {
   const r2 = t ? `<div class="rb-r2">${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: editLockReason(data, t), ticks: !lockReason(data, t) }) : ""}${statusCellHtml(t, {}, false, { inline: false, lock: lockReason(data, t) })}</div>` : "";
   const ask = t && (ctx.statusOpts.pendingWait === t.id || ctx.statusOpts.pendingDone?.id === t.id);
   return `<div class="rb" role="group" aria-label="作業中">${r1}${r2}</div>${ask ? `<div class="rb-card" role="dialog" aria-label="状態の確認">${statusCellHtml(t, ctx.statusOpts, false, { inline: true })}</div>` : ""}`;
+}
+
+/**
+ * 日表示の「開始の時間です」の帯（#runband の中、作業中の帯の下。見ている日が今日（now.date）のときだけ。`dueNowItems` が空なら ""）。1 件 1 本（.rb-due）。閉じる手段は無い（終了時刻で消える）。
+ * 「開始」は、枠の「開始」と同じ結線（data-runstart-block・data-slot）。4 件以上は、先頭の 3 本と「ほか N 件」（data-duemore）。more が真なら全件（ボタンは閉じる側）
+ */
+export function dueBandsHtml(data, now, more) {
+  const items = dueNowItems(data, now);
+  const shown = more ? items : items.slice(0, 3);
+  const band = (it) => {
+    const m = it.kind === "meeting", title = m ? it.meeting.title : it.task.title, span = m ? it.meeting : it.slot;
+    const target = m ? `meeting:${it.meeting.id}` : `task:${it.task.id}`;
+    return `<div class="rb-due" data-due="${esc(it.key)}"><span class="pill">開始の時間です</span><span class="rb-ttl">${esc(title)}</span><span class="mono">${span.start}–${span.end}</span><button class="btn primary" data-runstart-block="${esc(target)}"${m ? "" : ` data-slot="${esc(it.slot.id)}"`} aria-label="${esc(title)} の 開始">開始</button></div>`;
+  };
+  return shown.map(band).join("") + (items.length > 3 ? `<button class="btn rb-more" data-duemore aria-expanded="${more ? "true" : "false"}">${more ? "閉じる" : `ほか ${items.length - 3} 件`}</button>` : "");
 }
 
 /**
