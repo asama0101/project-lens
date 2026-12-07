@@ -824,7 +824,7 @@ view.addEventListener("click", (e) => {
     if (apply(edit, null, { quiet: true })) { const s = allSessions(S.data).find((x) => x.id === sid); closeCard(); render(); toast(`${taskTitle(s?.taskId)} の時刻を ${s?.start}–${s?.end} に直しました${warn ? `(${warn})` : ""}`); } // 終了は、開始に合わせて動いたあとの値（保存した枠）で言う
     return;
   }
-; // 「予定どおり」: 予定の開始と長さを時刻の部品へ入れる（日付は変えない）。連動は、部品の input の処理に任せる
+// 「予定どおり」: 予定の開始と長さを時刻の部品へ入れる（日付は変えない）。連動は、部品の input の処理に任せる
   const dss = q("[data-delsess]"); // 予定変更の「この枠を削除」（確認なし）: 押すとすぐ、この枠だけを消す（タスクは候補へ戻る）。消えた枠のその場入力は render() が閉じる
   if (dss) { const s = allSessions(S.data).find((x) => x.id === dss.dataset.delsess); if (s) removeSelectedSession(s); else render(); return; }
   if (q("[data-retimecancel]")) { closePanes(); render(); return; }

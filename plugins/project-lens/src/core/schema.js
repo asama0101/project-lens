@@ -39,7 +39,6 @@ export const isTaskInactive = (data, t) => {
 /** 閉じたプロジェクトのタスクを編集しようとしたときの拒否の理由。開いていれば null */
 export const lockReason = (data, t) => {
   if (!isTaskLocked(data, t)) return null;
-  const p = data.projects.find((x) => x.id === t.projectId);
   return "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
 };
 
