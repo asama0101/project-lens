@@ -19,7 +19,7 @@ const SHORT_MIN = 30;
 
 /** 日表示の 1 列の最小幅（px） */
 export const LANE_MIN_W = 220;
-/** 枠の最低の高さ（px）。描く高さがこれ以下の枠には、サイズ変更のつまみを付けない */
+/** 枠の最低の高さ（px）。描く高さがこれ以下の枠（15 分以下）のつまみは、CSS で 4px にして枠の下端に重ねる */
 export const BLK_MIN_PX = 20;
 /** 1 時間の高さ（px）。theme.css の --calh（2112px）と同じ */
 export const HOUR_PX = 88;
@@ -256,8 +256,8 @@ function sessionBlocks(data, d, g, ctx) {
     const pills = `${running ? `<span class="pill runpill">${esc(runText(data.running, ctx.now.date))}</span>` : statusPill(task)}${lateBadgesHtml(lateInfoOf(data, task, ctx.now.date))}${r?.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${r?.checked ? `<span class="tl-ck mono">${r.checked.done}/${r.checked.total}</span>` : ""}`;
     const head = `<span class="kindtag task">タスク</span><span class="pj">${esc(pj ?? "プロジェクトなし")}</span>${ttl}${tm}${pills}`;
     const more = r ? `${task.due ? ` 期限 ${fmtMD(task.due)}` : ""} 予定 ${r.planned} 分 実績 ${r.actual} 分` : "";
-    const size = blkSize(len), tiny = (len * HOUR_PX) / 60 - 2 <= BLK_MIN_PX; // 描く高さが最低の高さ以下（15 分以下）の枠には、つまみを付けない
-    return `<div class="${cls} tl-${size}" data-blk="${esc(s.id)}" ${attrs}${run.cancel ? " data-runblk" : ""} style="${style}" title="${title}${esc(more)}">${tlBody(size, ttl, head, btns)}${tiny ? "" : rz}</div>`;
+    const size = blkSize(len);
+    return `<div class="${cls} tl-${size}" data-blk="${esc(s.id)}" ${attrs}${run.cancel ? " data-runblk" : ""} style="${style}" title="${title}${esc(more)}">${tlBody(size, ttl, head, btns)}${rz}</div>`;
   } }));
 }
 

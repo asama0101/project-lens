@@ -678,7 +678,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .cal .blk.short{padding-top:1px;padding-bottom:1px;white-space:nowrap;text-overflow:ellipsis}
 #view .cal .blk.short .tm{display:inline;margin-right:4px}
 /* 日表示の枠の中身（.tl-row: 札・プロジェクト名・件名・時刻・状態などの札。.tl-btns: 文字のボタン .tlb）。ボタンは常に全部見せ、幅が足りないときは、件名 → プロジェクト名 → 時刻 → 札の順に「…」で縮める。
-   最低の高さは 20px。ボタンは枠の上辺側に置き、下端の掴み（.rz・高さ 6px）と重ねない: 15 分の枠（tl-s15・20px）は件名と同じ行の右寄せ、30 分の枠（tl-s30・42px）は 上の線 1 + 件名 12 + 1 + ボタン 20 = 34px で .rz の上端 35px より上 */
+   最低の高さは 20px。ボタンは枠の上辺側に置き、下端の掴み（.rz・高さ 6px）と重ねない（15 分の枠だけは、掴みを 4px にしてボタンの下端に重ねる）: 15 分の枠（tl-s15・20px）は件名と同じ行の右寄せ、30 分の枠（tl-s30・42px）は 上の線 1 + 件名 12 + 1 + ボタン 20 = 34px で .rz の上端 35px より上 */
 #view .sday .cal .blk{min-height:20px}
 #view .sday .tl-row{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
 #view .sday .tl-row>*{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -694,6 +694,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .sday .blk.tl-big .tlb{height:24px;line-height:22px}
 #view .sday .blk.tl-s15{padding-block:0;border-block-width:0}
 #view .sday .blk.tl-s15 .tl-btns{margin-left:auto}
+#view .sday .blk.tl-s15 .rz{height:4px} /* 15 分の枠（20px）は、つまみを枠の下端 4px に重ねる（ボタンの下端 4px が掴みになる。ボタンの上 16px は押せる） */
+#view .sday .blk.tl-s15 .rz::after{display:none}
 #view .sday .blk.tl-s30{padding-top:0}
 #view .sday .blk.tl-s30 .tl-row{line-height:12px;height:12px}
 #view .sday .blk.tl-s30 .tl-row>:not(.tl-ttl){line-height:10px;padding-block:0} /* 札（.kindtag・.pill など）も 12px の行に収める */

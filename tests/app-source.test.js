@@ -920,11 +920,20 @@ test("右の列: 状態（S.todoWeek）。週の移動で、今日へ・催促�
 
 test("右の列: 編集（data-gedit）は、ガントと同じ窓（openTaskPop）を開く。スケジュールの窓の削除は、窓の中で確認する（S.tpop.askDel）。窓は、読み直しで対象が消えたら閉じる", () => {
   assert.ok(!src.includes("data-tdedit"), "行の下の編集欄の処理は無い");
-  assert.match(src, /const ge = q\("\[data-gedit\]"\);\s*if \(ge\) \{[^\n]*openTaskPop\(ge\.dataset\.gedit,/);
+  assert.match(src, /const ge = q\("\[data-gedit\]"\) \?\? [^\n]*\n\s*if \(ge\) \{[^\n]*openTaskPop\(ge\.dataset\.gedit,/);
   assert.ok(src.includes('if (dl && S.screen === "schedule") { S.tpop = { ...S.tpop, askDel: true }; render(); return; }'), "スケジュールは窓の中で確認");
   assert.ok(src.includes('if (q("[data-tpopdelno]")) { S.tpop = { ...S.tpop, askDel: false }; render(); return; }'), "やめる");
   assert.ok(src.includes("S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)"), "対象が消えたら窓も閉じる");
   assert.ok(/tpop: S\.tpop/.test(src.slice(src.indexOf("const scheduleOpts"), src.indexOf("const scheduleOpts") + 600)), "スケジュールにも窓の状態を渡す");
+});
+
+test("日表示のタスクの枠を押すと、件名を押したときと同じ編集の窓が開く。ボタン・つまみ・ドラッグの直後・週表示では開かない", () => {
+  const i = src.indexOf("const pk = blockPressKind(q);"), blk = src.slice(i, i + 520);
+  assert.ok(i > 0, "押下の種類を先に求める");
+  assert.ok(blk.includes('S.screen === "schedule" && S.sview === "day"'), "日表示だけ");
+  assert.ok(blk.includes("Date.now() >= noBlockClickUntil"), "ドラッグ・つまみの直後は開かない");
+  assert.ok(blk.includes('(pk === null || pk === "drag")'), "ボタン（button）・つまみ（rz）・週表示の行を引くブロック（block）は除く");
+  assert.ok(blk.includes('q(".blk[data-blk]")?.querySelector("[data-gedit]")'), "押した枠の件名のボタン（data-gedit）と同じ開き方");
 });
 
 test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけの保護は画面によらない", () => {

@@ -4663,7 +4663,7 @@ test("日表示の枠: 15 分の枠は tl-s15 で、件名とボタンだけ（�
   assert.ok(!/kindtag|class="pj"|class="tm"|class="pill/.test(s15.b), s15.b);
   const row = /<span class="tl-row"><button class="tl-ttl"[^>]*>ルータ設定の作成<\/button><span class="tl-btns">(.*?)<\/span><\/span>/.exec(s15.b)?.[1] ?? "";
   assert.ok(row.includes("data-runfinish") && row.includes("data-runcancel"), s15.b);
-  assert.ok(!s15.b.includes('class="rz"'), "15 分の枠には、つまみを付けない");
+  assert.ok(s15.b.includes('class="rz"'), "15 分の枠にも、つまみを付ける（高さは CSS で 4px）");
   const s30 = at("15:30");
   assert.ok(/ tl-s30"/.test(s30.tag) && s30.b.includes('class="rz"'), s30.tag);
   assert.ok(/<span class="tl-row">[^]*<\/span><span class="tl-btns">/.test(s30.b), s30.b);

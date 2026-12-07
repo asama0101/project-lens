@@ -625,7 +625,8 @@ view.addEventListener("click", (e) => {
   const ckd = q("[data-ckdel]");
   if (ckd) { const [tid, iid] = ckd.dataset.ckdel.split("|"); apply((d) => removeChecklistItem(d, tid, iid)); return; }
   if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { S.cardFrom = null; closeCard(); render(); } // 浮かぶカードは、カードと持ち主の枠の外のクリックで閉じる（閉じたあと、押したものの操作もそのまま行う）
-  const ge = q("[data-gedit]");
+  const pk = blockPressKind(q);
+  const ge = q("[data-gedit]") ?? (S.screen === "schedule" && S.sview === "day" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag") ? q(".blk[data-blk]")?.querySelector("[data-gedit]") : null); // 日表示のタスクの枠は、件名を押したときと同じ（編集の窓）。ボタン・つまみ・ドラッグの直後は除く
   if (ge) { const r = ge.getBoundingClientRect(); openTaskPop(ge.dataset.gedit, e.detail ? e.clientX : r.left, e.detail ? e.clientY : r.bottom); return; } // キーボード(detail 0)は、ボタンの位置に出す
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
   if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
