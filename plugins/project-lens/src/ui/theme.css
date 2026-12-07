@@ -3,21 +3,30 @@ body{margin:0}
 /* Layout: 上部に画面切替、俯瞰はプロジェクト別のタイムライン（機器ラックのように1案件=1段）＋右にこの週のタスク候補 */
 :root{
   --bg:#F0F3F7; --surface:#FFFFFF; --ink:#16202E; --muted:#5A6678; --line:#D6DDE8; --line-soft:#E8ECF3;
-  --accent:#0B6E8A; --accent-soft:#DCEEF4; --pre:#C2670A; --next:#2E7D32;
-  --ok:#2E7D5B; --warn:#B26B00; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --imp:#6D3FC9; --imp-soft:#EFE8FB;
-  --todo:#8794A8; --meeting:#EBE4F7; --meeting-ink:#43346F; --meeting-edge:#7B5CC4; --free:#E9F4EC; --on-accent:#FFFFFF;
+  --accent:#0B6E8A; --accent-soft:#E6F1F5; --act-edge:#064A5E; --plan-bg:#CDE8F0;
+  --warn:#8A5200; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE; --bad-ink:#A82F2F;
+  --todo:#8794A8; --meeting:#D6E9C0; --meeting-line:#739E50; --meeting-ink:#2E4F14; --meeting-edge:#4F7F2A;
+  --meeting-act:#4F7F2A; --on-accent:#FFFFFF;
+  --pj-prog-c:#0B6E8A; --pj-prog-bg:#E6F1F5; --pj-prog-bar:#5FA9BF; --pj-hold-c:#566174; --pj-hold-bg:#EEF1F5; --pj-hold-bar:#B9C2D0;
+  --pj-done-c:#566174; --pj-done-bg:#EEF1F5; --pj-done-bar:#D6DDE8;
   --f-body:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif; --f-mono:ui-monospace,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
-  --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
-  --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
-  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520; color-scheme:dark}}
+  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6; --plan-bg:#1A3F4E;
+  --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
+  --todo:#7B889C; --meeting:#283F1E; --meeting-line:#5E8E42; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --meeting-act:#8CC063; --on-accent:#0E1520;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
+  --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
-  --accent:#55B8D4; --accent-soft:#17323D; --pre:#E8963F; --next:#6CC070;
-  --ok:#5CC08F; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --imp:#B79BF2; --imp-soft:#2A2145;
-  --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; --on-accent:#0E1520; color-scheme:dark}
+  --accent:#55B8D4; --accent-soft:#17323D; --act-edge:#9BD6E6; --plan-bg:#1A3F4E;
+  --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F; --bad-ink:#F39A9A;
+  --todo:#7B889C; --meeting:#283F1E; --meeting-line:#5E8E42; --meeting-ink:#C3E2A6; --meeting-edge:#7FB356;
+  --meeting-act:#8CC063; --on-accent:#0E1520;
+  --pj-prog-c:#55B8D4; --pj-prog-bg:#17323D; --pj-prog-bar:#3C8CA6; --pj-hold-c:#AEB8C7; --pj-hold-bg:#222D3D; --pj-hold-bar:#4A566A;
+  --pj-done-c:#AEB8C7; --pj-done-bg:#222D3D; --pj-done-bar:#3A4558; color-scheme:dark}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
 *{box-sizing:border-box}
@@ -54,44 +63,37 @@ details.subfold[open]>summary{margin-bottom:8px}
 details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .muted{color:var(--muted)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
-@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 /* 状態の見た目（LED のようなドット） */
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;vertical-align:baseline}
 .s-todo{border:2px solid var(--todo);background:transparent}
 .s-prog{background:var(--accent)}
 .s-wait{background:var(--warn-soft);border:2px solid var(--warn)}
-.s-done{background:var(--ok);opacity:.55}
-.s-cancel{background:var(--todo);opacity:.4}
+.s-done{background:var(--todo);opacity:.55}
 .is-late{box-shadow:0 0 0 3px var(--bad-soft);border-color:var(--bad)!important}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
-.pill.late{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.late{background:var(--bad-soft);color:var(--bad-ink);border-color:transparent}
 .pill.wait{background:var(--warn-soft);color:var(--warn);border-color:transparent}
-.pill.ok{color:var(--ok)}
+.pill.ok{color:var(--accent)}
 /* 俯瞰タイムライン */
 .proj-name{font-weight:700;line-height:1.35;display:block;background:none;border:0;padding:0;font-family:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
 .proj-name:hover{color:var(--accent)}
+.proj-meta .proj-term{font-size:14px}
+.pbadge{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:400;line-height:1.5;vertical-align:1px}
+.pbsel{position:relative;display:inline-flex;align-items:center} /* ガントの見出しの状態: バッジの形の選択。右の ▾ は選択の上に重ね、押せば選択が開く */
+.pbsel select.pbadge{appearance:none;-webkit-appearance:none;margin-left:0;padding-right:16px;font-family:inherit;cursor:pointer}
+.pbsel::after{content:"▾";position:absolute;right:5px;font-size:10px;pointer-events:none}
+/* プロジェクトの状態の色（--pj-*）。色だけに頼らず、バッジの文字で状態を示す。保留・完了は太字 */
+.pbadge.pb-prog{color:var(--pj-prog-c);border-color:var(--pj-prog-c);background:var(--pj-prog-bg)}
+.pbadge.pb-hold{color:var(--pj-hold-c);border-color:var(--pj-hold-c);background:var(--pj-hold-bg);font-weight:600}
+.pbadge.pb-done{color:var(--pj-done-c);border-color:var(--pj-done-c);background:var(--pj-done-bg);font-weight:600}
+.pbsel:has(.pb-prog)::after{color:var(--pj-prog-c)}
+.pbsel:has(.pb-hold)::after{color:var(--pj-hold-c)}
+.pbsel:has(.pb-done)::after{color:var(--pj-done-c)}
 .proj-meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:12px;color:var(--muted);align-items:center}
 .todayline{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--bad);z-index:2}
 .todaytag{position:absolute;top:-2px;font-size:11px;color:var(--bad);transform:translateX(-50%);background:var(--surface);padding:0 4px;z-index:3}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:12px}
 .legend span{display:inline-flex;gap:6px;align-items:center}
-/* 優先リスト */
-.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.rank li{padding:10px 0;border-bottom:1px solid var(--line-soft);display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 8px}
-.rank li:last-child{border-bottom:0}
-.rank .n{font-family:var(--f-mono);color:var(--muted);font-size:12px;padding-top:2px;grid-row:1/3}
-.rank .pj{grid-column:2;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.02em;overflow-wrap:anywhere}
-.rank .pj:empty{display:none}
-.rank .t{font-weight:700;line-height:1.4;overflow-wrap:anywhere}
-.rank .why{grid-column:2;color:var(--muted);font-size:12px;line-height:1.5}
-.rank [data-prioplan]{grid-column:2;justify-self:start}
-.rank .act{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--warn-soft);color:var(--warn);margin-right:6px}
-.rank li[data-dragtask]{cursor:grab;border-radius:6px}
-.rank .t .pill{vertical-align:1px}
-.rank.tl li{grid-template-columns:minmax(0,1fr)}
-.rank.tl .pj,.rank.tl .why,.rank.tl .ask{grid-column:1}
-.rank li.closed{opacity:.55}
-.blk .stt{font-size:11px;opacity:.85;margin-left:4px}
 /* テーブル */
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl th{font-weight:400;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -112,8 +114,8 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .hour span{position:absolute;left:0;top:-9px;background:var(--surface);padding-right:4px}
 .cal-body{position:absolute;left:44px;right:0;top:0;bottom:0}
 .blk{position:absolute;left:2px;right:2px;border-radius:5px;padding:2px 6px;font-size:12px;line-height:1.35;overflow:hidden}
-.blk.mtg{background:var(--meeting);color:var(--meeting-ink)}
-.blk.task{background:var(--accent-soft);color:var(--ink);border:1px solid var(--accent);border-left-width:4px}
+.blk.mtg{background:var(--meeting);color:var(--ink)}
+.blk.task{background:var(--plan-bg);color:var(--ink);border:1px solid var(--accent);border-left-width:4px}
 .blk .tm{font-family:var(--f-mono);font-size:10px;opacity:.8;display:block}
 .week .blk .tm{white-space:nowrap}
 .summary{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:12px;color:var(--muted);font-size:13px}
@@ -151,12 +153,12 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .b-todo{border:2px solid var(--todo);background:transparent}
 .b-prog{background:var(--accent)}
 .b-wait{background:var(--warn-soft);border:2px solid var(--warn)}
-.b-done{background:var(--ok);opacity:.5}
-.b-cancel{background:var(--todo);opacity:.35}
+.b-done{background:var(--todo);opacity:.5}
 .g-due{position:absolute;top:10px;margin-left:8px;font-size:11px;color:var(--muted)}
 .g-lane .gwait-mk{position:absolute;top:13.5px;width:9px;height:9px;margin-left:-4.5px;transform:rotate(45deg);background:var(--warn);pointer-events:none;z-index:2}
-.g-lane .gwait-lab{position:absolute;top:9px;line-height:18px;margin-left:50px;max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--warn);pointer-events:none}
+.g-lane .gwait-lab{position:absolute;top:9px;line-height:18px;margin-left:50px;white-space:nowrap;font-size:11px;color:var(--warn);pointer-events:none}
 .g-lane .gwait-lab.left{margin-left:0;margin-right:8px}
+.g-lane .gwait-lab.wrap2{white-space:normal;overflow-wrap:anywhere}
 .g-lane .gwait-mk.late{background:var(--bad)}
 .g-lane .gwait-lab.late{color:var(--bad);font-weight:700}
 .g-lane .mk{position:absolute;top:13px;transform:translateX(-50%)}
@@ -173,15 +175,15 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .wl-tbl .num{text-align:right;white-space:nowrap}
 .wl-tbl tfoot td{font-weight:700;border-top:1px solid var(--line)}
 .wl-bar{display:flex;height:12px;min-width:2px}
-.wl-bar .t,.sw.wl-t{background:var(--ok)}
+.wl-bar .t,.sw.wl-t{background:var(--accent)}
 .wl-bar .m,.sw.wl-m{background:var(--meeting-edge)}
 .wl-bar.un{opacity:.6}
 .wl-prog{height:12px;min-width:60px;background:var(--line)}
-.wl-prog i{display:block;height:100%;background:var(--ok)}
+.wl-prog i{display:block;height:100%;background:var(--accent)}
 .wl h2{margin:16px 0 8px}
 .wl .banner{margin-top:14px}
 .tbl.edit td[data-l="件名"] .in{min-width:13em}
-.tbl.edit td[data-l="状態"] select{min-width:9.5em} /* In Progress・Cancelled が切れない幅（select の矢印の分を含む） */
+.tbl.edit td[data-l="状態"] select{min-width:9.5em} /* In Progress が切れない幅（select の矢印の分を含む） */
 /* リストの確認の行は表の全幅なので、横にスクロールしても見えるよう、中身を表示中の範囲の左端に付け、リストの表の横スクロールの枠の幅に収める */
 #view .twrap > .tscroll{container-type:inline-size}
 .tbl.edit tr.askrow .askwrap{position:sticky;left:0;width:max-content;max-width:min(60em,100cqw - 16px)}
@@ -201,8 +203,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
 .ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);background:var(--accent-soft);border-radius:5px;font-size:12px;padding:2px 6px;color:var(--accent);pointer-events:none;z-index:5}
 #dragtip{position:fixed;z-index:15;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px;font-size:12px;font-family:var(--f-mono);pointer-events:none;white-space:nowrap}
-.ghost.ng{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
-.rank li[draggable=true]{cursor:grab}
+.ghost.ng{border-color:var(--bad);background:var(--bad-soft);color:var(--bad-ink)}
 .blk.task[draggable=true]{cursor:grab}
 label{font-size:13px}
 .pg{padding:6px 0 14px;border-bottom:1px solid var(--line)}.pg:first-child{padding-top:0}.pg:last-of-type{border-bottom:0}
@@ -216,17 +217,11 @@ label{font-size:13px}
 .g-row{display:flex;gap:12px;align-items:stretch;border-bottom:1px solid var(--line-soft)}
 .g-label{position:sticky;left:0;z-index:4;flex:none;width:230px;background:var(--surface)}
 .g-lane{flex:none}
-/* 重要: 左端に太い紫の縦線と、行の薄い紫の背景（期限超過の赤と区別する）。縦線は横スクロールで流れないよう、固定のラベルに付ける */
 .g-row>.g-label{padding-left:9px}
 .mv{cursor:grab;color:var(--muted);user-select:none;margin-right:4px}
 .mv:hover{color:var(--ink)}
 tr.drop-before>td,.g-row.drop-before>.g-label,.g-row.drop-before>.g-lane{box-shadow:inset 0 2px 0 var(--accent)}
 tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow:inset 0 -2px 0 var(--accent)}
-.g-label.imp-high::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--imp)}
-.g-label.imp-high{background:var(--imp-soft)}
-.g-row:has(>.g-label.imp-high){background:var(--imp-soft)} /* :has() 非対応のブラウザでも、上の規則（ラベル）が捨てられないよう、分ける */
-.imp-key{display:inline-block;height:12px;margin-right:6px;vertical-align:middle}
-.imp-key.hi{width:5px;background:var(--imp)}
 .g-head{border-bottom:1px solid var(--line);position:relative;z-index:6;background:var(--surface)} /* 日付軸は、下の「固定表示」の節で、枠の外の複製（.gstrip）を sticky にして固定する */
 .g-axis{height:24px;position:relative}
 .g-axis span.yr{font-weight:700;color:var(--ink);border-left-color:var(--ink)}
@@ -236,14 +231,14 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .gscroll{--vw:100%}
 .g-sumrow .g-lane{height:28px}
 .gsum{top:8px;height:12px;background:var(--line);border-radius:3px;overflow:hidden}
-.gsum u{position:absolute;left:0;top:0;bottom:0;background:var(--ok);opacity:.6;text-decoration:none}
+.gsum u{position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:.6;text-decoration:none}
 .g-sumrow .gbar{top:8px}
 .g-due{position:absolute;top:10px;margin-left:8px;font-size:11px;color:var(--muted);white-space:nowrap}
 @media(max-width:640px){.g-row{display:flex}}
 
 /* 幅は画面サイズに追従(全画面で統一) */
 .wrap{max-width:none}
-.cols{grid-template-columns:minmax(0,1fr) 14px clamp(260px,22vw,340px)}
+.cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}
 .toolbar{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
 .cols>.panel>.toolbar{margin-bottom:10px}
 .gscroll{container-type:inline-size;--lw:230px;overflow-x:auto;padding-bottom:6px}
@@ -265,7 +260,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
   .tbl.edit td{display:block;padding:0;border:0}
   .tbl.edit td::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted)}
   .tbl.edit td[data-l=""]::before,.tbl.edit td[data-l="ID"]::before{display:none}
-  .tbl.edit td:nth-child(4),.tbl.edit td:nth-child(13){grid-column:1/-1}
+  .tbl.edit td[data-l="件名"],.tbl.edit td[data-l="メモ"]{grid-column:1/-1}
   #view .tbl.edit tr.ck-tr>td{grid-column:1/-1;padding-left:0} /* チェックリストの展開行は全幅 */
   .tbl.edit tr.askrow>td{grid-column:1/-1}
 }
@@ -276,9 +271,9 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .msrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .msrow .in:first-child{flex:1 1 200px;width:auto}
 .blk.task{padding-bottom:6px}
-.blk.task.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
-.blk.task.act{background:color-mix(in srgb,var(--ok) 22%,var(--surface));border:1px solid var(--ok);border-left-width:4px}
-.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
+.blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}
+.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
 .blk .rz::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--ink);opacity:.35}
 .nowline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--bad);z-index:6;pointer-events:none}
@@ -306,6 +301,9 @@ tr.hl td{transition:background .3s}
 .g-lane .ms-l{position:absolute;transform:translateX(10px);font-size:11px;line-height:1.3;color:var(--ink);white-space:nowrap;pointer-events:none;z-index:3}
 .g-lane .msl{position:absolute;top:0;bottom:0;border-left:1px dashed var(--ink);opacity:.3;pointer-events:none}
 .g-msrow .g-lane{height:44px}
+.g-msrow .g-label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.g-msrow .g-label .id{display:none} /* 「＋ マイルストーン」を 230px の見出しに 1 行で収めるため、ID の列を空けない */
+.g-msrow .g-label .in:not(.din){flex:1 1 100%}
 .gwk{position:absolute;top:0;bottom:0;background:var(--line-soft);opacity:.7;pointer-events:none}
 .g-axis.day{height:34px}
 .g-axis.day span{line-height:1.15;font-size:11px;text-align:center;min-width:0}
@@ -314,7 +312,6 @@ tr.hl td{transition:background .3s}
 .g-axis.day span.tdy small{color:var(--bad)}
 .legend .ms{background:var(--ink);opacity:.9}
 
-.blk.task.sel{outline:2px solid var(--ink);outline-offset:1px;z-index:4}
 .blk.task:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .blk.task{cursor:grab}
 .blk.task[data-actbar]{cursor:pointer}
@@ -322,43 +319,34 @@ tr.hl td{transition:background .3s}
 .slegend span{display:inline-flex;align-items:center}
 .sw{display:inline-block;width:20px;height:12px;border-radius:3px;margin-right:6px}
 .sw.mtg{background:var(--meeting)}
-.sw.mtgun{background:var(--meeting);border:1px dashed var(--meeting-edge)}
-.blk.mtg.unconf{border-left:4px dashed var(--meeting-edge)}
-.blk .mp{display:block;font-size:11px;opacity:.85}
-.sw.plan{background:var(--accent-soft);border:1px solid var(--accent);border-left-width:4px}
-.sw.act{background:color-mix(in srgb,var(--ok) 22%,var(--surface));border:1px solid var(--ok);border-left-width:4px}
+.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}
+.sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
+.sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.sw.unconf.t{border-left-color:var(--accent)}
+.sw.unconf.m{border-left-color:var(--meeting-edge)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
-.sw.sel{background:transparent;outline:2px solid var(--ink);outline-offset:-1px}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
 
 .blk.mtg{cursor:pointer}
 .blk.mtg.skip{opacity:.6;background:transparent;border:1px dashed var(--muted);text-decoration:line-through}
-.blk.mtg.sel{outline:2px solid var(--ink);outline-offset:1px;z-index:4}
 .blk.mtg:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mtgform,.actform{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:12px}
 .mtgform label,.actform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-.mtgform label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px}
 .mtgform .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
-/* 実績の欄（予定の枠と会議で共通）: 「実績」のラベル・日付（会議は文字）・開始・終了・ボタン（右端）。下端をそろえる行で、文字は入力欄の文字の高さに合わせる */
-.actform .aclb{font-size:13px;font-weight:700;color:var(--ink);padding-bottom:5px}
-.actform .acdt{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-.actform .acdt b{font-size:13px;font-weight:400;color:var(--ink);padding:5px 0}
-.actform .acbtns{display:flex;gap:6px;align-items:center;margin-left:auto}
 .sw.skipsw{background:transparent;border:1px dashed var(--muted)}
 .blk.mtg.skip{right:auto;width:46%;z-index:3;background:var(--surface)}
 
-.blk.mtg{border-left:4px solid var(--meeting-edge)}
-.sw.mtg{background:var(--meeting);border-left:4px solid var(--meeting-edge)}
+.blk.mtg{border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}
+.sw.mtg{background:var(--meeting);border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}
 .blk.mtg[draggable=true]{cursor:grab}
 .blk.task,.blk.mtg{min-height:16px}
-/* 実績とずれた予定の影（class pghost。ドラッグの見本の .ghost とは別。押して選べる）: 薄い点線の枠（予定の色）。背景は透明。実績のブロックより先に描き、うしろに出す。ドラッグ・伸縮なし */
-.blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}
-.blk.mtg.pghost{border-color:var(--meeting-edge)}
-/* 会議の実績後: 会議の色の濃いもの。左の実線の縁と ✓ */
-.blk.mtg.act{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
-.sw.mtgact{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}
-.sw.pghost{background:transparent;border:1px dashed var(--accent);opacity:.7}
+/* 完了したプロジェクト・Done のタスクの枠（class locked）: 表示だけ。薄さは、右の列の完了の行（.tdlist>li.closed）と同じ */
+.blk.task.locked{opacity:.55;cursor:default}
+/* 実績（タスク・会議）: 選んだ日の予定の記録済みの行と同じ、グレーの背景と左の 6px の帯（タスクは青緑・会議は緑）と ✓。ほかの辺は細い線。時刻の行は灰 */
+.blk.mtg.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
+.sw.mtgact{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}
+.blk.act .tm{color:var(--muted);opacity:1}
 /* 実績のブロックに添える予定の時刻 */
 .blk .pl{display:block;font-family:var(--f-mono);font-size:10px;opacity:.75}
 .hour{height:0}
@@ -372,12 +360,16 @@ tr.hl td{transition:background .3s}
 .g-lane{width:var(--lanew)}
 
 .filebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
+/* ヘッダーの「＋ 追加」のメニュー（タスク追加・プロジェクトを追加）。開いている間だけ .pop を出す */
+.menu{position:relative}
+.menu .pop{position:absolute;left:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0003;min-width:190px;z-index:30;display:none}
+.menu.open .pop{display:block}
+.menu .pop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:7px 14px;cursor:pointer}
+.menu .pop button:hover,.menu .pop button:focus-visible{background:var(--accent-soft)}
+/* 赤い欄（入力エラー）。依頼の帯は #view の外に描かれるので、同じ見た目をここにも置く */
+#claudebar .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 .chip-btn.pref[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:400}
-.cols.one{grid-template-columns:minmax(0,1fr) 14px}
-/* 右の列の開け閉めの取っ手。本体と右の列の境界線に置き、閉じても残る。900px 以下で列が 1 つに回り込むときは、横長の細い帯になる */
-.side-toggle{position:sticky;top:calc(var(--hh,0px) + var(--th,0px) + 8px);align-self:start;width:14px;height:64px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--line-soft);color:var(--muted);font:inherit;font-size:12px;line-height:1;cursor:pointer}
-.side-toggle:hover,.side-toggle:focus-visible{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-@media(max-width:900px){.cols,.cols.one{grid-template-columns:minmax(0,1fr)}.side-toggle{position:static;width:100%;height:20px}}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .note.err{color:var(--bad)}
 .btn.warm{background:var(--warn-soft);border-color:var(--warn);color:var(--ink);font-weight:700}
 .btn.warm:hover{border-color:var(--warn);color:var(--ink);filter:brightness(.95)}
@@ -397,8 +389,8 @@ tr.hl td{transition:background .3s}
 code{font-family:var(--f-mono);font-size:12px;background:var(--line-soft);padding:0 4px;border-radius:3px}
 
 /* 狭い画面では、週表示のカレンダーの中だけを横スクロールにする(ページ全体は横スクロールさせない) */
-.cal.wk{overflow-x:clip} /* clip はスクロールの枠を作らないので、日付の見出し（.dh）の sticky がページの縦スクロールに効く */
-@media (max-width:640px){#view .cal.wk{overflow-x:auto}} /* 狭い画面だけ横スクロール（この幅では、日付の見出しは固定しない）。末尾の節は @media を置かない規則なので、ここに #view 付きで置く */
+.cal.wk{overflow-x:hidden} /* 週表示のカレンダーは、枠の中で縦にスクロールする（#view .cal.wk の max-height）。縦が auto だと、横の clip は hidden になるので、hidden と書く */
+@media (max-width:640px){#view .cal.wk{overflow-x:auto}} /* 狭い画面だけ横スクロール。日付の見出しは、枠の中で上端に固定する。末尾の節は @media を置かない規則なので、ここに #view 付きで置く */
 .cal.wk .week{min-width:560px}
 
 /* 画面下端の「Claude Code に依頼する」の帯と引き出し（帯は常に出し、引き出しは開いたときだけ） */
@@ -416,7 +408,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .ib-state{font-size:12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#9AA7B9}
 .ib.open .ib-state{color:var(--muted)}
 .ib-state i{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--bad)}
-.ib-state.on i{background:var(--ok)}
+.ib-state.on i{background:var(--accent)}
 .ib-off .ib-hint{white-space:normal}
 .ib-drawer{max-height:min(68vh,640px);overflow:auto;padding:14px max(16px,env(safe-area-inset-left,0px)) 18px}
 .ib-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}
@@ -437,8 +429,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .ib-ctl label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .ib-act{display:flex;gap:8px;flex-wrap:wrap}
 .pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
-.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
-.pill.done{background:var(--free);color:var(--ok);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad-ink);border-color:transparent}
+.pill.done{background:var(--line-soft);color:var(--muted);border-color:transparent}
 .pill.off{color:var(--muted)}
 
 /* 前のタスクの線と強調(deps.js)。線は gbody に重ねる。強調は、バーにマウスを置いたとき */
@@ -448,14 +440,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .gbody.dep-hide .gdeps{display:none}
 .gbody.dep-focus .gdep{opacity:.25}
 .gbody.dep-focus .gdep.dep-on,.gbody.dep-focus .gdep.dep-out{opacity:1}
-.gbody.dep-focus .gdep.dep-on path{stroke:var(--pre);stroke-width:1.8;opacity:1}
-.gbody.dep-focus .gdep.dep-on polygon{fill:var(--pre);opacity:1}
-.gbody.dep-focus .gdep.dep-out path{stroke:var(--next);stroke-width:1.8;opacity:1}
-.gbody.dep-focus .gdep.dep-out polygon{fill:var(--next);opacity:1}
+.gbody.dep-focus .gdep.dep-on path{stroke:var(--ink);stroke-width:1.8;opacity:1}
+.gbody.dep-focus .gdep.dep-on polygon{fill:var(--ink);opacity:1}
+.gbody.dep-focus .gdep.dep-out path{stroke:var(--muted);stroke-width:1.8;opacity:1}
+.gbody.dep-focus .gdep.dep-out polygon{fill:var(--muted);opacity:1}
 .gbody.dep-focus [data-gt]:not(.dep-self):not(.dep-pre):not(.dep-next){opacity:.35}
 .gbody [data-gt].dep-self{background:var(--accent)!important}
-.gbody [data-gt].dep-pre{background:var(--pre)!important}
-.gbody [data-gt].dep-next{background:var(--next)!important}
+.gbody [data-gt].dep-pre{background:var(--ink)!important}
+.gbody [data-gt].dep-next{background:var(--muted)!important}
 /* ガントチャートの編集の窓(タスク名・バーのクリックで開く)。クリックした位置の近くに固定で置く */
 .tpop{position:fixed;z-index:30;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 72px);overflow:auto;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent);border-radius:8px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:8px}
 .tpop .tp-h{display:flex;align-items:center;gap:8px}
@@ -464,43 +456,60 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tpop .tp-f .in{width:100%;box-sizing:border-box;min-width:0}
 .tpop .tp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .tpop .tp-a{display:flex;gap:8px;justify-content:space-between}
+.tpop.psort{right:16px;top:200px;width:360px} /* プロジェクトの並べ替えの窓（右上に固定。絞り込み行の「並べ替え」のボタンを隠さない高さ） */
+.psort .psort-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.psort .psort-r{display:flex;align-items:center;gap:6px;font-size:13px}
+.psort .psort-r span{flex:1;min-width:0;overflow-wrap:anywhere}
+.psort .psort-r .btn{padding:2px 9px}
+.psort .psort-r .btn:disabled{opacity:.4;cursor:default}
+.psort .psort-r .mv{order:-1;flex:none;margin-right:0} /* ⠿ は名前の後ろに書き、左端に見せる */
+.psort .psort-r.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.psort .psort-r.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
 
-/* ToDo 画面: 上に 2 列（左に今日の ToDo、右に週のタスク候補（組ごと）。狭い幅では縦に並べる）、下に週の見返し */
-.tdpage .toolbar{margin-bottom:12px}
-.tdcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
-@media(max-width:700px){.tdcols{grid-template-columns:minmax(0,1fr)}}
-.tdleft{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* スケジュールの右の列（完全版）の行: 今日のタスク・催促・この週のタスク候補 */
 .td-slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px}
 .td-slots .ts{display:inline-flex;align-items:center;gap:6px}
+/* 予定変更・実績修正のその場入力（行の、その枠の時刻の行に置く）: 1 行目（日付・時刻の部品）は部品の間で折り返し、2 行目（保存・キャンセル・削除／実績を外す）は 1 行に保つ。 */
+.inl{flex-basis:100%;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-family:var(--f-body)}
+.inl-r1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.inl-r2{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.inl .inl-date{width:7.5em;font-family:var(--f-mono)}
+.inl .inl-day{font-family:var(--f-mono);font-size:13px}
+.inl .in:disabled{background:var(--line-soft);color:var(--muted);border-color:var(--line)}
 .tdweek h3{margin:14px 0 6px;font-size:13px;color:var(--muted)}
 .tdweek h3:first-of-type{margin-top:0}
 .tdlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .tdlist>li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .tdlist>li.closed{opacity:.55}
 .tdlist>li[draggable=true]{cursor:grab}
-.tdtoday.drop{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft)}
 .tdlist>li.closed .td-title{text-decoration:line-through}
 .td-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .td-main .pj{font-size:11px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}
+.sugwait{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:600;white-space:nowrap}
+.ib-picks{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
 .td-main .td-title{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
+.td-main button.td-title{font-size:inherit;font-weight:inherit}
 .td-main .btn{font-size:12px;padding:3px 9px}
 .td-why{font-size:12px;color:var(--muted)}
 .td-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .tdlist .actform{margin:0}
-.tdactclear{min-height:22px;padding:0 8px;font-size:11px}
+.tdrt{min-height:22px;padding:0 8px;font-size:11px}
+/* 選んだ日の予定: 参加しない会議（取り消し線）・作業中の印・ブロックから引いた行の強調・行の下の欄（会議とタスクの札・左の帯は #view .kindtag の近く） */
+.tdlist>li.mtgrow.skip{opacity:.55}
+.tdlist>li.mtgrow.skip .td-title{text-decoration:line-through}
+.pill.runpill{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:700}
+/* 作業中の行: 札は 2 行目（td-pills）。1 行目の件名は「…」で縮み、「終了」（runbtns）は折り返さない */
+.tdlist>li.running .td-main .td-title{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.runbtns{display:inline-flex;gap:8px;white-space:nowrap;flex:none}
+.td-pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* 作業中の行の下の欄（チェックリスト・状態の選択・「取り消す」）。常に開く帯で、折りたたまない */
+.runpane{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 10px;border-top:1px solid var(--line);background:var(--accent-soft)}
+.runpane .ckedit{align-self:stretch}
+.tdlist .mtgset{margin:0}
 /* 催促の組: 黄色の背景と枠、見出しも黄色、行は白（面）。「催促した」は主ボタン（画面案どおり） */
 .tdchase{border-color:var(--warn);background:var(--warn-soft)}
 .tdchase h2{color:var(--warn)}
 .tdchase .tdlist>li{background:var(--surface);border-color:var(--warn)}
-.tf-cks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex-basis:100%}
-.tf-cks .ckedit{flex:1 1 100%}
-.tdform .seg{display:inline-flex;gap:0;flex-basis:100%}
-.tdform .seg .btn{border-radius:0}
-.tdform .seg .btn:first-child{border-radius:6px 0 0 6px}
-.tdform .seg .btn:last-child{border-radius:0 6px 6px 0}
-.tdform .seg .btn.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.tdlist>li.part{background:var(--accent-soft)}
-.pill.tdone{background:var(--ok);color:#fff;border-color:transparent;font-weight:700}
 
 /* 固定表示（ガント・リスト）: 画面のスクロールに対して、CSS の sticky で付ける */
 #view{overflow-anchor:none} /* 描き直しのたびに、ブラウザのスクロール位置の補正(スクロールアンカー)で縦の位置が数 px ずれるのを防ぐ。位置は render が戻す */
@@ -521,7 +530,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .gstrip:empty{display:none}
 #view .gstrip .gsl{flex:none;width:var(--lw);background:var(--surface)}
 #view .gstrip .gsv{flex:1 1 auto;min-width:0;overflow:hidden}
-#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 種別〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
+#view .pstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px));z-index:6;background:var(--surface);padding:4px 0 6px} /* プロジェクトの見出し全体（名前・状態の行 + 開始〜稼働・注意の印の行）。列見出しの複製は、この下端に重なる */
 #view .pstick .prow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #view .pstick .phead{margin:6px 0 0}
 #view .pstick h2{margin:0;font-size:17px}
@@ -535,17 +544,68 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 今日の強調: 見出しは塗りつぶし（背景色は列に付けない）。いま進行中のブロックは赤の外枠と「いま」 */
 .week .dh.t,.week .dh.t:hover{background:var(--accent);color:var(--on-accent);font-weight:700}
 .week .dh.t small{color:inherit}
+#view .toolbar .ttlbox{display:inline-block;min-width:11em;margin-left:6px} /* 週の題（12/7〜12/13 の週）と日の題（12/9(水)）で、操作の行の左の組の幅を同じにする。幅が違うと、窓の幅の境目で、「参加しない会議」と「週・日」が、週表示だけ 2 行目へ折り返す */
 .dtt{background:var(--accent);color:var(--on-accent);border-radius:999px;padding:2px 10px}
 .blk.now{z-index:3}
 .blk .nw{color:var(--bad);font-weight:700;margin-right:2px}
+.blk.mtg .nw{color:var(--bad-ink)}
+.blk.act .nw{color:inherit}
 /* ヘッダーの、読み込み中のファイルの札と詳細（views/filechips.js） */
 .filechip{position:static;display:inline-block} /* 詳細は .filebar を基準に絶対配置する。位置（札の真下・画面の内側）と幅は、placeFileInfo（app.js）が決める */
-.filechip .dot{width:8px;height:8px;background:var(--ok)}
+.filechip .dot{width:8px;height:8px;background:var(--accent)}
 .filechip .dot.warn{background:var(--warn)}
 .fileinfo{position:absolute;left:0;top:100%;z-index:30;box-sizing:border-box;width:360px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
 .fileinfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px}
 .fileinfo dt{color:var(--muted)}
 .fileinfo dd{margin:0;overflow-wrap:anywhere}
+/* 日表示（スケジュール）: 時間軸（右の列を除いた幅いっぱい）と右の列（週表示の右の列と同じ幅） */
+.sday .dgrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);gap:16px;align-items:start}
+.sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)} /* 操作の行（切り替えの確認 .runask を含む）は、時間軸と同じ幅（右の列と、列のすきま 16px の分だけ狭い）。週表示のパネルの内側とも同じ幅で、「参加しない会議」と「週・日」のボタンが、週・日で同じ位置になる */
+.sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 76px);overflow-y:auto;display:flex;flex-direction:column;gap:16px} /* 下端は、画面の下端の依頼の帯（.ib-bar 52px）の上に置く（24px + 52px）。24px では列の下端 36px が帯の裏に入り、列の末尾の見出し（「完了 N 件」）が押せなかった（実測） */
+@media(max-width:900px){.sday .stop{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}}
+/* 作業中の帯（#runband。今日の日表示で作業中のときだけ中身がある）: .stop・#mtgslot の下に貼り付く固定の段（高さは sticky.js が --band-h に測り、右の列の固定の位置とブロックの scroll-margin に足す）。幅は .stop と同じ（時間軸と同じ幅）。
+   帯（.rb）は 2 段（タスク。1 段目は作業中の印・件名・経過時間・終了・取り消す、2 段目はチェックリストと状態の選択）か 1 段（会議）。待ち先の入力・Done の確認は、帯の下に重ねて出す浮かぶカード（.rb-card。時間軸の枠は動かさない。色は .tlcard と同じ） */
+#view #runband{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px));z-index:8;background:var(--surface);width:calc(100% - clamp(260px,22vw,340px) - 16px)}
+#view #runband{max-height:calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2);overflow-y:auto} /* 低い窓で、帯（作業中の帯＋「開始の時間です」の帯 3 本＋「ほか N 件」）が時間軸を覆わないよう、固定の段の下の残りの半分までにし、中でスクロールする（1000×600 で、帯 352px が時間軸を 0 にした。実測） */
+#view #runband:has(>.rb-card){overflow:visible} /* 浮かぶカードを出している間は切らない（カードは帯の外へ重なる） */
+#view #runband:not(:empty){padding-bottom:8px}
+#view #runband .rb{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border:3px solid var(--act-edge);border-radius:8px;background:var(--accent);color:var(--on-accent)}
+#view #runband .rb-r1{display:flex;align-items:center;gap:8px;min-width:0}
+#view #runband .rb-r1>:not(.rb-ttl){flex:none}
+#view #runband .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--on-accent)}
+#view #runband .rb-el{color:var(--on-accent)}
+#view #runband .rb-r2{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px}
+#view #runband .rb-r2 .ckedit{flex:1 1 320px;min-width:0;max-height:168px;overflow-y:auto;padding:0 4px;border:0;color:var(--ink)} /* チェックリストは約 5 行の高さまで。超える分は中でスクロールする（帯全体の高さは、#runband の上限が抑える） */
+#view #runband .rb-r2 .ck-row,#view #runband .rb-r2 .ck-add{min-height:28px}
+#view #runband .rb-r2>select{flex:none;width:auto}
+#view #runband .rb-card{position:absolute;left:0;z-index:1;box-sizing:border-box;width:520px;max-width:100%;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 52px);overflow-y:auto} /* top を指定せず、元の位置（帯 .rb の直下。「開始の時間です」の帯の上に重なる）に出す。top:100% では「開始の時間です」の帯の下に出て、状態の選択から離れた（低い窓では画面の外。実測）。下端は、画面の下端の依頼の帯（.ib 52px）の上に収め、入らない低い窓では中でスクロールする（1000×600 の Done の確認のボタンが、依頼の帯の裏に入った。実測） */
+#view #runband .rb-due{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px;padding:6px 10px;border:2px solid var(--act-edge);border-radius:8px;background:var(--accent);color:var(--on-accent)}
+#view #runband .rb-due>:not(.rb-ttl){flex:none}
+#view #runband .rb-due .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--on-accent)}
+#view #runband .rb .runpill,#view #runband .rb-due .pill{background:var(--on-accent);color:var(--accent);border-color:var(--on-accent);font-weight:700} /* 塗りの帯の上の札は、白抜き（色を反転）にする */
+#view #runband .rb .btn.primary,#view #runband .rb-due .btn.primary{background:var(--on-accent);color:var(--accent);border-color:var(--on-accent)}
+#view #runband .rb-more{margin-top:6px}
+#view #runband:has(>.rb-card) .rb-due,#view #runband:has(>.rb-card) .rb-more{visibility:hidden} /* 浮かぶカードを出している間は、カードが覆う帯を隠す（時間軸へはみ出さない） */
+@media(max-width:900px){#view #runband{width:auto}}
+/* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
+   縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */
+.sday .tl-grid{display:grid;grid-template-columns:44px minmax(0,1fr);height:auto}
+.sday .tl-rail{position:relative;height:var(--calh)}
+.sday .tl-scroll{overflow-x:auto;overflow-y:hidden;isolation:isolate}
+.sday .tl-scroll .cal-body{position:relative;left:auto;right:auto;height:var(--calh);min-width:calc(var(--lanes,1) * 220px);background:repeating-linear-gradient(to bottom,var(--line-soft) 0 1px,transparent 1px 88px)}
+/* 浮かぶカード（予定変更・実績修正・会議の設定）: 時間軸の外の重ね層（.tl-cards。.cal.tl 全体に重ね、押せるのはカードだけ）。位置は app.js の placeTlCard が、持ち主の枠の直下（はみ出すときは直上・右端にそろえる）に当てる。色は .tpop と同じ作法 */
+.sday .tl-cards{position:absolute;inset:0;pointer-events:none;z-index:2}
+.sday .tlcard{position:absolute;width:520px;max-width:calc(100% - 44px);pointer-events:auto;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}
+.tfield{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.tfield .tf-row,.tfield .tf-len{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.tfield .tf-clock{width:5.5em;text-align:center}
+.tfield .tf-lenin{width:4em;text-align:center}
+.tfield .tf-sep{font-size:12px;color:var(--muted)}
+.tfield .tf-btn{padding:3px 8px;font-size:12px}
+.tfield .tf-err{flex-basis:100%;font-size:12px;color:var(--bad)}
+.tfield .tf-err:empty{display:none}
+.tfield input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
+
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
 #banner:not(:empty){margin-block:8px}
@@ -553,16 +613,14 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view section.panel > .pstick{padding-top:20px}
 #view section.panel > .gtop{padding-top:22px}
 #view section.panel > .stop{padding-top:16px}
-#view .cols>.side,#view .side-toggle{margin-top:8px}
+#view .cols>.side{margin-top:8px}
 /* チェックリストの進み具合（細い線と「済み/全体」）。この週のタスク候補・今日のタスク・ガントのラベルが使う */
 #view .ck-meter{display:flex;align-items:center;gap:6px}
 #view .ck-bar{display:block;width:72px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;flex:none}
 #view .ck-bar i{display:block;height:100%;background:var(--accent)}
 #view .ck-n{font-size:11px;font-weight:400;color:var(--muted)}
-#view .ck-n.all{color:var(--ok)}
-#view .ck-meter:has(.ck-n.all) .ck-bar i{background:var(--ok)}
-#view .rank .ck-meter{grid-column:2}
-#view .rank.tl .ck-meter{grid-column:1}
+#view .ck-n.all{color:var(--accent)}
+#view .ck-meter:has(.ck-n.all) .ck-bar i{background:var(--accent)}
 #view .g-label .ck-meter{grid-column:2/-1}
 #view .g-label[data-mvrow] .ck-meter{grid-column:3/-1} /* 画面のガントは 4 列（⠿・ID・名前・×）。名前の下に置く */
 /* ガントのバー: 済みの割合だけ濃く塗る（.gck）。残りは同じ色の薄い色。つまみ（.gh）は塗りより前に描くので、位置は変わらない */
@@ -593,52 +651,47 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .ask.warn-ck ul{margin:6px 0;padding-left:18px}
 #view .ck-row .gx{opacity:1;position:static;min-width:32px;min-height:32px;color:var(--muted)}
 
-/* リストの重要の印: ガントの imp-high と同じ（左端に太い紫の線と、薄い紫の背景） */
-#view .tbl tr.imp td:first-child{box-shadow:inset 5px 0 0 var(--imp)}
-#view .tbl tr.imp{background:var(--imp-soft)}
-
-/* この週のタスク候補・今日のタスクの「重要」バッジ */
-#view .impbadge{display:inline-block;background:var(--imp);color:var(--surface);font-size:12px;font-weight:700;line-height:1.4;border-radius:999px;padding:2px 9px;margin-left:4px;white-space:nowrap}
-
-/* スケジュールの重要の印: 枠も期限の行も、紫の太字の件名だけ（線は付けない） */
-#view .blk.imp .ttl{color:var(--imp);font-weight:700}
-#view .impt{color:var(--imp);font-weight:700}
 
 /* スケジュールのタスク編集欄（#mtgslot）。会議の入力欄（.mtgform）と同じ、ラベル付きの項目が折り返して並ぶ形。窓（.tpop）は縦のまま */
-#view .tedit .tp-h{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--ink);align-self:flex-end}
-#view .tedit .tp-h .muted{font-size:12px}
-#view .tedit .tp-title{flex:2 1 220px;min-width:220px}
-#view .tedit .tp-memo{flex:1 1 160px;min-width:120px}
-#view .tedit .tp-title .in,#view .tedit .tp-memo .in{width:100%;box-sizing:border-box;min-width:0}
-#view .tedit .tp-st{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-#view .tedit .tp-st:has(.ask){flex-basis:100%}
-#view .tedit .tp-a{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-#view .tedit .ckedit,#view .tedit .tp-wide{flex-basis:100%}
-#view .tedit .tp-wide{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
-/* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・突発タスク・タスクの編集欄。#mtgslot）・週表示の日付の見出しを積んで固定する（高さは sticky.js が測る）。
+/* スケジュールは、ページを下へスクロールしても、日付の見出しより上を動かさない: ページの先頭でも同じ位置にあるよう、カードの上の余白は .stop の padding に持たせる（ページの先頭の節）。ヘッダーの下に、操作の行とサマリー（.stop）・カレンダーの上の入力欄（会議・タスク追加・タスクの編集欄。#mtgslot）を積んで固定する（高さは sticky.js が測る。週表示の日付の見出しは、カレンダーの枠の中に固定する）。
    入力欄は、積んだ高さが画面の 55% を超えないよう（下端の依頼の帯があっても、カレンダーに約 40% 残す）、高いときは欄の中でスクロールする */
 #view .stop{position:sticky;top:var(--hh,0px);z-index:9;background:var(--surface);display:flow-root}
 #view .stop>.toolbar{margin-bottom:10px}
 #view .stop>.summary{margin-bottom:8px}
-#view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px) - var(--dh-h,0px) - var(--due-h,0px)));overflow-y:auto;background:var(--surface);padding-top:4px}
+/* 切り替えの確認（.stop の中。操作の行・サマリーの下。確認中だけ）。高さは .stop ごと sticky.js が測る（--stop-h） */
+#view .stop>.runask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px;padding:6px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
+#view .stop>.runask .note{color:var(--ink);font-weight:700;margin:0}
+#view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px)));overflow-y:auto;background:var(--surface);padding-top:4px}
 /* 作業枠・会議のブロックは、短い枠でも押せるよう、最低 14px の高さで描く（データは変えない） */
 #view .cal .blk{min-height:14px}
-/* 週表示の日付の見出しの行は、ヘッダー・操作の行（--stop-h）・カレンダーの上の入力欄（--slot-h）の下に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
-#view .cal.wk .week .dh{top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px))}
-#view .cal.wk .week:first-child>div:first-child{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px));z-index:7;background:var(--surface)}
-/* 週表示の期限の行は、日付の見出しのすぐ下（--dh-h）に固定する（高さは --due-h）。開いたセルは高さ 96px（約 4 件）までで、多い日はセルの中でスクロールする（固定の段が画面を埋めないため）。閉じると、左端のボタンと週の件数の帯だけの 1 行 */
-#view .cal.wk .week>.duehd,#view .cal.wk .week>.duecell,#view .cal.wk .week>.dueoff{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--dh-h,0px));z-index:7;background:var(--surface);border-bottom:1px solid var(--line)}
+/* 作業中のブロック（点線。開始〜今の時刻の線）: 背景は透明で、ほかのブロックの上に重ねても隠さない。押下は下のブロックへ通し、日表示の中のボタン（.tl-btns）だけ押せる */
+#view .blk.run{left:2px;right:2px;padding:0;background:transparent;border:2px dotted var(--accent);z-index:6;pointer-events:none;overflow:visible}
+#view .blk.run.rmtg{border-color:var(--meeting-edge)}
+/* 日表示の枠の下端の掴み（.rz）は、枠の中身より上に出す。週表示は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
+#view .cal-body .blk .rz{z-index:8}
+/* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。日表示の枠は重なれば横の列に分かれる（dayBlocks）ので、ほかの枠と重ならない */
+#view .cal-body .blk.now{z-index:auto}
+/* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */
+#view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}
+/* 週表示の「選んだ日の予定」も、高さの上限をカレンダーの枠と同じ式にし、枠と欄を合わせて約 1 画面にする。見出しは欄の上に残し、行の一覧だけを中で縦にスクロールする（padding は、強調の outline を切らないため） */
+#view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}
+#view .wkplan>.tdlist{min-height:0;overflow-y:auto;padding:3px}
+#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* 行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない */
+#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:96px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）と「これより後に N 件」を押したとき、ページの固定の段と下端の帯（.ib 52px + .tl-more 36px + 余白 8px）に隠れない */
+#view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)} /* 日表示の右の列の行（900px 以下で積むとき）は、作業中の帯の下にも隠れない */
+/* 週表示の日付の見出しの行は、カレンダーの枠の中の上端に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
+#view .cal.wk .week .dh{top:0}
+#view .cal.wk .week:first-child>div:first-child{position:sticky;top:0;z-index:7;background:var(--surface)}
+/* 週表示の期限の行は、枠の中で、日付の見出しのすぐ下（--dh-h）に固定する（高さは --due-h）。開いたセルは高さ 96px（約 4 件）までで、多い日はセルの中でスクロールする（固定の段が枠を埋めないため）。閉じると、左端のボタンと週の件数の帯だけの 1 行 */
+#view .cal.wk .week>.duehd,#view .cal.wk .week>.duecell,#view .cal.wk .week>.dueoff{position:sticky;top:var(--dh-h,0px);z-index:7;background:var(--surface);border-bottom:1px solid var(--line)}
 #view .cal.wk .week>.duecell{max-height:96px;overflow-y:auto}
 #view .cal.wk .week>.dueoff{grid-column:2 / -1;padding:2px 6px;font-size:12px;color:var(--muted)}
 #view .cal.wk .duetg{font:inherit;font-size:11px;color:var(--muted);background:none;border:0;padding:4px 0;cursor:pointer;white-space:nowrap}
 #view .cal.wk .duetg:hover{color:var(--ink)}
-/* 今日のタスクの枠の時間。枠ごとに、札と時間を並べ、折り返す */
-#view .rank.tl .tss{display:flex;flex-wrap:wrap;gap:4px 12px}
-#view .rank.tl .ts{display:inline-flex;align-items:center;gap:6px}
-/* 今日のタスクの枠の札（予定・実績・未確認）。色はカレンダーの凡例（.sw.plan・.sw.act・.sw.unconf）と同じ */
+/* 今日のタスクの枠の札（予定・実績・未確認）。予定・未確認の色はカレンダーの凡例（.sw.plan・.sw.unconf）と同じ。実績は青緑の塗り */
 #view .ktag{display:inline-block;font-family:var(--f-body);font-size:11px;font-weight:700;line-height:1.4;border-radius:4px;padding:0 6px;margin-right:4px;color:var(--ink);white-space:nowrap}
-#view .ktag.plan{background:var(--accent-soft);border:1px solid var(--accent)}
-#view .ktag.act{background:color-mix(in srgb,var(--ok) 22%,var(--surface));border:1px solid var(--ok)}
+#view .ktag.plan{background:var(--plan-bg);border:1px solid var(--accent)}
+#view .ktag.act{background:var(--accent);border:1px solid var(--act-edge);color:var(--on-accent)}
 #view .ktag.unconf{background:var(--warn-soft);border:1px dashed var(--warn);color:var(--warn)}
 /* スケジュールの色の凡例は、上の操作の行（週・日の見出しの横）に並べる。入らないときだけ次の行へ折り返す。色の見本は 18×14px（線・点線・塗りは .sw の規則のまま）。現在時刻の見本は線なので、高さ 0 のまま行の中央に置く */
 #view .toolbar .slegend{margin:0 0 0 10px;gap:2px 12px;font-size:12px}
@@ -647,13 +700,46 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 30 分未満の枠・会議（short）は、時刻と件名を 1 行に並べ、上下の余白を詰める（15 分は 22px） */
 #view .cal .blk.short{padding-top:1px;padding-bottom:1px;white-space:nowrap;text-overflow:ellipsis}
 #view .cal .blk.short .tm{display:inline;margin-right:4px}
+/* 週表示の枠・会議: 件名は 1 行にし、収まらない分は「…」（日表示の枠と同じ。重なって列が細くなっても縦に崩れない）。30 分未満の枠のつまみは、日表示の 15 分の枠と同じく 4px */
+#view .cal.wk .blk{white-space:nowrap;text-overflow:ellipsis}
+#view .cal.wk .blk:not(.short) .tm{overflow:hidden;text-overflow:ellipsis}
+#view .cal.wk .blk.short .rz{height:4px}
+#view .cal.wk .blk.short .rz::after{display:none}
+/* 日表示の枠の中身（.tl-row: 札・プロジェクト名・件名・時刻・状態などの札。.tl-btns: 文字のボタン .tlb）。ボタンは、乗せた枠・Tab で入った枠にだけ出し（opacity:0 で隠すので Tab で届く。作業中の枠は、いつも出す）、出ているとき、全部見せる。幅が足りないときは、件名 → プロジェクト名 → 時刻 → 札の順に「…」で縮める。
+   最低の高さは 20px。ボタンは枠の上辺側に置き、下端の掴み（.rz・高さ 6px）と重ねない（15 分の枠だけは、掴みを 4px にしてボタンの下端に重ねる）: 15 分の枠（tl-s15・20px）は件名と同じ行の右寄せ、30 分の枠（tl-s30・42px）は 上の線 1 + 件名 12 + 1 + ボタン 20 = 34px で .rz の上端 35px より上 */
+#view .sday .cal .blk{min-height:20px}
+/* 「これより後に N 件」（app.js の updateBelow）: 時間軸の下端に貼り付く帯。高さ 36px は updateBelow の limit の計算と同じ */
+#view .sday .tl-more{position:sticky;bottom:0;z-index:3;height:36px;display:flex;align-items:center;justify-content:center;background:var(--surface)}
+#view .sday .tl-more[hidden]{display:none}
+#view .sday .tl-row{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
+#view .sday .tl-row>*{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#view .sday .tl-row>.tl-ttl{flex-shrink:1000}
+#view .sday .tl-row>button.tl-ttl{min-width:3em} /* 押せる件名（タスク。押すと編集の窓）は、3em より縮めない（216px の列でも押せる。縮め方の例外） */
+#view .sday .tl-row>.pj{flex-shrink:100}
+#view .sday .tl-row>.tm{flex-shrink:10}
+#view .sday .tl-row>.tl-btns{flex:none;overflow:visible}
+#view .sday .tl-ttl{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-align:left}
+#view .sday span.tl-ttl{cursor:inherit}
+#view .sday .tl-btns{display:flex;gap:3px;flex:none}
+#view .sday .blk .tl-btns{opacity:0}
+#view .sday .blk:hover .tl-btns,#view .sday .blk:focus-within .tl-btns{opacity:1}
+#view .sday .tlb{height:20px;padding:0 5px;font-size:11px;line-height:18px}
+#view .sday .blk.tl-big .tlb{height:24px;line-height:22px}
+#view .sday .blk.tl-s15{padding-block:0;border-block-width:0}
+#view .sday .blk.tl-s15 .tl-btns{margin-left:auto}
+#view .sday .blk.tl-s15 .rz{height:4px} /* 15 分の枠（20px）は、つまみを枠の下端 4px に重ねる（ボタンの下端 4px が掴みになる。ボタンの上 16px は押せる） */
+#view .sday .blk.tl-s15 .rz::after{display:none}
+#view .sday .blk.tl-s30{padding-top:0}
+#view .sday .blk.tl-s30 .tl-row{line-height:12px;height:12px}
+#view .sday .blk.tl-s30 .tl-row>:not(.tl-ttl){line-height:10px;padding-block:0} /* 札（.kindtag・.pill など）も 12px の行に収める */
+#view .sday .blk.tl-s30 .tl-btns{margin-top:1px}
 /* 日付の欄: 文字の欄（2026/10/20 を打てる）と「📅」（ブラウザの日付の選択を開く）。選ぶための日付の欄（.dpick-in）は見せず、ボタンの位置に置く */
 #view .dfield{display:inline-flex;align-items:center;gap:2px;position:relative;vertical-align:middle}
 #view .dfield .din{width:11.5ch;min-width:0}
 #view .dpick{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:4px 4px;cursor:pointer}
 #view .dpick:disabled{opacity:.4;cursor:default}
 #view .dpick-in{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
-#view .din.bad{outline:2px solid var(--bad);outline-offset:1px}
+#view .din.bad,#view .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 /* ガントも、リストと同じく、プロジェクトごとに 1 枚のカード（section.pg。リストの section.panel と同じ線・角丸・背景・余白）に分け、カードの間を 16px 空ける。操作の帯（.gtop）も 1 枚のカード。
    外側の panel は枠を持たず、.gtop の sticky の範囲（全プロジェクト）としてだけ残す。カードの上の余白は .pgstick の中に持たせる（固定したとき、見出しの上にも同じ余白） */
 #view section.panel:has(> .gtop){background:none;border:0;border-radius:0;padding:0}
@@ -661,30 +747,66 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view section.pg{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:0 16px 16px}
 #view section.pg + section.pg{margin-top:16px}
 #view section.pg > .pgstick{padding-top:18px}
-/* スケジュールのタスク編集欄の「詳細を開く」: 詳細の項目（繰り返し・削除・チェックリスト・前のタスク）は、軽い欄のあとの別の入れ物（全幅の行）に出し、その中で折り返して並べる。
-   軽い欄とボタンの行は、詳細の開閉で位置も大きさも変わらない。開閉のボタンは、長い方の文字（詳細を閉じる、6 字）の幅を最小にし、文字が変わっても隣を押さない */
-#view .tedit .tedit-detail{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;border-top:1px dashed var(--line);padding-top:8px}
-#view .tedit [data-tedit-full]{min-width:calc(6em + 26px)}
-#view #mtgslot:not(:empty){scrollbar-gutter:stable} /* 詳細を開いて欄の中のスクロールバーが出ても、軽い欄の幅が変わらない（出ると 15px 狭まった。実測） */
+/* スケジュールのタスク編集欄（案 B）: 左に本文（件名・メモ・チェックリスト・前のタスク）、右に属性（状態・待ち先・期限・開始…）の 2 列。HTML の順は、1 列のときの順（件名・属性・メモ・チェックリスト・前のタスク）で、2 列は grid-area で並べる */
+/* 右の列（.dayright）の中の編集欄は、列の幅が狭いので、画面の幅によらず 1 列にする（#mtgslot の全幅の編集欄は 2 列のまま） */
+#view #mtgslot:not(:empty){scrollbar-gutter:stable} /* 欄の中のスクロールバーが出ても、欄の幅が変わらない（出ると 15px 狭まった。実測） */
 
 /* 遅れの札・帯（期限超過・回答予定日の超過）。色だけでなく、文字と日数でも伝える */
 #view .latebadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:4px;background:var(--bad);color:var(--surface);white-space:nowrap}
-#view .duelate{color:var(--bad);font-weight:700}
-#view .rank li.late,#view .tdlist>li.late{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface));padding-left:8px}
-#view .tdlist>li.late.part{background:color-mix(in srgb,var(--bad-soft) 55%,var(--surface))}
-#view .g-due.lt{color:var(--bad);font-weight:700;font-size:12px}
-#view .latenote{display:block;color:var(--bad);font-weight:700;font-size:11px;white-space:nowrap}
+#view .duelate{color:var(--muted);font-weight:700}
+/* 選んだ日の予定の行の札（「タスク」「会議」。✓ のバッジの次）と、左の 8px の帯（::before。行の配置・ドラッグは変えない）。タスクは薄い青緑と青緑の縁（記録済み .part は青緑の塗り）、会議は単色の薄い緑と緑の縁（記録済み .rec は緑の塗り）。期限超過の行（下の li.late）も同じ帯で、背景は面の色。この週のタスク候補の行は、帯も線も持たない */
+#view .kindtag{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap;line-height:1.5;flex:none}
+#view .kindtag.task{border:1px solid var(--accent);color:var(--accent);background:var(--surface)}
+#view .kindtag.mtg{border:1px solid var(--meeting-edge);color:var(--meeting-ink);background:var(--meeting)}
+#view .tdlist>li:is(.tkrow,.mtgrow){position:relative;overflow:hidden;padding-left:15px}
+#view .tdlist>li:is(.tkrow,.mtgrow)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;box-sizing:border-box}
+#view .tdlist>li.tkrow::before{background:var(--plan-bg);border-right:2px solid var(--accent)}
+#view .tdlist>li.tkrow.part::before{background:var(--accent);border-right-color:var(--act-edge)}
+#view .tdlist>li.mtgrow::before{background:var(--meeting);border-right:2px solid var(--meeting-edge)}
+#view .tdlist>li.mtgrow.rec::before{background:var(--meeting-act)}
+#view .tdlist>li.late{background:var(--surface)}
+#view .g-due.lt{color:var(--bad-ink);font-weight:700;font-size:12px}
+#view .latenote{display:block;color:var(--bad-ink);font-weight:700;font-size:11px;white-space:nowrap}
+#view .td-meta .latenote{display:inline;margin-left:4px}
 #view .g-lane .gwait-lab.afterdue{margin-left:130px} /* 期限の日付が「▲ N 日超過」で長くなる分、待ち先の文字を右へずらす */
-/* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景。重要（紫）と重なるときは、紫の帯の内側に赤の帯を並べる。赤の背景を優先する */
+/* 遅れ（期限超過・回答予定日の超過）の行: ガントはラベルの左に赤の帯、リストは行頭に赤の帯と、行の薄い赤の背景 */
 #view .g-label.late-lab{background:var(--bad-soft)}
 #view .g-row:has(>.g-label.late-lab){background:var(--bad-soft)}
 #view .g-label.late-lab::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--bad)}
-#view .g-label.imp-high.late-lab::after{left:5px}
 #view .tbl tr.late{background:var(--bad-soft)}
 #view .tbl tr.late td:first-child{box-shadow:inset 5px 0 0 var(--bad)}
-#view .tbl tr.imp.late td:first-child{box-shadow:inset 5px 0 0 var(--imp),inset 10px 0 0 var(--bad)}
-/* 今日の ToDo に登録済みの候補: 末尾の組にまとめ、背景を沈ませて、✓ と今日の枠の時刻を出す */
-#view .tdlist>li.regd{background:var(--line-soft)}
-#view .tdlist>li.regd .td-title{color:var(--muted)}
+/* プロジェクトの状態（section の data-pst）: 保留・完了は、見出しの背景を薄い色にする（sticky なので不透明な色）。
+   完了は名前と期間を薄く。合計バーは、保留＝灰の斜線の破線の枠、完了＝薄い灰の塗り。
+   配下のタスクの行は薄くする（遅れの帯も一緒に）。見出し行・マイルストーン行・全体バー行・日付軸は薄くしない */
+#view section.pg[data-pst="保留"] .pgstick,#view section.pg[data-pst="保留"] .pg-head,#view section.panel[data-pst="保留"] > .pstick{background:var(--pj-hold-bg)}
+#view section.pg[data-pst="完了"] .pgstick,#view section.pg[data-pst="完了"] .pg-head,#view section.panel[data-pst="完了"] > .pstick{background:var(--pj-done-bg)}
+#view section.pg[data-pst="完了"] :is(.proj-name,.proj-term){opacity:.65}
+#view section.pg[data-pst="保留"] .gsum{background:repeating-linear-gradient(135deg,var(--pj-hold-bg) 0 4px,var(--pj-hold-bar) 4px 8px);border:1px dashed var(--pj-hold-c)}
+#view section.pg[data-pst="完了"] .gsum{background:var(--pj-done-bar)}
+#view section:is(.pg,.panel):is([data-pst="保留"],[data-pst="完了"]){--pj-dim:.55;--pj-wash:linear-gradient(color-mix(in srgb,var(--surface) calc(100% - var(--pj-dim) * 100%),transparent),color-mix(in srgb,var(--surface) calc(100% - var(--pj-dim) * 100%),transparent))}
+/* ガントの行は、行でなく子に不透明度を掛ける。行に掛けると、sticky のラベルの背景まで透け、ラベルの下の目盛り・今日の線が見える（実測）。
+   ラベルは背景を不透明のまま、背景に --pj-wash（面の色を 1-dim だけ重ねる）を重ね、中身と帯（::before・::after）に不透明度を掛ける */
+#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow),#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label{background-image:var(--pj-wash)}
+#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-lane,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label > :not(.gx),#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::before,#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow) > .g-label::after{opacity:var(--pj-dim)}
+#view section.panel:is([data-pst="保留"],[data-pst="完了"]) tbody tr[data-row]{opacity:var(--pj-dim)}
+#view section.pg:is([data-pst="保留"],[data-pst="完了"]) > .pgstick,#view section.panel:is([data-pst="保留"],[data-pst="完了"]) > .pstick{margin-inline:-16px;padding-inline:16px;border-radius:9px 9px 0 0} /* 色の付いた見出しは、カードの幅いっぱいに塗る */
+/* 今日のタスクに登録済みの候補（末尾の組）と、記録済みの行（今日の分は記録済みのタスク・実績のある会議）: 背景を沈ませ、件名を灰にする。期限超過の行も、面の色より、このグレーを優先する（詳細度 1,3,1） */
+#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}
+#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}
+/* 選んだ日の予定の作業中の行: 水色の背景と枠を、作業中のあいだ出す。記録済みのグレー（上の 2 行）・遅れの行の面の色より強くし（詳細度 1,3,1 で後ろ）、左の帯は残す */
+#view .tdlist>li.td-row.running{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:1px}
+#view .tdlist>li.td-row.running .td-title{color:var(--ink)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
+/* 日表示の右の列の組（候補の理由の組・登録済み・完了）。見出しは 1 行の開閉ボタン（幅いっぱい・左寄せ）。期限超過の組の見出しだけ赤 */
+#view .sday .cg h3{margin:10px 0 4px;font-size:13px;color:var(--ink)}
+#view .sday .cg:first-of-type h3{margin-top:0}
+#view .sday .cg-h{display:block;width:100%;box-sizing:border-box;margin:0;padding:4px 0;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;cursor:pointer}
+#view .sday .cg[data-cg="overdue"] .cg-h{color:var(--bad-ink)}
+#view .sday .dayright .tdlist>li.late{box-shadow:inset 5px 0 0 var(--bad)} /* 遅れ（期限超過・回答予定日の超過）の候補のカードの左の赤い線（受入 27。「期限超過 N 日」の札を消した代わりの目印。週表示の行は変えない） */
+
+/* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
+#view .bulk{position:sticky;top:var(--hh,0px);z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
+#view .bulk .in{background:var(--surface)}
+#view .tbl.edit td.bksel{width:2em}

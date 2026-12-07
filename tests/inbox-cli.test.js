@@ -456,3 +456,57 @@ test("wait: 見ている印は personal.json に書かれ、data.json は変わ�
   assert.ok(rdJson(join(w.dir, "personal.json")).inbox.watching.at);
   assert.equal(readFileSync(w.data, "utf8"), shared);
 });
+
+test("propose setProject → approve --choice: 候補を選んで承認すると、そのタスクのプロジェクトが変わる。複数候補で --choice が無い・範囲外なら終了コード 1 でデータ不変", () => {
+  const w = work();
+  run("submit", w.data, "-", "ZZ-0001 のプロジェクト候補"); run("claim", w.data, "R1");
+  const ops = [{ op: "setProject", taskId: "ZZ-0001", projectId: "AC", reason: "VPN の問い合わせ" }, { op: "setProject", taskId: "ZZ-0001", projectId: "AB", reason: "回線" }];
+  const p = run("propose", w.data, "R1", w.put("ops.json", ops), "--summary", "候補 2 件");
+  assert.equal(p.status, 0, p.err);
+  assert.deepEqual(p.out.sections.map((s) => s.kind), ["project"]);
+  assert.equal(w.json().tasks.find((t) => t.id === "ZZ-0001").projectId, null, "承認前は変わらない");
+  const before = w.read();
+  for (const extra of [[], ["--choice", "3"], ["--choice", "x"]]) {
+    const r = run("approve", w.data, "R1", ...extra);
+    assert.equal(r.status, 1, extra.join(" "));
+    assert.match(r.err, /候補/);
+    assert.equal(w.read(), before);
+  }
+  const a = run("approve", w.data, "R1", "--choice", "2");
+  assert.equal(a.status, 0, a.err);
+  assert.equal(w.json().tasks.find((t) => t.id === "ZZ-0001").projectId, "AB");
+  assert.equal(w.json().inbox.requests[0].status, "applied");
+});
+
+test("propose setProject: プロジェクトのあるタスクには終了コード 1 で、データは変わらない", () => {
+  const w = work();
+  run("submit", w.data, "-", "x"); run("claim", w.data, "R1");
+  const before = w.read();
+  const r = run("propose", w.data, "R1", w.put("ops.json", [{ op: "setProject", taskId: "AA-0003", projectId: "AB" }]));
+  assert.equal(r.status, 1);
+  assert.match(r.err, /すでにプロジェクト/);
+  assert.equal(w.read(), before);
+});
+
+test("propose: 完了したプロジェクトへの依頼は、終了コード 1 で、標準エラーに理由（データは変わらない）", () => {
+  const w = work();
+  const d = w.json(); d.projects.find((p) => p.id === "AA").status = "完了"; w.write(d);
+  assert.equal(run("submit", w.data, "AA", "AA-0003 が遅れた").status, 0);
+  assert.equal(run("claim", w.data, "R1").status, 0);
+  const before = w.read();
+  const r = run("propose", w.data, "R1", w.put("ops.json", [{ op: "moveDue", taskId: "AA-0003", deltaDays: 5 }]), "--summary", "s", "--reason", "r", "--cause", "ベンダー");
+  assert.equal(r.status, 1);
+  assert.match(r.err, /プロジェクト AA は完了しているので/);
+  assert.equal(w.read(), before);
+});
+
+test("2 ファイル: 個人ファイルの running は、承認の書き込みのあとも残る", () => {
+  const w = work(), pp = join(w.dir, "personal.json");
+  const running = { kind: "task", taskId: "AA-0003", date: "2026-10-20", start: "09:00" };
+  writeFileSync(pp, JSON.stringify({ ...rdJson(pp), running }));
+  proposed(w);
+  const a = run("approve", w.data, "R1");
+  assert.equal(a.status, 0, a.err);
+  assert.deepEqual(rdJson(pp).running, running);
+  assert.equal("running" in rdJson(w.data), false);
+});

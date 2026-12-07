@@ -8,11 +8,11 @@ import { groupSections } from "../plugins/project-lens/src/core/groups.js";
 import {
   updateTask, updateProject, addMilestone, updateMilestone, deleteMilestone, moveTaskDates, moveProjectDates, moveMilestone,
   addTaskQuick, predecessorCandidates, addTask, deleteTask, addProject, deleteProject,
-  addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask,
-  nextTaskId, nextProjectId, addUrgentTask, moveToProject, markChased,
+  addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask, moveSection,
+  nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased, moveProjectOrder, moveProjectTo,
 } from "../plugins/project-lens/src/ui/edit.js";
 
-import { addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, recordActual, recordSlotActual } from "../plugins/project-lens/src/ui/edit.js";
+import { addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, recordActual, recordSlotActual, recordDayActual } from "../plugins/project-lens/src/ui/edit.js";
 import * as editMod from "../plugins/project-lens/src/ui/edit.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
@@ -47,18 +47,37 @@ test("updateTask: 不正な値は例外（件名・日付・開始>期限・循�
   const d = load();
   assert.throws(() => updateTask(d, "AA-0004", { title: "  " }, TODAY));
   assert.throws(() => updateTask(d, "AA-0004", { due: "2026/11/27" }, TODAY));
-  assert.throws(() => updateTask(d, "AA-0005", { start: "2027-01-10" }, TODAY), "前のタスクなしで開始>期限");
+  assert.throws(() => updateTask(d, "AA-0005", { start: "2027-01-10", due: "2026-12-25" }, TODAY), "開始>期限（期限も渡したときは、その期限で判定する）");
   assert.throws(() => updateTask(d, "AA-0004", { predecessors: ["AA-0007"] }, TODAY), "次のタスクを前のタスクにすると循環");
   assert.throws(() => updateTask(d, "ZZ", { memo: "x" }, TODAY));
-  assert.equal(task(updateTask(d, "AA-0004", { important: true, memo: "m", title: " 新件名 " }, TODAY), "AA-0004").title, "新件名");
+  assert.equal(task(updateTask(d, "AA-0004", { memo: "m", title: " 新件名 " }, TODAY), "AA-0004").title, "新件名");
 });
 
-test("updateTask: important は true で付き、false で項目が消える", () => {
+test("updateTask: 開始が元の期限より後になると、期限が期間を保って動く。そうでなければ期限は変わらない", () => {
+  const d = load(); // AA-0005: 2026-10-12〜2026-12-25（74 日）
+  const a = task(updateTask(d, "AA-0005", { start: "2027-01-10" }, TODAY), "AA-0005");
+  assert.deepEqual([a.start, a.due], ["2027-01-10", "2027-03-25"]);
+  const b = task(updateTask(d, "AA-0005", { start: "2026-12-25" }, TODAY), "AA-0005");
+  assert.deepEqual([b.start, b.due], ["2026-12-25", "2026-12-25"], "開始＝期限なら動かさない");
+  const c = task(updateTask(d, "AA-0005", { start: "2026-10-01" }, TODAY), "AA-0005");
+  assert.equal(c.due, "2026-12-25", "前へ動かしても期限は変わらない");
+  const e = task(updateTask(d, "AA-0005", { start: "" }, TODAY), "AA-0005");
+  assert.deepEqual([e.start, e.due], [null, "2026-12-25"], "開始を空にしても期限は変わらない");
+  const f = task(updateTask(d, "AA-0005", { start: "2027-01-10", due: "2027-02-01" }, TODAY), "AA-0005");
+  assert.equal(f.due, "2027-02-01", "patch の期限を優先する");
+});
+
+test("updateTask: 開始日が空のタスクは、前のタスクから決まる開始日を元に期間を保つ", () => {
+  const d = load(); // AA-0004: 開始日なし・期限 2026-11-27
+  const s0 = taskStart(d, "AA-0004"), span = (a, b) => Date.parse(b) - Date.parse(a);
+  const n = task(updateTask(d, "AA-0004", { start: "2027-01-04" }, TODAY), "AA-0004");
+  assert.equal(span("2027-01-04", n.due), span(s0, "2026-11-27"));
+});
+
+test("updateTask: 廃止した important は patch にあっても書かない", () => {
   const d = load();
   const on = updateTask(d, "AA-0003", { important: true }, TODAY);
-  assert.equal(task(on, "AA-0003").important, true);
-  const off = updateTask(on, "AA-0003", { important: false }, TODAY);
-  assert.equal("important" in task(off, "AA-0003"), false);
+  assert.equal("important" in task(on, "AA-0003"), false);
 });
 
 test("updateProject: 状態・期限・開始日。開始>期限と空の名前は例外", () => {
@@ -86,7 +105,11 @@ test("moveTaskDates: 前のタスクなしの both / start / due", () => {
   const d = load();
   const b = moveTaskDates(d, "AA-0005", "both", 3);
   assert.deepEqual([task(b.data, "AA-0005").start, task(b.data, "AA-0005").due], ["2026-10-15", "2026-12-28"]);
-  assert.ok(moveTaskDates(d, "AA-0005", "start", 999).error);
+  const far = moveTaskDates(d, "AA-0005", "start", 999); // 開始が期限を超える: 元の期間を保って期限も動く（followEndDate）
+  assert.equal(far.error, undefined);
+  const t0 = task(d, "AA-0005"), tf = task(far.data, "AA-0005");
+  assert.equal(tf.start, addDays(taskStart(d, "AA-0005"), 999));
+  assert.equal(tf.due, addDays(tf.start, (Date.parse(t0.due) - Date.parse(taskStart(d, "AA-0005"))) / 864e5), "期間を保つ");
   assert.equal(task(moveTaskDates(d, "AA-0005", "start", 2).data, "AA-0005").start, "2026-10-14");
   assert.equal(task(moveTaskDates(d, "AA-0005", "due", 2).data, "AA-0005").due, "2026-12-27");
   assert.ok(moveTaskDates(d, "AA-0005", "due", -999).error);
@@ -104,7 +127,19 @@ test("moveTaskDates: 前のタスクがあっても start/both/due を動かせ�
   const w = moveTaskDates(d, "AA-0004", "due", 80); // 次のタスク AA-0006 の期限より後ろでも、警告しない
   assert.equal(task(w.data, "AA-0004").due, "2027-02-15");
   assert.equal(w.warning, undefined);
-  assert.ok(moveTaskDates(d, "AA-0004", "start", 999).error, "開始が期限より後になるのは error");
+  const far = moveTaskDates(d, "AA-0004", "start", 999);
+  assert.equal(far.error, undefined, "開始が期限より後になるときは、期限が一緒に動く（error にしない）");
+  assert.ok(task(far.data, "AA-0004").due > task(far.data, "AA-0004").start);
+});
+
+test("moveTaskDates: start で期限を超えても、期限が空なら動かさない。期限を開始より前へ動かすのは error のまま", () => {
+  const d = load();
+  const e = { ...d, tasks: d.tasks.map((x) => (x.id === "AA-0005" ? { ...x, due: "" } : x)) };
+  const r = moveTaskDates(e, "AA-0005", "start", 999);
+  assert.equal(r.error, undefined);
+  assert.equal(task(r.data, "AA-0005").due, "", "空のまま");
+  assert.equal(task(r.data, "AA-0005").start, addDays(taskStart(e, "AA-0005"), 999));
+  assert.ok(moveTaskDates(d, "AA-0005", "due", -999).error);
 });
 
 test("moveProjectDates / moveMilestone", () => {
@@ -189,9 +224,9 @@ test("deleteTask: 削除し、次のタスクの前のタスクからも外す",
 
 test("addProject / deleteProject", () => {
   const d = load();
-  const a = addProject(d, { name: "新規", type: "改善" }, TODAY);
+  const a = addProject(d, { name: "新規" }, TODAY);
   const p = a.projects[a.projects.length - 1];
-  assert.deepEqual([p.id, p.status, p.start], ["AD", "計画中", TODAY]);
+  assert.deepEqual([p.id, p.status, p.start], ["AD", "進行中", TODAY]);
   ok(a);
   const del = deleteProject(d, "AC");
   assert.ok(!del.projects.some((x) => x.id === "AC") && !del.tasks.some((t) => t.projectId === "AC"));
@@ -348,9 +383,9 @@ test("holidayRangeDays・addHolidayRange: オンのとき期間の全日を対�
   assert.deepEqual(hol(added).map((h) => h.date), ["2026-10-31", "2026-11-01"]);
 });
 
-test("updateTask: 前のタスクがあるタスクでも、開始日が期限より後になる更新は拒む（start は前のタスクがあっても有効なため）", () => {
+test("updateTask: 前のタスクがあるタスクでも、開始日が期限より後になる更新は拒む（期限も渡したとき）（start は前のタスクがあっても有効なため）", () => {
   const d = load();
-  assert.throws(() => updateTask(d, "AA-0004", { start: "2027-03-01" }), /開始日は期限以前/);
+  assert.throws(() => updateTask(d, "AA-0004", { start: "2027-03-01", due: "2026-11-27" }), /開始日は期限以前/);
   assert.equal(task(updateTask(d, "AA-0004", { start: "2026-11-20" }), "AA-0004").start, "2026-11-20");
 });
 
@@ -377,8 +412,11 @@ test("moveTask: 同じセクション内で、指定したタスクの前へ入�
   ok(n);
 });
 
+/** AA-0001 を Done でなくした sample（Done のタスクは並べ替えられない） */
+const loadOpen = () => { const d = load(); Object.assign(task(d, "AA-0001"), { status: "To Do", doneAt: null }); return d; };
+
 test("moveTask: 別のセクションのタスクの前へ落とすと、そのタスクの大項目・中項目になる。セクションの順は変わらない", () => {
-  const n = moveTask(load(), "AA-0001", { beforeId: "AA-0005" });
+  const n = moveTask(loadOpen(), "AA-0001", { beforeId: "AA-0005" });
   assert.deepEqual(idsOf(n, "AA"), ["AA-0002", "AA-0003", "AA-0004", "AA-0001", "AA-0005", "AA-0006", "AA-0007"]);
   assert.deepEqual(place(n, "AA-0001"), ["構築", "切替準備"]);
   assert.deepEqual(groupSections(n.tasks.filter((t) => t.projectId === "AA")).map((s) => `${s.group}/${s.subgroup}`), ["調達/機器選定", "構築/検証環境", "構築/切替準備"]);
@@ -386,10 +424,10 @@ test("moveTask: 別のセクションのタスクの前へ落とすと、その�
 });
 
 test("moveTask: beforeId が null のときは、指定した大項目・中項目のセクションの末尾へ入る。空の指定は「（なし）」", () => {
-  const e = moveTask(load(), "AA-0001", { beforeId: null, group: "調達", subgroup: "機器選定" });
+  const e = moveTask(loadOpen(), "AA-0001", { beforeId: null, group: "調達", subgroup: "機器選定" });
   assert.deepEqual(idsOf(e, "AA"), ["AA-0002", "AA-0003", "AA-0001", "AA-0004", "AA-0005", "AA-0006", "AA-0007"]);
   assert.deepEqual(place(e, "AA-0001"), ["調達", "機器選定"]);
-  const none = moveTask(load(), "AA-0001", { beforeId: null, group: "", subgroup: "" });
+  const none = moveTask(loadOpen(), "AA-0001", { beforeId: null, group: "", subgroup: "" });
   assert.deepEqual(place(none, "AA-0001"), [null, null]);
   assert.deepEqual(idsOf(none, "AA"), ["AA-0002", "AA-0003", "AA-0004", "AA-0005", "AA-0006", "AA-0007", "AA-0001"]);
   ok(e); ok(none);
@@ -403,7 +441,7 @@ test("moveTask: 今の位置のままになる移動（すぐ次のタスクの�
 });
 
 test("moveTask: 不正な指定は例外（存在しない ID・別のプロジェクトのタスクの前）。元のデータは変えない", () => {
-  const d = load();
+  const d = loadOpen();
   const before = JSON.stringify(d);
   assert.throws(() => moveTask(d, "ZZ-0009", { beforeId: "AA-0001" }), /ZZ-0009/);
   assert.throws(() => moveTask(d, "AA-0001", { beforeId: "ZZ-0009" }), /ZZ-0009/);
@@ -509,13 +547,13 @@ test("nextProjectId: AA から、使われていない最初の 2 文字。ZZ �
   assert.equal(nextProjectId(withIds(["AA", "AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI", "AJ", "AK", "AL", "AM", "AN", "AO", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AW", "AX", "AY", "AZ"])), "BA");
   assert.equal(nextProjectId(withIds(["AA", "AC"])), "AB");
   assert.equal(nextProjectId(withIds(["A", "B"])), "AA");
-  assert.equal(addProject(withIds(["XA", "XB"]), { name: "x", type: "y" }, TODAY).projects.at(-1).id, "AA");
+  assert.equal(addProject(withIds(["XA", "XB"]), { name: "x" }, TODAY).projects.at(-1).id, "AA");
   const all = [];
   for (const a of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") if (a + b !== "ZZ") all.push(a + b);
   assert.equal(all.length, 675);
   assert.equal(nextProjectId(withIds(all.slice(0, -1))), "ZY");
   assert.throws(() => nextProjectId(withIds(all)), /プロジェクトは 675 個までです/);
-  assert.throws(() => addProject(withIds(all), { name: "x", type: "y" }, TODAY), /プロジェクトは 675 個までです/);
+  assert.throws(() => addProject(withIds(all), { name: "x" }, TODAY), /プロジェクトは 675 個までです/);
   assert.equal(nextProjectId(withIds(all.filter((x) => x !== "XX"))), "XX");
 });
 
@@ -533,55 +571,28 @@ test("nextTaskId: 接頭辞-4 桁。null は ZZ。タスクと変更履歴の最
   assert.throws(() => nextTaskId(mk(["AA-9999"]), "AA"), /タスクの番号が 9999 を超えます/);
 });
 
-const URGENT = { title: " 障害対応 ", projectId: null, date: TODAY, start: "13:00", minutes: 30 };
+const NEWTASK = { title: " 見積書の作成 ", projectId: null, start: TODAY, due: "2026-10-30" };
 
-test("addUrgentTask: プロジェクトなしのタスクと枠を 1 操作で作る（未来の枠は planned）", () => {
+test("addTaskFull: プロジェクトなしの To Do のタスクを作る。作業枠は作らない", () => {
   const d = load();
-  const r = addUrgentTask(d, URGENT);
+  const r = addTaskFull(d, NEWTASK);
   const t = task(r.data, "ZZ-0002");
   assert.equal(r.id, "ZZ-0002");
-  assert.deepEqual([t.projectId, t.title, t.due, t.start, t.status], [null, "障害対応", TODAY, TODAY, "In Progress"]);
-  assert.equal(t.sessions.length, 1);
-  assert.match(t.sessions[0].id, /^S\d+$/);
-  assert.deepEqual({ ...t.sessions[0], id: undefined }, { id: undefined, date: TODAY, start: "13:00", end: "13:30", kind: "planned" });
-  assert.equal(d.tasks.some((x) => x.id === "ZZ-0002"), false);
+  assert.deepEqual([t.projectId, t.title, t.start, t.due, t.status], [null, "見積書の作成", TODAY, "2026-10-30", "To Do"]);
+  assert.deepEqual(t.sessions, []);
+  assert.equal(d.tasks.some((x) => x.id === "ZZ-0002"), false, "元のデータは変わらない");
 });
 
-test("addUrgentTask: 勤務時間の制限はなく、夜（23:15〜23:45）にも置ける。23:59 を超える終了は Error で何も作らない", () => {
-  const r = addUrgentTask(load(), { title: "x", projectId: null, date: "2026-10-19", start: "23:15", minutes: 30 });
-  assert.deepEqual(task(r.data, "ZZ-0002").sessions.map((s) => [s.start, s.end]), [["23:15", "23:45"]]);
-  assert.throws(() => addUrgentTask(load(), { title: "x", projectId: null, date: "2026-10-19", start: "23:45", minutes: 30 }), /23:59/);
+test("addTaskFull: 件名が空白だけ・プロジェクトが不明・期限が開始より前は Error", () => {
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, title: "  " }), /件名を入力してください/);
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, projectId: "ZZ" }), /プロジェクト ZZ がありません/);
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, due: "2026-10-01" }), /期限が開始日より前/);
 });
 
-test("addUrgentTask: 枠はいつでも planned（過去なら未確認として出て、確認で実績になる）", () => {
-  const r = addUrgentTask(load(), URGENT);
-  assert.equal(task(r.data, "ZZ-0002").sessions[0].kind, "planned");
-});
-
-test("addUrgentTask: 会議と重なると warning が付き、タスクと枠は作られる", () => {
-  const r = addUrgentTask(load(), URGENT);
-  assert.match(r.warning, /ベンダーX 打合せ/);
-  assert.equal(task(r.data, "ZZ-0002").sessions.length, 1);
-  assert.equal(addUrgentTask(load(), { ...URGENT, start: "15:00" }).warning, undefined);
-});
-
-test("addUrgentTask: 他の枠と重なると Error で、データは変わらない", () => {
+test("addTaskFull: projectId を指定すると、そのプロジェクトの採番になる", () => {
   const d = load();
-  const n = d.tasks.length;
-  assert.throws(() => addUrgentTask(d, { ...URGENT, date: "2026-10-21", start: "14:30" }), /他の枠/);
-  assert.equal(d.tasks.length, n);
-});
-
-test("addUrgentTask: 件名が空白だけ・プロジェクトが不明は Error", () => {
-  assert.throws(() => addUrgentTask(load(), { ...URGENT, title: "  " }), /件名を入力してください/);
-  assert.throws(() => addUrgentTask(load(), { ...URGENT, projectId: "ZZ" }), /プロジェクト ZZ がありません/);
-});
-
-test("addUrgentTask: projectId を指定すると、そのプロジェクトの採番になる", () => {
-  const d = load();
-  const r = addUrgentTask(d, { ...URGENT, start: "15:00" });
-  const r2 = addUrgentTask(d, { ...URGENT, projectId: "AA", start: "15:00" });
-  assert.equal(r.id, nextTaskId(d, null));
+  assert.equal(addTaskFull(d, NEWTASK).id, nextTaskId(d, null));
+  const r2 = addTaskFull(d, { ...NEWTASK, projectId: "AA" });
   assert.equal(r2.id, nextTaskId(d, "AA"));
   assert.equal(task(r2.data, r2.id).projectId, "AA");
 });
@@ -669,8 +680,20 @@ test("recordActual: In Progress は状態を変えない（statusChanged は fal
 test("recordActual: Done は状態を変えない", () => {
   const d = load();
   task(d, "AA-0004").status = "Done";
-  const r = recordActual(d, "AA-0004", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"));
+  const r = recordActual(d, "AA-0004", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"), { allowDone: true }); // 内部の記録（作業中の終了）だけが、Done のタスクに書ける
   assert.deepEqual([r.statusChanged, task(r.data, "AA-0004").status], [false, "Done"]);
+});
+
+test("recordDayActual: Done のタスクにも書き、状態と doneAt を変えない（予定の枠あり・なし）", () => {
+  for (const withSlot of [false, true]) {
+    const d = load(), t = task(d, "AA-0004");
+    t.status = "Done"; t.doneAt = "2026-10-19"; t.sessions = withSlot ? [{ id: "S77", date: TODAY, start: "09:00", end: "10:00", kind: "planned" }] : [];
+    const r = recordDayActual(d, t, { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"), undefined, { allowDone: true });
+    const u = task(r, "AA-0004");
+    assert.deepEqual([u.status, u.doneAt], ["Done", "2026-10-19"]);
+    assert.deepEqual(withSlot ? u.sessions[0].actual : u.sessions[0], withSlot ? { date: TODAY, start: "09:00", end: "10:00" } : { ...u.sessions[0], kind: "actual", date: TODAY, start: "09:00", end: "10:00" });
+    assert.equal(u.sessions.length, 1);
+  }
 });
 
 test("recordActual: ほかの実績と重なる・開始が今より後・存在しないタスクは Error で、データは変えない", () => {
@@ -720,91 +743,11 @@ test("recordSlotActual: 開始が今より後・ほかの実績と重なる・�
   assert.equal(JSON.stringify(d), before);
 });
 
-// ---- タスクの完了をまとめて保存する（completeTask） ----
-const { completeTask } = editMod;
-const ACT = { date: TODAY, start: "09:00", end: "10:00" };
-const NOW = at("10:15");
-
-test("completeTask: 実績つきで Done は、実績の枠・状態・doneAt を保存する。元のデータは変えない", () => {
-  const d = load();
-  task(d, "AA-0004").checklist = [{ id: "c1", text: "a", done: true }, { id: "c2", text: "b", done: true }];
-  const before = JSON.stringify(d);
-  const r = completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW);
-  const t = task(r.data, "AA-0004");
-  assert.deepEqual([t.status, t.doneAt, t.checklist.map((c) => c.done)], ["Done", TODAY, [true, true]]);
-  assert.deepEqual(t.sessions.map((s) => [s.kind, s.start, s.end]), [["actual", "09:00", "10:00"]]);
-  assert.deepEqual([r.statusChanged, r.released, r.spawned], [true, 0, false]);
-  assert.equal(JSON.stringify(d), before);
-  ok(r.data);
-});
-
-test("completeTask: 実績の日付の予定の枠（actual なし）があれば、その枠に書く。なければ実績だけの枠を足す", () => {
-  const d = plan(plan(load(), "AA-0004", { id: "S90", date: TODAY, start: "11:00", end: "12:00" }), "AA-0004", { id: "S91", date: TODAY, start: "08:00", end: "08:30" });
-  const r = completeTask(d, "AA-0004", { actual: ACT, status: "In Progress" }, NOW);
-  assert.equal(task(r.data, "AA-0004").sessions.length, 2);
-  assert.deepEqual(sessOf(r.data, "S91").actual, ACT, "開始の昇順で最初の枠");
-  assert.equal(sessOf(r.data, "S90").actual, undefined);
-  const e = completeTask(plan(load(), "AA-0004", { id: "S92", date: "2026-10-21", start: "09:00", end: "10:00" }), "AA-0004", { actual: ACT, status: "In Progress" }, NOW);
-  assert.deepEqual(task(e.data, "AA-0004").sessions.map((s) => s.kind), ["planned", "actual"]);
-});
-
-test("completeTask: 実績なし（3 つとも空）で Done は、枠を増やさず状態だけ変える", () => {
-  for (const actual of [undefined, { date: "", start: "", end: "" }]) {
-    const r = completeTask(load(), "AA-0004", { actual, status: "Done" }, NOW);
-    assert.deepEqual([task(r.data, "AA-0004").sessions, task(r.data, "AA-0004").status], [[], "Done"]);
-  }
-});
-
-test("completeTask: 状態の選択が優先される（実績を入れても To Do のまま保存すれば To Do）", () => {
-  const r = completeTask(load(), "AA-0004", { actual: ACT, status: "To Do" }, NOW);
-  assert.deepEqual([task(r.data, "AA-0004").status, r.statusChanged, task(r.data, "AA-0004").sessions.length], ["To Do", false, 1]);
-});
-
-test("completeTask: Done・Cancelled で未来の予定の枠を解除する（released）。実績のある枠は残る", () => {
-  for (const status of ["Done", "Cancelled"]) {
-    let d = plan(load(), "AA-0004", { id: "S90", date: TODAY, start: "09:00", end: "10:00" });
-    d = plan(d, "AA-0004", { id: "S91", date: "2026-10-22", start: "09:00", end: "10:00" });
-    d = plan(d, "AA-0004", { id: "S92", date: "2026-10-23", start: "09:00", end: "10:00" });
-    const r = completeTask(d, "AA-0004", { actual: { date: "2026-10-20", start: "09:00", end: "10:00" }, status }, NOW);
-    assert.equal(r.released, 2);
-    assert.deepEqual(task(r.data, "AA-0004").sessions.map((s) => s.id), ["S90"]);
-  }
-});
-
-test("completeTask: 定例の Done で次回のタスクが 1 件できる（spawned）", () => {
-  const d = load();
-  task(d, "AA-0004").repeat = { unit: "week" };
-  const r = completeTask(d, "AA-0004", { status: "Done" }, NOW);
-  assert.deepEqual([r.spawned, r.data.tasks.length], [true, d.tasks.length + 1]);
-  assert.equal(completeTask(load(), "AA-0004", { status: "Done" }, NOW).spawned, false);
-});
-
-test("completeTask: Done は、未完了の項目が残れば Error（データは変わらない）。Done 以外・項目なしは止めない", () => {
-  const d = load();
-  task(d, "AA-0004").checklist = [{ id: "c1", text: "a", done: false }, { id: "c2", text: "b", done: true }];
-  const before = JSON.stringify(d);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW), /未完了の項目があります。チェックするか、削除してください/);
-  assert.equal(JSON.stringify(d), before);
-  const checked = editMod.updateChecklistItem(d, "AA-0004", "c1", { done: true });
-  assert.deepEqual(task(completeTask(checked, "AA-0004", { status: "Done" }, NOW).data, "AA-0004").checklist.map((c) => c.done), [true, true]);
-  for (const status of ["Cancelled", "In Progress", "To Do"]) assert.equal(task(completeTask(d, "AA-0004", { status }, NOW).data, "AA-0004").status, status);
-  const n = load();
-  task(n, "AA-0004").checklist = [];
-  assert.equal(task(completeTask(n, "AA-0004", { status: "Done" }, NOW).data, "AA-0004").status, "Done");
-  assert.equal(task(completeTask(load(), "AA-0004", { status: "Done" }, NOW).data, "AA-0004").status, "Done", "checklist が無いタスク");
-});
-
-test("completeTask: 失敗は Error で、入力のデータは変わらない", () => {
-  const d = load();
-  task(d, "AA-0005").sessions.push({ id: "S43", date: TODAY, start: "09:30", end: "10:30", kind: "actual" });
-  const before = JSON.stringify(d);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: { date: TODAY, start: "09:00", end: "" }, status: "Done" }, NOW), /時刻/);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: { date: TODAY, start: "11:00", end: "12:00" }, status: "Done" }, NOW), /まだ始まっていない/);
-  assert.throws(() => completeTask(d, "AA-0004", { actual: ACT, status: "Done" }, NOW), /重なっています/);
-  assert.throws(() => completeTask(d, "AA-0004", { status: "Waiting" }, NOW), /状態/);
-  assert.throws(() => completeTask(d, "AA-0004", { status: "Nope" }, NOW), /状態/);
-  assert.throws(() => completeTask(d, "ZZ-9999", { status: "Done" }, NOW), /ZZ-9999 がありません/);
-  assert.equal(JSON.stringify(d), before);
+test("applyStatus・bulkUpdate: Done で未来の予定の枠を解除する", () => {
+  const d = plan(load(), "AA-0004", { id: "S90", date: "2026-10-22", start: "09:00", end: "10:00" });
+  assert.deepEqual(task(applyStatus(d, "AA-0004", "Done", { future: ["S90"] }, TODAY), "AA-0004").sessions.map((s) => s.id), []);
+  const r = bulkUpdate(d, ["AA-0004"], { kind: "status", status: "Done" }, at("10:15"));
+  assert.ok(!task(r.data, "AA-0004").sessions.some((s) => s.id === "S90"));
 });
 
 test("markChased: since が今日、expected が今日 + days。待ち先は変えず、元の data は変えない", () => {
@@ -870,4 +813,383 @@ test("confirmSlotsAsPlanned: 1 件でも失敗したら、例外にして、件�
   const before = JSON.stringify(d);
   assert.throws(() => editMod.confirmSlotsAsPlanned(d, ["S70", "S71"], at("10:15")), new RegExp(task(d, "AA-0006").title));
   assert.equal(JSON.stringify(d), before);
+});
+
+test("addTaskFull: 期限が空・未指定は Error（schema は task.due に日付を要る）。開始が空は許す", () => {
+  assert.throws(() => addTaskFull(load(), { ...NEWTASK, due: "" }), /期限が空です/);
+  assert.throws(() => addTaskFull(load(), { title: "x", projectId: null }), /期限が空です/);
+  assert.equal(task(addTaskFull(load(), { ...NEWTASK, start: "" }).data, "ZZ-0002").start, null);
+});
+
+// ---- リストの一括操作（bulkUpdate） ----
+const { bulkUpdate, applyStatus } = editMod;
+const reasonOf = (r, id) => r.skipped.find((s) => s.id === id)?.reason;
+
+test("bulkUpdate(status): 未完了のチェックがあるタスクは Done にならず、理由つきで skipped に入る。ほかは変わる", () => {
+  const d = load(); // AA-0005 は未完了のチェックあり、AA-0004 はチェックなし
+  const r = bulkUpdate(d, ["AA-0004", "AA-0005"], { kind: "status", status: "Done" }, at("10:15"));
+  assert.equal(task(r.data, "AA-0004").status, "Done");
+  assert.equal(task(r.data, "AA-0004").doneAt, TODAY);
+  assert.equal(task(r.data, "AA-0005").status, "In Progress");
+  assert.deepEqual(r.skipped.map((s) => s.id), ["AA-0005"]);
+  assert.match(reasonOf(r, "AA-0005"), /未完了/);
+  assert.equal(task(d, "AA-0004").status, "To Do", "元のデータは変えない");
+  ok(r.data);
+});
+
+test("bulkUpdate(status): Done で未来の予定の枠が解除され、定例の次回が作られる（状態の欄と同じ処理）", () => {
+  let d = plan(load(), "AA-0004", { id: "S90", date: "2026-10-22", start: "09:00", end: "10:00" });
+  task(d, "AA-0006").repeat = { unit: "week" };
+  const r = bulkUpdate(d, ["AA-0004", "AA-0006"], { kind: "status", status: "Done" }, at("10:15"));
+  assert.deepEqual(task(r.data, "AA-0004").sessions, []);
+  assert.equal(r.data.tasks.length, d.tasks.length + 1);
+  assert.ok(task(r.data, "AA-0006").repeat.spawned);
+  assert.deepEqual(r.skipped, []);
+  ok(r.data);
+});
+
+test("bulkUpdate(status): Waiting は待ち先がないタスクを skipped にする。待ち先のあるタスクはそのまま", () => {
+  const r = bulkUpdate(load(), ["AA-0004", "AA-0003"], { kind: "status", status: "Waiting" }, at("10:15"));
+  assert.equal(task(r.data, "AA-0004").status, "To Do");
+  assert.match(reasonOf(r, "AA-0004"), /待ち先/);
+  assert.equal(task(r.data, "AA-0003").waitingOn.party, "ベンダーX");
+});
+
+test("bulkUpdate(dueShift): 選んだタスクだけ期限を動かす（前のタスクとの連鎖は動かさない）。開始より前になるタスクは skipped", () => {
+  const d = load();
+  const r = bulkUpdate(d, ["AA-0004", "AB-0005"], { kind: "dueShift", days: 3 }, at("10:15"));
+  assert.equal(task(r.data, "AA-0004").due, addDays(task(d, "AA-0004").due, 3));
+  assert.equal(task(r.data, "AA-0006").due, task(d, "AA-0006").due, "次のタスクは動かさない");
+  const back = bulkUpdate(d, ["AB-0005"], { kind: "dueShift", days: -10 }, at("10:15")); // 開始 2026-10-12、期限 10-16 → 10-06
+  assert.match(reasonOf(back, "AB-0005"), /開始/);
+  assert.equal(back.data, d);
+  ok(r.data);
+});
+
+test("bulkUpdate(dueShift): 期限が空のタスクは対象外で skipped に入る", () => {
+  const d = load();
+  task(d, "AA-0004").due = "";
+  const r = bulkUpdate(d, ["AA-0004", "AA-0007"], { kind: "dueShift", days: 2 }, at("10:15"));
+  assert.match(reasonOf(r, "AA-0004"), /期限が空/);
+  assert.equal(task(r.data, "AA-0007").due, addDays(task(d, "AA-0007").due, 2));
+});
+
+test("bulkUpdate(dueTo): 選んだ日付にそろえる。日数・日付が不正なら例外", () => {
+  const r = bulkUpdate(load(), ["AA-0004", "AA-0007"], { kind: "dueTo", date: "2027-03-01" }, at("10:15"));
+  assert.deepEqual([task(r.data, "AA-0004").due, task(r.data, "AA-0007").due], ["2027-03-01", "2027-03-01"]);
+  assert.throws(() => bulkUpdate(load(), ["AA-0004"], { kind: "dueTo", date: "2027/03/01" }, at("10:15")));
+  assert.throws(() => bulkUpdate(load(), ["AA-0004"], { kind: "dueShift", days: 1.5 }, at("10:15")));
+  assert.throws(() => bulkUpdate(load(), ["AA-0004"], { kind: "nope" }, at("10:15")));
+});
+
+test("bulkUpdate(project): 前のタスク・次のタスクを持つタスクは付け替えず skipped。全部が除外なら data は変わらない", () => {
+  const d = load(); // AA-0005 は前のタスクなしだが、AA-0006 の前のタスク → 付け替えられない。AB-0005 は独立
+  const r = bulkUpdate(d, ["AB-0005", "AA-0007"], { kind: "project", projectId: "AC" }, at("10:15"));
+  assert.equal(task(r.data, "AB-0005").projectId, "AC");
+  assert.equal(task(r.data, "AA-0007").projectId, "AA");
+  assert.match(reasonOf(r, "AA-0007"), /前のタスク/);
+  const none = bulkUpdate(d, ["AA-0007", "AA-0006"], { kind: "project", projectId: "AC" }, at("10:15"));
+  assert.equal(none.data, d);
+  assert.equal(none.skipped.length, 2);
+  const free = bulkUpdate(d, ["AB-0005"], { kind: "project", projectId: null }, at("10:15"));
+  assert.equal(task(free.data, "AB-0005").projectId, null);
+  ok(r.data);
+});
+
+test("applyStatus: 状態・チェックをすべて済み・予定の枠の解除・定例の次回を 1 つにまとめた共通の処理", () => {
+  let d = plan(load(), "AA-0005", { id: "S90", date: "2026-10-22", start: "09:00", end: "10:00" });
+  const a = applyStatus(d, "AA-0005", "Done", { future: ["S90"], checkAll: true }, TODAY);
+  assert.deepEqual([task(a, "AA-0005").status, task(a, "AA-0005").sessions.some((x) => x.id === "S90"), task(a, "AA-0005").checklist.every((c) => c.done)], ["Done", false, true]);
+});
+
+test("見直し 3: applyStatus で Done → To Do に戻すと doneAt は null、running は残る", () => {
+  const d = load();
+  const t = task(d, "AA-0005");
+  t.status = "Done"; t.doneAt = TODAY;
+  d.running = { kind: "task", taskId: "AA-0005", date: TODAY, start: "09:00" };
+  const a = applyStatus(d, "AA-0005", "To Do", {}, TODAY);
+  assert.equal(task(a, "AA-0005").status, "To Do");
+  assert.equal(task(a, "AA-0005").doneAt, null);
+  assert.deepEqual(a.running, d.running);
+});
+
+test("bulkUpdate(project): 除外の理由は通知に収まる短さ（moveToProject の長文を使わない）", () => {
+  const r = bulkUpdate(load(), ["AA-0007"], { kind: "project", projectId: "AC" }, at("10:15"));
+  assert.equal(reasonOf(r, "AA-0007"), "前のタスク・次のタスクがあります");
+});
+
+test("プロジェクト種別の廃止: addProject は type を書かず、updateProject は既存の type を残す", () => {
+  const a = addProject(load(), { name: "新規" }, TODAY);
+  assert.equal(Object.hasOwn(a.projects.at(-1), "type"), false);
+  const d = load();
+  d.projects[0].type = "legacy-x";
+  const u = updateProject(d, d.projects[0].id, { status: "保留" });
+  assert.equal(u.projects[0].type, "legacy-x");
+});
+
+// ---- moveSection: 大項目・中項目の並び替え ----
+const T = (id, projectId, group, subgroup) => ({ id, projectId, group: group || null, subgroup: subgroup || null });
+// AA は大項目 G1（s1・s2）・G2（s1・s2）・なし。G1 のタスクはデータの中で離れ、間に別のプロジェクトのタスクが挟まる
+const secData = () => ({
+  tasks: [T("a1", "AA", "G1", "s1"), T("b1", "AB"), T("a2", "AA", "G2", "s1"), T("b2", "AB"), T("a3", "AA", "G1", "s2"), T("a4", "AA", "G2", "s2"), T("b3", "AB"), T("a5", "AA")],
+  projects: [{ id: "AA" }, { id: "AB" }],
+});
+const unitG = (group) => ({ kind: "group", group, subgroup: "" });
+const unitS = (group, subgroup) => ({ kind: "subgroup", group, subgroup });
+
+test("moveSection: 大項目ごと動かすと、配下の全中項目が動く。ほかのプロジェクトの位置は変わらない", () => {
+  const d = secData();
+  const n = moveSection(d, "AA", unitG("G1"), { beforeGroup: null, beforeSubgroup: null });
+  assert.deepEqual(shownOrder(n, "AA"), ["a2", "a4", "a1", "a3", "a5"], "「大項目なし」の前の末尾");
+  assert.deepEqual(n.tasks.map((t) => t.id).filter((i) => i.startsWith("b")), ["b1", "b2", "b3"]);
+  n.tasks.forEach((t, i) => assert.equal(t.projectId, d.tasks[i].projectId), "AA・AB の位置はそのまま");
+  assert.equal(d.tasks[0].id, "a1", "元のデータは変えない");
+  const m = moveSection(d, "AA", unitG("G2"), { beforeGroup: "G1", beforeSubgroup: null });
+  assert.deepEqual(shownOrder(m, "AA"), ["a2", "a4", "a1", "a3", "a5"]);
+});
+
+test("moveSection: 中項目は同じ大項目の中だけ動く", () => {
+  const n = moveSection(secData(), "AA", unitS("G1", "s2"), { beforeGroup: "G1", beforeSubgroup: "s1" });
+  assert.deepEqual(shownOrder(n, "AA"), ["a3", "a1", "a2", "a4", "a5"]);
+  const e = moveSection(secData(), "AA", unitS("G2", "s1"), { beforeGroup: "G2", beforeSubgroup: null });
+  assert.deepEqual(shownOrder(e, "AA"), ["a1", "a3", "a4", "a2", "a5"], "beforeSubgroup が null なら、その大項目の末尾");
+});
+
+test("moveSection: 中項目を別の大項目へは動かさない（同じ data）", () => {
+  const d = secData();
+  assert.equal(moveSection(d, "AA", unitS("G1", "s1"), { beforeGroup: "G2", beforeSubgroup: "s1" }), d);
+});
+
+test("moveSection: 同じ大項目のタスクがデータの中で離れていても、動かしたあとはつながる", () => {
+  const n = moveSection(secData(), "AA", unitG("G2"), { beforeGroup: "G1", beforeSubgroup: null });
+  const ids = n.tasks.map((t) => t.id);
+  assert.deepEqual(ids, ["a2", "b1", "a4", "b2", "a1", "a3", "b3", "a5"], "AA の位置へ、新しい順に戻る");
+});
+
+test("moveSection: 今と同じ並びになる落とし先は、同じ data（===）", () => {
+  const d = secData();
+  assert.equal(moveSection(d, "AA", unitG("G1"), { beforeGroup: "G2", beforeSubgroup: null }), d);
+  assert.equal(moveSection(d, "AA", unitG("G2"), { beforeGroup: null, beforeSubgroup: null }), d);
+  assert.equal(moveSection(d, "AA", unitS("G1", "s1"), { beforeGroup: "G1", beforeSubgroup: "s2" }), d);
+  assert.equal(moveSection(d, "AA", unitS("G1", "s2"), { beforeGroup: "G1", beforeSubgroup: null }), d);
+});
+
+test("moveSection: 「大項目なし」の組・知らないプロジェクトは動かさない（同じ data）", () => {
+  const d = secData();
+  assert.equal(moveSection(d, "AA", unitG(""), { beforeGroup: "G1", beforeSubgroup: null }), d);
+  assert.equal(moveSection(d, "AA", unitS("", ""), { beforeGroup: "G1", beforeSubgroup: "s1" }), d);
+  assert.equal(moveSection(d, "ZZ", unitG("G1"), { beforeGroup: null, beforeSubgroup: null }), d);
+});
+
+test("moveSection: タスクがすべて別のプロジェクトの間に挟まっていても、そのプロジェクトの位置へ戻る", () => {
+  const d = { tasks: [T("b1", "AB"), T("a1", "AA", "G1", "s1"), T("b2", "AB"), T("a2", "AA", "G2", "s1"), T("b3", "AB")], projects: [{ id: "AA" }, { id: "AB" }] };
+  const n = moveSection(d, "AA", unitG("G2"), { beforeGroup: "G1", beforeSubgroup: null });
+  assert.deepEqual(n.tasks.map((t) => t.id), ["b1", "a2", "b2", "a1", "b3"]);
+});
+
+// ---- 完了したプロジェクトの読み取り専用（編集の関数の拒否） ----
+const LOCK = (s = "完了") => `${s}したプロジェクトのタスクは編集できません。状態を戻すと編集できます`;
+const PLOCK = (s = "完了") => `${s}したプロジェクトは編集できません。状態を戻すと編集できます`;
+/** AB を閉じたデータ。AB-0002・ZZ-0001 にチェック、AB-0002・AB-0004 に大項目、AC-0003 は前のタスクなし、プロジェクトが不明な XX-0001 を足す */
+const closedData = (status = "完了") => {
+  const d = load();
+  const items = () => [{ id: "c1", text: "a", done: false }, { id: "c2", text: "b", done: false }];
+  task(d, "AB-0002").checklist = items();
+  task(d, "ZZ-0001").checklist = items();
+  task(d, "AB-0002").group = "G1";
+  task(d, "AB-0004").group = "G2";
+  task(d, "AC-0003").predecessors = [];
+  d.tasks.push({ ...task(d, "ZZ-0001"), id: "XX-0001", projectId: "XX", sessions: [] });
+  proj(d, "AB").status = status;
+  return d;
+};
+/** fn が msg で投げ、d が変わらない */
+const refused = (d, fn, msg = LOCK()) => {
+  const before = JSON.stringify(d);
+  assert.throws(fn, (e) => e.message === msg, msg);
+  assert.equal(JSON.stringify(d), before);
+};
+const SLOT = { date: TODAY, start: "09:00", end: "10:00" };
+const NOW20 = { date: TODAY, time: "20:00" };
+
+test("閉じたプロジェクト: タスクを直す関数は、lockReason の文言で投げ、データを変えない。進行中・プロジェクトなし・不明なプロジェクトのタスクは通る", () => {
+  const d = closedData();
+  const ops = {
+    updateTask: (x, id) => updateTask(x, id, { memo: "x" }, TODAY),
+    addChecklistItem: (x, id) => addChecklistItem(x, id, "x"),
+    updateChecklistItem: (x, id) => updateChecklistItem(x, id, "c1", { done: true }),
+    removeChecklistItem: (x, id) => removeChecklistItem(x, id, "c1"),
+    moveChecklistItem: (x, id) => moveChecklistItem(x, id, "c2", "c1"),
+    checkAllChecklist: (x, id) => checkAllChecklist(x, id),
+    deleteTask: (x, id) => deleteTask(x, id),
+    recordActual: (x, id) => recordActual(x, id, SLOT, NOW20),
+    applyStatus: (x, id) => applyStatus(x, id, "To Do", {}, TODAY),
+  };
+  for (const [name, op] of Object.entries(ops)) {
+    refused(d, () => op(d, "AB-0002"), LOCK());
+    for (const id of ["ZZ-0001", "XX-0001"]) assert.doesNotThrow(() => op(d, id), `${name} ${id}`);
+  }
+  assert.doesNotThrow(() => updateTask(d, "AC-0001", { memo: "x" }, TODAY));
+});
+
+test("閉じたプロジェクト: 催促・前のタスク・並べ替え（行と見出し）・実績（予定の枠）を拒否する。進行中は通る", () => {
+  const d = closedData();
+  refused(d, () => markChased(d, "AB-0003", 3, TODAY));
+  assert.doesNotThrow(() => markChased(d, "AC-0002", 3, TODAY));
+  refused(d, () => addPredecessor(d, "AB-0004", "AB-0005", TODAY));
+  assert.doesNotThrow(() => addPredecessor(d, "AA-0007", "AA-0001", TODAY));
+  refused(d, () => moveTask(d, "AB-0004", { beforeId: "AB-0002" }));
+  assert.notEqual(moveTask(d, "AC-0003", { beforeId: "AC-0001" }), d);
+  refused(d, () => moveSection(d, "AB", { kind: "group", group: "G2" }, { beforeGroup: "G1", beforeSubgroup: null }));
+  refused(d, () => recordSlotActual(d, "S20", { date: TODAY, start: "18:00", end: "19:00" }, NOW20));
+});
+
+test("閉じたプロジェクト: 期限・開始のドラッグ（moveTaskDates）は、{ data, error } で拒否する", () => {
+  const d = closedData();
+  const r = moveTaskDates(d, "AB-0002", "due", 1);
+  assert.equal(r.data, d);
+  assert.equal(r.error, LOCK());
+  assert.equal(moveTaskDates(d, "ZZ-0001", "due", 1).error, undefined);
+});
+
+test("閉じたプロジェクト: 追加（addTask・addTaskQuick・addTaskFull）は、追加先が閉じていれば拒否する", () => {
+  const d = closedData();
+  refused(d, () => addTask(d, { projectId: "AB", title: "x", due: "2026-11-01" }));
+  refused(d, () => addTaskQuick(d, "AB", "x", TODAY));
+  refused(d, () => addTaskFull(d, { title: "x", projectId: "AB", due: "2026-11-01" }));
+  assert.doesNotThrow(() => addTask(d, { projectId: "AC", title: "x", due: "2026-11-01" }));
+  assert.doesNotThrow(() => addTaskQuick(d, "AC", "x", TODAY));
+  assert.doesNotThrow(() => addTaskFull(d, { title: "x", projectId: null, due: "2026-11-01" }));
+});
+
+test("閉じたプロジェクト: moveToProject は、元・先のどちらが閉じていても拒否する（4 方向）。開いた同士は通る", () => {
+  const d = closedData();
+  refused(d, () => moveToProject(d, "AB-0005", null)); // 完了 → なし
+  refused(d, () => moveToProject(d, "ZZ-0001", "AB")); // なし → 完了
+  refused(d, () => moveToProject(d, "AB-0005", "AC")); // 完了 → 進行中
+  refused(d, () => moveToProject(d, "AC-0003", "AB")); // 進行中 → 完了
+  assert.equal(task(moveToProject(d, "AC-0003", null), "AC-0003").projectId, null);
+  assert.equal(task(moveToProject(d, "ZZ-0001", "AC"), "ZZ-0001").projectId, "AC");
+});
+
+test("閉じたプロジェクト: bulkUpdate は、閉じたプロジェクトのタスクを理由つきで skipped に入れ、残りを続ける", () => {
+  const d = closedData();
+  const r = bulkUpdate(d, ["AB-0002", "AA-0004"], { kind: "status", status: "To Do" }, NOW20);
+  assert.deepEqual(r.skipped, [{ id: "AB-0002", reason: LOCK() }]);
+  assert.equal(task(r.data, "AA-0004").status, "To Do");
+  assert.equal(task(r.data, "AB-0002").status, "In Progress");
+  const m = bulkUpdate(d, ["ZZ-0001", "AC-0003"], { kind: "project", projectId: "AB" }, NOW20);
+  assert.deepEqual(m.skipped.map((s) => s.id), ["ZZ-0001", "AC-0003"]);
+  assert.equal(m.data, d);
+});
+
+test("閉じたプロジェクト: confirmSlotsAsPlanned は、閉じたプロジェクトのタスクの枠を飛ばす（例外にしない）", () => {
+  const d = closedData();
+  const r = editMod.confirmSlotsAsPlanned(d, ["S20"], NOW20);
+  assert.equal(r.count, 0);
+  assert.equal(r.data, d);
+});
+
+test("閉じたプロジェクト: spawnNextRepeat は、何も作らず同じ data を返す（例外にしない）。開いていれば作る", () => {
+  const d = closedData();
+  task(d, "AB-0001").repeat = { unit: "week" };
+  assert.equal(editMod.spawnNextRepeat(d, "AB-0001", TODAY), d);
+  Object.assign(task(d, "ZZ-0001"), { status: "Done", repeat: { unit: "week" } });
+  assert.equal(editMod.spawnNextRepeat(d, "ZZ-0001", TODAY).tasks.length, d.tasks.length + 1);
+});
+
+test("閉じたプロジェクト: updateProject は、状態だけのパッチなら通し、ほかのキーを含めば lockReasonOfProject で拒否する", () => {
+  const d = closedData();
+  assert.equal(proj(updateProject(d, "AB", { status: "進行中" }), "AB").status, "進行中");
+  refused(d, () => updateProject(d, "AB", { name: "x" }), PLOCK());
+  refused(d, () => updateProject(d, "AB", { status: "進行中", name: "x" }), PLOCK());
+  assert.equal(proj(updateProject(d, "AC", { name: "x" }), "AC").name, "x");
+});
+
+test("閉じたプロジェクト: マイルストーン・プロジェクトの日付・削除を拒否する。進行中は通る", () => {
+  const d = closedData();
+  const ops = {
+    addMilestone: (x, p) => addMilestone(x, p, { name: "m", date: "2026-11-01" }),
+    updateMilestone: (x, p) => updateMilestone(x, p, 0, { name: "x" }),
+    deleteMilestone: (x, p) => deleteMilestone(x, p, 0),
+    moveMilestone: (x, p) => moveMilestone(x, p, 0, 1),
+    deleteProject: (x, p) => deleteProject(x, p),
+  };
+  for (const [name, op] of Object.entries(ops)) {
+    refused(d, () => op(d, "AB"), PLOCK());
+    assert.doesNotThrow(() => op(d, "AC"), name);
+  }
+  const r = moveProjectDates(d, "AB", "due", 1);
+  assert.equal(r.data, d);
+  assert.equal(r.error, PLOCK());
+  assert.equal(moveProjectDates(d, "AC", "due", 1).error, undefined);
+});
+
+// ---- moveProjectOrder: プロジェクトの並べ替え ----
+test("moveProjectOrder: 1 つ上・1 つ下へ動かす。両端では変えない。タスクは変えない", () => {
+  const d = load();
+  const ids = (x) => x.projects.map((p) => p.id);
+  assert.deepEqual(ids(d), ["AA", "AB", "AC"]);
+  assert.deepEqual(ids(moveProjectOrder(d, "AB", -1)), ["AB", "AA", "AC"]);
+  assert.deepEqual(ids(moveProjectOrder(d, "AB", 1)), ["AA", "AC", "AB"]);
+  assert.equal(moveProjectOrder(d, "AA", -1), d, "先頭の上は変えない");
+  assert.equal(moveProjectOrder(d, "AC", 1), d, "末尾の下は変えない");
+  const n = moveProjectOrder(d, "AA", 1);
+  assert.deepEqual(n.tasks, d.tasks, "タスクは変えない");
+  assert.deepEqual(n.projects.find((p) => p.id === "AA"), d.projects[0], "プロジェクトの中身は変えない");
+  assert.deepEqual(ids(d), ["AA", "AB", "AC"], "元のデータは変えない");
+  ok(n);
+});
+
+test("moveProjectOrder: 完了のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
+  for (const st of ["完了"]) {
+    const d = load();
+    d.projects[1].status = st;
+    const n = moveProjectOrder(d, "AB", -1);
+    assert.deepEqual(n.projects.map((p) => p.id), ["AB", "AA", "AC"], st);
+    assert.deepEqual(n.tasks, d.tasks, `${st}: タスクは変えない`);
+  }
+  assert.throws(() => moveProjectOrder(load(), "ZZ", 1), /プロジェクト ZZ がありません/);
+});
+
+// ---- moveProjectTo: プロジェクトの並べ替え（ドラッグ） ----
+test("moveProjectTo: beforeId の前へ動かす。null は末尾。位置が変わらないときは同じデータ。タスクは変えない", () => {
+  const d = load();
+  const ids = (x) => x.projects.map((p) => p.id);
+  assert.deepEqual(ids(moveProjectTo(d, "AC", { beforeId: "AB" })), ["AA", "AC", "AB"], "中ほどの前へ");
+  assert.deepEqual(ids(moveProjectTo(d, "AC", { beforeId: "AA" })), ["AC", "AA", "AB"], "先頭へ");
+  assert.deepEqual(ids(moveProjectTo(d, "AA", { beforeId: null })), ["AB", "AC", "AA"], "null は末尾");
+  assert.deepEqual(ids(moveProjectTo(d, "AA", {})), ["AB", "AC", "AA"], "指定なしも末尾");
+  assert.equal(moveProjectTo(d, "AB", { beforeId: "AC" }), d, "すぐ後ろの前 = いまの位置");
+  assert.equal(moveProjectTo(d, "AB", { beforeId: "AB" }), d, "自分の前 = いまの位置");
+  assert.equal(moveProjectTo(d, "AC", { beforeId: null }), d, "末尾を末尾へ");
+  const n = moveProjectTo(d, "AA", { beforeId: null });
+  assert.deepEqual(n.tasks, d.tasks, "タスクは変えない");
+  assert.deepEqual(n.projects.find((p) => p.id === "AA"), d.projects[0], "プロジェクトの中身は変えない");
+  assert.deepEqual(ids(d), ["AA", "AB", "AC"], "元のデータは変えない");
+  ok(n);
+});
+
+test("moveProjectTo: 完了のプロジェクトも動かせる。ないプロジェクトはエラー", () => {
+  for (const st of ["完了"]) {
+    const d = load();
+    d.projects[2].status = st;
+    const n = moveProjectTo(d, "AC", { beforeId: "AA" });
+    assert.deepEqual(n.projects.map((p) => p.id), ["AC", "AA", "AB"], st);
+    assert.deepEqual(n.tasks, d.tasks, `${st}: タスクは変えない`);
+  }
+  assert.throws(() => moveProjectTo(load(), "ZZ", { beforeId: null }), /プロジェクト ZZ がありません/);
+  assert.throws(() => moveProjectTo(load(), "AA", { beforeId: "ZZ" }), /プロジェクト ZZ がありません/);
+});
+
+test("マイルストーン: 押した時点の { name, date } を渡すと、最新のデータで位置がずれても、押したものに当たる（保存の競合での当て直し）", () => {
+  const d = load();
+  const target = { name: "本番切替", date: proj(d, "AA").milestones[1].date };
+  const fresh = addMilestone(d, "AA", { name: "設計完了", date: "2026-01-01" }); // 他の人が、より早い日付を足した（位置が 1 つずれる）
+  const names = (x) => proj(x, "AA").milestones.map((m) => m.name);
+  assert.deepEqual(names(deleteMilestone(fresh, "AA", 1, target)), ["設計完了", "機器発注"], "位置 1 でなく、名前と日付で消す");
+  assert.deepEqual(names(deleteMilestone(fresh, "AA", 1)), ["設計完了", "本番切替"], "expect が無ければ、これまでどおり位置（対照）");
+  assert.equal(proj(moveMilestone(fresh, "AA", 1, 3, target), "AA").milestones.find((m) => m.name === "本番切替").date, addDays(target.date, 3));
+  assert.equal(proj(updateMilestone(fresh, "AA", 1, { name: "新" }, target), "AA").milestones.some((m) => m.name === "新"), true);
+  assert.throws(() => deleteMilestone(d, "AA", 1, { name: "本番切替", date: "1999-01-01" }), /見つかりません/);
 });

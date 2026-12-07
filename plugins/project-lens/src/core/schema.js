@@ -2,23 +2,56 @@
 import { isDate, isTime, toMin, nowLocal, diffDays } from "./dates.js";
 import { isRepeat } from "./repeat.js";
 
-export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
-export const PROJECT_STATUS = ["計画中", "進行中", "保留", "完了", "中止"];
-export const PROJECT_TYPE = ["増設", "更改", "改善", "不具合対処", "その他"];
+export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done"];
+export const PROJECT_STATUS = ["進行中", "保留", "完了"];
+/** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
+export const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
+/** 廃止したタスクの状態と、読み込みで置き換える状態（LEGACY_PROJECT_STATUS と同じ扱い） */
+export const LEGACY_TASK_STATUS = { Cancelled: "Done" };
 export const CAUSES = ["ベンダー", "社内", "自分", "その他"];
 export const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
 const FAR_DAYS = 3650;
 const REQUEST_STATUS = ["pending", "working", "question", "proposed", "applied", "rejected", "failed"];
-export const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem"];
+export const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem", "setProject"];
 /** 新しい依頼（提案・承認）で受ける操作。OP_KINDS は、保存済みの proposal.ops の検証用に残す */
-export const PROPOSE_OPS = ["addTask", "moveDue"];
+export const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 
-/** 終わったタスク（Done・Cancelled）か */
-export const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
+/** 終わったタスク（Done）か */
+export const isClosed = (t) => t.status === "Done";
 
-/** 重要の印を出すタスクか（重要で、終わっていない） */
-export const isImportantMark = (t) => t.important === true && !isClosed(t);
+/** 閉じたプロジェクト（完了）か。タスクの終わり（isClosed: Done）とは別物 */
+export const isProjectClosed = (p) => p?.status === "完了";
+
+/** タスクが、閉じたプロジェクトに属していて編集できないか */
+export const isTaskLocked = (data, t) => {
+  if (t.projectId == null) return false;
+  return isProjectClosed(data.projects?.find((p) => p.id === t.projectId));
+};
+
+/** タスクが、進行中でないプロジェクト（保留・完了）に属しているか。今日・週の候補・催促・優先順位・稼働の予定から外す判定（編集の可否は isTaskLocked）。プロジェクトなし・不明は false */
+export const isTaskInactive = (data, t) => {
+  if (t.projectId == null) return false;
+  const p = data.projects?.find((x) => x.id === t.projectId);
+  return !!p && p.status !== "進行中";
+};
+
+/** 閉じたプロジェクトのタスクを編集しようとしたときの拒否の理由。開いていれば null */
+export const lockReason = (data, t) => {
+  if (!isTaskLocked(data, t)) return null;
+  const p = data.projects.find((x) => x.id === t.projectId);
+  return "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
+};
+
+/** Done のタスクを編集しようとしたときの拒否の理由。メモ・状態・削除と、作業中の欄・作業中の帯のチェックだけは、これで拒まない（断る・通すの判断は編集の関数が持つ） */
+export const DONE_LOCK_REASON = "Done のタスクは編集できません。状態を戻すと編集できます（メモと削除はできます）";
+
+/** メモ・状態・削除以外の編集を断る理由。閉じたプロジェクト（lockReason）が先、次に Done のタスク。どちらでもなければ null。t は、タスク（status を持つもの）。枠など status の無いものは、持ち主のタスクを渡す */
+export const editLockReason = (data, t) => lockReason(data, t) ?? (isClosed(t) ? DONE_LOCK_REASON : null);
+
+/** 閉じたプロジェクト自体の項目を編集しようとしたときの拒否の理由。開いていれば null */
+export const lockReasonOfProject = (p) =>
+  isProjectClosed(p) ? "完了したプロジェクトは編集できません。状態を戻すと編集できます" : null;
 
 /** 同じ日の枠が重なるか（端が接するだけは重ならない） */
 const overlap = (a, b) => toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
@@ -92,7 +125,7 @@ export function validate(data, now = nowLocal()) {
   // 共有ファイルに無いタスクの作業枠（orphanSessions）も、同じ個人ファイルの枠なので含める
   const sessionIds = new Set();
   for (const s of [...data.tasks.flatMap((t) => t.sessions ?? []), ...(data.orphanSessions ?? [])]) {
-    if (sessionIds.has(s.id)) warn(`作業枠の ID が重複しています: ${s.id}（移動・削除が両方に効きます。data.json から直接直してください）`);
+    if (sessionIds.has(s.id)) warn(`作業枠の ID が重複しています: ${s.id}（移動・削除が両方に効きます。personal.json から直接直してください）`);
     sessionIds.add(s.id);
   }
 
@@ -100,7 +133,7 @@ export function validate(data, now = nowLocal()) {
   const taskIds = new Set(data.tasks.map((t) => t.id));
 
   for (const p of data.projects) {
-    if (!PROJECT_STATUS.includes(p.status)) err(`プロジェクト ${p.id}: 不明な状態 "${p.status}"`);
+    if (!PROJECT_STATUS.includes(p.status) && !Object.hasOwn(LEGACY_PROJECT_STATUS, p.status)) err(`プロジェクト ${p.id}: 不明な状態 "${p.status}"`);
     if (!isDate(p.start)) err(`プロジェクト ${p.id}: 開始日の形式が不正です (${p.start})`);
     if (!isDate(p.due)) err(`プロジェクト ${p.id}: 期限の形式が不正です (${p.due})`);
     else if (Math.abs(diffDays(p.due, now.date)) > FAR_DAYS) warn(`プロジェクト ${p.id}: 期限 ${p.due} が今日から 10 年以上離れています（年の打ち間違いではありませんか。ガントが極端に広くなります）`);
@@ -138,14 +171,13 @@ export function validate(data, now = nowLocal()) {
   };
 
   for (const t of data.tasks) {
-    if (!TASK_STATUS.includes(t.status)) err(`タスク ${t.id}: 不明な状態 "${t.status}"`);
+    if (!TASK_STATUS.includes(t.status) && !Object.hasOwn(LEGACY_TASK_STATUS, t.status)) err(`タスク ${t.id}: 不明な状態 "${t.status}"`);
     if (t.projectId !== null && !projectIds.has(t.projectId)) err(`タスク ${t.id}: 不明な projectId "${t.projectId}"`);
     if (!isDate(t.due)) err(`タスク ${t.id}: 期限の形式が不正です (${t.due})`);
     else if (Math.abs(diffDays(t.due, now.date)) > FAR_DAYS) warn(`タスク ${t.id}: 期限 ${t.due} が今日から 10 年以上離れています（年の打ち間違いではありませんか。ガントが極端に広くなります）`);
     if (t.start != null && !isDate(t.start)) err(`タスク ${t.id}: 開始日の形式が不正です (${t.start})`);
     if (t.doneAt != null && !isDate(t.doneAt)) err(`タスク ${t.id}: 完了日の形式が不正です (${t.doneAt})`);
     if (t.repeat != null && !isRepeat(t.repeat)) err(`タスク ${t.id}: 繰り返し (repeat) は、{ unit: "week" } か { unit: "month", day: 1〜31 } にしてください`);
-    if (t.important !== undefined && t.important !== true) err(`タスク ${t.id}: 重要 (important) は true にするか、項目を消してください`);
     checkChecklist(t, `タスク ${t.id}`);
     const preds = t.predecessors ?? [];
     for (const pid of preds) {
@@ -256,6 +288,19 @@ export function validate(data, now = nowLocal()) {
           if (r.proposal != null && (!Array.isArray(r.proposal.ops) || r.proposal.ops.some((o) => !OP_KINDS.includes(o?.op)))) err(`${w}: proposal.ops の op は ${OP_KINDS.join("・")} のいずれかにしてください`);
         });
       }
+    }
+  }
+
+  const rn = data.running;
+  if (rn != null) {
+    if (typeof rn !== "object" || Array.isArray(rn)) err("running: オブジェクトにしてください");
+    else {
+      if (!["task", "meeting"].includes(rn.kind)) err(`running: 不明な kind "${rn.kind}"`);
+      const idKey = rn.kind === "meeting" ? "eventId" : "taskId";
+      if (typeof rn[idKey] !== "string" || !rn[idKey]) err(`running: ${idKey} が必要です`);
+      if (!isDate(rn.date)) err(`running: date の形式が不正です (${rn.date})`);
+      if (!isTime(rn.start)) err(`running: start は HH:MM にしてください (${rn.start})`);
+      if (rn.slotId != null && (rn.kind !== "task" || typeof rn.slotId !== "string")) err("running: slotId は、task のときだけ、文字列で指定できます");
     }
   }
 

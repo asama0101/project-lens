@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 1596" width="352" height="1596" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q1 チェックリスト全チェック時の D…</text>
+<text x="24" y="52" fill="#212121">その場で「Done にしますか？…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q2 待ちの期限超過の表示</text>
+<text x="24" y="120" fill="#212121">回答予定日を過ぎた日数を、待ちの…</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q3 プロジェクト種別の廃止</text>
+<text x="24" y="188" fill="#212121">画面・コード・サンプル・テスト・…</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q4 プロジェクト状態の変更と全タスク…</text>
+<text x="24" y="256" fill="#212121">最後のタスクが終わった瞬間に、そ…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q11 プロジェクト状態ごとの色（Art…</text>
+<text x="24" y="324" fill="#212121">色案 1 で確定する</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q12 状態の色の適用範囲</text>
+<text x="24" y="392" fill="#212121">1・2・3 に加えて、保留・完了…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q13 ガント見出しのバッジと状態の選択</text>
+<text x="24" y="460" fill="#212121">バッジの形の選択にする（バッジを…</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="512" fill="#212121">Q14 長い待ちラベルが収まらないとき</text>
+<text x="24" y="528" fill="#212121">重ならないことを優先し、収まらな…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q15 プロジェクト完了の確認を出す契機</text>
+<text x="24" y="596" fill="#212121">画面でタスクの状態を変えた、その…</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q16 一括操作が複数プロジェクトにまた…</text>
+<text x="24" y="664" fill="#212121">プロジェクトごとに、順に 1 つ…</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="716" fill="#212121">Q17 見出しの並び替えが出ない条件</text>
+<text x="24" y="732" fill="#212121">タスク行の「⠿」と同じ規則に合わ…</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q18 ガントのマイルストーン追加の細部</text>
+<text x="24" y="800" fill="#212121">0 件でも行を出す。行の中に入力…</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q19 配下のタスクの行を薄くする度合い</text>
+<text x="24" y="868" fill="#212121">行全体を 45% にする（遅れ・…</text>
+<rect x="16" y="900" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="920" fill="#212121">Q20 待ちの超過表記の置き換え範囲</text>
+<text x="24" y="936" fill="#212121">1〜4 のすべてを、回答予定日に…</text>
+<rect x="16" y="968" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="988" fill="#212121">Q21 チェックの確認の枠（どの既存の部…</text>
+<text x="24" y="1004" fill="#212121">行・窓の中の確認（1）に、新しい…</text>
+<rect x="16" y="1036" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1056" fill="#212121">Q22 実績フォームと「残りをすべてチェ…</text>
+<text x="24" y="1072" fill="#212121">実績フォームを開いている間と、「…</text>
+<rect x="16" y="1104" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1124" fill="#212121">Q23 見出しの並び替えの取っ手の付け方</text>
+<text x="24" y="1140" fill="#212121">見出し行に取っ手を 1 つ。大項…</text>
+<rect x="16" y="1172" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1192" fill="#212121">Q5 ガントの文字の見切れ</text>
+<text x="24" y="1208" fill="#212121">省略をやめて全文を出す（長くなる…</text>
+<rect x="16" y="1240" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1260" fill="#212121">Q6 大項目・中項目の並び替え</text>
+<text x="24" y="1276" fill="#212121">見出し行に「⠿」を付け、ドラッグ…</text>
+<rect x="16" y="1308" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1328" fill="#212121">Q7 ガントからのマイルストーン追加</text>
+<text x="24" y="1344" fill="#212121">マイルストーン行に「＋」を付け、…</text>
+<rect x="16" y="1376" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1396" fill="#212121">Q8 プロジェクトのフィルタの状態表記</text>
+<text x="24" y="1412" fill="#212121">a で確定する（全プロジェクトに…</text>
+<rect x="16" y="1444" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1464" fill="#212121">Q9 中止のプロジェクトの扱い</text>
+<text x="24" y="1480" fill="#212121">フィルタのタブに出さない（完了と…</text>
+<rect x="16" y="1512" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1532" fill="#212121">Q10 プロジェクト期間の文字の大きさ</text>
+<text x="24" y="1548" fill="#212121">ガントの期間だけ 14px にす…</text>
+</svg>

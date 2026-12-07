@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, weekday } from "../plugins/project-lens/src/core/dates.js";
-import { lateInfo, taskStart, ganttRows, ganttLayout, timeTicks, projectProgress, taskFlags, projectFlags } from "../plugins/project-lens/src/core/metrics.js";
+import { lateInfo, lateInfoOf, taskStart, ganttRows, ganttLayout, timeTicks, projectProgress, taskFlags, projectFlags } from "../plugins/project-lens/src/core/metrics.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const TODAY = "2026-10-20";
@@ -75,11 +75,11 @@ test("ganttRows: 行・point・マイルストーン", () => {
   assert.deepEqual(ganttRows(mk([]), "AA").rows, []);
 });
 
-test("projectProgress: Cancelled を除いた Done の割合", () => {
-  const d = mk([{ id: "1", status: "Done" }, { id: "2", status: "Cancelled" }, { id: "3", status: "In Progress" }, { id: "4" }]);
+test("projectProgress: 分母はそのプロジェクトのタスクの全部。Done の割合", () => {
+  const d = mk([{ id: "1", status: "Done" }, { id: "2", status: "Done", doneAt: null }, { id: "3", status: "In Progress" }, { id: "4" }]);
   const p = projectProgress(d, "AA");
-  assert.deepEqual([p.done, p.total], [1, 3]);
-  assert.equal(p.rate, 1 / 3);
+  assert.deepEqual([p.done, p.total], [2, 4]);
+  assert.equal(p.rate, 1 / 2);
   assert.equal(projectProgress(mk([]), "AA").rate, 0);
 });
 
@@ -114,7 +114,7 @@ test("timeTicks: 年の打ち間違いで範囲が数百年になっても、日
 test("プロジェクトなしのタスク（ZZ-0001）は、プロジェクトの進捗・旗の数に入らない。ganttRows は projectId が null でも動く", () => {
   const d = load();
   assert.ok(d.tasks.some((t) => t.id === "ZZ-0001" && t.projectId === null));
-  assert.equal(projectProgress(d, "AA").total, d.tasks.filter((t) => t.projectId === "AA" && t.status !== "Cancelled").length);
+  assert.equal(projectProgress(d, "AA").total, d.tasks.filter((t) => t.projectId === "AA").length);
   for (const p of d.projects) assert.ok(!ganttRows(d, p.id).rows.some((r) => r.taskId === "ZZ-0001"));
   const g = ganttRows(d, null);
   assert.deepEqual(g.rows.map((r) => r.taskId), ["ZZ-0001"]);
@@ -129,5 +129,34 @@ test("lateInfo: 期限超過・回答予定日の超過の日数。完了した�
   assert.deepEqual(lateInfo(t({ status: "Waiting", waitingOn: { party: "X", since: "2026-10-01", expected: "2026-10-08" } }), "2026-10-20"), { overdue: 5, lapsed: 12 });
   assert.deepEqual(lateInfo(t({ status: "Waiting", due: "2026-12-01", waitingOn: { party: "X", expected: "2026-10-20" } }), "2026-10-20"), { overdue: 0, lapsed: 0 }, "回答予定日が今日は超過でない");
   assert.deepEqual(lateInfo(t({ waitingOn: { party: "X", expected: "2026-10-01" } }), "2026-10-20"), { overdue: 5, lapsed: 0 }, "Waiting 以外は回答予定日を見ない");
-  for (const status of ["Done", "Cancelled"]) assert.deepEqual(lateInfo(t({ status }), "2026-10-20"), { overdue: 0, lapsed: 0 }, status);
+  assert.deepEqual(lateInfo(t({ status: "Done" }), "2026-10-20"), { overdue: 0, lapsed: 0 }, "Done");
+});
+
+test("projectFlags / lateInfoOf: 完了したプロジェクトの期限超過は出さない", () => {
+  const closed = (status) => mk([{ id: "1", due: "2026-10-01" }], { status });
+  assert.ok(projectFlags(mk([{ id: "1", due: "2026-10-01" }]), "AA", TODAY).includes("overdue-tasks"));
+  for (const s of ["完了"]) {
+    assert.ok(!projectFlags(closed(s), "AA", TODAY).includes("overdue-tasks"));
+    assert.equal(lateInfoOf(closed(s), closed(s).tasks[0], TODAY).overdue, 0);
+  }
+  const open = mk([{ id: "1", due: "2026-10-01" }]);
+  assert.equal(lateInfoOf(open, open.tasks[0], TODAY).overdue, lateInfo(open.tasks[0], TODAY).overdue);
+});
+
+test("projectFlags: プロジェクトの期限が過ぎていると past-due。完了では出さない", () => {
+  const late = (status) => mk([], { status, due: "2026-10-01" });
+  assert.ok(projectFlags(late("進行中"), "AA", TODAY).includes("past-due"));
+  assert.ok(projectFlags(late("保留"), "AA", TODAY).includes("past-due"));
+  assert.ok(!projectFlags(late("完了"), "AA", TODAY).includes("past-due"));
+});
+
+test("lateInfoOf: 完了したプロジェクトのタスクは、回答予定日の超過（lapsed）も 0。lateInfo 自体は変えない", () => {
+  const w = { id: "1", status: "Waiting", due: "2026-12-01", waitingOn: { party: "X", since: "2026-10-01", expected: "2026-10-08" } };
+  for (const s of ["完了"]) {
+    const d = mk([w], { status: s });
+    assert.deepEqual(lateInfoOf(d, d.tasks[0], TODAY), { overdue: 0, lapsed: 0 }, s);
+    assert.ok(lateInfo(d.tasks[0], TODAY).lapsed > 0, "lateInfo はプロジェクトを見ない");
+  }
+  const open = mk([w]);
+  assert.ok(lateInfoOf(open, open.tasks[0], TODAY).lapsed > 0);
 });

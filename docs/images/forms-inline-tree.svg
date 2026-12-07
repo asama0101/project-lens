@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 1256" width="352" height="1256" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q1 Done にする方法と「完了」の…</text>
+<text x="24" y="52" fill="#212121">状態の札から Done を選ぶ</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="112" fill="#212121">Q2 x</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="180" fill="#212121">Q3 x</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="248" fill="#212121">Q4 x</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="316" fill="#212121">Q5 x</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q6 案 C のその場入力の検証と折り…</text>
+<text x="24" y="392" fill="#212121">1 行目に日付・開始・終了・長さ…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q7 実績を外す・消す・枠の削除の置き…</text>
+<text x="24" y="460" fill="#212121">「⋯」の中に入れる。確認はなし（…</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="520" fill="#212121">Q8 x</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q9 docs と SPEC・テストの…</text>
+<text x="24" y="596" fill="#212121">古い SPEC は書き換えず、各…</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q10 「終了」の確認の行き先（Q1 の…</text>
+<text x="24" y="664" fill="#212121">どちらも出さない（Done は状…</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="716" fill="#212121">Q11 会議の枠の ▶ ■ ✕ と、時間…</text>
+<text x="24" y="732" fill="#212121">重なる枠のボタンを、右上隅で、横…</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q17 「取り消す」の置き場所（行・欄・…</text>
+<text x="24" y="800" fill="#212121">会議も、作業中は行の下に小さな欄…</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q18 Done のタスクの実績の扱い（…</text>
+<text x="24" y="868" fill="#212121">作業中のタスクだけ、Done に…</text>
+<rect x="16" y="900" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="920" fill="#212121">Q12 ストップウォッチを使わずに実績を…</text>
+<text x="24" y="936" fill="#212121">入口は設けない（開始・終了と、す…</text>
+<rect x="16" y="968" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="988" fill="#212121">Q13 案 X のチェックリストを触れる…</text>
+<text x="24" y="1004" fill="#212121">作業中の行だけ（開始で自動で開き…</text>
+<rect x="16" y="1036" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1056" fill="#212121">Q14 状態の札から状態を変える仕組み</text>
+<text x="24" y="1072" fill="#212121">作業中の行の下に開く欄に、状態の…</text>
+<rect x="16" y="1104" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1124" fill="#212121">Q15 作業中のタスクの状態を、札で D…</text>
+<text x="24" y="1140" fill="#212121">決着</text>
+<rect x="16" y="1172" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1192" fill="#212121">Q16 始まる前の会議・枠の「開始」</text>
+<text x="24" y="1208" fill="#212121">いまのまま（始まった会議・枠だけ…</text>
+</svg>

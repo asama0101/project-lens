@@ -10,7 +10,7 @@ const D = "2026-10-20";
 const sess = (id, date, start, end, kind = "actual") => ({ id, date, start, end, kind });
 const task = (id, projectId, sessions = []) => ({ id, projectId, title: id, due: "2026-12-31", status: "To Do", sessions });
 const mtg = (id, date, start, end, extra = {}) => ({ id, date, start, end, title: id, source: "manual", skip: false, externalId: null, ...extra });
-const proj = (id, name) => ({ id, name, type: "更改", status: "進行中", start: "2026-09-01", due: "2026-12-31", milestones: [] });
+const proj = (id, name) => ({ id, name, status: "進行中", start: "2026-09-01", due: "2026-12-31", milestones: [] });
 const mk = () => ({
   version: 1, settings: {}, projects: [proj("AA", "拠点A"), proj("AB", "拠点B")],
   tasks: [task("AA-0001", "AA", [sess("S1", D, "09:00", "10:30"), sess("S9", D, "16:00", "17:00", "planned")]), task("AB-0001", "AB", [sess("S2", D, "13:00", "14:00")])],

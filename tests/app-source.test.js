@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 
 const src = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
 // トップレベルの関数 name の全文（行頭の `function name` から、行頭の `}` まで）。固定の文字数で切ると、関数が伸びたときに、検査の対象が黙って欠ける
@@ -20,7 +20,7 @@ test("fnSource: focusSelector を、固定の文字数でなく、関数の終�
 });
 
 test("ヘッダーの札の詳細: placeFileInfo が、押した札の真下（左端をそろえ、画面の内側に収める）に置き、幅も決める。描画のあとと resize で呼ぶ", () => {
-  const f = src.slice(src.indexOf("function placeFileInfo("), src.indexOf("/** 札の詳細を閉じる")); // 次の関数の直前の説明コメントまで
+  const f = src.slice(src.indexOf("function placeFileInfo("), src.indexOf("/** 札の詳細を隠す")); // 次の関数の直前の説明コメントまで
   assert.match(f, /Math\.min\(c\.left, vw - 16 - w\)/, "札の左端に合わせ、右へはみ出さない");
   assert.match(f, /Math\.max\(16,/, "左へはみ出さない");
   assert.match(f, /c\.bottom - b\.top/, "札の真下（折り返した 2 行目の札でも）");
@@ -76,8 +76,8 @@ test("app.js: 設定タブの data-set は updateSettings で保存し、data-rm
 test("app.js: 休みの追加（期間を含む）・区分の変更・削除と、営業日の指定の追加・削除は edit.js の関数を通る。期間は除外した日数を通知し、Enter でも追加する。focusSelector も新しい入力を扱う", () => {
   for (const f of ["addHoliday(", "addHolidayRange(", "holidayRangeDays(", "removeHoliday(", "addWorkday(", "removeWorkday("]) assert.ok(src.includes(f), f);
   for (const a of ["[data-hadd]", "[data-hdel]", "dataset.hrowkind", "[data-wadd]", "[data-wdel]"]) assert.ok(src.includes(a), a);
-  assert.ok(src.includes('e.key === "Enter" && !e.isComposing && e.target.matches("[data-hnew],[data-hto],[data-hnote]")'));
-  assert.ok(src.includes('e.key === "Enter" && !e.isComposing && e.target.matches("[data-wnew],[data-wnote]")'));
+  assert.ok(src.includes("holiday: () => addHolidayFromInput()"), "Enter は data-enter=holiday で追加する");
+  assert.ok(src.includes("extraday: () => addWorkdayFromInput()"), "Enter は data-enter=extraday で追加する");
   assert.match(src, /除外/);
   assert.match(src, /日本の祝日は未取得/);
   const fs = fnSource("focusSelector");
@@ -95,10 +95,10 @@ test("app.js: 枠のドラッグ・下端ドラッグの間、ポインタの近
   assert.match(src, /function hideTip\(/);
   const over = src.slice(src.indexOf('view.addEventListener("dragover"'), src.indexOf('view.addEventListener("drop"'));
   assert.match(over, /showTip\(/, "dragover で更新");
-  const end = src.slice(src.indexOf('view.addEventListener("drop"'), src.indexOf("/* ---------- 枠・手入力の会議の下端ドラッグ"));
+  const end = src.slice(src.indexOf('view.addEventListener("drop"'), src.indexOf("/* ---------- 枠の下端ドラッグ"));
   assert.match(end, /hideTip\(\)[\s\S]*dragend|dragend[\s\S]*hideTip\(\)/);
   assert.equal((end.match(/hideTip\(\)/g) ?? []).length >= 2, true, "drop と dragend の両方");
-  const rz = src.slice(src.indexOf("/* ---------- 枠・手入力の会議の下端ドラッグ"), src.indexOf("/* ---------- ガント上のドラッグ"));
+  const rz = src.slice(src.indexOf("/* ---------- 枠の下端ドラッグ"), src.indexOf("/* ---------- ガント上のドラッグ"));
   assert.match(rz, /const move = [\s\S]*showTip\(/, "長さ変更中の更新");
   assert.match(rz, /const up = [\s\S]*hideTip\(\)/, "離したら消す");
   assert.match(src, /function render\(\) \{[^\n]*\n\s*hideTip\(\)/, "描き直しで消す");
@@ -109,11 +109,9 @@ test("app.js: 画面（タブ）を切り替えるとき、未来の予定枠の
   assert.match(tab, /S\.pendingDone = null/);
 });
 
-test("app.js: 「この週のタスク候補」の取っ手を押すとき、パネル内にしか出ない確認待ち（pendingDone）を捨てる。取っ手は view のクリックで扱い、上部のバー（filebar）には data-pref のボタンがない", () => {
+test("app.js: 表示の好み（togglePref）を反転するとき、確認待ち（pendingDone）を捨てる。ガント実績は廃止した", () => {
   const pf = src.slice(src.indexOf("function togglePref"), src.indexOf("function togglePref") + 400);
   assert.match(pf, /S\.pendingDone = null/);
-  assert.match(src, /view\.addEventListener\("click"[\s\S]*data-pref/);
-  assert.doesNotMatch(src, /data-pref="prio" aria-pressed/);
   assert.doesNotMatch(src, /data-pref="actual"|showActual/, "ガント実績は廃止した");
 });
 
@@ -166,8 +164,8 @@ test("app.js: 設定タブの入力が不正なときは、描き直さず、入
   assert.match(src, /settingsInputValues\(S\.data\)/);
 });
 
-test("app.js: 状態を Done・Cancelled にしたとき、進行中の枠を残したことを知らせる", () => {
-  const fn = src.slice(src.indexOf("function setStatus"), src.indexOf("function setStatus") + 1200);
+test("app.js: 状態を Done にしたとき、進行中の枠を残したことを知らせる", () => {
+  const fn = fnSource("setStatus");
   assert.match(fn, /runningPlanned\(S\.data, id, clock\(\)\)/);
   assert.ok(fn.includes("進行中の枠") && fn.includes("実績を入れます") && !fn.includes("実績にする"));
 });
@@ -175,6 +173,11 @@ test("app.js: 状態を Done・Cancelled にしたとき、進行中の枠を残
 test("app.js: 帯の対象は、利用者が選び直したあとは、画面の絞り込みで上書きしない（「すべて」を選んだのに戻される）", () => {
   assert.match(src, /e\.target\.matches\("\[data-ib-project\]"\)\) S\.ib\.projectTouched = true/);
   assert.ok(src.includes('!S.ib.projectTouched && !S.ib.projectId && S.filter !== "all"'));
+});
+
+test("app.js: 帯を開いたとき、選択中のプロジェクトが完了なら、対象に自動で入れない", () => {
+  const toggle = src.slice(src.indexOf('q("[data-ib-toggle]")')).split("\n")[0];
+  assert.match(toggle, /openProjects\(S\.data\)\.some\(\(p\) => p\.id === S\.filter\)[^\n]*S\.ib\.projectId = S\.filter/);
 });
 
 test("app.js: 設定タブの保存の編集は updateSettings(d, patch)。不正な入力の復元は、不正になりうる待ち長期化の日数だけ（呼び名は不正にならない）", () => {
@@ -203,19 +206,59 @@ test("app.js: ガントのドラッグ中のバーの幅は、期限日のマス
   assert.match(src, /tg\.style\.left = pct\(ns\); tg\.style\.width = pct\(ne - ns \+ 1\);/);
 });
 
-test("index.html: タブは ガントチャート・リスト・スケジュール・ToDo・稼働・設定 の順で、「プロジェクト」はない", () => {
+test("index.html: タブは スケジュール・ガントチャート・リスト・稼働・設定 の順で、「プロジェクト」「ToDo」「ボード」はない", () => {
   const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
   const tabs = [...html.matchAll(/<button role="tab" id="tab-([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(tabs, ["gantt:ガントチャート", "list:リスト", "schedule:スケジュール", "todo:ToDo", "workload:稼働", "settings:設定"]);
+  assert.deepEqual(tabs, ["schedule:スケジュール", "gantt:ガントチャート", "list:リスト", "workload:稼働", "settings:設定"]);
+  assert.ok(!html.includes("tab-todo") && !html.includes("ToDo"));
+  assert.ok(!html.includes("tab-board") && !html.includes("ボード"));
+});
+
+test("ボードタブをなくした: app.js はボード画面とカードのドラッグを持たず、ボードの部品（views/board.js・planStatusAt・data-bcard・data-bcol）が残っていない", () => {
+  assert.ok(!existsSync(new URL("../plugins/project-lens/src/ui/views/board.js", import.meta.url)), "views/board.js");
+  const dnd = readFileSync(new URL("../plugins/project-lens/src/ui/dnd.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.ok(!/renderBoard|S\.screen === "board"|data-bcard|data-bcol|kind: "board"|clearBoardDrop/.test(src), "app.js");
+  assert.ok(!/planStatusAt|BOARD_COLS/.test(dnd), "dnd.js");
+  assert.ok(!/#view \.(board|colb|kc)/.test(css), "theme.css");
+});
+
+test("ToDo タブをなくした: app.js は ToDo 画面を描かず（renderTodo・S.screen === \"todo\" が無い）、右の列の結線はスケジュール画面だけで使う", () => {
+  assert.ok(!src.includes("renderTodo"), "renderTodo の呼び出し");
+  assert.ok(!/S\.screen [!=]== "todo"/.test(src), "ToDo タブの分岐");
+  assert.ok(!src.includes('["schedule", "todo"]'), "ToDo タブの分岐（一覧）");
+  assert.ok(!src.includes("S.taskEdit") && !src.includes("S.tdEditCol"), "編集欄の状態は持たない（タスクの変更は、ガントと同じ窓 S.tpop）");
+});
+
+test("右の列の候補の週（S.todoWeek）は、カレンダーの表示週が変わると、その週に付いて動く。右の列の ← → 今週（moveTodoWeek）は、候補の週だけを動かす", () => {
+  const r = fnSource("render");
+  assert.match(r, /const calWeek = mondayOf\(S\.sdate\); if \(calWeek !== lastCalWeek\) \{ lastCalWeek = calWeek; S\.todoWeek = calWeek; \}/);
+  assert.ok(r.indexOf("S.todoWeek = calWeek") < r.indexOf("view.innerHTML = "), "描く前に決める");
+  assert.match(src, /let lastCalWeek = mondayOf\(S\.sdate\);/);
+  assert.ok(!fnSource("moveTodoWeek").includes("S.sdate"), "候補の週の移動は、カレンダーを動かさない");
 });
 
 test("app.js: S.pview は廃止し、S.screen の初期値は保存したタブ（保存が無ければ gantt。リストへ移る操作は S.screen = \"list\"）", () => {
   assert.doesNotMatch(src, /pview/);
-  assert.match(src, /screen: loadScreen\(\)/, "前回のタブを保存から読む（保存が無ければ gantt）");
+  assert.match(src, /screen: loadStartup\(\) === "schedule" \? "schedule" : loadScreen\(\)/, "起動時の画面が schedule ならスケジュール、last なら前回のタブを保存から読む（保存が無ければ gantt）");
   assert.match(src, /S\.screen = "list"/);
 });
 
-test("app.js: 「完了を隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
+test("app.js: 「完了を表示」（data-showclosed）は S.prefs.showClosed を反転して savePrefs し、描画へ渡す", () => {
+  assert.match(src, /q\("\[data-showclosed\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, showClosed: !S\.prefs\.showClosed \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
+  assert.match(src, /showClosed: S\.prefs\.showClosed/);
+});
+
+test("app.js: プロジェクトを完了にしたとき（確認の pcok・見出しの data-pf=status）、戻し方を書いた通知を 1 回出す", () => {
+  assert.ok(src.includes("を${to}にしました。見るには「完了を表示」を押すか、プロジェクトの選択で ${name} を選んでください") && !src.includes("見るには「完了・中止"), "文言（to は「完了」）");
+  const pco = src.slice(src.indexOf('const pco = q("[data-pcok]")'), src.indexOf('const pco = q("[data-pcok]")') + 700);
+  assert.match(pco, /closedMsg\(name, to\)/, "pcok は通知の文言を使う");
+  const pf = src.slice(src.indexOf("if (el.dataset.pf) {"), src.indexOf("if (el.dataset.pf) {") + 500);
+  assert.match(pf, /closedMsg\(/, "見出しの状態の選択も通知の文言を使う");
+  assert.match(pf, /isProjectClosed/, "閉じた状態へ変えたときだけ");
+});
+
+test("app.js: 「完了したタスクを隠す」（data-hidedone）は S.prefs.hideDone を反転して savePrefs する。タブは render() の入口で、変わったときだけ saveScreen する", () => {
   assert.match(src, /q\("\[data-hidedone\]"\)\) \{ S\.prefs = \{ \.\.\.S\.prefs, hideDone: !S\.prefs\.hideDone \}; savePrefs\(S\.prefs\); render\(\); return; \}/);
   assert.match(src, /hideDone: S\.prefs\.hideDone/, "描画へ渡す値は、保存する好みから");
   assert.doesNotMatch(src, /S\.hideDone/, "保存しない二重の状態を持たない");
@@ -231,9 +274,12 @@ test("app.js: 描き直しのあとに drawDeps を呼び、バーへの mouseov
   assert.match(src, /window\.addEventListener\("resize"[\s\S]{0,120}drawAllDeps/);
 });
 
-test("app.js: resize は requestAnimationFrame で間引いて線を引き直す。取っ手は focusSelector で描き直しのあとも戻る", () => {
+test("app.js: drawAllDeps は、マイルストーンの段 → 待ちラベルの折り返し → 線の順に呼ぶ（行の高さを確定してから線を引く）", () => {
+  assert.match(src, /layoutMilestones\(bodies\);\s*layoutWaitLabels\(bodies\);\s*drawDeps\(bodies\);/);
+});
+
+test("app.js: resize は requestAnimationFrame で間引いて線を引き直す", () => {
   assert.match(src, /window\.addEventListener\("resize"[\s\S]{0,260}requestAnimationFrame/);
-  assert.match(src, /function focusSelector[\s\S]*d\.pref[\s\S]*return `\[data-pref=/);
 });
 
 test("画面の文言: 「プロジェクト」タブはないので、稼働・ガントチャートの案内に「プロジェクト画面」「リスト表示で」を使わない", () => {
@@ -243,14 +289,14 @@ test("画面の文言: 「プロジェクト」タブはないので、稼働・
   assert.doesNotMatch(gt, /リスト表示で追加/);
 });
 
-test("app.js: 右の列を開け閉めすると、ガントの幅が変わるので、横スクロールを今日の位置へ戻す（resetScroll）", () => {
+test("app.js: 右の列はスケジュールにだけあるので、開け閉め（togglePref）で横スクロールを戻さない（scrollToMorning でページが跳ぶため）", () => {
   const f = src.slice(src.indexOf("function togglePref"), src.indexOf("function togglePref") + 500);
-  assert.match(f, /key === "showPrio"[^\n]*S\.resetScroll = true/);
+  assert.ok(!f.includes("resetScroll"), f);
 });
 
 test("app.js: 設定タブの節の開閉は、toggle イベント（バブリングしないのでキャプチャ）で S.settingsClosed に記録して保存する。開閉では描き直さない", () => {
   assert.match(src, /settingsClosed: loadSettingsClosed\(\)/);
-  assert.match(src, /renderSettings\(S\.data, today, \{ ruleError: S\.ruleError, closed: S\.settingsClosed \}\)/);
+  assert.match(src, /renderSettings\(S\.data, today, \{ ruleError: S\.ruleError, closed: S\.settingsClosed, startup: S\.startup \}\)/);
   const i = src.indexOf('view.addEventListener("toggle"');
   assert.ok(i > 0);
   const fn = src.slice(i, i + 450);
@@ -262,6 +308,12 @@ test("app.js: 設定タブの節の開閉は、toggle イベント（バブリ�
 
 // ---- 固定表示（ガント）: 画面のスクロールに対して、CSS の sticky で付ける ----
 const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+
+test("theme.css: ガントの待ちラベルは、幅の上限（14em）と「…」の省略を持たない（全文を出す）。折り返す class（.wrap2）は、通常の折り返しと、区切りのない長い語の折り返しを持つ", () => {
+  const rule = css.match(/\.g-lane \.gwait-lab\{[^}]*\}/)[0];
+  assert.ok(!rule.includes("14em") && !rule.includes("text-overflow:ellipsis") && !rule.includes("overflow:hidden"), rule);
+  assert.ok(css.includes(".g-lane .gwait-lab.wrap2{white-space:normal;overflow-wrap:anywhere}"));
+});
 
 test("theme.css: ガントの固定表示の規則は #view の中だけ。見出し（.pgstick）は画面の縦スクロールに sticky、枠は横だけにスクロールする", () => {
   assert.match(css, /#view \.pgstick\{[^}]*position:sticky[^}]*top:calc\(var\(--hh,0px\) \+ var\(--th,0px\) \+ var\(--gh,0px\)\)/);
@@ -285,7 +337,7 @@ test("app.js: 描き直しで、ガントの横のスクロール位置（scroll
   assert.match(fn, /window\.scrollY/);
   assert.match(fn, /window\.scrollTo\(0, /);
   assert.match(fn, /view\.style\.minHeight/, "描き直しの間、ページが縮んで scrollY が飛ばないようにする");
-  assert.doesNotMatch(fn, /scrollTop/, "枠は縦にスクロールしない");
+  assert.doesNotMatch(fn.replace('const wkTop = view.querySelector(".cal.wk")?.scrollTop;', "").replace("if (wk && wkTop != null) wk.scrollTop = wkTop;", "").replace('const planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop;', "").replace("if (plan && planTop) plan.scrollTop = planTop;", ""), /scrollTop/, "ガントの枠は縦にスクロールしない（縦の位置を戻すのは、週表示のカレンダーの枠と「選んだ日の予定」の一覧だけ）");
   const al = stk.slice(stk.indexOf("function alignGScrolls"), stk.indexOf("function alignGScrolls") + 600);
   assert.match(al, /scrollLeft - /, "差があるときだけ代入する（ループしない）");
   assert.match(stk, /classList\.contains\("gscroll"\)\) return;\s+if \(aligned\.get\(gs\) === gs\.scrollLeft\)/, "そろえたときに起きる scroll は、そろえ直さない（動いている枠を引き戻さない）");
@@ -341,7 +393,7 @@ test("theme.css: ヘッダーは、どの画面でも、ページの先頭で固
     "#view section.panel:has(> .gtop),#view section.panel:has(> .pstick),#view section.panel:has(> .stop){padding-top:0}",
     "#view section.panel > .pstick{padding-top:20px}",
     "#view section.panel > .gtop{padding-top:22px}",
-    "#view .cols>.side,#view .side-toggle{margin-top:8px}",
+    "#view .cols>.side{margin-top:8px}",
   ]) assert.ok(css.includes(rule), rule);
   const section = css.slice(css.indexOf("/* ページの先頭でも"));
   assert.ok(section.length > 100, "節がある");
@@ -359,12 +411,16 @@ test("theme.css: ガントは、リストと同じく、プロジェクトごと
   ]) assert.ok(css.includes(rule), rule);
 });
 
-test("theme.css: スケジュールの編集欄の詳細は、全幅の別の入れ物（.tedit-detail）で折り返す。開閉のボタンは長い方の文字の幅を最小にし、欄のスクロールバーの分の幅を常に取る（詳細の開閉で軽い欄が動かない）", () => {
-  for (const rule of [
-    "#view .tedit .tedit-detail{flex-basis:100%;display:flex;flex-wrap:wrap;",
-    "#view .tedit [data-tedit-full]{min-width:calc(6em + 26px)}",
-    "#view #mtgslot:not(:empty){scrollbar-gutter:stable}",
-  ]) assert.ok(css.includes(rule), rule);
+test("theme.css: スケジュールのタスクの編集欄（.tedit・.te-*）と、予定との差のバー（.acbar・.acsum）の規則は持たない", () => {
+  assert.ok(!css.includes(".tedit") && !css.includes(".te-grid") && !css.includes("tedit-detail"), "編集欄");
+  assert.ok(!css.includes(".acbar") && !css.includes(".acsum") && !css.includes(".acbarwrap"), "予定との差のバー");
+  assert.ok(css.includes("#view #mtgslot:not(:empty){scrollbar-gutter:stable}"));
+  assert.ok(!/\.danger-zone\{[^}]*\}[^]*\.danger-zone\{/.test(css), ".danger-zone を二重に定義しない");
+});
+
+test("app.js: 編集欄の期限・回答予定日・状態のボタン（data-qdue・data-qexp・data-qst）と、その処理（setDateField・quickDates）は持たない。状態は窓の選択欄（change → changeStatus）", () => {
+  for (const k of ["data-qdue", "data-qexp", "data-qst", "setDateField", "quickDates", "data-tedit"]) assert.ok(!src.includes(k), k);
+  assert.ok(src.includes('if (f === "status") { changeStatus(id, el.value); return; }'), "状態の選択欄は changeStatus");
 });
 
 // ---- 固定表示（ガント）: 日付軸の複製（.gstrip）----
@@ -438,7 +494,7 @@ test("app.js: プロジェクト名のプルダウン（data-projectpick）で�
 
 // チェックリストの編集欄のイベントは、Task 6 の属性（data-ck*）を読んで、edit.js の関数に載せる（動作は実ブラウザで確認する）
 test("app.js: チェックリストの編集欄のイベントをつなぐ（開閉・チェック・文言・削除・追加・並び替え）。変換確定の Enter では追加しない", () => {
-  for (const a of ["[data-cktoggle]", "dataset.ckdone", "dataset.cktext", "[data-ckdel]", "[data-ckadd]", "[data-ckmv]"]) assert.ok(src.includes(a), a);
+  for (const a of ["[data-cktoggle]", "dataset.ckdone", "dataset.cktext", "[data-ckdel]", "dataset.ckadd", "[data-ckmv]"]) assert.ok(src.includes(a), a);
   for (const f of ["addChecklistItem", "updateChecklistItem", "removeChecklistItem", "moveChecklistItem"]) assert.ok(src.includes(f), f);
   assert.match(src, /e\.isComposing/);
   assert.match(src, /checkOpen: S\.checkOpen/, "リストの展開の状態を描画に渡す");
@@ -460,7 +516,7 @@ test("theme.css: 幅 860px 以下で、リストのチェックリストの展�
   assert.match(css, /\.tbl\.edit tr\.ck-tr>td\{grid-column:1\/-1;padding-left:0\}/);
 });
 
-test("theme.css: リストの状態の欄は、In Progress・Cancelled が切れない最小幅を持つ。確認の行（.askrow）は、860px 以下でも全幅", () => {
+test("theme.css: リストの状態の欄は、In Progress が切れない最小幅を持つ。確認の行（.askrow）は、860px 以下でも全幅", () => {
   const m = css.match(/\.tbl\.edit td\[data-l="状態"\] select\{min-width:([\d.]+)em\}/);
   assert.ok(m && Number(m[1]) >= 9, m?.[0]);
   const narrow = css.slice(css.search(/@media\(max-width:860px\)\{\r?\n {2}\.tbl\.edit thead/));
@@ -495,9 +551,9 @@ test("app.js: 日付の欄（data-date）は、キャプチャ段階の change �
 
 test("app.js: 突発タスクの入力欄は、ヘッダーのボタンからだけ開く（空き時間を押す経路 data-free・data-freedate を持たない）。addUrgentTask で確定し、Enter は変換確定中は確定しない", () => {
   for (const s of ["data-free", "freedate", "snapFreeStart"]) assert.ok(!src.includes(s), s);
-  assert.ok(src.includes("addUrgentTask(d,"));
-  assert.ok(src.includes('e.key === "Enter" && !e.isComposing && e.target.matches("[data-ug=\\"title\\"]")'));
-  assert.match(src, /e\.key === "Escape" && \(S\.screen === "schedule" \|\| S\.screen === "todo"\) && \([^)]*S\.urgentDraft/);
+  assert.ok(src.includes("addTaskFull(d, input)") && !src.includes("addUrgentTask"), "作業枠は作らない（addTaskFull）");
+  assert.ok(src.includes("urgent: () => submitUrgent()") && src.includes("!imeActive(e)"), "Enter は data-enter=urgent で確定。変換中は確定しない");
+  assert.match(src, /e\.key === "Escape" && S\.screen === "schedule" && S\.urgentDraft\) \{ clearSel\(\); render\(\); \}/);
 });
 
 test("app.js: タスクを押して選ぶ状態（S.picked・data-pick・body.picking）を持たない。右の列の行は data-dragtask でドラッグする", () => {
@@ -506,8 +562,8 @@ test("app.js: タスクを押して選ぶ状態（S.picked・data-pick・body.pi
   assert.ok(!css.includes("picked") && !css.includes("picking") && !css.includes("data-pick"), "theme.css にも残さない");
 });
 
-test("app.js・theme.css: ヘッダーの「＋ 突発タスク」は、塗りの強調ボタン（btn primary）。hover でも文字が背景と同じ色にならない。暗い配色でも読める文字色", () => {
-  assert.ok(src.includes('<button class="btn primary" data-urgent-open'));
+test("app.js・theme.css: ヘッダーの「＋ 追加」は、塗りの強調ボタン（btn primary）。hover でも文字が背景と同じ色にならない。暗い配色でも読める文字色", () => {
+  assert.ok(src.includes('<button class="btn primary" data-addmenu'));
   const rule = (sel) => css.slice(css.indexOf(sel + "{"), css.indexOf("}", css.indexOf(sel + "{")));
   assert.ok(rule(".btn.primary").includes("background:var(--accent)") && rule(".btn.primary").includes("color:var(--on-accent)"), rule(".btn.primary"));
   assert.ok(rule(".btn.primary:hover,.btn.primary:focus-visible").includes("color:var(--on-accent)"), "hover の .btn:hover（文字が accent）で、塗りと文字が同じ色にならない");
@@ -525,17 +581,12 @@ test("theme.css: 空き時間のボタン（button.free）と凡例の空き時�
   assert.ok(!css.includes("button.free") && !css.includes(".sw.free"));
 });
 
-test("theme.css: 重要のバッジは 12px の太字、角の丸い帯（pill）", () => {
-  const r = css.slice(css.indexOf("#view .impbadge{"), css.indexOf("}", css.indexOf("#view .impbadge{")));
-  for (const s of ["font-size:12px", "font-weight:700", "border-radius:999px", "padding:2px 9px"]) assert.ok(r.includes(s), s);
-});
-
-test("app.js: ヘッダーの「＋ 突発タスク」は、clearSel() で選択を外し、スケジュール画面へ移り、urgentDefaultStart で開始を決めて件名にフォーカスする", () => {
-  assert.ok(src.includes("data-urgent-open") && src.includes("＋ 突発タスク"));
+test("app.js: ヘッダーの「＋ 追加」の「タスク追加」は、clearSel() で選択を外し、スケジュール画面へ移り、開始日を決め、期限は空で、件名にフォーカスする", () => {
+  assert.ok(src.includes("data-urgent-open") && src.includes(">タスク追加</button>"));
   const body = src.slice(src.indexOf("function openUrgent()"), src.indexOf('$("filebar").addEventListener("click"'));
   assert.match(body, /clearSel\(\)/);
   assert.match(body, /S\.screen = "schedule"/);
-  assert.match(body, /urgentDefaultStart\(date, clock\(\)\)/);
+  assert.match(body, /S\.urgentDraft = \{ start: date, due: "", title: "", projectId: "" \}/);
   assert.match(body, /\[data-ug="title"\]'?\)?\??\.focus/);
 });
 
@@ -627,15 +678,19 @@ test("app.js: 読み直しの描き直しを、打ちかけの入力の間は待
   assert.match(src, /const release = \(\) => \{ if \(!pressing\) return; pressing = false;[^\n]*flushSoon\(\); \};/);
   assert.match(src, /pointerdown[^\n]*setTimeout\(release, \d+\)/, "離した知らせが来なくても、待たせた描き直しを失わない");
   const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 1500);
-  assert.match(onChange, /el\.dataset\.ug !== undefined[^\n]*S\.urgentDraft = \{ \.\.\.S\.urgentDraft/, "突発タスクの欄は change で下書きへ");
+  assert.match(onChange, /el\.dataset\.ug !== undefined[\s\S]*S\.urgentDraft = \{ \.\.\.S\.urgentDraft/, "突発タスクの欄は change で下書きへ");
   assert.match(src, /if \(d\.ug\) return q\("data-ug", d\.ug\)/, "欄を移ったときの描き直しでも、フォーカスを保つ");
 });
 
-test("app.js: スケジュールを開いたとき（resetScroll）は、今の時刻によらず、08:00 が固定の段（stackBottom）のすぐ下に来るまでページを縦にスクロールする", () => {
-  const r = src.slice(src.indexOf("function render() {"), src.indexOf("function render() {") + 5000);
-  assert.ok(r.includes('if (reset && S.screen === "schedule") scrollToMorning();'), r);
-  const fn = src.slice(src.indexOf("function scrollToMorning()"), src.indexOf("function scrollToMorning()") + 700);
+test("app.js: スケジュールを開いたとき（resetScroll）と、日表示・週表示を切り替えたときは、今の時刻によらず 08:00 へ。日表示はページを、固定の段（stackBottom）のすぐ下まで。週表示は、カレンダーの枠（.cal.wk）の scrollTop を、日付の見出し・期限の行（--dh-h・--due-h）のすぐ下まで動かす", () => {
+  const r = fnSource("render");
+  assert.match(r, /morning = reset \|\| \(wkTop == null\) !== !wk;/);
+  assert.ok(r.includes('if (morning && S.screen === "schedule") scrollToMorning();'), r);
+  const fn = fnSource("scrollToMorning");
   assert.ok(fn.includes("pc(MORNING)") && fn.includes("stackBottom()") && !fn.includes("clock()"), fn);
+  assert.match(fn, /const wk = view\.querySelector\("\.cal\.wk"\);/);
+  assert.match(fn, /wk\.scrollTop = Math\.max\(0, wk\.scrollTop \+ y - wk\.getBoundingClientRect\(\)\.top - cssPx\("--dh-h"\) - cssPx\("--due-h"\)\);/);
+  assert.ok(fn.indexOf("wk.scrollTop =") < fn.indexOf("stackBottom()"), "週表示は枠を動かし、ページの位置の計算には進まない");
   assert.match(src, /const MORNING = 8 \* 60;/);
   assert.ok(!src.includes("scrollToNow"));
 });
@@ -645,43 +700,40 @@ test("theme.css: カレンダーの高さは固定（日・週とも 1 時間 88
   assert.ok(css.includes("#view .cal .blk.short .tm{display:inline;margin-right:4px}"));
 });
 
-test("app.js: 作業枠を押して選ぶと（selectSession）、そのタスクの編集欄を開く。選び直すと切り替わり（詳細の開閉は引き継ぐ）、外すと閉じる。「閉じる」は選択も外す", () => {
-  assert.ok(!src.includes("data-tedit-open") && !src.includes("teditOpen"), "「タスクを編集」のボタンは持たない");
-  const fn = src.slice(src.indexOf("const selectSession = "), src.indexOf("const selectSession = ") + 400);
-  assert.ok(fn.includes("Object.assign(S, sessionSelection(S.data, id, S.taskEdit))"), fn); // 規則は views.test.js の sessionSelection
-  assert.match(src, /if \(sb && !q\("\[data-rz\]"\)\) \{ const id = sb\.dataset\.dragsess \?\? sb\.dataset\.actbar \?\? sb\.dataset\.ghost; selectSession\(S\.selSess === id \? null : id\);/);
-  assert.match(src, /if \(q\("\[data-tedit-close\]"\)\) \{ clearSel\(\); render\(\); return; \}/);
+test("app.js: 作業枠のブロック（data-dragsess・data-actbar）の押下は、枠を選ばない。選択の状態・規則と、タスクの編集欄・枠の実績の入力欄は持たない", () => {
+  assert.ok(!src.includes("data-tedit-open") && !src.includes("teditOpen") && !src.includes("data-tedit-close"), "「タスクを編集」のボタン・編集欄の「閉じる」は持たない");
+  for (const old of ["selSess", "selectSession", "sessionSelection", "selectionKey", "revealSelection", "askClearAct", "deleteSelected", "actualFormTask", "data-actsave", "data-askclear", 'q("[data-actclear]")', "data-acclose"]) assert.ok(!src.includes(old), old);
+  assert.ok(!src.includes('q("[data-dragsess],[data-actbar]")'), "枠を押したときの選択の処理は無い");
 });
 
-test("app.js: 実績のブロック（data-actbar）・枠の影（data-ghost）の押下は、data-dragsess と同じ選択の処理に入る（欄外のクリックで外さない）。ドラッグ・下端のサイズ変更には入れない", () => {
-  assert.ok(src.includes('const sb = q("[data-dragsess],[data-actbar],[data-ghost]");'));
-  assert.match(src, /!q\("\[data-urgent-open\],\[data-dragsess\],\[data-actbar\],\[data-ghost\],\[data-mtg\],\[data-mact\],\[data-mghost\],/);
+test("app.js: 欄外のクリックで下書きを外さない対象は、カレンダーのブロック（.blk。作業枠・会議とも）から始まる。ドラッグ・下端のサイズ変更の始まりに、実績のブロックは入れない", () => {
+  assert.match(src, /!q\("\.blk,/);
   const dragLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-dragtask]")'));
   assert.ok(dragLine && !/actbar|ghost|mact/.test(dragLine), dragLine);
-  const rzLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-rz],[data-rzm]")'));
+  const rzLine = src.split("\n").find((l) => l.includes('e.target.closest("[data-rz]")'));
   assert.ok(rzLine && !/actbar|ghost|mact/.test(rzLine), rzLine);
 });
 
-test("theme.css: 予定の影（.pghost）は、透明の背景と点線の枠で、ブロックより下（z-index 0）。会議の実績後（.blk.mtg.act）は、会議の縁の色を混ぜた濃い背景と、実線の縁。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
-  assert.ok(css.includes(".blk.task.pghost,.blk.mtg.pghost{background:transparent;border:1px dashed var(--accent);color:var(--muted);opacity:.7;z-index:0;cursor:pointer}"));
-  assert.ok(css.includes(".blk.mtg.act{background:color-mix(in srgb,var(--meeting-edge) 32%,var(--surface));border:1px solid var(--meeting-edge);border-left:4px solid var(--meeting-edge)}"));
-  assert.ok(css.includes(".sw.mtgact{") && css.includes(".sw.pghost{"));
+test("theme.css: 実績（.blk.task.act・会議の .blk.mtg.act）は、選んだ日の予定の記録済みの行と同じ（グレーの背景・左の 6px の帯（タスクは青緑・会議は緑）・ほかの辺は細い線・件名も時刻も灰（--muted））。白の文字の規則は残さない。凡例の見本も同じ。色は変数だけ（ダーク配色でも読める）", () => {
+  assert.ok(!css.includes("pghost"), "実績とずれた予定の影の規則は無い");
+  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
+  assert.ok(css.includes(".sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}"));
+  assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
+  assert.ok(css.includes(".sw.mtgact{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--meeting-act)}"));
+  assert.ok(css.includes(".blk.act .tm{color:var(--muted);opacity:1}"), "時刻の行は灰（不透明度で薄めない）");
+  assert.ok(!/.(blk.(task|mtg).act|sw.(act|mtgact)){[^}]*(--on-accent|background:var(--(accent|meeting-act)))/.test(css), "実績のブロック・見本に、塗りつぶしと白の文字は残さない");
+  assert.equal((css.match(/--meeting:#[0-9A-F]{6};/g) ?? []).length, 3, "会議は単色（ライト・ダーク 2 か所）");
+  assert.ok(css.includes(".blk.act .nw{color:inherit}"), "実績の上の「いま」はブロックの文字色");
+  assert.ok(css.includes(".sw.mtgact{"));
 });
 
-test("theme.css・schedule.js: 予定の影の class は、ドラッグの見本（.ghost。pointer-events:none）と別の名前（pghost）。影の規則は pointer-events:none を持たない（押して選べる）。ドラッグの見本の .ghost の規則はそのまま", () => {
+test("schedule.js・theme.css: 実績とずれた予定の影（pghost）・凡例の「実績とずれた予定」は持たない。ドラッグの見本の .ghost の規則はそのまま", () => {
   const sc = readFileSync(new URL("../plugins/project-lens/src/ui/views/schedule.js", import.meta.url), "utf8");
-  assert.ok(!/class="[^"]*\bghost\b/.test(sc) && !/\bsw ghost\b/.test(sc) && !/\$\{kind\} ghost"/.test(sc), "schedule.js の class に ghost を使わない");
-  const rules = css.match(/[^{}]*\bpghost\b[^{}]*\{[^}]*\}/g) ?? [];
-  assert.ok(rules.length >= 2, rules.join("\n"));
-  for (const r of rules) assert.ok(!/pointer-events\s*:\s*none/.test(r), r);
-  assert.ok(!/(^|[}\s,])\.blk[^{]*\.ghost\b|\.sw\.ghost\b/.test(css), "影・凡例の規則に .ghost を使わない");
+  assert.ok(!/pghost|data-ghost|data-mghost|data-lockghost|実績とずれた/.test(sc), "schedule.js に影は無い");
+  assert.ok(!/class="[^"]*ghost/.test(sc), "schedule.js の class に ghost を使わない");
   assert.ok(css.includes(".ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);background:var(--accent-soft);border-radius:5px;font-size:12px;padding:2px 6px;color:var(--accent);pointer-events:none;z-index:5}"), "ドラッグの見本の規則はそのまま");
 });
 
-test("app.js: 会議の実績のブロック（data-mact）・会議の影（data-mghost）の押下は、data-mtg と同じ会議の選択（selMtg）に入る", () => {
-  assert.ok(src.includes('const mb = q("[data-mtg],[data-mact],[data-mghost]");'));
-  assert.match(src, /if \(mb && !q\("\[data-rzm\]"\)\) \{ const id = mb\.dataset\.mtg \?\? mb\.dataset\.mact \?\? mb\.dataset\.mghost; S\.selMtg = S\.selMtg === id \? null : id;/);
-});
 
 test("theme.css: スケジュールの凡例の色の見本は 18×14px（線・点線・塗りは .sw の規則のまま）。文字は 12px。現在時刻の線は高さ 0 のまま、行の中央に置く（#view の中だけ）", () => {
   assert.ok(css.includes("#view .toolbar .slegend{margin:0 0 0 10px;gap:2px 12px;font-size:12px}"));
@@ -694,14 +746,7 @@ test("theme.css: カレンダーの上の入力欄（#mtgslot）は、中身が�
   assert.ok(css.includes("#view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));"));
 });
 
-test("app.js: 実績の保存（data-actsave）は、入力欄（data-ac）を押した時に読み、recordActual を 1 回の apply で保存し（枠と状態を一緒に）、件名と時刻と、状態を変えたことを通知で言う。プロジェクト画面にも now を渡す", () => {
-  const i = src.indexOf('q("[data-actsave]")');
-  assert.ok(i > 0, "data-actsave のハンドラ");
-  const a = src.slice(i, src.indexOf('q("[data-actclear]")'));
-  assert.ok(a.includes('view.querySelector(`[data-ac="${k}"]`)') && a.includes("recordActual(d, taskId, slot, now)") && a.includes("apply("), a);
-  assert.equal(a.match(/apply\(/g).length, 2, "apply は、予定の枠（recordSlotActual）と「＋ 実績を追加」（recordActual）の経路で 1 回ずつ");
-  assert.ok(a.includes("taskTitle(taskId)") && a.includes("の実績を入れました") && a.includes("状態を In Progress にしました") && a.includes("待ち先の記録は外しました"), a);
-  assert.ok(a.includes("clearSel()"), "保存したら、選択と入力欄を閉じる");
+test("app.js: 古い確認・開始/終了のボタンは持たない。プロジェクト画面にも now を渡す", () => {
   for (const old of ["data-session-actual", "data-confirm", "confirmTodaySession", "confirmSession", "confirmMeeting"]) assert.ok(!src.includes(old), old);
   assert.match(src, /renderProjects\(S\.data, today, \{[^}]*now: clock\(\)/);
   assert.ok(!src.includes("data-rec-start") && !src.includes("data-rec-end") && !src.includes("startActual") && !src.includes("stopActual"), "「開始」「終了」は持たない");
@@ -717,72 +762,82 @@ test("sticky.js・theme.css: スケジュールは、ヘッダー・操作の行
   assert.match(stk, /root\.setProperty\("--slot-h", `\$\{view\.querySelector\("#mtgslot"\)\?\.offsetHeight \?\? 0\}px`\)/);
   assert.match(stk, /root\.setProperty\("--dh-h", `\$\{view\.querySelector\("\.cal\.wk \.week \.dh"\)\?\.offsetHeight \?\? 0\}px`\)/);
   assert.ok(css.includes("#view .stop{position:sticky;top:var(--hh,0px);z-index:9;"));
-  assert.ok(css.includes("#view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px) - var(--dh-h,0px) - var(--due-h,0px)));overflow-y:auto;"), "入力欄は、積んだ高さが画面の 55% を超えないよう、欄の中でスクロールする（下端の帯があっても、カレンダーに約 40% 残す）");
-  assert.ok(css.includes("#view .cal.wk .week .dh{top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px))}"));
-  assert.ok(css.includes("#view .cal.wk .week:first-child>div:first-child{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px));"));
+  assert.ok(css.includes("#view #mtgslot:not(:empty){position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px));z-index:9;max-height:max(120px,calc(55vh - var(--hh,0px) - var(--stop-h,0px)));overflow-y:auto;"), "入力欄は、積んだ高さが画面の 55% を超えないよう、欄の中でスクロールする。週表示の日付の見出し・期限の行は、カレンダーの枠の中に固定するので、引かない");
+  assert.ok(css.includes("#view .cal.wk .week .dh{top:0}"), "日付の見出しは、カレンダーの枠の中の上端に固定する");
+  assert.ok(css.includes("#view .cal.wk .week:first-child>div:first-child{position:sticky;top:0;"));
   assert.ok(css.includes("@media (max-width:640px){#view .cal.wk{overflow-x:auto}}"));
   assert.ok(!/\n\.cal\.wk \.week:first-child/.test(css) && !css.includes("@media (max-width:640px){.cal.wk{"), "#view の外の規則として残さない");
 });
 
-test("app.js: 枠を選んで固定の段（編集欄など）が高くなり、選んだ枠が段の下に隠れたら、その下へページを動かす（stackBottom は --hh・--stop-h・--slot-h・--dh-h の和）", () => {
-  const r = src.slice(src.indexOf("function render() {"), src.indexOf("function render() {") + 5000);
-  assert.ok(r.includes('const selKey = S.screen === "schedule" ? selectionKey(S.selSess, S.taskEdit) : null;'), r);
-  assert.ok(r.includes('if (revealSelection(lastSelKey, selKey)) { const b = view.querySelector(".blk.sel")?.getBoundingClientRect(), top = stackBottom(); if (b && b.top < top) window.scrollBy(0, b.top - top - 8); }'), "選択・編集欄が変わった描き直しだけ");
-  assert.ok(r.includes("lastSelKey = selKey;"));
-  const fn = src.slice(src.indexOf("function stackBottom()"), src.indexOf("function stackBottom()") + 400);
-  for (const k of ["--hh", "--stop-h", "--slot-h", "--dh-h", "--due-h"]) assert.ok(fn.includes(`"${k}"`), k);
+test("受入 28・theme.css: 週表示のカレンダーの枠（.cal.wk）は、縦の高さの上限（画面の高さから固定の段を引いた値の約半分。下限 240px）で、中で縦にスクロールする（横は隠す。640px 以下は横スクロール）", () => {
+  assert.ok(css.includes("#view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}"));
+  assert.ok(css.includes(".cal.wk{overflow-x:hidden}") && !css.includes(".cal.wk{overflow-x:clip}"), "clip は縦の auto と組み合わせると hidden になる。明示する");
+});
+
+test("app.js: stackBottom は --hh・--stop-h・--slot-h の和（固定の段の下端）。週表示の日付の見出し・期限の行（--dh-h・--due-h）は、カレンダーの枠の中に固定するので、足さない", () => {
+  const fn = fnSource("stackBottom");
+  for (const k of ["--hh", "--stop-h", "--slot-h"]) assert.ok(fn.includes(`"${k}"`), k);
+  for (const k of ["--dh-h", "--due-h"]) assert.ok(!fn.includes(`"${k}"`), k);
+});
+
+test("受入 28: render は、週表示のカレンダーの枠の scrollTop を、描き直しの前に控えて、描き直しのあとに戻す（ブロックを動かしても位置が戻らない）", () => {
+  const r = fnSource("render");
+  const save = r.indexOf('const wkTop = view.querySelector(".cal.wk")?.scrollTop;'), draw = r.indexOf("view.innerHTML = renderBody();"), back = r.indexOf("if (wk && wkTop != null) wk.scrollTop = wkTop;"), morn = r.indexOf("scrollToMorning();");
+  assert.ok(save > 0 && draw > save && back > draw && morn > back, `${save} ${draw} ${back} ${morn}`);
+});
+
+test("受入 28: S.wkDay は、描き直しのたびに、見ている週（S.sdate の週）の中にあるかを見て、無い・週の外なら、今日（週に今日が無ければ月曜）に選び直す。scheduleOpts で渡す。clearSel・moveSdate・reloadFile では消さない", () => {
+  const r = fnSource("render");
+  assert.ok(r.includes("if (!S.wkDay || mondayOf(S.wkDay) !== calWeek) S.wkDay = mondayOf(clock().date) === calWeek ? clock().date : calWeek;"), r);
+  assert.ok(r.indexOf("S.wkDay = mondayOf") < r.indexOf("view.innerHTML = renderBody();"));
+  assert.match(lineOf("const scheduleOpts = "), /wkDay: S\.wkDay/);
+  for (const f of ["moveSdate", "reloadFile"]) assert.ok(!fnSource(f).includes("wkDay"), f);
+  assert.ok(!lineOf("const clearSel = ").includes("wkDay") && !lineOf("const closePanes = ").includes("wkDay"));
+});
+
+test("受入 28: 週表示で日を選ぶ（pickWkDay）と、選んだ日が変わったときだけ欄・確認を閉じて true。日表示へは切り替えず、描き直しは呼び手。行の強調（S.highlight・focusBlock）は持たない", () => {
+  const f = fnSource("pickWkDay");
+  assert.match(f, /if \(day === S\.wkDay\) return false;/);
+  assert.match(f, /S\.wkDay = day; closePanes\(\);/);
+  assert.ok(!/S\.sview = |render\(/.test(f), f);
+  for (const k of ["focusBlock", "S.highlight", "HIGHLIGHT_MS", "data-focus"]) assert.ok(!src.includes(k), k);
+});
+
+test("theme.css: 日表示の右の列（900px 以下で積むとき）の行は、ページの固定の段の下端に合わせて移る（scroll-margin-top）。週表示の「選んだ日の予定」の欄には付けない（欄へ移る動きは無い）", () => {
+  assert.ok(css.includes("#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"), "下端の帯（約 52px）にも隠れない");
+  assert.ok(!/#view \.wkplan[,{]/.test(css.replace(/#view \.wkplan\{margin-top/, "")), "欄の scroll-margin は無い");
+  assert.ok(!css.includes("#view .wkplan .tdlist>li"), "欄の中の行には付けない（欄の中のスクロールでも、固定の段の高さだけ離れてしまう）");
+});
+
+test("theme.css・app.js: 週表示の「選んだ日の予定」は、見出しを欄の上に残し、行の一覧だけを欄の中で縦にスクロールする。欄の高さの上限は、カレンダーの枠と同じ式。描き直しでも一覧の位置を保つ", () => {
+  assert.ok(css.includes("#view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}"), "枠と同じ式・下限");
+  assert.match(css, /#view \.wkplan>\.tdlist\{min-height:0;overflow-y:auto;/);
+  const r = fnSource("render");
+  assert.ok(r.includes('planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop'), r);
+  assert.ok(r.indexOf("planTop =") < r.indexOf("view.innerHTML = renderBody();") && r.indexOf("plan.scrollTop = planTop") > r.indexOf("view.innerHTML = renderBody();"));
 });
 
 test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見出しの下（--dh-h）に固定し、高さを --due-h に測る。開いたセルは高さの上限で、中でスクロールする。開閉（data-sdue）は showDue を反転して保存する", () => {
   assert.match(stk, /root\.setProperty\("--due-h", `\$\{view\.querySelector\("\.cal\.wk \.week \.duehd"\)\?\.offsetHeight \?\? 0\}px`\)/);
-  assert.ok(css.includes("#view .cal.wk .week>.duehd,#view .cal.wk .week>.duecell,#view .cal.wk .week>.dueoff{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--dh-h,0px));z-index:7;"));
+  assert.ok(css.includes("#view .cal.wk .week>.duehd,#view .cal.wk .week>.duecell,#view .cal.wk .week>.dueoff{position:sticky;top:var(--dh-h,0px);z-index:7;"), "カレンダーの枠の中で、日付の見出しのすぐ下");
   assert.match(css, /#view \.cal\.wk \.week>\.duecell\{max-height:96px;overflow-y:auto/);
   assert.ok(src.includes('if (q("[data-sdue]")) { togglePref("showDue"); return; }'));
   assert.ok(src.includes("showDue: S.prefs.showDue"), "scheduleOpts に渡す");
 });
 
 test("app.js: スケジュールの描き直しでは、カレンダー（#calslot）の画面上の位置を保つ（入力欄が開いて上に高さが足されても、押した枠が動かない）", () => {
-  const r = src.slice(src.indexOf("function render() {"), src.indexOf("function render() {") + 5000);
+  const r = fnSource("render");
   assert.match(r, /const calTop = S\.screen === "schedule" \? view\.querySelector\("#calslot"\)\?\.getBoundingClientRect\(\)\.top : null;/);
-  assert.match(r, /if \(calTop != null && !reset && S\.screen === "schedule"\)/);
+  assert.match(r, /else if \(calTop != null && S\.screen === "schedule"\)/, "08:00 へ動かすとき（morning）以外");
 });
 
-test("app.js: 右の列の開け閉めで今日の位置へ戻すのは、ガントのときだけ（スケジュールでは scrollToMorning で跳ばない）", () => {
-  const fn = src.slice(src.indexOf("function togglePref(key)"), src.indexOf("function togglePref(key)") + 400);
-  assert.match(fn, /if \(key === "showPrio" && S\.screen === "gantt"\) S\.resetScroll = true;/);
-});
-
-test("app.js: Delete・Backspace は、編集欄・入力欄（[data-tedit]・.mtgform・.actform）の中のボタンにフォーカスがあるときは枠を消さない", () => {
-  assert.ok(src.includes('const typing = e.target.matches?.("input,select,textarea") || !!e.target.closest?.("[data-tedit], .mtgform, .actform");'));
-});
-
-test("app.js: 実績の入力欄（.actform）・実績の追加（data-actadd）・会議の実績の保存（data-mtgact）のクリックでは、選択を外さない。actAdd も選択と一緒に外す", () => {
-  const g = src.slice(src.indexOf("// 欄外のクリックで"), src.indexOf("// 欄外のクリックで") + 400);
-  for (const s of [".actform", "[data-actadd]", "[data-actsave]", "[data-mtgact]", "S.actAdd"]) assert.ok(g.includes(s), s);
-  assert.match(src, /const clearSel = \(\) => \{[^}]*S\.actAdd = null;/);
-  assert.match(src, /S\.actAdd = \{ date \}/);
-  assert.ok(src.includes("actAdd: S.actAdd"), "scheduleOpts に渡す");
-  assert.ok(src.includes("data-actadd") && src.includes("＋ 実績を追加"));
-  assert.ok(src.includes('if (q("[data-actcancel]")) { S.actAdd = null; S.actDraft = null; render(); return; }'));
-});
-
-test("app.js: 会議の実績の保存（data-mtgact）は、入力欄（data-ma）を押した時に読み、setMeetingActual で保存する", () => {
-  const i = src.indexOf('q("[data-mtgact]")');
-  assert.ok(i > 0);
-  const a = src.slice(i, i + 500);
-  assert.ok(a.includes('view.querySelector(`[data-ma="${k}"]`)') && a.includes("setMeetingActual(d, id, span, now)") && a.includes('upd = S.data.events.find((m) => m.id === id)?.confirmed === true') && a.includes('upd ? "会議の実績を更新しました" : "会議の実績を入れました"'), a);
-});
-
-test("app.js: 読み直しなどで選択中の枠が無くなったら、選択と編集欄を外す", () => {
-  assert.ok(src.includes("if (S.selSess && !allSessions(S.data).some((s) => s.id === S.selSess)) { S.selSess = null; S.taskEdit = null; }"));
-});
 
 test("app.js: 書式（filebar の行の renderBar、keydown の閉じ）", () => {
   assert.ok(!src.includes('` : "";  renderBar();') && !src.includes("return; }});"));
 });
 
 test("app.js: 一括の「実績にする」（data-confirmall）は持たない。setStatus は実行中の枠を扱わない", () => {
-  const fn = src.slice(src.indexOf("function setStatus("), src.indexOf("function setStatus(") + 1500);
+  const fn = fnSource("setStatus");
   assert.ok(!fn.includes("stopRunningIfClosed") && !fn.includes("実行中"), fn);
   assert.ok(!src.includes("data-confirmall"));
 });
@@ -812,10 +867,6 @@ test("app.js: 文字・状態の絞り込み（S.tq・S.tstatus）は、メモ�
   assert.doesNotMatch(src, /savePrefs\([^)]*tq|localStorage[^\n]*tq/, "保存しない");
 });
 
-test("theme.css: スケジュールの重要の枠は、件名の紫の太字だけ（左の線は付けない）", () => {
-  assert.ok(css.includes("#view .blk.imp .ttl{color:var(--imp);font-weight:700}"));
-  assert.ok(!/\.blk\.imp\{[^}]*box-shadow/.test(css), "左の線（box-shadow）は持たない");
-});
 
 test("theme.css: いまのブロックは「いま」の文字だけ（赤い外枠を持たない）。現在時刻の線は 1 つの見た目（.nowline.off などの違いを持たない）で、クリックを通す", () => {
   assert.ok(!/\.blk\.now\{[^}]*box-shadow/.test(css), "外枠（box-shadow）を持たない");
@@ -848,106 +899,63 @@ test("app.js: render は、画面を描けない例外（不正な日付など�
   assert.match(body, /try \{\s*view\.innerHTML = renderBody\(\);\s*\} catch \(e\) \{[\s\S]*?画面を描けません[\s\S]*?refreshBanner\(\)/);
 });
 
-test("app.js: 実績の入力欄（data-ac・data-ma）は、change で S.actDraft（key 付き）へ写し、保存の成功・キャンセル・選択の変更（clearSel）で消す。保存の失敗では消さない", () => {
-  const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 2500);
-  assert.match(onChange, /el\.dataset\.ac !== undefined \|\| el\.dataset\.ma !== undefined[\s\S]*S\.actDraft = \{ key:/, "change で下書きへ");
-  assert.ok(src.includes("actDraft: S.actDraft"), "描画へ渡す");
-  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.actDraft = null/, "選択を外すと消す");
-  const i = src.indexOf('q("[data-actsave]")');
-  const a = src.slice(i, src.indexOf('q("[data-actcancel]")'));
-  assert.ok(a.includes("clearSel(); render();"), "枠・追加の保存の成功は clearSel で消す");
-  assert.ok(!a.slice(0, a.indexOf("if (apply(")).includes("S.actDraft = null"), "失敗の経路では消さない");
-  assert.ok(src.includes('if (apply((d) => setMeetingActual(d, id, span, now), upd ? "会議の実績を更新しました" : "会議の実績を入れました")) S.actDraft = null;'), "会議は成功したときだけ消す");
-});
 
-test("app.js: 実績の下書きは、入力欄を囲む実績の欄（.actform。枠と会議で共通）から、会議（data-mtgact）か枠（data-actsave）かを読む。会議の実績の欄は会議の編集欄（.mtgform）の外にある", () => {
-  const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 2500);
-  assert.ok(onChange.includes('const form = el.closest(".actform"), g = '), onChange.slice(0, 1500));
-  assert.ok(!onChange.includes('closest(".actform, .mtgform")'), "会議の実績の入力欄は .mtgform の中に無い");
-  assert.ok(onChange.includes('form?.querySelector("[data-mtgact]")?.dataset.mtgact') && onChange.includes('form?.querySelector("[data-actsave]")?.dataset.actsave'));
-});
-
-test("app.js: 予定の枠の実績の保存（data-actsave に枠の ID）は、日付・開始・終了を下書きへ先に写し、空・不正なら通知して下書きを残し、recordSlotActual を apply に通す。初回と更新で通知を分ける", () => {
-  const i = src.indexOf('q("[data-actsave]")');
-  const a = src.slice(i, src.indexOf('q("[data-actcancel]")'));
-  const slotPath = a.slice(0, a.indexOf("recordActual(d, taskId"));
-  assert.match(slotPath, /S\.actDraft = \{ key: sid, task: "", \.\.\.slot \};[\s\S]*isDate\(slot\.date\)[^\n]*toast\("日付・時刻を入力してください"\); return; \}/, slotPath);
-  assert.ok(slotPath.indexOf("S.actDraft = { key: sid") < slotPath.indexOf("isDate(slot.date)"), "検査の前に下書きへ写す");
-  assert.match(slotPath, /apply\(\(d\) => \{ r = recordSlotActual\(d, sid, slot, now\); return r\.data; \}, null, \{ quiet: true \}\)/);
-  assert.ok(!slotPath.slice(0, slotPath.indexOf("if (apply(")).includes("S.actDraft = null"), "失敗の経路では下書きを消さない");
-  assert.ok(slotPath.includes("clearSel(); render();"), "成功で選択と下書きを外す");
-  assert.ok(slotPath.includes("の実績を ${slot.start}–${slot.end} に更新しました") && slotPath.includes("の ${slot.start}–${slot.end} の実績を入れました"), slotPath);
-  assert.ok(slotPath.includes("taskTitle(r.taskId)"));
-});
-
-test("app.js: 実績を消す（data-actclear）は clearActual を apply に通し、成功で下書きを消し、件名で通知する。欄外のクリックでも選択を外さない", () => {
-  const i = src.indexOf('q("[data-actclear]")');
-  assert.ok(i > 0, "data-actclear のハンドラ");
-  const a = src.slice(i, i + 600);
-  assert.match(a, /apply\(\(d\) => \{ const r = clearActual\(d, s\.id\); if \(r\.error\) throw new Error\(r\.error\); return r\.data; \}, null, \{ quiet: true \}\)/, a);
-  assert.ok(a.includes("S.actDraft = null") && a.includes("の実績を消しました") && a.includes("taskTitle(s.taskId)"), a);
-  const g = src.slice(src.indexOf("// 欄外のクリックで"), src.indexOf("// 欄外のクリックで") + 400);
-  assert.ok(g.includes("[data-actclear]"), g);
-});
-
-test("ToDo タブ: index.html のタブ（スケジュールと稼働の間）、renderBody の renderTodo（週・入力欄の行・下書き）、build の MODULES（schedule.js の後）", () => {
-  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
-  assert.ok(html.indexOf('id="tab-schedule"') < html.indexOf('id="tab-todo"') && html.indexOf('id="tab-todo"') < html.indexOf('id="tab-workload"'));
-  assert.ok(src.includes("S.screen = b.id.slice(4)"), "tab-todo のクリックで S.screen が todo になる");
+test("右の列: renderBody はスケジュール画面を scheduleOpts（右の列の状態を side で渡す）で描く。build の MODULES は todo.js が schedule.js の前（schedule.js が todo.js の部品で右の列を描く）", () => {
+  assert.ok(src.includes("S.screen = b.id.slice(4)"), "タブのクリックで S.screen が変わる");
   const body = src.slice(src.indexOf("function renderBody()"), src.indexOf("function placeTaskPop"));
-  assert.ok(body.includes('S.screen === "todo") return renderTodo(S.data, today, { week: S.todoWeek, now: clock(), open: S.tdOpen, col: S.tdCol, draft: S.tdDraft, mode: S.tdMode, plan: S.tdPlan, chase: S.tdChase, urgentDraft: S.urgentDraft, edit: S.taskEdit, editCol: S.tdEditCol, pendingWait: S.pendingWait, pendingDone: S.pendingDone });'), body);
+  assert.ok(body.includes("return renderSchedule(S.data, today, scheduleOpts());"), body);
   const build = readFileSync(new URL("../plugins/project-lens/tools/build.js", import.meta.url), "utf8");
-  assert.ok(build.indexOf('"src/ui/views/schedule.js"') < build.indexOf('"src/ui/views/todo.js"'));
+  assert.ok(build.indexOf('"src/ui/views/todo.js"') < build.indexOf('"src/ui/views/schedule.js"'));
 });
 
-test("ToDo タブ: 古い ToDo の状態・ハンドラ・関数は無い", () => {
+test("右の列: 古い ToDo の状態・ハンドラ・関数は無い", () => {
   for (const s of ["todoDay", "tdAct", "tdAskDel", "renderTodayTodos", "setTodoDay", "submitTodoInput", "deleteTodoNow", "data-tdnew", "data-tdday", "data-tdassign", "data-tdcarry", "data-tddel", "data-tdactsave", "dataset.tdone", "dataset.tdtitle", "dataset.tdcktoggle", "dataset.ta ", "addTodo(", "assignToDay(", "carryTodo(", "deleteTodo(", "ToDo）"]) assert.ok(!src.includes(s), s);
-  assert.ok(src.includes('for (const k of ["tf", "tdckadd", "tp", "ch"])'), "入力中の欄（読み直しで描き直さない・フォーカスを保つ）");
+  assert.ok(src.includes('for (const k of ["tp", "ch"])'), "入力中の欄（読み直しで描き直さない・フォーカスを保つ）");
 });
 
-test("ToDo タブ: 完了の入力欄のチェックリストは、ほかの画面と同じ部品（data-ck*）。操作はすぐ保存し、apply が先に下書きへ写す", () => {
-  for (const s of ["data-tdckadd", "data-tdckdel", "data-tfck"]) assert.ok(!src.includes(`[${s}]`) && !src.includes(`"${s}"`), `${s} のハンドラは無い`);
-  const i = src.indexOf("function apply(edit, msg"), a = src.slice(i, i + 500);
-  assert.ok(a.includes('view.querySelector(".tdform")') && a.indexOf("S.tdDraft = tdFormDraft(") > 0 && a.indexOf("S.tdDraft = tdFormDraft(") < a.indexOf("next = edit(S.data)"), "下書きが先");
-  assert.match(src, /const tdca = q\("\[data-tdckall\]"\);[^\n]*\s*if \(tdca\) \{ apply\(\(d\) => checkAllChecklist\(d, tdca\.dataset\.tdckall\)\); return; \}/);
+test("右の列: 状態（S.todoWeek）。週の移動で、今日へ・催促の欄を閉じる", () => {
+  assert.match(src, /todoWeek: mondayOf\(clock\(\)\.date\), tdPlan: null/);
+  assert.match(src, /function moveTodoWeek\(week\) \{[^}]*S\.tdPlan = null; S\.tdChase = null;/);
 });
 
-test("ToDo タブ: 状態（S.todoWeek・S.tdOpen・S.tdDraft）。描き直しで、無いタスクの入力欄を閉じる。画面の移動・週の移動・clearSel で閉じる", () => {
-  assert.match(src, /todoWeek: mondayOf\(clock\(\)\.date\), tdOpen: null, tdCol: null, tdDraft: null/);
-  assert.ok(src.includes('if (S.tdOpen && (!S.data?.tasks.some((t) => t.id === S.tdOpen) || S.tdCol !== "today")) { S.tdOpen = null; S.tdCol = null; S.tdDraft = null; }'), "無いタスク・列の値が無い／不正なら閉じる");
-  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null;/);
-  assert.match(src, /function moveTodoWeek\(week\) \{[^}]*S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null;/);
+test("右の列: 編集（data-gedit）は、ガントと同じ窓（openTaskPop）を開く。スケジュールの窓の削除は、窓の中で確認する（S.tpop.askDel）。窓は、読み直しで対象が消えたら閉じる", () => {
+  assert.ok(!src.includes("data-tdedit"), "行の下の編集欄の処理は無い");
+  assert.match(src, /const ge = q\("\[data-gedit\]"\) \?\? [^\n]*\n\s*if \(ge\) \{[^\n]*openTaskPop\(ge\.dataset\.gedit,/);
+  assert.ok(src.includes('if (dl && S.screen === "schedule") { S.tpop = { ...S.tpop, askDel: true }; render(); return; }'), "スケジュールは窓の中で確認");
+  assert.ok(src.includes('if (q("[data-tpopdelno]")) { S.tpop = { ...S.tpop, askDel: false }; render(); return; }'), "やめる");
+  assert.ok(src.includes("S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)"), "対象が消えたら窓も閉じる");
+  assert.ok(/tpop: S\.tpop/.test(src.slice(src.indexOf("const scheduleOpts"), src.indexOf("const scheduleOpts") + 600)), "スケジュールにも窓の状態を渡す");
 });
 
-test("ToDo タブ: 完了（data-tdopen。data-tdmodeopen で今日の分か完了）は開閉し、切り替え（data-tdmode）は入力を残す。キャンセル（data-tdcancel）は閉じる", () => {
-  assert.match(src, /const tdo = q\("\[data-tdopen\]"\);\s*if \(tdo\) \{ const id = tdo\.dataset\.tdopen, col = tdo\.dataset\.tdcol, m = tdo\.dataset\.tdmodeopen, same = S\.tdOpen === id && S\.tdCol === col && S\.tdMode === m; S\.tdOpen = same \? null : id; S\.tdCol = same \? null : col; S\.tdMode = m; S\.tdDraft = null;/); // 押した列（S.tdCol）の行にだけ開く。同じ列の同じ行の同じボタンで閉じる
-  assert.match(src, /const tdm = q\("\[data-tdmode\]"\);[^\n]*\s*if \(tdm\) \{ S\.tdDraft = tdFormDraft\(tdm\.closest\("\.tdform"\), S\.tdOpen\); S\.tdMode = tdm\.dataset\.tdmode; render\(\); return; \}/);
-  assert.match(src, /q\("\[data-tdcancel\]"\)\) \{ S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; render\(\); return; \}/);
+test("タスクの枠を押すと、件名を押したときと同じ編集の窓が開く（週表示・日表示）。ボタン・つまみ・ドラッグとつまみの直後では開かない", () => {
+  const i = src.indexOf("const pk = blockPressKind(q);"), blk = src.slice(i, src.indexOf("if (ge) {", i));
+  assert.ok(i > 0, "押下の種類を先に求める");
+  assert.ok(blk.includes('const press = S.screen === "schedule" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag");'), "ボタン（button）・つまみ（rz）・ドラッグとつまみの直後は除く");
+  assert.ok(blk.includes('const ge = q("[data-gedit]") ?? (press ? q(".blk")?.querySelector("[data-gedit]") : null);'), "押した枠の件名（data-gedit）と同じ開き方。表示（週・日）で分けない");
+  assert.ok(!blk.includes('S.sview === "day"'), "日表示だけに限らない");
 });
 
-test("ToDo タブ: 編集（data-tdedit）は、スケジュールと同じ編集欄を S.taskEdit で開く。同じ行でもう一度押すと閉じ、完了・今日へ・催促の入力欄は閉じる", () => {
-  assert.match(src, /const tde = q\("\[data-tdedit\]"\);[^\n]*\s*if \(tde\) \{[^\n]*S\.taskEdit = same \? null : \{ id, full: false, askDel: false \}; S\.tdEditCol = same \? null : col; S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; S\.tdPlan = null; S\.tdChase = null; render\(\); return; \}/);
-  assert.ok(src.includes('!["schedule", "todo"].includes(S.screen)'), "ToDo 画面でも、編集欄を開いたままにする");
+test("受入 28: 週表示で、カレンダーの列（ブロック・列の空いた所）を押すと、その列の日を選ぶ。タスクの枠は、続けて編集の窓も開く（選ぶのは窓を開くより先）。ボタン・つまみ・ドラッグの直後は選ばない", () => {
+  const i = src.indexOf("const pk = blockPressKind(q);"), blk = src.slice(i, src.indexOf("if (ge) {", i));
+  assert.ok(blk.includes('const wcol = press && S.sview === "week" ? q(".cal.wk .col[data-date]") : null;'), blk);
+  assert.ok(blk.includes("const daySel = !!wcol && pickWkDay(wcol.dataset.date);"), blk);
+  assert.ok(blk.indexOf("pickWkDay(") < blk.indexOf("const ge = "), "日を選んでから、窓を開く");
+  assert.ok(src.includes("let cleared = daySel;"), "会議のブロック・列の空いた所は、最後の描き直しで選んだ日を出す");
 });
 
-test("ToDo タブ: 「実績を外す」（data-tdactclear）は、予定の枠なら clearActual、実績だけの枠なら removeSession を apply に通す", () => {
-  const i = src.indexOf('const tac = q("[data-tdactclear]")'), a = src.slice(i, i + 700);
-  assert.ok(i > 0 && a.includes('s.kind !== "planned"') && a.includes("removeSession(d, s.id)") && a.includes("clearActual(d, s.id)") && a.includes("の実績を外しました"), a);
+test("theme.css: 週表示の枠・会議の件名は 1 行で「…」（列が細くなっても縦に崩れない）。30 分未満の枠のつまみは、日表示の 15 分の枠と同じ 4px で、掴みの線を出さない", () => {
+  assert.ok(css.includes("#view .cal.wk .blk{white-space:nowrap;text-overflow:ellipsis}"));
+  assert.ok(css.includes("#view .cal.wk .blk:not(.short) .tm{overflow:hidden;text-overflow:ellipsis}"), "時刻の行（ブロックの行）も「…」");
+  assert.ok(css.includes("#view .cal.wk .blk.short .rz{height:4px}") && css.includes("#view .sday .blk.tl-s15 .rz{height:4px}"), "週表示・日表示で同じ 4px");
+  assert.ok(css.includes("#view .cal.wk .blk.short .rz::after{display:none}"));
 });
 
-test("ToDo タブ: 今日の分の保存は、実績だけを completeToday で書き、成功で閉じて通知する", () => {
-  const i = src.indexOf('if (S.tdMode === "today")'), a = src.slice(i, i + 500);
-  assert.ok(i > 0 && a.includes("completeToday(d, id, completeInput(draft).actual, now).data") && a.includes("S.tdOpen = null;") && a.includes("今日の分を記録しました"), a);
-});
-
-test("ToDo タブ: 保存（data-tdsave）は、欄の値を先に S.tdDraft へ写してから completeTask を apply に通す。成功で閉じて、状態・解除・次回を通知する", () => {
-  const i = src.indexOf('const tds = q("[data-tdsave]")'), a = src.slice(i, i + 1600);
-  assert.ok(i > 0, "ハンドラ");
-  assert.ok(a.indexOf("S.tdDraft = tdFormDraft(") >= 0 && a.indexOf("S.tdDraft = tdFormDraft(") < a.indexOf("completeTask(d, id"), "下書きが先");
-  assert.match(src, /function tdFormDraft\(form, key\) \{[^]*?return \{ key, date: f\("date"\), start: f\("start"\), end: f\("end"\), status: f\("status"\) \};/);
-  assert.match(a, /apply\(\(d\) => \{ r = completeTask\(d, id, completeInput\(draft\), now\); return r\.data; \}, null, \{ quiet: true \}\)/); // 入力の変換は views.test.js の completeInput
-  assert.match(a, /S\.tdOpen = null; S\.tdCol = null; S\.tdDraft = null; render\(\);/);
-  for (const s of ["にしました", "未来の予定の枠 ${r.released} 件を解除しました", "次回（期限"]) assert.ok(a.includes(s), s);
+test("受入 28: 週表示の日付の見出し（data-day）は、押すとその日を選び、ダブルクリック（2 回目の click）・Shift+Enter で、その日の日表示", () => {
+  const line = src.split("\n").find((l) => l.includes('q("[data-day]")')) ?? "";
+  assert.ok(line.includes('if (e.detail >= 2) { S.sview = "day"; moveSdate(dy0.dataset.day); } else { pickWkDay(dy0.dataset.day); render(); }'), line);
+  const k = src.slice(src.indexOf("/* ---------- キーボード ---------- */"));
+  assert.match(k, /const dh = e\.key === "Enter" && e\.shiftKey && !imeActive\(e\) \? e\.target\.closest\?\.\("\[data-day\]"\) : null;/);
+  assert.match(k, /e\.preventDefault\(\);\r?\n  S\.sview = "day"; moveSdate\(dh\.dataset\.day\);/, "Shift+Enter は click（選ぶ）にしない");
 });
 
 test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけの保護は画面によらない", () => {
@@ -959,125 +967,78 @@ test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけ
   assert.ok(src.includes('if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock() });'), "稼働は表示中の日（S.wdate）を渡す");
 });
 
-test("枠の削除: actual を持つ予定の枠は S.askDelSess に入れて描き直し、すぐ消さない。data-delsessok で removeSession、data-delsessno で外す。ほかの枠は 1 回で削除", () => {
-  const i = src.indexOf("function deleteSelected(");
-  const f = src.slice(i, src.indexOf("/** 表示の好み", i));
-  assert.match(f, /s\.kind === "planned" && s\.actual\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  if \(key && s\.kind === "actual"\) \{ S\.askDelSess = s\.id; render\(\); return; \}[^\n]*\r?\n  removeSelectedSession\(s\);/);
-  assert.match(src, /e\.preventDefault\(\); deleteSelected\(\{ key: true \}\); \}/, "キー操作だけ、key を渡す");
-  assert.match(src, /q\("\[data-delsel\]"\)\) \{ deleteSelected\(\); return; \}/, "ボタンは引数なし");
-  assert.match(f, /function removeSelectedSession\(s\) \{[^]*?S\.askDelSess = null;[^]*?apply\(\(d\) => removeSession\(d, s\.id\)/);
-  assert.match(f, /枠（実績つき）/);
-  const ok = src.slice(src.indexOf("const dsok"), src.indexOf("const dsok") + 420);
-  assert.match(ok, /S\.askDelSess === s\.id\) removeSelectedSession\(s\)/);
-  assert.match(ok, /q\("\[data-delsessno\]"\)\) \{ S\.askDelSess = null; render\(\)/);
-  assert.match(src, /askDelSess: S\.askDelSess/);
-  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.askDelSess = null;/);
-  assert.match(src, /\[data-delsel\],\[data-delsessok\],\[data-delsessno\]/, "確認のボタンは、欄外のクリックにならない");
-  assert.match(src, /S\.askDelSess && \(S\.screen !== "schedule" \|\| S\.askDelSess !== S\.selSess\)\) S\.askDelSess = null/);
-  assert.ok(!/S\.askDelSess[^;]*tasks\.some/.test(src), "S.data.tasks で検証しない");
+test("枠の削除: 作業枠は選べないので、Delete・Backspace キーでは消さない（選んでいる会議にだけ、消せない理由を通知する）。「予定変更」の欄の「この枠を削除」（data-delsess）は、確認を出さず、すぐ removeSession で消す", () => {
+  assert.ok(!src.includes("deleteSelected") && !src.includes("data-delsel]"), "キーの削除の関数・操作の行の削除ボタンは無い");
+  assert.ok(!src.includes('e.key === "Delete"'), "Delete・Backspace の処理は無い（会議の選択も廃止した）");
+  assert.match(src, /function removeSelectedSession\(s\) \{\s*apply\(\(d\) => removeSession\(d, s\.id\)/);
+  assert.match(src, /枠（実績つき）/);
+  const a = src.indexOf('const dss = q("[data-delsess]")'), h = src.slice(a, src.indexOf("\n", src.indexOf("\n", a) + 1));
+  assert.ok(a > 0, "ハンドラ");
+  assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === dss\.dataset\.delsess\); if \(s\) removeSelectedSession\(s\); else render\(\); return;/);
+  assert.ok(!h.includes("openOnly") && !h.includes("S.ask"), h);
 });
 
-test("app.js: 実績の保存（枠モード）と実績を消すは、成功のあと確認待ち（S.askDelSess）を外す", () => {
-  const i = src.indexOf('q("[data-actsave]")');
-  const save = src.slice(i, src.indexOf('q("[data-actclear]")'));
-  assert.ok(save.includes("clearSel(); render();"), "保存の成功時は clearSel()");
-  assert.ok(/const clearSel = [^\n]*S\.askDelSess = null/.test(src), "clearSel が askDelSess を外す");
-  const j = src.indexOf('q("[data-actclear]")');
-  const clr = src.slice(j, j + 600);
-  assert.ok(clr.includes("S.askDelSess = null"), clr);
+test("「この枠を削除」の確認の状態と結線は、app.js・todo.js に残っていない", () => {
+  const todo = readFileSync(new URL("../plugins/project-lens/src/ui/views/todo.js", import.meta.url), "utf8");
+  for (const f of [src, todo]) for (const k of ["askDelSess", "delsessask", "delsessok", "delsessno", "PANE_OF", "この枠だけ削除します", "候補へ戻ります"]) assert.ok(!f.includes(k), k);
+  assert.ok(!todo.includes("askDel"), "retimeForm と右の列の ctx に askDel は無い");
 });
 
-test("app.js: 会議の実績を消す（data-mtgactclear）は clearMeetingActual を apply に通し、成功で下書きを消す。欄外のクリックでも選択を外さない", () => {
-  const i = src.indexOf('q("[data-mtgactclear]")');
-  assert.ok(i > 0, "data-mtgactclear のハンドラ");
-  const a = src.slice(i, i + 400);
-  assert.ok(a.includes("apply((d) => clearMeetingActual(d, ") && a.includes("会議の実績を消しました") && a.includes("S.actDraft = null"), a);
-  assert.ok(src.slice(src.indexOf("// 欄外のクリックで"), src.indexOf("// 欄外のクリックで") + 400).includes("[data-mtgactclear]"));
-});
 
-test("app.js: 突発タスクは ToDo タブで画面を移さずに登録できる", () => {
-  const i = src.indexOf("function openUrgent()");
-  assert.ok(i > 0);
-  const h = src.slice(i, src.indexOf('$("filebar").addEventListener("click"'));
-  assert.ok(/S\.screen !== "todo"/.test(h) || /S\.screen === "todo"/.test(h), "ToDo タブの分岐");
-  assert.match(h, /if \(S\.screen !== "todo"\) \{[^}]*S\.screen = "schedule"/, "移すのは ToDo タブ以外だけ");
-  const j = src.indexOf("function submitUrgent");
-  const s = src.slice(j, src.indexOf("\n}\n", j));
-  assert.match(s, /S\.screen !== "todo"/, "保存の成功は ToDo タブで S.sdate を変えない");
+test("app.js: 突発タスクは、どの画面からもスケジュール画面へ移して開く。保存の成功は、その日をカレンダーに出す（画面は移さない）", () => {
+  const h = fnSource("openUrgent");
+  assert.ok(!h.includes('"todo"'), "ToDo タブの分岐は無い");
+  assert.match(h, /clearSel\(\); S\.tpop = null;[^\n]*\n[^\n]*\n  S\.screen = "schedule"; S\.sdate = date; S\.resetScroll = true;/, "いつもスケジュール画面へ移す");
+  const s = fnSource("submitUrgent");
+  assert.match(s, /S\.urgentDraft = null; render\(\);/, "保存の成功は、欄を閉じるだけ（作業枠は作らないので、日は動かさない）");
   assert.ok(!/S\.screen = /.test(s), "保存は画面を移さない");
-  assert.match(src, /e\.key === "Escape" && \(S\.screen === "schedule" \|\| S\.screen === "todo"\)/);
-  const calls = [...src.matchAll(/renderTodo\([^\n]*/g)].map((m) => m[0]);
-  assert.ok(calls.length && calls.every((c) => c.includes("urgentDraft: S.urgentDraft")), calls.join("\n"));
+  assert.match(src, /e\.key === "Escape" && S\.screen === "schedule" && S\.urgentDraft\)/);
+  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*urgentDraft: S\.urgentDraft/, "スケジュール画面に下書きを渡す");
 });
 
-test("ToDo タブ: 今日へ（data-tdplan）は S.tdPlan を開き（planDefault の初期値）、S.tdOpen を外す。完了（data-tdopen）は S.tdPlan を外す", () => {
-  assert.match(src, /tdDraft: null, tdPlan: null/);
+test("右の列: 今日へ（data-tdplan）は S.tdPlan を開き（planDefault の初期値）、ほかの欄を外す", () => {
+  assert.match(src, /todoWeek: mondayOf\(clock\(\)\.date\), tdPlan: null/);
   const i = src.indexOf('const tdp = q("[data-tdplan]")'), h = src.slice(i, src.indexOf("return; }", i));
   assert.ok(i > 0, "ハンドラ");
   assert.match(h, /if \(S\.tdPlan\?\.key === id\) \{ S\.tdPlan = null; S\.focusSel = null; render\(\); \} else openPlan\(id\);/, "同じ行をもう一度押すと閉じる");
   const j = src.indexOf("function openPlan(id)"), a = src.slice(j, src.indexOf("\n}", j));
   assert.ok(j > 0, "開く処理（ボタンとドロップで共通）");
-  assert.ok(a.includes("planDefault(clock())") && a.includes("key: id"), a);
-  assert.ok(a.includes("S.tdOpen = null; S.tdCol = null; S.tdDraft = null;"), "完了の入力欄を閉じる");
+  assert.ok(a.includes("planDefault(clock(), S.sdate)") && a.includes("key: id"), a);
+  assert.ok(a.includes('openOnly("tdPlan", '), "催促・予定変更など、ほかの欄を閉じる（openOnly）");
+  assert.ok(a.includes("S.urgentDraft = null;"), "突発タスクの欄も閉じる（ドロップはクリックの clearSel を通らない）");
   assert.ok(a.includes(`S.focusSel = '[data-tp="start"]';`) && a.includes("render();"), a);
-  assert.match(src, /const tdo = q\("\[data-tdopen\]"\);\s*if \(tdo\) \{[^\n]*S\.tdDraft = null; S\.tdPlan = null;/);
   assert.match(src, /q\("\[data-tdplancancel\]"\)\) \{ S\.tdPlan = null; render\(\); return; \}/);
 });
 
-test("ToDo タブ: 候補の行（data-tdrag）のドラッグ。dragstart で kind \"today\"、dragover は左の列（data-tddrop）の上だけ preventDefault と強調、drop で openPlan、dragend で強調を外す", () => {
-  const body = (ev) => { const i = src.indexOf(`view.addEventListener("${ev}"`); return src.slice(i, src.indexOf("\n});", i) + 4); };
-  const ds = body("dragstart");
-  assert.match(ds, /const tr = e\.target\.closest\("\[data-tdrag\]"\);[^\n]*\s*if \(tr\) \{ drag = \{ kind: "today", id: tr\.dataset\.tdrag \}; e\.dataTransfer\.setData\("text\/plain", drag\.id\); e\.dataTransfer\.effectAllowed = "copy"; return; \}/);
-  assert.ok(ds.indexOf("[data-tdrag]") < ds.indexOf("[data-ckmv]"), "既存の判定より先に抜ける");
-  const ov = body("dragover"), ot = ov.slice(ov.indexOf('if (drag?.kind === "today")'), ov.indexOf("return;", ov.indexOf('if (drag?.kind === "today")')));
-  assert.ok(ov.indexOf('drag?.kind === "today"') >= 0 && ov.indexOf('drag?.kind === "today"') < ov.indexOf('drag?.kind === "ckorder"'), "先に抜ける（.dz・ghost・showTip に進まない）");
-  assert.match(ot, /const z = e\.target\.closest\("\[data-tddrop\]"\);/);
-  assert.match(ot, /if \(z\) \{ e\.preventDefault\(\); e\.dataTransfer\.dropEffect = "copy"; \}/);
-  assert.match(ot, /classList\.toggle\("drop", !!z\)/);
-  const dr = body("drop"), dt = dr.slice(dr.indexOf('if (drag?.kind === "today")'), dr.indexOf("return;", dr.indexOf('if (drag?.kind === "today")')));
-  assert.ok(dr.indexOf('drag?.kind === "today"') >= 0 && dr.indexOf('drag?.kind === "today"') < dr.indexOf('drag?.kind === "ckorder"'), "先に抜ける");
-  assert.ok(dt.includes("clearTdDrop();") && dt.includes("drag = null;") && /if \(e\.target\.closest\("\[data-tddrop\]"\)\) openPlan\(id\);/.test(dt), dt);
-  assert.ok(body("dragend").includes("clearTdDrop();"));
-  assert.match(src, /const clearTdDrop = \(\) => view\.querySelector\("\[data-tddrop\]\.drop"\)\?\.classList\.remove\("drop"\);/);
-  assert.equal(src.split(" openPlan(id);").length, 3, "openPlan を使うのは、ボタンとドロップの 2 か所");
-});
-
-test("ToDo タブ: 既存のドラッグ（data-dragtask・data-dragsess・data-dragmtg・data-mvh・data-ckmv）の判定は data-tdrag に当たらない", () => {
-  const i = src.indexOf('view.addEventListener("dragstart"'), ds = src.slice(i, src.indexOf("\n});", i));
-  const sels = [...ds.matchAll(/closest\("([^"]+)"\)/g)].map((m) => m[1]).filter((s) => s !== "[data-tdrag]");
-  assert.ok(sels.length >= 5 && sels.every((s) => !s.includes("tdrag")), sels.join(" "));
-});
-
-test("ToDo タブ: 今日に入れる（data-tdplansave）は、先に S.tdPlan へ写してから addSession を apply する。成功のときだけ S.tdPlan を外して通知する", () => {
+test("右の列: 今日に入れる（data-tdplansave）は、先に S.tdPlan へ写してから addSession を apply する。成功のときだけ S.tdPlan を外して通知する", () => {
   const i = src.indexOf('const tps = q("[data-tdplansave]")'), a = src.slice(i, src.indexOf('q("[data-tdplancancel]")', i));
   assert.ok(i > 0, "ハンドラ");
-  const w = a.indexOf("S.tdPlan = tdPlanDraft("), ap = a.indexOf("addSession(d, id, { date: today, start, end })");
+  const w = a.indexOf("S.tdPlan = tdPlanDraft("), ap = a.indexOf("addSession(d, id, { date: S.sdate, start, end })");
   assert.ok(w > 0 && ap > w, "写すのが先");
-  assert.match(a, /end = toHHMM\(toMin\(start\) \+ minutes\)/);
-  assert.match(a, /if \(apply\(\(d\) => \{ r = addSession\(d, id, \{ date: today, start, end \}\); if \(r\.error\) throw new Error\(r\.error\); return r\.data; \}, null, \{ quiet: true \}\)\) \{\s*S\.tdPlan = null; render\(\);/);
+  assert.match(a, /const \{ start, end \} = tf, title = taskTitle\(id\);/);
+  assert.match(a, /if \(apply\(\(d\) => \{ r = addSession\(d, id, \{ date: S\.sdate, start, end \}\); if \(r\.error\) throw new Error\(r\.error\); return r\.data; \}, null, \{ quiet: true \}\)\) \{\s*S\.tdPlan = null; render\(\);/);
   assert.equal(a.split("S.tdPlan = null").length, 2, "外すのは成功のときだけ");
   assert.ok(a.includes("を今日の ${start}–${end} に入れました") && a.includes("r.warning ? `（${r.warning}）`"), a);
-  assert.match(src, /function tdPlanDraft\(form, key\) \{[^]*?return \{ key, start: f\("start"\), minutes: \+f\("minutes"\) \};/);
+  assert.match(src, /function tdPlanDraft\(form, key\) \{[^]*?return \{ key, start: f\("start"\), minutes: parseLength\(f\("len"\)\) \?\? [^\n]*\};/);
 });
 
-test("ToDo タブ: S.tdPlan は clearSel・週の移動・render() の検証（タスクが無い）で外す。欄の change は S.tdPlan へ写す。フォーカスを保つ欄に tp", () => {
-  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.tdPlan = null;/);
+test("右の列: S.tdPlan は clearSel・週の移動・render() の検証（タスクが無い）で外す。欄の change は S.tdPlan へ写す。フォーカスを保つ欄に tp", () => {
+  assert.match(src, /const closePanes = \(\) => \{[^\n]*S\.tdPlan = null;/);
   assert.match(src, /function moveTodoWeek\(week\) \{[^}]*S\.tdPlan = null;/);
   assert.ok(src.includes("if (S.tdPlan && !S.data?.tasks.some((t) => t.id === S.tdPlan.key)) S.tdPlan = null;"));
   assert.ok(src.includes('if (el.dataset.tp !== undefined) {') && /key && key === S\.tdPlan\?\.key\) S\.tdPlan = tdPlanDraft\(form, key\)/.test(src));
-  assert.ok(src.includes('for (const k of ["tf", "tdckadd", "tp", "ch"])'));
+  assert.ok(src.includes('for (const k of ["tp", "ch"])'));
 });
 
-test("app.js: 画面の中の「＋ 突発タスク」は、開くだけで、欄外クリックの下書き外しに消されない", () => {
-  assert.match(src, /!q\("\[data-urgent-open\],\[data-dragsess\]/, "欄外クリックの除外に入っている");
-  const v = src.slice(src.indexOf('view.addEventListener("click"'));
-  assert.ok(v.indexOf('q("[data-urgent-open]")') > 0 && v.indexOf('q("[data-urgent-open]")') < v.indexOf("let cleared = false"), "画面内のハンドラが、外す処理より先に開く");
-  assert.match(src, /function openUrgent\(\) \{\s*if \(S\.screen === "todo" && S\.urgentDraft\)/, "開いていれば、そのまま残す");
+test("app.js: 「＋ 突発タスク」はヘッダーにだけある（画面の中のボタンとそのハンドラは無い）。スケジュール画面で開いていれば、打った入力を残す", () => {
+  const v = src.slice(src.indexOf('view.addEventListener("click"'), src.indexOf("/** 右の列の候補の週を動かす"));
+  assert.ok(!v.includes("data-urgent-open"), "画面の中のハンドラ・欄外クリックの除外は無い");
+  assert.match(src, /function openUrgent\(\) \{\s*if \(S\.screen === "schedule" && S\.urgentDraft\) \{ view\.querySelector\('\[data-ug="title"\]'\)\?\.focus\(\); return; \}/, "開いていれば、そのまま残す");
 });
 
-test("app.js: ヘッダーの「＋ 突発タスク」は、画面の外のクリックの下書き外し（キャプチャ段階）に消されない", () => {
+test("app.js: ヘッダーの「＋ 追加」は、画面の外のクリックの下書き外し（キャプチャ段階）に消されない", () => {
   const c = src.slice(src.indexOf('document.addEventListener("click"'));
-  assert.ok(c.slice(0, c.indexOf("}, true);")).includes('if (e.target.closest("[data-delsel],[data-urgent-open],.fileinfo,[data-fileinfo]")) return;'), "キャプチャ段階の除外に入っている（ToDo タブで、打った入力を残すため）");
+  assert.ok(c.slice(0, c.indexOf("}, true);")).includes('if (e.target.closest("[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return;'), "キャプチャ段階の除外に入っている（スケジュール画面で開いていれば、打った入力を残すため）");
 });
 
 test("チェックの警告: 「未完了のまま」の選択肢（ckkeep）は無い。data-ckall だけが checkAll を立てる", () => {
@@ -1117,7 +1078,7 @@ test("app.js: 外を押したら閉じる。詳細の中・札は外として扱
   const cap = src.slice(src.indexOf('document.addEventListener("click", (e) => {') + 0, src.indexOf('view.addEventListener("click"'));
   assert.ok(cap.length > 0);
   assert.match(cap, /S\.fileInfo && !e\.target\.closest\("\.fileinfo,\[data-fileinfo\]"\)\) closeFileInfo\(\)/);
-  assert.match(cap, /\[data-delsel\],\[data-urgent-open\],\.fileinfo,\[data-fileinfo\]/, "札を押しても、枠の選択・下書きを外さない");
+  assert.match(cap, /\[data-urgent-open\],#addmenu,\.fileinfo,\[data-fileinfo\]/, "札・「＋ 追加」のメニューを押しても、枠の選択・下書きを外さない");
   const fn = src.slice(src.indexOf("function closeFileInfo"), src.indexOf("function closeFileInfo") + 300);
   assert.ok(!fn.includes("render()"));
 });
@@ -1142,108 +1103,1088 @@ test("theme.css: 催促の組は、黄色の背景と枠・黄色の見出し・
   assert.ok(todo.includes("<button class=\"btn primary\" data-chasedone="), "「催促した」は主ボタン");
 });
 
-test("ToDo タブ: 催促（data-chasedone・data-chaseedit）は S.tdChase を開き、S.tdOpen・S.tdPlan・S.urgentDraft を外す。逆に、ほかを開くと S.tdChase を外す", () => {
+test("右の列: 催促（data-chasedone・data-chaseedit）は S.tdChase を開き、S.tdPlan・S.urgentDraft を外す。逆に、ほかを開くと S.tdChase を外す", () => {
   assert.match(src, /tdPlan: null, tdChase: null/);
   const i = src.indexOf("function openChase("), a = src.slice(i, src.indexOf("\n}", i));
   assert.ok(i > 0, "開く処理");
-  for (const s of ["S.tdChase = {", "S.tdOpen = null;", "S.tdPlan = null;", "S.urgentDraft = null;", "S.tdDraft = null;"]) assert.ok(a.includes(s), s);
+  for (const s of ['openOnly("tdChase", {', "S.urgentDraft = null;"]) assert.ok(a.includes(s), s);
   assert.match(src, /q\("\[data-chasedone\]"\)/);
   assert.match(src, /q\("\[data-chaseedit\]"\)/);
   assert.match(src, /const chd = q\("\[data-chasedone\]"\), che = q\("\[data-chaseedit\]"\);[^]*?mode = chd \? "done" : "edit"[^]*?else openChase\(id, mode\)/);
-  assert.match(src, /const tdo = q\("\[data-tdopen\]"\);\s*if \(tdo\) \{[^\n]*S\.tdPlan = null; S\.tdChase = null;/);
-  const j = src.indexOf("function openPlan(id)"); assert.ok(src.slice(j, src.indexOf("\n}", j)).includes("S.tdChase = null;"), "今日へ");
+  const j = src.indexOf("function openPlan(id)"); assert.ok(src.slice(j, src.indexOf("\n}", j)).includes('openOnly("tdPlan"'), "今日へ");
   const k = src.indexOf("function openUrgent()"); assert.ok(src.slice(k, src.indexOf("\n}", k)).includes("clearSel();"), "突発は clearSel で外す");
-  assert.match(src, /plan: S\.tdPlan, chase: S\.tdChase, urgentDraft: S\.urgentDraft/);
+  assert.match(src, /side: \{ week: S\.todoWeek, plan: S\.tdPlan, chase: S\.tdChase,/, "右の列に渡す");
 });
 
-test("ToDo タブ: 催促の保存（data-chasesave）は、先に S.tdChase へ写してから apply する。待ち先が空なら throw。成功のときだけ外す", () => {
+test("右の列: 催促の保存（data-chasesave）は、先に S.tdChase へ写してから apply する。待ち先が空なら throw。成功のときだけ外す", () => {
   const i = src.indexOf('const chs = q("[data-chasesave]")'), a = src.slice(i, src.indexOf('q("[data-chasecancel]")', i));
   assert.ok(i > 0, "ハンドラ");
   const w = a.indexOf("S.tdChase = tdChaseDraft("), ap = a.indexOf("apply(");
   assert.ok(w > 0 && ap > w, "写すのが先");
   assert.ok(a.includes("markChased(d, id,") && a.includes("updateTask(d, id, { waitingOn:"), a);
-  assert.ok(/throw new Error\("待ち先を入力してください"\)/.test(a), "空は throw");
+  assert.ok(/mode === "edit" && firstBad\([^\n]*"待ち先", !!party\.trim\(\)/.test(a) && a.indexOf("firstBad(") < ap, "空は apply の前に、欄の名前つきで断る");
   assert.match(a, /\)\) \{\s*S\.tdChase = null; render\(\);/);
   assert.equal(a.split("S.tdChase = null").length, 2, "外すのは成功のときだけ");
   assert.match(src, /function tdChaseDraft\(form, key, mode\) \{[^]*?return \{ key, mode, days:/);
   assert.match(src, /q\("\[data-chasecancel\]"\)\) \{ S\.tdChase = null; render\(\); return; \}/);
 });
 
-test("ToDo タブ: S.tdChase は clearSel・週の移動・render() の検証（催促の対象でなくなった）で外す。欄の change は S.tdChase へ写す。フォーカスを保つ欄に ch", () => {
-  assert.match(src, /const clearSel = \(\) => \{[^\n]*S\.tdChase = null;/);
+test("右の列: S.tdChase は clearSel・週の移動・render() の検証（催促の対象でなくなった）で外す。欄の change は S.tdChase へ写す。フォーカスを保つ欄に ch", () => {
+  assert.match(src, /const closePanes = \(\) => \{[^\n]*S\.tdChase = null;/);
   assert.match(src, /function moveTodoWeek\(week\) \{[^}]*S\.tdChase = null;/);
   assert.ok(src.includes("if (S.tdChase && !chaseTasks(S.data, clock().date).some((r) => r.task.id === S.tdChase.key)) S.tdChase = null;"));
   assert.ok(src.includes("if (el.dataset.ch !== undefined) {") && /key === S\.tdChase\?\.key\) S\.tdChase = tdChaseDraft\(form, key, S\.tdChase\.mode\)/.test(src));
-  assert.ok(src.includes('for (const k of ["tf", "tdckadd", "tp", "ch"])'));
+  assert.ok(src.includes('for (const k of ["tp", "ch"])'));
 });
 
-test("theme.css: 「重要」は紫（--imp・--imp-soft）で、期限超過の赤（--bad）と区別する。3 つのテーマ定義すべてに変数がある。重要の印に --bad を使わない", () => {
-  assert.equal((css.match(/--imp:#[0-9A-Fa-f]{6}; --imp-soft:#[0-9A-Fa-f]{6};/g) ?? []).length, 3, "ライト・ダーク（自動）・ダーク（指定）");
-  for (const sel of [".g-label.imp-high::before", ".g-label.imp-high{", ".g-row:has(>.g-label.imp-high)", ".imp-key.hi", "#view .tbl tr.imp", "#view .impbadge", "#view .blk.imp .ttl", "#view .impt"]) {
-    const line = css.split("\n").find((l) => l.includes(sel));
-    assert.ok(line && /var\(--imp(-soft)?\)/.test(line) && !line.includes("var(--bad"), `${sel}: ${line}`);
+test("重要の廃止: src に important・isImportantMark・重要の印の class（imp-high・imp-key・imp・impt）が残っていない", () => {
+  const dir = new URL("../plugins/project-lens/src/", import.meta.url);
+  const files = readdirSync(dir, { recursive: true }).filter((f) => /\.(js|css|html)$/.test(f));
+  assert.ok(files.length > 10);
+  for (const f of files) {
+    const text = readFileSync(new URL(f.replaceAll("\\", "/"), dir), "utf8").replaceAll("!important", "").replace("({ important: _, ...t })", "").replace("重要（important）", ""); // 読み込みで捨てる 1 か所（core/split.js の mergeData）と、その説明は除く
+    assert.doesNotMatch(text, /\bimportant\b|isImportantMark|imp-high|imp-key|\.imp\b|\bimpt\b|"imp"|" imp"/, f);
   }
 });
 
-test("app.js: render() の先頭で、入力欄のタスクが変わったときだけ S.ckBase を checkBase で作り直し、欄が無ければ null にする。スケジュールは actualFormTask、ToDo は S.tdOpen（モードによらず）", () => {
-  const r = fnSource("render"), f = fnSource("syncCkBase");
-  assert.ok(r.includes("syncCkBase();") && r.indexOf("syncCkBase();") < r.indexOf("view.innerHTML = "), "描く前に決める");
-  assert.ok(f.includes("actualFormTask(S.data, { selSess: S.selSess, add: S.actAdd, draft: S.actDraft"), "スケジュールの入力欄のタスク");
-  assert.ok(f.includes("S.data.tasks.find((t) => t.id === S.tdOpen)") && !f.includes("tdMode"), "ToDo は開いているタスク（モードを見ない）");
-  assert.match(f, /\(ft\?\.id \?\? null\) !== \(S\.ckBase\?\.id \?\? null\)/);
-  assert.match(f, /S\.ckBase = ft \? \{ id: ft\.id, \.\.\.checkBase\(ft\) \} : null/);
+test("theme.css: 色は青緑（--accent）・琥珀（--warn）・赤（--bad）の 3 色相と灰。緑・橙・紫の変数（--ok・--pre・--next・--free・--imp・--imp-soft）は持たない。ライト・ダーク（OS）・ダーク（指定）の 3 か所は、同じ名前の変数を定義する", () => {
+  for (const v of ["--ok", "--pre", "--next", "--free", "--imp", "--imp-soft"]) assert.ok(!new RegExp(`${v}[:)]`).test(css), v);
+  const names = (re) => [...css.match(re)[1].matchAll(/(--[a-z-]+):/g)].map((m) => m[1]).filter((n) => !n.startsWith("--f-")).sort().join(",");
+  const light = names(/:root\{([^}]*)\}/);
+  assert.equal(names(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), light, "ダーク（OS）");
+  assert.equal(names(/:root\[data-theme="dark"\]\{([^}]*)\}/), light, "ダーク（指定）");
 });
 
-test("app.js: render() は、画面を描いたあと、S.actAsk があれば先頭に actAskHtml（Done の確認）を足す", () => {
-  const r = fnSource("render");
-  assert.ok(r.includes('view.insertAdjacentHTML("afterbegin", actAskHtml(S.data, S.actAsk, clock()))'), r);
-  assert.ok(r.indexOf("view.innerHTML = renderBody()") < r.indexOf("actAskHtml("), "本体を描いたあと");
+test("theme.css: 選んだ日の予定・この週のタスク候補の行の色は、カレンダーに合わせる。期限超過の行は、背景は面の色（薄い赤を使わない）で、赤の札。この週のタスク候補の期限超過の行は、左の縦線・帯を持たない。期限の文字は赤にしない。記録済みの行（今日の分・実績のある会議）は、登録済みの行と同じグレー（面の色より強い）", () => {
+  const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(`${sel}{`)) ?? "";
+  const late = rule("#view .tdlist>li.late");
+  assert.equal(late, "#view .tdlist>li.late{background:var(--surface)}", "両方の列で面の色。左の線は持たない");
+  assert.ok(!/li\.late[^{]*\{[^}]*--bad-soft/.test(css), "期限超過の行に薄い赤を使わない");
+  assert.ok(!/.tdweek[^{]*li[^{]*{[^}]*border-left/.test(css), "この週のタスク候補の行に左の縦線は無い");
+  assert.ok(!/.tdweek[^{]*li[^{]*::before/.test(css), "この週のタスク候補の行に左の帯（::before）は無い");
+  assert.ok(!/li\.late[^{]*\{[^}]*border-left:[^;}]*var\(--bad\)/.test(css), "期限超過の行の赤の左端は無い");
+  assert.ok(!css.includes("li.late.part{background:color-mix"), "記録済みの期限超過の行も薄い赤にしない");
+  assert.ok(css.indexOf("#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}") > css.indexOf("#view .tdlist>li.late{"), "グレー（詳細度 1,3,1）は、期限超過の行の面の色（1,2,1）より後ろで強い");
+  const due = rule("#view .duelate");
+  assert.ok(due && !due.includes("var(--bad"), due);
+  assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec)"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec){background:var(--line-soft)}", "期限超過の行（#view .tdlist>li.late）より詳細度が高く、背景はグレー");
+  assert.equal(rule("#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title"), "#view .tdlist>li:is(.regd,.part,.mtgrow.rec) .td-title{color:var(--muted)}");
+  assert.ok(!css.includes(".pill.tdone"), "「…の分は記録済み」の札は廃止（✓ のバッジ .regchk にした）");
 });
 
-test("app.js: 予定の枠の実績の保存は、初回（更新でない）のときだけ actualGate を apply の前に通し、文言があれば toast して return する。成功で、更新でなければ askDone する", () => {
-  const i = src.indexOf('q("[data-actsave]")');
-  const a = src.slice(i, src.indexOf('q("[data-actcancel]")'));
-  const slotPath = a.slice(0, a.indexOf("recordActual(d, taskId"));
-  assert.match(slotPath, /!had[^\n]*actualGate\(/, slotPath);
-  assert.ok(slotPath.indexOf("actualGate(") < slotPath.indexOf("if (apply("), "apply の前");
-  assert.match(slotPath, /if \(why\) \{ toast\(why\); return; \}/);
-  assert.match(slotPath, /if \(!had\) askDone\(r\.taskId\);\s*clearSel\(\); render\(\);/);
+test("app.js: 実績の入力欄に、タスクの select は無い", () => {
+  assert.ok(!src.includes('el.dataset.ac === "task"'), "タスクの select は無い");
 });
 
-test("app.js: 「＋ 実績を追加」の保存は、apply の前に actualGate を通し、成功で askDone する", () => {
-  const i = src.indexOf('q("[data-actsave]")');
-  const a = src.slice(i, src.indexOf('q("[data-actcancel]")'));
-  const addPath = a.slice(a.indexOf("recordActual(d, taskId") - 400);
-  assert.ok(addPath.indexOf("actualGate(") >= 0 && addPath.indexOf("actualGate(") < addPath.indexOf("recordActual(d, taskId"), "apply の前");
-  assert.match(addPath, /askDone\(taskId\);\s*clearSel\(\); render\(\);/);
+test("app.js: 枠の時刻を保存（data-retimesave）は、形を検査して欄の名前で通知し（描き直さず入力を残す）、retimeSession を 1 回の apply で保存する。.inl の中のクリックでは選択を外さない", () => {
+  const i = src.indexOf('q("[data-retimesave]")');
+  assert.ok(i > 0, "data-retimesave のハンドラ");
+  const a = src.slice(i, src.indexOf('q("[data-delsess]")'));
+  assert.ok(a.includes("isDate(date)") && a.includes('readTimeField(box, "rt")') && a.includes("showTfError(box, tf.error)") && a.includes("が空です") && a.includes("の形が正しくありません"), a);
+  assert.ok(a.includes("retimeSession(d, sid, slot, now)") && a.includes("try { edit(S.data); } catch (e) { toast(e.message); return; }"), "先に試して、失敗なら描き直さない");
+  assert.equal(a.match(/apply\(/g).length, 1);
+  assert.ok(src.includes(".mtgform,.actform,.inl"), "選択を外さない対象");
 });
 
-test("app.js: 「今日の分を完了」の保存は actualGate を apply の前に通し、成功で askDone する。「タスクを完了」は通さない", () => {
-  const i = src.indexOf('S.tdMode === "today"'), j = src.indexOf("let r;", i);
-  const today = src.slice(i, j);
-  assert.ok(today.includes("actualGate(") && today.indexOf("actualGate(") < today.indexOf("completeToday("), today);
-  assert.ok(today.includes("askDone(id)"), today);
-  assert.ok(!src.slice(j, src.indexOf("data-tdcancel", j)).includes("actualGate("), "タスクを完了では通さない");
+test("app.js: 実績の開始時刻（data-ac=start）の change では、終了を動かさない（時刻の部品が、入力のたびに開始・長さ・終了を連動させる。ここで動かすと二重にずれる）", () => {
+  const onChange = src.slice(src.indexOf("function onChange(el) {"), src.indexOf("function onChange(el) {") + 4000);
+  assert.ok(!onChange.includes('el.dataset.ac === "start"'), "実績の欄の開始→終了の連動は、部品に任せる");
+  assert.ok(!onChange.includes("followEndTime("), "開始→終了の連動も、部品に任せる");
 });
 
-test("app.js: askDone は、完了していないタスクが allChecked のときだけ S.actAsk を立てる", () => {
-  const f = fnSource("askDone");
-  assert.ok(f.includes("S.actAsk = actAskTask(S.data, { id }) ? { id } : null"), "条件を満たさないときは、前の確認も消す: " + f);
+
+test("右の列（完全版）: scheduleOpts は右の列の状態（S.todoWeek・S.tdPlan・S.tdChase など）と S.rtOpen を side で渡す。ガント・リストには右の列の設定を渡さない", () => {
+  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{ week: S\.todoWeek, plan: S\.tdPlan, chase: S\.tdChase, retime: S\.rtOpen, actFix: S\.actFix,/);
+  const body = src.slice(src.indexOf("function renderBody()"), src.indexOf("function placeTaskPop"));
+  assert.ok(!body.includes("candidatesOpen") && !body.includes("showPrio"), "ガント・リストに右の列の設定は渡さない");
+  assert.match(src, /tdChase: null, rtOpen: null, bulkAct: false/);
+  assert.ok(!src.includes("candOpen") && !src.includes("data-candopen"));
+});
+
+test("右の列（完全版）: 「時刻を直す」（data-rtopen）は S.rtOpen を開け閉めし、ほかの入力欄を閉じる。保存の成功で閉じる。開いている枠が無くなる・スケジュール以外では閉じる", () => {
+  const i = src.indexOf('const rto = q("[data-rtopen]")'), h = src.slice(i, src.indexOf("return; }", i));
+  assert.ok(i > 0, "ハンドラ");
+  assert.ok(h.includes('openOnly("rtOpen", S.rtOpen === id ? null : id);'), h);
+  const j = src.indexOf('q("[data-retimesave]")'), a = src.slice(j, src.indexOf('q("[data-delsess]")'));
+  assert.ok(a.includes("closeCard(); render();"), a);
+  assert.match(src, /if \(S\.rtOpen && \(S\.screen !== "schedule" \|\| !allSessions\(S\.data\)\.some\(\(s\) => s\.id === S\.rtOpen\)\)\) S\.rtOpen = null;/);
+  assert.match(src, /const closePanes = \(\) => \{[^\n]*closeCard\(\);/);
+  for (const name of ["openPlan", "openChase"]) assert.ok(fnSource(name).includes("openOnly("), name);
+});
+
+
+test("枠の時刻を保存（data-retimesave）の通知は、保存した枠の時刻で言う（開始に合わせて動いた終了を、入力欄の古い値で言わない）", () => {
+  const i = src.indexOf('q("[data-retimesave]")'), a = src.slice(i, src.indexOf('q("[data-delsess]")'));
+  assert.ok(a.includes("const s = allSessions(S.data).find((x) => x.id === sid);") && a.includes("の時刻を ${s?.start}–${s?.end} に直しました") && !a.includes("${slot.end} に直しました"), a);
+});
+
+test("スケジュール: 右の列の予定変更・「今日へ」などのボタンは、欄外のクリックの除外に入れない（タスク追加の下書きを閉じる）", () => {
+  // 右の列のボタン（data-rtopen・data-tdplan・data-gedit）は、欄外のクリックの除外に入らない → clearSel でタスク追加の下書きを閉じる
+  const g = src.slice(src.indexOf("// 欄外のクリックで"), src.indexOf("{ clearSel(); cleared = true; }", src.indexOf("// 欄外のクリックで")));
+  for (const a of ["data-rtopen", "data-tdplan", "data-gedit", "data-chasedone", "data-chaseedit", ".tdplan"]) assert.ok(!g.includes(a), a);
+  assert.ok(g.includes("S.urgentDraft"), g);
+  assert.match(src, /const clearSel = \(\) => \{ closePanes\(\);/);
+});
+
+test("app.js: ヘッダーに「＋ 追加」のメニュー（タスク追加・プロジェクトを追加）だけがある（単独の「＋ 実績を追加」は廃止した）。「突発」の文字は、画面の HTML（filebar）にない", () => {
+  const h = src.slice(src.indexOf('$("filebar").innerHTML ='), src.indexOf("\n", src.indexOf('$("filebar").innerHTML =')));
+  assert.match(h, /<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false"[^>]*>＋ 追加 ▾<\/button><div class="pop" role="menu">/);
+  assert.ok(h.indexOf("data-urgent-open") > 0 && h.indexOf(">タスク追加</button>") > h.indexOf("data-urgent-open"), "タスク追加");
+  assert.match(h, /data-addproject-open[^>]*>プロジェクトを追加<\/button>/);
+  assert.ok(h.includes("data-refresh") && h.includes("data-download"), "更新・JSON を書き出すは、そのまま");
+  assert.ok(!h.includes("突発"), "ヘッダーに「突発」の文字がない");
+  assert.ok(!/title="[^"]*突発|aria-label="[^"]*突発/.test(src), "属性の文言にも「突発」がない");
+});
+
+test("app.js: 「＋ 追加」のメニューは、ボタンで開閉し、外のクリック・Escape・項目の選択で閉じる。プロジェクトの追加は、画面の中のボタンと同じ処理（addProjectNow）", () => {
+  assert.ok(src.includes('$("filebar").addEventListener("click"'));
+  const fb = src.slice(src.indexOf('$("filebar").addEventListener("click"'), src.indexOf('$("banner").addEventListener("click"'));
+  assert.match(fb, /\[data-addmenu\]/);
+  assert.match(fb, /closeAddMenu\(\)/);
+  assert.match(fb, /data-addproject-open[\s\S]*addProjectNow\(\)/);
+  assert.match(src, /if \(q\("\[data-addproject\]"\)\) \{ addProjectNow\(\); return; \}/);
+  const cap = src.slice(src.indexOf('document.addEventListener("click", (e) => {'), src.indexOf("}, true);", src.indexOf('document.addEventListener("click", (e) => {')));
+  assert.ok(cap.includes('#addmenu') && cap.includes("closeAddMenu()"), "外のクリックで閉じる。メニューの項目を押しても、枠の選択・下書きを外さない");
+  assert.match(src, /e\.key === "Escape" && \$\("addmenu"\)\?\.classList\.contains\("open"\)/);
+});
+
+test("app.js: 「タスク追加」を開いたまま、メニューからもう一度「タスク追加」を選んでも、打った入力は残す（openUrgent は、スケジュール画面で下書きがあれば、件名へフォーカスするだけ）", () => {
+  assert.match(src, /function openUrgent\(\) \{\s*if \(S\.screen === "schedule" && S\.urgentDraft\) \{ view\.querySelector\('\[data-ug="title"\]'\)\?\.focus\(\); return; \}/);
+});
+
+test("app.js: Enter で確定する欄は data-enter に一本化する。変換中（isComposing・keyCode 229）は確定しない。欄ごとのセレクタの列挙は持たない", () => {
+  assert.ok(src.includes("const imeActive = (e) => e.isComposing || e.keyCode === 229;"), "変換中の判定は 1 か所");
+  assert.match(src, /view\.addEventListener\("keydown", \(e\) => \{\s*const en = e\.target\.closest\?\.\("\[data-enter\]"\);\s*if \(en && e\.key === "Enter" && !imeActive\(e\)\) \{ e\.preventDefault\(\); ENTER\[en\.dataset\.enter\]\?\.\(en\); return; \}/);
+  const map = src.slice(src.indexOf("const ENTER = "), src.indexOf("const ENTER = ") + 1500);
+  for (const a of ["gadd", "urgent", "rule", "holiday", "extraday", "wait", "ckadd"]) assert.ok(new RegExp(`\\b${a}: `).test(map), a);
+  for (const old of ['matches("[data-rnew]")', 'matches("[data-hnew],[data-hto],[data-hnote]")', 'matches("[data-wnew],[data-wnote]")', 'matches("[data-waitparty]")', 'matches("[data-ug=\\"title\\"]")']) assert.ok(!src.includes(old), old);
+  assert.ok(!/e\.isComposing/.test(src.replace("const imeActive = (e) => e.isComposing || e.keyCode === 229;", "")), "isComposing だけで判定する箇所が残っていない（imeActive を使う）");
+});
+
+test("app.js: 入力エラーは badField で、欄の名前つきの通知・赤い欄（bad）・フォーカスにする（タスク追加・タスク名・待ち先・時刻の入力）", () => {
+  const f = fnSource("badField");
+  assert.match(f, /toast\(msg\)/); assert.match(f, /classList\.add\("bad"\)/); assert.match(f, /el\.focus\(\)/);
+  assert.match(fnSource("submitUrgent"), /badField\(el\(r\.field\), r\.error\)/);
+  assert.match(fnSource("submitGAdd"), /badField\(input, "タスク名が空です"\)/);
+  assert.match(fnSource("submitWait"), /badField\(input, "待ち先が空です"\)/);
+  assert.match(src, /badField\(box\.querySelector\('\[data-rt="date"\]'\)/, "時刻を直す欄の、日付の欄を赤くする");
+  assert.match(fnSource("showTfError"), /\[data-tf-err\][^\n]*textContent = msg/, "時刻の部品の入力エラーは、部品の赤い文に出す");
+});
+
+test("app.js: 残りの入力エラーも、欄の名前つきの通知・赤い欄・フォーカス（badField）。toast だけで知らせる経路を持たない", () => {
+  for (const old of ['toast("開始を入力してください")', 'toast("日付・時刻を入力してください")', 'toast("タスク・日付・時刻を入力してください")', 'toast("日付と時刻を入力してください")', 'toast("依頼を入力してください")', 'toast("返信を入力してください")', 'toast("変更履歴に残す理由を入力してください")', 'throw new Error("待ち先を入力してください")']) assert.ok(!src.includes(old), old);
+  assert.match(src, /readTimeField\(form, "tp"\);[^]*?if \(tf\.error\) \{ showTfError\(form, tf\.error\); return; \}/, "今日へ");
+  assert.match(fnSource("sendRequest"), /badField\([\s\S]*?data-ib-text[\s\S]*?"依頼が空です"\)/);
+  assert.match(fnSource("replyRequest"), /badField\([\s\S]*?data-ib-reply[\s\S]*?"返信が空です"\)/);
+  assert.match(fnSource("approveRequest"), /badField\([\s\S]*?data-ib-reason[\s\S]*?"変更履歴に残す理由が空です"\)/);
+  assert.ok(src.includes('"待ち先が空です"') && src.includes('[data-ch="party"]'), "催促の編集");
+  assert.ok(src.includes("function firstBad("), "複数の欄が悪いときは、最初の欄に移す");
+});
+
+test("app.js: 規則・休み・営業日の追加も、必須の欄が空なら firstBad で欄の名前つきに断る", () => {
+  assert.ok(fnSource("addRule").includes('"キーワード", !!kw.trim()'));
+  assert.ok(fnSource("addHolidayFromInput").includes('"休みの開始日", !!from.trim()'));
+  assert.ok(fnSource("addWorkdayFromInput").includes('"営業日", !!date.trim()'));
+});
+
+test("theme.css: 赤い欄（.in.bad）の規則は、#view の外にある依頼の帯（#claudebar）にも届く。色は --bad（暗い配色も同じ変数を持つ）", () => {
+  const sels = [...css.matchAll(/([^{}]*\.in\.bad[^{}]*)\{([^}]*)\}/g)].map((m) => ({ sel: m[1], body: m[2] }));
+  assert.ok(sels.some((x) => /(^|[,\s])#view \.in\.bad/.test(x.sel)), "#view の中");
+  const bar = sels.find((x) => /#claudebar \.in\.bad/.test(x.sel));
+  assert.ok(bar, "#claudebar の中");
+  assert.ok(bar.body.includes("outline:2px solid var(--bad)"), bar.body);
+  assert.equal((css.match(/--bad:/g) ?? []).length, 3, "明・暗・自動の暗の 3 か所が --bad を持つ");
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.ok(/<main[^>]*id="view"[^>]*>[\s\S]*?<\/main>/.test(html) && !/<main[^>]*id="view"[^>]*>[\s\S]*id="claudebar"[\s\S]*?<\/main>/.test(html), "#claudebar は #view の外");
+});
+
+test("app.js: 一括操作の除外の報告は、文字数に比例した表示時間で出す（3.2 秒では読み切れない）", () => {
+  assert.match(src, /function toast\(msg, ms = 3200\)/);
+  assert.match(src, /setTimeout\(\(\) => \{ t\.hidden = true; \}, ms\)/);
+  const fn = src.slice(src.indexOf("function bulkRun("), src.indexOf("function submitWait("));
+  assert.match(fn, /Math\.min\(20000, 3200 \+ skip\.length \* 120\)/);
+  assert.match(fn, /toast\(`変えられるタスクがありませんでした\$\{skip\}`, ms\)/);
+  assert.match(fn, /\{ ms \}\)/);
+});
+
+test("app.js: リストの一括選択は、画面がリスト以外なら外す（list → 別の画面 → list で残さない）", () => {
+  const f = fnSource("renderBody");
+  assert.match(f, /S\.screen !== "list"\) S\.sel\.clear\(\)/);
+  assert.ok(f.indexOf('S.screen !== "list") S.sel.clear()') < f.indexOf('S.screen === "gantt"'), "画面の分岐より前");
+});
+
+test("app.js: focusSelector は、時刻を直す欄（data-rt）と一括の日数・日付・移し先の欄（data-bkv）も扱う（同期の描き直しで入力とフォーカスを失わない）", () => {
+  const f = fnSource("focusSelector");
+  assert.match(f, /d\.rt\b[^\n]*data-rt/);
+  assert.match(f, /d\.bkv\b[^\n]*data-bkv/);
+});
+
+test("app.js: 枠の時刻を保存は、retimeSession の warning（会議との重なり）を、保存後の通知に足す", () => {
+  const i = src.indexOf('q("[data-retimesave]")');
+  const a = src.slice(i, src.indexOf('q("[data-actsave]")'));
+  assert.match(a, /warn = r\.warning/);
+  assert.match(a, /toast\([^\n]*warn/);
+});
+
+test("app.js: ガントのバーの開始つまみは、タスクなら期限を超えて動かせ、期限は元の期間を保って一緒に動く（プロジェクトは期限で止める）", () => {
+  assert.match(src, /if \(kind === "t" && raw <= en && s \+ dd > en\) return \[s \+ dd, s \+ dd \+ \(en - s\)\]/);
+  assert.match(src, /return \[Math\.min\(s \+ dd, en\), en\]/);
+});
+
+test("app.js: ヘッダーに「＋ 実績を追加」のボタンは無い（実績は、作業中の「終了」・予定の枠から入れる）。専用の属性・状態も残さない", () => {
+  const h = src.slice(src.indexOf('$("filebar").innerHTML ='), src.indexOf("\n", src.indexOf('$("filebar").innerHTML =')));
+  assert.ok(h.includes("data-addmenu") && !h.includes("実績を追加") && !h.includes("data-actadd"), "ヘッダーは「＋ 追加」のメニューだけ");
+  for (const old of ["data-actadd", "actAdd", "実績を追加", "data-actcancel"]) assert.ok(!src.includes(old), old);
+  assert.ok(!src.includes("recordActual(d, taskId"), "「＋ 実績を追加」の保存の経路は無い");
+});
+
+test("最後のチェックの Done の確認: onChange の ckdone の分岐で、lastCheckAsk と今日の分の判定を通して stage last を立てる。外したら ckKept から消す", () => {
+  const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
+  assert.ok(i > 0, "ckdone の分岐");
+  assert.ok(b.includes("lastCheckAsk(") && b.includes("S.ckKept"), b);
+  assert.ok(!b.includes("actualFormTask") && b.includes('el.closest(".runpane,.rb")'), "作業中の欄（.runpane）と作業中の帯（.rb）の中のチェックでは出さない: " + b);
+  assert.ok(b.includes('stage: "last"') && b.includes('planDone(S.data, tid, "Done", '), b);
+  assert.ok(b.includes("S.ckKept.delete(tid)"), "外したら「続ける」の記録を消す");
+});
+
+test("受入 3: 作業中の欄（.runpane）・作業中の帯（.rb）の中のチェックでは、最後の 1 つでも「Done にしますか？」（stage: \"last\"）を立てない", () => {
+  const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
+  assert.ok(/const inForm = !!el\.closest\("[^"]*\.runpane[^"]*"\)/.test(b) && b.includes('el.closest(".runpane,.rb")'), b);
+});
+
+test("受入 5・見直し 2: finishRun・cancelRun は、作業中のタスクの S.pendingDone・S.pendingWait を捨てる（欄が閉じたあと、行の下に確認を出し直さない）", () => {
+  const drop = fnSource("dropPaneAsks");
+  assert.ok(drop.includes("if (S.pendingDone?.id === info.id) S.pendingDone = null") && drop.includes("if (S.pendingWait === info.id) S.pendingWait = null") && drop.includes('info.kind !== "task"'), drop);
+  for (const name of ["finishRun", "cancelRun"]) {
+    const b = fnSource(name), i = b.indexOf("dropPaneAsks(info)");
+    assert.ok(i > 0 && i > b.indexOf("if (apply(") && i < b.lastIndexOf("render()"), `${name}: 成功したあと、描き直しの前に捨てる: ${b}`);
+  }
+});
+
+test("最終レビュー 1: switchRun は、切り替えに成功したら、前の作業中のタスクの確認を捨ててから描き直す", () => {
+  const b = fnSource("switchRun"), i = b.indexOf("dropPaneAsks(prev)");
+  assert.ok(i > 0 && i > b.indexOf("if (apply(") && i < b.indexOf("render();", b.indexOf("if (apply(")), b);
+});
+
+test("最終レビュー 2: setStatus は、作業中のタスクを Done にしたとき、プロジェクトの完了の確認を積まない（作業中の実績を残せなくなる）", () => {
+  const b = fnSource("setStatus");
+  assert.ok(/S\.data\.running\?\.kind === "task" && S\.data\.running\.taskId === id/.test(b), b);
+  assert.ok(b.indexOf("wasRunning") > 0 && b.includes("!wasRunning && queueClose(before)"), b);
+});
+
+test("最後のチェックの Done の確認: 「残りをすべてチェック」（data-ckall）は確認を立てない。ckKept は loaded で空に戻す", () => {
+  const j = src.indexOf('const ck = q("[data-ckall]")'), c = src.slice(j, src.indexOf('const dk = q("[data-doneok]")', j));
+  assert.ok(j > 0 && !c.includes("lastCheckAsk") && !c.includes('stage: "last"'), c);
+  assert.ok(fnSource("loaded").includes("S.ckKept = new Set()"));
+  assert.match(src, /ckKept: new Set\(\)/);
+});
+
+test("最後のチェックの Done の確認: data-lastok は予定の枠があれば future の段へ、なければ setStatus(id, \"Done\", [])。data-lastkeep は ckKept に足して閉じる", () => {
+  const i = src.indexOf('q("[data-lastok]")'), a = src.slice(i, src.indexOf("return; }", src.indexOf("setStatus(", i)) + 9);
+  assert.ok(i > 0 && a.includes('stage: "future"') && a.includes('setStatus(pd.id, "Done", [])') && a.includes("S.pendingDone = null"), a);
+  const j = src.indexOf('q("[data-lastkeep]")'), k = src.slice(j, src.indexOf("\n", j));
+  assert.ok(j > 0 && k.includes("S.ckKept.add(") && k.includes("S.pendingDone = null") && k.includes("render()"), k);
   const d = fnSource("dropStaleAsk");
-  assert.ok(d.includes("actAskTask(S.data, S.actAsk)") && d.includes("S.actAsk = null"), d);
-  assert.ok(fnSource("render").includes("dropStaleAsk();") && fnSource("render").indexOf("dropStaleAsk();") < fnSource("render").indexOf("view.innerHTML = "), "描く前に、古い確認を捨てる");
-  const s = fnSource("syncCkBase");
-  assert.ok(s.includes("isClosed(") && s.includes("ft0"), "完了したタスクには基準（条件）を立てない: " + s);
+  assert.ok(d.includes('S.pendingDone?.stage === "last"') && d.includes("S.pendingDone = null"), d);
 });
 
-test("app.js: data-actdone は S.actAsk を外し、futurePlanned で数え直した枠を解除して setStatus(id, \"Done\", …) を呼ぶ。data-actkeep は S.actAsk を外して render する", () => {
-  assert.match(src, /const ad = q\("\[data-actdone\]"\);[^\n]*\n\s*if \(ad\) \{[^\n]*S\.actAsk = null;[^\n]*setStatus\(id, "Done", futurePlanned\(S\.data, id, clock\(\)\)\)/);
-  assert.match(src, /if \(q\("\[data-actkeep\]"\)\) \{ S\.actAsk = null; render\(\); return; \}/);
+test("プロジェクトの完了の確認: 状態を変える 2 つの経路（setStatus・一括の状態）で、変更前の S.data を控え、apply が成功したら queueClose(before) で積む", () => {
+  const ss = fnSource("setStatus");
+  assert.ok(ss.includes("const before = S.data;") && /if \(apply\(/.test(ss) && ss.includes("queueClose(before)"), ss);
+  const br = fnSource("bulkRun");
+  assert.ok(br.includes("const before = S.data;") && br.includes('op.kind === "status" && queueClose(before)'), br);
+  const q = fnSource("queueClose");
+  assert.ok(q.includes("projectCloseAsks(before, S.data)") && q.includes("S.pendingClose"), q);
+  assert.ok(!fnSource("apply").includes("queueClose") && !fnSource("apply").includes("projectCloseAsks"), "apply の中では判定しない（inbox の承認・規則・削除で出さない）");
+  assert.equal(src.match(/(?<!function )queueClose\(before\)/g).length, 2, "呼ぶのは 2 か所だけ");
 });
 
-test("app.js: 実績の入力欄のタスクの select（data-ac=\"task\"）を変えたら、下書きへ写したあと render する。タブを切り替えたら S.actAsk を外す", () => {
-  assert.match(src, /S\.actDraft = \{ key: mid[^\n]*\n\s*if \(el\.dataset\.ac === "task"\) render\(\);[^\n]*\n\s*return;/);
+test("プロジェクトの完了の確認: render は先頭の 1 件を projectCloseAskHtml で出す。対象でなくなったものは dropStaleAsk で捨てる。開き直し・タブの切り替えで空にする", () => {
+  const r = fnSource("render");
+  assert.ok(r.includes('view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0]'), r);
+  assert.ok(fnSource("dropStaleAsk").includes("projectCloseTo(S.data, a.projectId)"), fnSource("dropStaleAsk"));
+  assert.ok(fnSource("loaded").includes("S.pendingClose = [];"));
   const nav = src.slice(src.indexOf('document.querySelector("nav").addEventListener("click"'));
-  assert.ok(nav.slice(0, 400).includes("S.actAsk = null;"), "タブの切り替え");
-  assert.match(src, /ckBase: null, actAsk: null/);
+  assert.ok(nav.slice(0, 400).includes("S.pendingClose = [];"), "タブの切り替え");
+  assert.match(src, /pendingClose: \[\]/);
+});
+
+test("プロジェクトの完了の確認: data-pcok は先頭を外し、updateProject(d, pid, { status: to }) を apply する。data-pcno（続ける）は先頭を外して描き直すだけ", () => {
+  const i = src.indexOf('const pco = q("[data-pcok]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
+  assert.ok(i > 0 && a.includes("S.pendingClose.shift()") && a.includes("updateProject(d, pid, { status: to })"), a);
+  assert.match(src, /if \(q\("\[data-pcno\]"\)\) \{ S\.pendingClose\.shift\(\); render\(\); return; \}/);
+});
+
+test("プロジェクトの完了の確認: queueClose は積んだとき S.closeNew を立て、render の最後（スケジュールの位置の調整より後）でページの先頭へ戻す。開き直しで下ろす", () => {
+  const q = fnSource("queueClose");
+  assert.ok(q.indexOf("S.closeNew = true;") > q.indexOf("if (!asks.length) return false;"), "積んだときだけ: " + q);
+  const r = fnSource("render"), i = r.indexOf("if (S.closeNew) { S.closeNew = false; window.scrollTo(0, 0); }");
+  assert.ok(i > 0, r);
+  assert.ok(i > r.indexOf("scrollToMorning()") && i > r.indexOf("window.scrollBy(0, nt - calTop)") && i > r.indexOf("window.scrollTo(0, prevY)") && i > r.indexOf("scrollIntoView("), "描き直しの最後");
+  assert.ok(fnSource("loaded").includes("S.closeNew = false;"));
+  assert.match(src, /closeNew: false/);
+});
+
+test("プロジェクトの完了の確認: data-pcok は、押した時点の行き先が、出した確認（先頭の to）と違えば、当てずに描き直す", () => {
+  const i = src.indexOf('const pco = q("[data-pcok]")'), a = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
+  assert.ok(a.includes("if (to && S.pendingClose[0]?.to !== to) { render(); return; }"), a);
+  assert.ok(a.indexOf("S.pendingClose[0]?.to !== to") < a.indexOf("S.pendingClose.shift()") && a.indexOf("S.pendingClose.shift()") < a.indexOf("updateProject("), "比べてから外して当てる");
+});
+
+test("app.js: ガントのマイルストーン追加は、名前が空・日付が不正なら追加せず（firstBad）、通れば addMilestone で追加する。Enter は変換中を除き、Escape で閉じる。タスク追加とは同時に開かない", () => {
+  const f = fnSource("submitMsAdd");
+  assert.ok(f.includes("firstBad(") && f.includes("isDate(") && f.includes("addMilestone("), "検査と追加");
+  assert.ok(f.indexOf("firstBad(") < f.indexOf("addMilestone("), "検査が先");
+  assert.match(f, /S\.msAdd = null/);
+  assert.match(src, /msadd: \(el\) => submitMsAdd\(el\)/);
+  assert.match(src, /e\.key === "Escape" && e\.target\.matches\("\[data-msadd-name\],\[data-msadd-date\]"\)\) \{ S\.msAdd = null;/);
+  assert.match(src, /const go = q\("\[data-gopen\]"\);\s*if \(go\) \{ S\.msAdd = null;/, "タスク追加を開くとき、マイルストーン追加を閉じる");
+  assert.match(src, /const mo = q\("\[data-msgopen\]"\);\s*if \(mo\) \{ S\.addAt = null;/, "マイルストーン追加を開くとき、タスク追加を閉じる");
+  assert.ok(src.includes("msAdd: S.msAdd"), "renderGantt へ渡す");
+});
+
+test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読んで kind \"secorder\"（unit は値の JSON。pid を含む）。dragover・drop は planOrder の同じ行の読み取りで planSectionOrderAt を呼び、drop は moveSection(d, unit.pid, unit, …) を apply する", () => {
+  const body = (ev) => { const i = src.indexOf(`view.addEventListener("${ev}"`); return src.slice(i, src.indexOf("\n});", i) + 4); };
+  const ds = body("dragstart");
+  assert.match(ds, /const ms = e\.target\.closest\("\[data-mvsec\]"\);/);
+  assert.match(ds, /drag = \{ kind: "secorder", unit: JSON\.parse\(ms\.dataset\.mvsec\) \};/);
+  assert.match(ds, /e\.dataTransfer\.setDragImage\(ms\.closest\("tr,\.g-label"\), 12, 12\);/);
+  assert.match(ds, /mv \? \{ kind: "order", id: mv\.dataset\.mvh \}/, "タスクの ⠿ はそのまま");
+  const po = src.slice(src.indexOf("function planOrder(e)"), src.indexOf("function planCkOrder("));
+  assert.ok(po.includes("s.dataset.mvrow") && po.includes("planOrderAt(S.data, drag.id, rows, i, upper)"), po);
+  assert.match(po, /if \(drag\.kind === "secorder"\) \{[^\n]*\s*const plan = planSectionOrderAt\(S\.data, drag\.unit, rows, i, upper\);/);
+  assert.match(po, /const m = sectionDropMark\(rows, drag\.unit, plan\); return \{ \.\.\.plan, pos: m\.pos, row: sibs\[m\.i\] \};/, "線は、落とした行でなく、入る境目の見出し行（sectionDropMark）");
+  assert.match(body("dragover"), /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{/);
+  const dr = body("drop");
+  assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
+});
+
+test("theme.css: プロジェクトの状態の色。9 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
+  for (const s of ["prog", "hold", "done"]) for (const k of ["c", "bg", "bar"]) {
+    assert.equal(css.split(`--pj-${s}-${k}:`).length - 1, 3, `--pj-${s}-${k}`);
+  }
+  assert.ok(!css.includes("--pj-plan") && !css.includes("pb-plan"), "廃止した計画中（plan）の色は持たない");
+  for (const s of ["prog", "hold", "done"]) assert.ok(css.includes(`.pbadge.pb-${s}{color:var(--pj-${s}-c);border-color:var(--pj-${s}-c);background:var(--pj-${s}-bg)`), s);
+  for (const s of ["prog", "hold", "done"]) assert.ok(css.includes(`.pbsel:has(.pb-${s})::after{color:var(--pj-${s}-c)}`), `▾ ${s}`);
+  for (const [st, s] of [["保留", "hold"], ["完了", "done"]]) {
+    assert.ok(css.includes(`#view section.pg[data-pst="${st}"] .pg-head`) && css.includes(`#view section.panel[data-pst="${st}"] > .pstick`), `見出しの背景 ${st}`);
+    assert.ok(css.includes(`--pj-${s}-bg`));
+  }
+  const R = `#view section.pg:is([data-pst="保留"],[data-pst="完了"]) .g-row:not(.g-grp):not(.g-head):not(.g-msrow):not(.g-sumrow)`;
+  assert.ok(css.includes(`${R} > .g-lane,${R} > .g-label > :not(.gx),${R} > .g-label::before,${R} > .g-label::after{opacity:var(--pj-dim)}`), "ガントの行は子を薄くする");
+  assert.ok(css.includes(`${R},${R} > .g-label{background-image:var(--pj-wash)}`), "ラベルの背景は不透明のまま薄める");
+  assert.ok(css.includes(`#view section.panel:is([data-pst="保留"],[data-pst="完了"]) tbody tr[data-row]{opacity:var(--pj-dim)}`), "リストの行");
+  assert.ok(css.includes(`#view section:is(.pg,.panel):is([data-pst="保留"],[data-pst="完了"]){--pj-dim:.55;`), "薄さ");
+  assert.ok(css.includes('section.pg[data-pst="保留"] .gsum{') && css.includes("repeating-linear-gradient") && css.includes("1px dashed var(--pj-hold-c)"), "保留のバー");
+  assert.ok(!css.includes("--pj-stop") && !css.includes("pb-stop") && !css.includes('data-pst="中止"'), "中止の色・バッジ・規則は持たない");
+});
+
+test("app.js: ガントのドラッグは、閉じたプロジェクトのタスクのバー・◆・全体バーでは始めない（安全網）。moveMilestone の例外も通知にする", () => {
+  const md = src.slice(src.indexOf("/* ---------- ガント上のドラッグで日付を変更"), src.indexOf("/* ---------- キーボード"));
+  assert.match(md, /const locked = kind === "t" && !!editLockReason\(S\.data, t\)/, "閉じたプロジェクト・Done のタスクは、動かさない（クリックで窓は開く）");
+  assert.match(md, /if \(locked\) return;/, "mousemove で動かさない");
+  assert.match(md, /if \(kind !== "t" && lockReasonOfProject\(p\)\) return;/, "◆・全体バーは始めない");
+  assert.match(md, /try \{ result = \{ data: moveMilestone\(S\.data, pid, mIdx, dd, ms\) \}; \} catch \(err\) \{ result = \{ error: err\.message \}; \}/);
+});
+
+test("app.js: プロジェクトを閉じた直後の通知（closedMsg）は、長く出す（CLOSED_MS）", () => {
+  assert.match(src, /const CLOSED_MS = 8000;/);
+  assert.match(src, /apply\(\(d\) => updateProject\(d, pid, \{ status: to \}\), closedMsg\(name, to\), \{ ms: CLOSED_MS \}\)/);
+  assert.match(src, /closing \? closedMsg\(p\.name, el\.value\) : "プロジェクトを更新しました", closing \? \{ ms: CLOSED_MS \} : \{\}\)/);
+});
+
+test("app.js: render() は、完了したプロジェクトのタスク（とプロジェクト）に紐づく開いている入力欄・確認を、1 つの関数でまとめて閉じる（SPEC closed-projects-readonly 流れ 7）", () => {
+  const r = fnSource("render");
+  assert.match(r, /dropLockedStates\(\);\s*dropStaleAsk\(\);/, "dropStaleAsk と同じ並びで呼ぶ");
+  const f = fnSource("dropLockedStates");
+  assert.match(f, /isTaskLocked\(/);
+  assert.match(f, /isProjectClosed\(/);
+  for (const k of ["tdPlan", "tdChase", "rtOpen", "pendingDone", "askDel", "pendingWait", "askDelProject", "addAt", "msAdd"]) assert.ok(new RegExp(`S\\.${k} = null`).test(f), k);
+  assert.ok(!/S\.tpop = null/.test(f), "窓は、読み取り専用で開ける（流れ 4）ので閉じない");
+});
+
+test("app.js: カレンダーの枠のドラッグ・下端のつまみは、完了したプロジェクトのタスクの枠では始めない（描画の属性に加えた安全網）", () => {
+  const ds = src.slice(src.indexOf('view.addEventListener("dragstart"'), src.indexOf("function planOrder("));
+  assert.match(ds, /bl && sessLocked\(bl\.dataset\.dragsess\)/);
+  const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz]")'), src.indexOf("blk.draggable = false"));
+  assert.match(rz, /sessLocked\(h\.dataset\.rz\)/);
+});
+
+test("app.js: 「並べ替え」（data-projsort）で窓を開閉し、↑↓（data-projmv）は moveProjectOrder を apply する（窓は開いたまま）。外のクリック・Escape・画面の移動で閉じる", () => {
+  assert.match(src, /q\("\[data-projsort\]"\)\) \{ S\.projSort = !S\.projSort; render\(\); return; \}/);
+  assert.doesNotMatch(src, /data-projsortclose/, "閉じるボタンはない");
+  assert.match(src, /document\.addEventListener\("click", \(e\) => \{[\s\S]*?if \(S\.projSort && !e\.target\.closest\("\.psort,\[data-projsort\]"\)\) \{ S\.projSort = false; render\(\); return; \}[\s\S]*?\}, true\);/, "外のクリックで閉じる（窓と「並べ替え」の中は除く。描き直しの前に判定するキャプチャ段階）");
+  assert.match(src, /const pm = q\("\[data-projmv\]"\);\s*if \(pm\) \{ const \[pid, dl\] = pm\.dataset\.projmv\.split\(":"\); apply\(\(d\) => moveProjectOrder\(d, pid, Number\(dl\)\)\); return; \}/);
+  assert.match(src, /e\.key === "Escape" && S\.projSort\) \{ S\.projSort = false; render\(\); return; \}/);
+  assert.match(src, /projSort: S\.projSort/, "renderProjects へ渡す");
+  assert.match(src, /S\.screen !== "gantt" && S\.screen !== "list"\) S\.projSort = false/, "ガント・リスト以外では閉じる");
+});
+
+test("app.js: プロジェクトの並べ替えの窓の「⠿」（data-projmvh）のドラッグ。落とし先は planProjOrderAt、drop で moveProjectTo を 1 回 apply（窓は開いたまま）", () => {
+  const body = (ev) => { const i = src.indexOf(`view.addEventListener("${ev}"`); return src.slice(i, src.indexOf("\n});", i) + 4); };
+  assert.match(body("dragstart"), /const pj = e\.target\.closest\("\[data-projmvh\]"\);[\s\S]*?drag = \{ kind: "projorder", id: pj\.dataset\.projmvh \}/);
+  assert.match(src, /function planProjOrder\(e\) \{[\s\S]*?closest\?\.\("\[data-projrow\]"\)[\s\S]*?planProjOrderAt\(S\.data, drag\.id, /);
+  const ov = body("dragover");
+  assert.match(ov, /if \(drag\?\.kind === "projorder"\) \{\s*const p = planProjOrder\(e\);\s*clearOrderLine\(\);\s*if \(!p\) return;\s*e\.preventDefault\(\);\s*p\.row\.classList\.add\(p\.pos === "before" \? "drop-before" : "drop-after"\);/);
+  const dr = body("drop"), at = dr.indexOf('drag?.kind === "projorder"');
+  assert.match(dr, /if \(drag\?\.kind === "projorder"\) \{\s*e\.preventDefault\(\);\s*const p = planProjOrder\(e\), id = drag\.id;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveProjectTo\(d, id, \{ beforeId: p\.beforeId \}\), "並べ替えました"\);\s*return;/);
+  assert.doesNotMatch(dr.slice(at, dr.indexOf("return;", at)), /projSort/, "窓は閉じない");
+});
+
+test("app.js: 会議を手で足す入口と下書きが無い。メニューはタスク追加・プロジェクトを追加の 2 項目", () => {
+  assert.doesNotMatch(src, /mtgDraft|openMeetingDraft|data-mtgadd|data-mtgsave|data-mtgcancel/);
+  assert.match(src, /<div class="pop" role="menu"><button role="menuitem" data-urgent-open>タスク追加<\/button><button role="menuitem" data-addproject-open>プロジェクトを追加<\/button><\/div>/);
+  for (const f of ["views/schedule.js", "theme.css"]) assert.doesNotMatch(readFileSync(new URL(`../plugins/project-lens/src/ui/${f}`, import.meta.url), "utf8"), /会議を追加|mtgadd|mtgDraft/, f);
+});
+
+
+test("app.js: 会議のドラッグ・下端のドラッグ・削除の結線が無い", () => {
+  assert.doesNotMatch(src, /data-dragmtg|data-rzm|deleteMeeting\(|kind: "mtg"/);
+});
+
+test("app.js: 右の列の取っ手と showPrio の結線が無い。theme.css の .cols は 2 列固定で、900px 以下で 1 列", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /data-pref|showPrio|d\.pref/);
+  for (const s of ["side-toggle", ".cols.one", "@media(max-width:860px){.cols"]) assert.ok(!css.includes(s), s);
+  for (const s of [".cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}", "@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}"]) assert.ok(css.includes(s), s);
+});
+
+test("app.js: スケジュールは日表示から始まる（保存しない）。タブの移動・週／日の切り替えは、見ている日と週／日を変えない", () => {
+  assert.match(src, /sview: "day", sdate: clock\(\)\.date/);
+  const i = src.indexOf('document.querySelector("nav").addEventListener');
+  const body = src.slice(i, src.indexOf("});", i));
+  assert.ok(!body.includes("S.sview") && !body.includes("S.sdate"));
+  assert.match(src, /const sv = q\("\[data-sview\]"\); if \(sv\) \{ S\.sview = sv\.dataset\.sview; closePanes\(\); render\(\); return; \}/);
+  assert.doesNotMatch(src, /save\w*\([^)]*sview/);
+});
+
+test("受入 1・17: .sday .dgrid の 2 列（minmax(0,1fr) と clamp(260px,22vw,340px)）、900px 以下で 1 列。.sday .dcols と .sday .stop>.runask の幅の規則が無い", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".sday .dgrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);gap:16px;align-items:start}"));
+  const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
+  for (const s of [".sday .dgrid{grid-template-columns:minmax(0,1fr)}", ".sday .dayright{position:static;max-height:none;overflow:visible}"]) assert.ok(m.includes(s), s);
+  assert.ok(!css.includes(".sday .dcols") && !css.includes(".sday .stop>.runask"), ".dcols・.stop>.runask の幅の規則は無い");
+  assert.ok(!css.includes(".tdtoday"), "「この日の予定」のドロップの強調は無い");
+  assert.doesNotMatch(css, /@media\(max-width:860px\)\{[^}]*\.(cols|sday|dgrid|dayright)/);
+});
+
+test("theme.css: 日表示の操作の行（.stop）は、週表示のパネルと同じ幅。900px 以下は全幅", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)}"));
+  const m = css.slice(css.indexOf("@media(max-width:900px){.sday"));
+  assert.ok(m.includes(".sday .stop{width:auto}"));
+});
+
+test("theme.css: 切り替えの確認（.stop>.runask）は青い枠と水色の背景。日表示では操作の行（.stop）の幅＝時間軸の幅。作業中の行（.runbar）の規則は無い", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.match(css, /#view \.stop>\.runask\{[^}]*border:1px solid var\(--accent\)[^}]*background:var\(--accent-soft\)/);
+  assert.ok(!css.includes("runbar") && !css.includes("rbtitle"));
+});
+
+test("app.js: 日付の移動（← → 今日・日付ボタン）は moveSdate を通り、右の領域の入力欄を閉じる", () => {
+  const i = src.indexOf("function moveSdate(date)"), a = src.slice(i, src.indexOf("\n}", i));
+  assert.ok(i > 0, "moveSdate");
+  for (const s of ["S.sdate = date", "closePanes();", "render();"]) assert.ok(a.includes(s), s);
+  assert.ok(!a.includes("taskEdit") && !a.includes("tdEditCol"), "編集欄の状態は持たない");
+  const line = (k) => src.split("\n").find((l) => l.includes(k)) ?? "";
+  for (const k of ['q("[data-nav]")', 'q("[data-sgoto]")', 'q("[data-day]")']) assert.ok(line(k).includes("moveSdate("), k);
+  assert.ok(line('q("[data-day]")').includes('S.sview = "day"'));
+});
+
+test("app.js: 「この日へ」は、見ている日の枠の入力欄を開き、見ている日に保存する", () => {
+  const j = src.indexOf("function openPlan(id)"), a = src.slice(j, src.indexOf("\n}", j));
+  assert.ok(a.includes("planDefault(clock(), S.sdate)"), a);
+  assert.ok(src.includes("addSession(d, id, { date: S.sdate, start, end })"));
+});
+
+
+/* ---------- 欄・確認の排他と、会議の選択の廃止（SPEC start-stop「共通の規則」「会議の行」） ---------- */
+test("会議の選択と、会議の実績・編集の欄、行の「外す」「実績を外す」の結線は無い。Delete キーの会議の処理も無い", () => {
+  for (const k of ["selMtg", "data-mtgact", "data-mtgactclear", "data-mtgclose", 'data-mtg"', "data-mact", "meetingForm", "meetingActualBox", "data-tdunplan", "data-tdactclear", "askUnplan", "actDraft", "data-ma="]) assert.ok(!src.includes(k), k);
+  assert.ok(!/e\.key === "Delete"/.test(src), "Delete キーの処理");
+  assert.ok(!src.includes("会議は削除できません"), "会議を消せない通知");
+});
+
+test("欄・確認は openOnly で 1 つだけ開く。clearSel は closePanes と画面だけの状態をまとめて消す（S.mtgSkipped は除く）", () => {
+  const cp = src.split("\n").find((l) => l.startsWith("const closePanes = ")) ?? "";
+  for (const k of ["tdPlan", "tdChase", "askSwitch"]) assert.ok(cp.includes(`S.${k} = null`), k);
+  assert.ok(cp.includes("closeCard();"), "予定変更・実績修正・会議の設定は closeCard で閉じる");
+  const oo = fnSource("openOnly");
+  assert.match(oo, /closePanes\(\)/);
+  const cs = src.split("\n").find((l) => l.startsWith("const clearSel = ")) ?? "";
+  for (const k of ["closePanes()", "S.urgentDraft = null", "S.bulkAct = false"]) assert.ok(cs.includes(k), k);
+  assert.ok(!cs.includes("mtgSkipped"), "「参加しない」直後の行は、別の日へ移る・読み直すときだけ消える（clearSel では消さない）");
+  for (const k of ["actFix: null", "mtgSet: null", "mtgSkipped: new Set()"]) assert.ok(src.includes(k), `S の初期値 ${k}`);
+  // 開く経路は、すべて openOnly を通る
+  for (const [attr, kind] of [["data-rtopen", "rtOpen"], ["data-actfix", "actFix"], ["data-mtgfix", "actFix"], ["data-mtgset", "mtgSet"]]) {
+    const line = src.split("\n").find((l) => l.includes(`q("[${attr}]")`) && l.includes("if (")) ?? src.slice(src.indexOf(`q("[${attr}]")`), src.indexOf(`q("[${attr}]")`) + 400);
+    assert.ok(line.includes(`openOnly("${kind}"`), `${attr}: ${line}`);
+  }
+  assert.match(fnSource("openPlan"), /openOnly\("tdPlan"/);
+  assert.match(fnSource("openChase"), /openOnly\("tdChase"/);
+});
+
+test("Esc は、開いている確認か欄の 1 つを閉じる（確認なら確認だけ）。タスク追加の下書きは、そのあと", () => {
+  const k = src.slice(src.indexOf("/* ---------- キーボード ---------- */"), src.indexOf("/** Enter で確定する欄"));
+  assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && S\.askSwitch\) \{ S\.askSwitch = null; render\(\); return; \}/);
+  assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && anyPane\(\)\) \{ closePanes\(\); render\(\); return; \}/);
+  assert.match(k, /e\.key === "Escape" && S\.screen === "schedule" && S\.urgentDraft\) \{ clearSel\(\); render\(\); \}/);
+});
+
+test("右の列へ、実績修正・確認・会議の設定・参加しない直後の状態を渡す（行の強調は渡さない）", () => {
+  const so = src.split("\n").find((l) => l.startsWith("const scheduleOpts = ")) ?? "";
+  for (const k of ["actFix: S.actFix", "mtgSet: S.mtgSet", "mtgSkipped: S.mtgSkipped"]) assert.ok(so.includes(k), k);
+  assert.ok(!so.includes("highlight"), so);
+});
+
+test("実績修正（タスク）の保存: 予定の枠の実績は recordSlotActual、実績だけの枠は retimeSession。実際の枠の種別は allSessions で引く。失敗は欄を開いたまま", () => {
+  const a = src.indexOf('const afs = q("[data-actfixsave]")'), b = src.indexOf("\n  }\n", a);
+  assert.ok(a > 0, "ハンドラ");
+  const h = src.slice(a, b);
+  assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === sid\)/);
+  assert.match(h, /readTimeField\(box, "af"\)/);
+  assert.match(h, /s\.kind === "planned" \? recordSlotActual\(d, sid, slot, now\)\.data : retimeSession\(d, sid, slot, now\)\.data/);
+  assert.match(h, /try \{ edit\(S\.data\); \} catch \(e\) \{ toast\(e\.message\); return; \}/, "先に試し、失敗は描き直さない（欄と入力を残す）");
+  assert.match(h, /closeCard\(\); render\(\);/);
+});
+
+test("実績を外す: 確認なしで、実際の枠が予定の枠なら clearActual、実績だけの枠なら removeSession。外したら欄を閉じる", () => {
+  const a = src.indexOf('const acr = q("[data-actremove]")'), h = src.slice(a, src.indexOf("\n  }", a));
+  assert.ok(a > 0);
+  assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === acr\.dataset\.actremove\)/);
+  assert.match(h, /s\.kind !== "planned"\) return removeSession\(d, s\.id\)/);
+  assert.match(h, /clearActual\(d, s\.id\)/);
+  assert.match(h, /closePanes\(\); render\(\); toast\(`\$\{taskTitle\(s\.taskId\)\} の実績を外しました`\)/);
+  assert.ok(!h.includes("openOnly") && !h.includes("S.ask"), h);
+  assert.match(src, /q\("\[data-actfixcancel\]"\)\) \{ closePanes\(\); render\(\); return; \}/);
+});
+
+test("会議の実績修正: 保存は setMeetingActual（会議の実績を入れました／更新しました）、「実績を消す」は確認なしで clearMeetingActual", () => {
+  const a = src.indexOf('const mfs = q("[data-mtgfixsave]")'), h = src.slice(a, src.indexOf("\n  }\n", a));
+  assert.ok(a > 0);
+  assert.match(h, /readTimeField\(box, "af"\)/);
+  assert.match(h, /setMeetingActual\(d, id, \{ start: tf\.start, end: tf\.end \}, now\)/);
+  assert.ok(h.includes('"会議の実績を更新しました" : "会議の実績を入れました"'), h);
+  const c = src.indexOf('const mcl = q("[data-mtgclear]")'), k = src.slice(c, src.indexOf("\n  }", c));
+  assert.ok(c > 0);
+  assert.match(k, /clearMeetingActual\(d, id\)/);
+  assert.match(k, /closePanes\(\); render\(\); toast\("会議の実績を消しました"\)/);
+  assert.ok(!k.includes("openOnly") && !k.includes("S.ask"), k);
+});
+
+test("受入 9: 保存・キャンセル・削除・外すの結線は、その場入力（.inl）から欄の値を読む（.retime・.actfix を読まない）", () => {
+  for (const k of ['const rts = q("[data-retimesave]")', 'const afs = q("[data-actfixsave]")', 'const mfs = q("[data-mtgfixsave]")']) {
+    const a = src.indexOf(k), h = src.slice(a, src.indexOf("readTimeField(box", a));
+    assert.ok(a > 0 && h.includes('.closest(".inl")'), `${k}: ${h}`);
+  }
+  for (const old of ['".retime"', '".actfix"', ".retime,", "closest(\".retime", "closest(\".actfix"]) assert.ok(!src.includes(old), old);
+  assert.match(src, /if \(S\.urgentDraft && !q\("[^"]*\.inl[^"]*"\)\) \{ clearSel\(\); cleared = true; \}/, "欄外のクリックの除外に .inl");
+});
+
+test("「この日から外す」（data-unday）の結線は無い", () => {
+  assert.ok(!src.includes("data-unday") && !src.includes("この日から外す"));
+});
+
+test("実績を外す・消すの確認の状態と結線は、app.js・todo.js に残っていない", () => {
+  const todo = readFileSync(new URL("../plugins/project-lens/src/ui/views/todo.js", import.meta.url), "utf8");
+  for (const f of [src, todo]) for (const k of ["askActClear", "askMtgClear", "actclearask", "actclearok", "actclearno", "mtgclearask", "mtgclearok", "mtgclearno", "この実績を外します", "この実績の枠を消します", "この会議の実績を消します"]) assert.ok(!f.includes(k), k);
+});
+
+test("見直し 4: 日付を送る（moveSdate）・読み直す（reloadFile）と S.mtgSkipped を空にする", () => {
+  assert.match(fnSource("moveSdate"), /S\.mtgSkipped = new Set\(\)/);
+  assert.match(fnSource("reloadFile"), /S\.mtgSkipped = new Set\(\)/);
+});
+
+test("会議の「参加しない」は全体の描き直しで行い、直後の行を S.mtgSkipped に残す。「参加に戻す」は skip: false。日付の移動・読み直しで S.mtgSkipped を空にする", () => {
+  const a = src.indexOf('const msk = q("[data-mtgskip]")'), h = src.slice(a, a + 700);
+  assert.ok(a > 0);
+  assert.match(h, /updateMeeting\(d, id, \{ skip: true \}\)/);
+  assert.match(h, /S\.mtgSkipped\.add\(id\)/);
+  assert.ok(!h.includes("partial"), "partial でない");
+  assert.match(src, /updateMeeting\(d, id, \{ skip: false \}\)/);
+  assert.ok(!/partial/.test(src), "partial の描き直しは無い");
+  assert.match(fnSource("moveSdate"), /S\.mtgSkipped = new Set\(\)/);
+  assert.match(fnSource("reloadFile"), /S\.mtgSkipped = new Set\(\)/);
+  for (const k of ['q("[data-nav]")', 'q("[data-sgoto]")', 'q("[data-day]")']) assert.ok((src.split("\n").find((l) => l.includes(k)) ?? "").includes("moveSdate("), `${k}: 日付の移動は moveSdate を通る（S.mtgSkipped を空にする）`);
+});
+
+test("会議の設定: プロジェクトの select（data-mt=projectId・data-mtid）は、その場で updateMeeting の projectId を保存する", () => {
+  const f = fnSource("onChange"), a = f.indexOf("el.dataset.mt"), h = f.slice(a, a + 500);
+  assert.match(h, /el\.dataset\.mtid/);
+  assert.match(h, /updateMeeting\(d, id, \{ projectId: v \}\)/);
+  assert.ok(h.includes('"会議を更新しました"'));
+});
+
+test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform）・その場入力（.inl）とカレンダーのブロック", () => {
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }'));
+  assert.ok(src.includes("if (view.contains(e.target) || !S.urgentDraft) return;"));
+});
+
+test("focusSelector は、実績修正の欄（data-af）も扱う", () => {
+  assert.match(fnSource("focusSelector"), /if \(d\.af\) return q\("data-af", d\.af\);/);
+});
+
+/* ---------- 作業中の開始・終了・取り消す・切り替え（SPEC start-stop） ---------- */
+const lineOf = (k) => src.split("\n").find((l) => l.includes(k)) ?? "";
+
+test("作業中: 行・上の段のボタン（data-runstart・data-runfinish・data-runcancel・data-runswitchok・data-runswitchno）を結線する", () => {
+  assert.match(lineOf('q("[data-runstart]")'), /startRun\(/);
+  assert.match(lineOf('q("[data-runfinish]")'), /finishRun\(\)/);
+  assert.match(lineOf('q("[data-runcancel]")'), /cancelRun\(\)/);
+  assert.match(lineOf('q("[data-runswitchok]")'), /switchRun\(\)/);
+  assert.match(lineOf('q("[data-runswitchno]")'), /S\.askSwitch = null; render\(\);/);
+});
+
+test("作業中: 押した時点で clock() を取り、floorQuarter で切り下げ、押した時点の S.data.running を expect に、apply に値で渡す。条件は押した時点で確かめ直す", () => {
+  assert.match(fnSource("flooredAt"), /floorQuarter\(c\.time\)/);
+  assert.match(fnSource("seenRun"), /S\.data\.running \? \{ \.\.\.S\.data\.running \} : null/);
+  const st = fnSource("startRun");
+  assert.match(st, /canStart\(S\.data, target, now\)/);
+  assert.match(st, /apply\(\(d\) => startRunning\(d, target, floored, \{ slotId, expect \}\)/);
+  const fi = fnSource("finishRun");
+  assert.match(fi, /runningInfo\(S\.data, now\)/);
+  assert.match(fi, /if \(!info\.canFinish\) \{ toast\(info\.reason\);/);
+  assert.match(fi, /finishRunning\(d, floored, \{ expect \}\)/);
+  assert.match(fnSource("cancelRun"), /apply\(\(d\) => cancelRunning\(d, \{ expect \}\)/);
+  assert.match(fnSource("switchRun"), /switchRunning\(d, ask\.target, floored, \{ expect, slotId: ask\.slotId \}\)/);
+  for (const f of ["startRun", "finishRun", "cancelRun", "switchRun"]) assert.match(fnSource(f), /const expect = seenRun\(\)/, f);
+});
+
+test("作業中: ほかの作業中があるときの「開始」は、switchPreview で確かめ、切り替えられなければ通知だけ、そうでなければ openOnly で S.askSwitch を出す（差し替え）", () => {
+  const st = fnSource("startRun");
+  assert.match(st, /switchPreview\(S\.data, target, floored\)/);
+  assert.match(st, /if \(!p\.canSwitch\) \{ toast\(p\.text\);/);
+  assert.match(st, /openOnly\("askSwitch", \{ target, slotId, floored \}\)/);
+  assert.match(src, /askSwitch: null/, "S の初期値");
+  assert.match(lineOf("const closePanes = "), /S\.askSwitch = null/, "ほかの欄を開くと閉じる");
+  assert.match(lineOf("const anyPane = "), /S\.askSwitch/);
+  assert.match(lineOf("const scheduleOpts = "), /askSwitch: S\.askSwitch/);
+});
+
+test("受入 29: 「終了して開始する」で、切り下げた時刻が確認の時刻と違えば、実行せず、新しい時刻で確認を出し直す", () => {
+  const sw = fnSource("switchRun");
+  const i = sw.indexOf("floored.time !== ask.floored.time"), j = sw.indexOf("switchRunning(");
+  assert.ok(i > 0 && i < j, "比べてから実行する");
+  assert.match(sw, /S\.askSwitch = \{ \.\.\.ask, floored \}; render\(\);[^\n]*return;/);
+});
+
+
+test("作業中: 描き直しで、成り立たない切り替えの確認（作業中が無い・切り替えられない・開始できない）を捨てる", () => {
+  const r = fnSource("render");
+  assert.match(r, /if \(S\.askSwitch && \([^\n]*!S\.data\?\.running[^\n]*canStart\(S\.data, S\.askSwitch\.target, clock\(\)\)\.ok[^\n]*switchPreview\(S\.data, S\.askSwitch\.target, S\.askSwitch\.floored\)\.canSwitch\)\) S\.askSwitch = null;/);
+});
+
+// ---- タスク 7: カレンダーのブロックの「開始」「終了」「取り消す」と、押したときの強調 ----
+test("受入 19: ブロックの ▶（data-runstart-block）は、data-slot の枠 ID を渡して startRun(target, slotId) を呼ぶ。■ ✕ は上の段と同じ data-runfinish・data-runcancel", () => {
+  assert.match(src, /const rsb = q\("\[data-runstart-block\]"\); if \(rsb\) \{[^\n]*startRun\(kind === "meeting" \? \{ kind, eventId: id \} : \{ kind: "task", taskId: id \}, rsb\.dataset\.slot\); return; \}/);
+  assert.ok(src.includes('const press = S.screen === "schedule" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag");'), "枠の中のボタン（button）の押下は、枠の押下（編集の窓・日の選択）にしない");
+});
+
+test("受入 27: ブロックの押下は blockPressKind（dnd.js）で分ける。ドラッグ・つまみの操作の直後の click は、枠の押下にしない", () => {
+  assert.match(src, /const pk = blockPressKind\(q\);/);
+  assert.match(src, /view\.addEventListener\("dragend", \(\) => \{[^\n]*noBlockClickUntil = Date\.now\(\) \+ 300;/, "ドラッグのあとの click は無視");
+  const rz = src.slice(src.indexOf('const h = e.target.closest("[data-rz]")'), src.indexOf("/* ---------- 前のタスクの強調"));
+  assert.match(rz, /noBlockClickUntil = Date\.now\(\) \+ 300;/, "つまみの操作のあとの click も無視");
+});
+
+test("受入 19: ブロックのボタンの押下（mousedown）は、ブロックのドラッグを始めない（押しているあいだ draggable を外す）", () => {
+  const i = src.indexOf('blockPressKind((s) => e.target.closest(s)) !== "button"');
+  assert.ok(i > 0);
+  const h = src.slice(i, i + 400);
+  assert.match(h, /blk\.draggable = false;/);
+  assert.match(h, /document\.addEventListener\("mouseup", \(\) => \{ blk\.draggable = true; \}, \{ once: true \}\);/);
+});
+
+test("受入 28: S.wkDay を変えるのは、週が変わったときの選び直し（render）と pickWkDay だけ", () => {
+  const sets = src.split("\n").filter((l) => /S\.wkDay = /.test(l));
+  assert.equal(sets.length, 2, sets.join("\n"));
+  assert.ok(sets.some((l) => l.includes("S.wkDay = mondayOf(clock().date)")) && sets.some((l) => l.includes("S.wkDay = day; closePanes();")), sets.join("\n"));
+  assert.match(src, /wkDay: null/, "S の初期値");
+  assert.ok(!lineOf("const clearSel = ").includes("wkDay"), "clearSel には入れない");
+});
+
+test("受入 10: 開始の直後、日表示は作業中の枠（data-runblk）へ scrollIntoView（block・inline とも nearest）、週表示は行へ", () => {
+  const f = fnSource("showRunningRow");
+  assert.ok(f.includes('if (S.sview === "day") { view.querySelector(".cal-body [data-runblk]")?.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }'), f);
+  assert.ok(f.indexOf('S.sview === "day"') < f.indexOf("rowDay()"), "日表示は行の日の判定より先");
+  assert.match(f, /rowDay\(\) !== S\.data\.running\?\.date/);
+  assert.ok(f.includes('view.querySelector(".tdlist>li.running")?.scrollIntoView({ block: "nearest" })'), f);
+  assert.match(fnSource("startRun"), /if \(apply\(\(d\) => startRunning\([^\n]*\)\) showRunningRow\(\);/);
+  assert.match(fnSource("switchRun"), /render\(\);\s*showRunningRow\(\);/);
+  assert.equal(src.split("showRunningRow();").length - 1, 2, "ほかの描き直しでは動かさない");
+});
+
+test("受入 12: data-tddrop・clearTdDrop・data-tdrag・drag.today が app.js に無い", () => {
+  for (const k of ["data-tddrop", "clearTdDrop", "data-tdrag", "drag.today", "drag?.today", "today: true"]) assert.ok(!src.includes(k), k);
+  const i = src.indexOf('view.addEventListener("dragstart"'), ds = src.slice(i, src.indexOf("\n});", i));
+  assert.ok(ds.includes('drag = li ? { kind: "task", id: li.dataset.dragtask }'), "候補は data-dragtask の分岐で kind task");
+});
+
+test("theme.css: 日表示の枠（.cal-body .blk）は、開始の直後のスクロールで、ページの固定の段と下端の帯に隠れない（scroll-margin）", () => {
+  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:96px}"));
+});
+
+test("上の固定の段の切り替えの確認（.runask）の押下では、タスク追加の下書きと切り替えの確認を消さない（欄外のクリックの許可リストに .runask）", () => {
+  assert.match(src, /if \(S\.urgentDraft && !q\("[^"]*\.runask[^"]*"\)\) \{ clearSel\(\); cleared = true; \}/);
+  assert.ok(!src.includes("runbar"));
+});
+
+test("週／日の切り替えで、右の列の欄（予定変更・実績修正など）を閉じる", () => {
+  assert.match(src, /const sv = q\("\[data-sview\]"\); if \(sv\) \{ S\.sview = sv\.dataset\.sview; closePanes\(\); render\(\); return; \}/);
+});
+
+test("受入 27: ブロックの押下では、タスク追加の下書きを消さない（欄外のクリックの許可リストに .blk）", () => {
+  assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }'));
+});
+
+test("theme.css: 日表示の枠のボタン（.tlb）は高さ 20px、tl-big は 24px。.tl-btns は枠の上辺側（.tl-row の下、または同じ行の右寄せ）。.bbtns・.bbtn の規則は無い", () => {
+  const rule = (sel) => new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\{[^}]*\\}`).exec(css)?.[0] ?? "";
+  assert.match(rule("#view .sday .tlb"), /height:20px/);
+  assert.match(rule("#view .sday .blk.tl-big .tlb"), /height:24px/);
+  assert.match(rule("#view .sday .blk.tl-s15 .tl-btns"), /margin-left:auto/);
+  assert.ok(!css.includes(".bbtn"), ".bbtns・.bbtn の規則は無い");
+  const run = /#view \.blk\.run\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.match(run, /dotted/); assert.match(run, /background:transparent/); assert.match(run, /pointer-events:none/);
+  assert.ok(!/\.blk\.run \.tl-btns/.test(css), "作業中のブロックの中のボタンの規則は無い（日表示には作業中のブロックが無い）");
+  for (const r of css.split(/\r?\n/).filter((l) => /\.(tlb|tl-row|tl-btns|tl-ttl|tl-ck|tl-s15|tl-s30|tl-big)\b/.test(l) && !l.startsWith("/*")))
+    assert.ok(r.slice(0, r.indexOf("{")).split(",").every((s) => /^\s*#view \.sday /.test(s)), `日表示の接頭辞: ${r}`);
+});
+
+test("theme.css: どの枠のボタンも opacity:0 だけで隠し（Tab で届く）、:hover と :focus-within で opacity:1。作業中の枠（data-runblk）の例外は無い", () => {
+  const lines = css.split(/\r?\n/).filter((l) => /\.tl-btns\b/.test(l) && /opacity/.test(l) && !l.startsWith("/*"));
+  const hide = lines.find((l) => /^#view \.sday \.blk \.tl-btns\{[^}]*opacity:0/.test(l)) ?? "";
+  assert.ok(hide.startsWith("#view .sday "), `隠す規則が無い: ${lines}`);
+  assert.ok(!/display:|visibility:/.test(hide), "display・visibility では隠さない");
+  assert.match(css, /#view \.sday \.blk:hover \.tl-btns,#view \.sday \.blk:focus-within \.tl-btns\{opacity:1\}/);
+  assert.ok(!/data-runblk\][^{]*\.tl-btns/.test(css), "作業中の枠だけ、いつも出す例外は無い");
+  const btns = css.split(/\r?\n/).filter((l) => /\.tl-btns\b/.test(l) && !l.startsWith("/*") && !/opacity:0/.test(l));
+  assert.ok(btns.every((l) => !/display:none|visibility:hidden/.test(l)), "ボタンを display:none・visibility:hidden にしない");
+});
+
+test("theme.css: 縮め方は「ボタンが出ているとき、全部見せる」（旧「ボタンは常に全部見せる」は残さない）", () => {
+  assert.ok(css.includes("出ているとき、全部見せる"));
+  assert.ok(!css.includes("ボタンは常に全部見せる"));
+});
+
+test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（週の題と日の題で、左の組の幅をそろえる）", () => {
+  const box = /#view \.toolbar \.ttlbox\{[^}]*\}/.exec(css)?.[0] ?? "";
+  assert.match(box, /min-width:\s*11em/);
+});
+
+test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認は背景と点線の枠が琥珀で、左の帯だけタスク（青緑）と会議（緑）で分ける。未確認の会議の見本（.sw.mtgun）は持たない", () => {
+  const block = (re) => css.match(re)[1];
+  const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
+  for (const v of ["--meeting:#D6E9C0;", "--meeting-line:#739E50;", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
+  for (const d of darks) for (const v of ["--meeting:#283F1E;", "--meeting-line:#5E8E42;", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
+  assert.ok(!/--meeting[a-z-]*:\s*[a-z-]*gradient/.test(css), "会議は単色（斜線を使わない）");
+  assert.ok(css.includes(".blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}"));
+  assert.ok(css.includes(".sw.unconf.t{border-left-color:var(--accent)}") && css.includes(".sw.unconf.m{border-left-color:var(--meeting-edge)}"));
+  assert.ok(!css.includes(".sw.mtgun"));
+});
+
+test("theme.css: カレンダーの会議の枠の文字は、タスクの枠と同じ --ink（--meeting-ink は札 .kindtag.mtg だけ）", () => {
+  assert.ok(css.includes(".blk.mtg{background:var(--meeting);color:var(--ink)}"));
+  assert.ok(!css.includes(".blk.mtg{background:var(--meeting);color:var(--meeting-ink)}"));
+});
+
+test("theme.css: カレンダーの実績の枠（タスク・会議）の文字は、記録済みの行と同じ灰色（--muted）", () => {
+  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);color:var(--muted);"));
+  assert.ok(css.includes(".blk.mtg.act{background:var(--line-soft);color:var(--muted);"));
+});
+
+test("theme.css: カレンダーの予定と会議の背景は、実績のグレー（--line-soft）と見分けられるよう少し濃い。予定は --plan-bg（--accent-soft は選択・強調に残す）、会議は --meeting と緑の細い枠（--meeting-line）。3 か所の配色に同じ変数。凡例・札・選んだ日の予定の帯も同じ変数", () => {
+  const block = (re) => css.match(re)[1];
+  const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
+  assert.ok(light.includes("--plan-bg:#CDE8F0;"), "ライトの予定の背景");
+  for (const d of darks) assert.ok(d.includes("--plan-bg:#1A3F4E;"), "ダークの予定の背景");
+  assert.ok(light.includes("--accent-soft:#E6F1F5;") && darks.every((d) => d.includes("--accent-soft:#17323D;")), "--accent-soft は変えない（選択・強調など）");
+  assert.ok(css.includes(".blk.task{background:var(--plan-bg);"));
+  assert.ok(css.includes(".blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}"));
+  assert.ok(css.includes(".sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}"));
+  assert.ok(css.includes("#view .ktag.plan{background:var(--plan-bg);border:1px solid var(--accent)}"));
+  assert.ok(css.includes(".blk.mtg{border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}"));
+  assert.ok(css.includes(".sw.mtg{background:var(--meeting);border:1px solid var(--meeting-line);border-left:4px solid var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.task.act{background:var(--line-soft);") && css.includes(".blk.mtg.act{background:var(--line-soft);"), "実績はグレーのまま");
+});
+
+test("theme.css: 選んだ日の予定の行の札（.kindtag）と左の帯（::before。8px）。タスクは薄い青緑と青緑の縁、記録済み（.part）は青緑の塗り。会議は緑の単色と緑の縁、記録済み（.rec）は緑の塗り。期限超過の行（.late）も同じ帯", () => {
+  const rule = (sel) => css.split("\n").find((l) => l.startsWith(`${sel}{`)) ?? "";
+  assert.match(rule("#view .kindtag"), /font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap/);
+  assert.match(rule("#view .kindtag.task"), /border:1px solid var\(--accent\);color:var\(--accent\);background:var\(--surface\)/);
+  assert.match(rule("#view .kindtag.mtg"), /border:1px solid var\(--meeting-edge\);color:var\(--meeting-ink\);background:var\(--meeting\)/);
+  assert.ok(!css.includes("border-left:3px solid var(--meeting-edge)"), "会議の行の 3px の線はやめた");
+  assert.match(rule("#view .tdlist>li:is(.tkrow,.mtgrow)::before"), /position:absolute;left:0;top:0;bottom:0;width:8px/);
+  assert.match(rule("#view .tdlist>li.tkrow::before"), /background:var\(--plan-bg\);border-right:2px solid var\(--accent\)/);
+  assert.match(rule("#view .tdlist>li.tkrow.part::before"), /background:var\(--accent\)/);
+  assert.match(rule("#view .tdlist>li.mtgrow::before"), /background:var\(--meeting\);border-right:2px solid var\(--meeting-edge\)/);
+  assert.match(rule("#view .tdlist>li.mtgrow.rec::before"), /background:var\(--meeting-act\)/);
+  assert.ok(!css.includes("li.late::before") && !/li[^{]*:not\(\.late\)[^{]*::before/.test(css), "期限超過の行も帯を出す（除外しない）");
+});
+
+/* ---------- 「完了」の廃止（SPEC forms-inline） ---------- */
+test("受入 1: 完了の欄と、その状態・関数・属性が src に無い", () => {
+  const files = [], walk = (u) => { for (const e of readdirSync(u, { withFileTypes: true })) e.isDirectory() ? walk(new URL(`${e.name}/`, u)) : files.push(new URL(e.name, u)); };
+  walk(new URL("../plugins/project-lens/src/", import.meta.url));
+  assert.ok(files.length > 10, "src の全ファイル");
+  const names = ["completeForm", "askDoneForm", "tdOpen", "tdCol", "tdDraft", "completeOutcome", "completeInput", "completeToday", "completeTask", "actualGate", "checkBase", "ckBase", "actAsk", "askDone(", "data-tdopen", "data-tdsave", "data-tdckall", "data-tddoneok", "data-tddoneno", "data-tdcancel", "data-tdout", "今日の分を記録", "の分を記録", "Done にして保存", "完了の入力欄"];
+  for (const f of files) { const s = readFileSync(f, "utf8"); for (const k of names) assert.ok(!s.includes(k), `${f.pathname.split("/src/")[1]}: ${k}`); }
+});
+
+test("受入 5・10（Q10）: finishRun は Done の確認を立てない", () => {
+  const fi = fnSource("finishRun");
+  assert.ok(!fi.includes("askDone") && !fi.includes("actAsk"), fi);
+  for (const f of ["finishRun", "switchRun"]) assert.match(fnSource(f), /runMsg\([^\n]*r\.notes\)/, `${f}: 通知は notes を添える`);
+});
+
+test("受入 10: 今日へ・催促・予定変更・実績修正は openOnly で 1 つだけ開き、作業中の欄（.runpane）はこの数に入らない", () => {
+  const cp = src.split("\n").find((l) => l.startsWith("const closePanes = ")) ?? "";
+  for (const k of ["tdPlan", "tdChase", "askSwitch"]) assert.ok(cp.includes(`S.${k} = null`), k);
+  assert.ok(cp.includes("closeCard();"), "予定変更・実績修正・会議の設定は closeCard で閉じる");
+  assert.ok(!cp.includes("tdOpen") && !cp.includes("running"), cp);
+  const ap = src.split("\n").find((l) => l.startsWith("const anyPane = ")) ?? "";
+  for (const k of ["rtOpen", "actFix", "tdPlan", "tdChase", "mtgSet", "askSwitch"]) assert.ok(ap.includes(`S.${k}`), k);
+  assert.ok(!ap.includes("tdOpen") && !ap.includes("running"), ap);
+  assert.match(fnSource("openOnly"), /closePanes\(\);\s*S\[kind\] = value;/);
+  assert.match(fnSource("openPlan"), /openOnly\("tdPlan"/);
+  assert.match(fnSource("openChase"), /openOnly\("tdChase"/);
+});
+
+test("受入 5: 描き直しで .tl-scroll の横の位置を保つ", () => {
+  const f = fnSource("render");
+  assert.ok(f.includes('.tl-scroll")?.scrollLeft'), "保存");
+  assert.ok(f.includes("tls.scrollLeft = tlLeft"), "復元");
+});
+
+test("theme.css: 時間軸だけが横にスクロールし、縦の内側スクロールを作らない", () => {
+  const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(sel)) ?? "";
+  const sc = rule(".sday .tl-scroll{");
+  assert.ok(sc.includes("overflow-x:auto") && sc.includes("overflow-y:hidden"), sc);
+  assert.ok(rule(".sday .tl-scroll .cal-body{").includes("min-width:calc(var(--lanes,1) * 220px)"));
+});
+
+/* ---------- 浮かぶカード（SPEC day-timeline。受入 6・7・見直し 2） ---------- */
+test("受入 6: closeCard は 3 つの状態と下書きを捨て、押したボタンへフォーカスを戻す。closePanes は closeCard を呼ぶ", () => {
+  const f = fnSource("closeCard");
+  for (const s of ["S.rtOpen = S.actFix = S.mtgSet = null;", "S.cardDraft = null;", "if (S.cardFrom) S.focusSel = S.cardFrom;", "S.cardFrom = null;"]) assert.ok(f.includes(s), s);
+  const cp = src.split(/\r?\n/).find((l) => l.startsWith("const closePanes = ")) ?? "";
+  assert.ok(cp.includes("closeCard();"), cp);
+  assert.match(src, /const cardKey = \(\) => S\.rtOpen \?\? S\.actFix \?\? \(S\.mtgSet \? `m:\$\{S\.mtgSet\}` : null\);/);
+  assert.match(src, /tdChase: null, rtOpen: null, [^\n]*cardDraft: null, cardFrom: null/);
+  assert.match(src, /const scheduleOpts = \(\) => \(\{[^\n]*side: \{[^\n]*cardDraft: S\.cardDraft/);
+  for (const [sel, attr] of [['const rto = q("[data-rtopen]")', "data-rtopen"], ['const afo = q("[data-actfix]")', "data-actfix"], ['const mso = q("[data-mtgset]")', "data-mtgset"]]) {
+    const i = src.indexOf(sel), h = src.slice(i, src.indexOf("return; }", i));
+    assert.ok(h.includes('S.sview === "day"') && h.includes("S.cardFrom = ") && h.includes(attr), h);
+  }
+});
+
+test("受入 6: 保存の成功は closeCard（S.rtOpen = null だけにしない）", () => {
+  for (const [a, b] of [['q("[data-retimesave]")', 'q("[data-delsess]")'], ['q("[data-actfixsave]")', 'q("[data-actfixcancel]")'], ['q("[data-mtgfixsave]")', 'q("[data-mtgclear]")']]) {
+    const h = src.slice(src.indexOf(a), src.indexOf(b));
+    assert.ok(h.includes("closeCard(); render(); toast("), h);
+    assert.ok(!/S\.(rtOpen|actFix) = null; render\(\)/.test(h), h);
+  }
+});
+
+test("受入 6: カードと持ち主の枠の外のクリックで閉じ、押したものの操作を続ける", () => {
+  const line = src.split(/\r?\n/).find((l) => l.includes("!q(\".tlcard\")")) ?? "";
+  assert.ok(line.includes('if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { S.cardFrom = null; closeCard(); render(); }'), line); // 外側クリックでは cardFrom を捨てる（closeCard が focusSel を開いたボタンへ戻すと、押した欄からフォーカスが飛ぶ）
+  assert.ok(!line.includes("return"), "閉じたあと、押したものの操作もそのまま行う");
+  const click = src.slice(src.indexOf('view.addEventListener("click"'));
+  assert.ok(click.indexOf('!q(".tlcard")') < click.indexOf('const rs = q("[data-runstart]")'), "ほかの操作より前");
+});
+
+test("見直し 2: render は作り直す前に、開いているカードの欄を S.cardDraft に写す", () => {
+  const f = fnSource("render");
+  const i = f.indexOf("S.cardDraft = readCardDraft(card)");
+  assert.ok(i > 0 && i < f.indexOf("view.innerHTML = renderBody()"), f);
+  assert.ok(f.includes("card.dataset.cardfor === cardKey()"), "開いているものと同じカードのときだけ");
+  const r = fnSource("readCardDraft");
+  assert.ok(r.includes("card.dataset.cardfor") && /\["date", "start", "len", "end"\]|date[^\n]*start[^\n]*len[^\n]*end/.test(r), r);
+});
+
+test("見直し 2: 変換中の Esc では閉じない（imeActive）", () => {
+  const k = src.slice(src.indexOf('document.addEventListener("keydown"'));
+  const i = k.indexOf('if (e.key === "Escape" && imeActive(e)) return;');
+  assert.ok(i > 0 && i < k.indexOf("anyPane()"), k.slice(0, 1200));
+});
+
+test("受入 7: placeTlCard は cardPlace を使い、描き直し・.tl-scroll のスクロール・resize で呼ぶ", () => {
+  const f = fnSource("placeTlCard");
+  for (const s of ["cardPlace(", ".tl-scroll", ".cal-body", ".blk[data-blk="]) assert.ok(f.includes(s), s);
+  assert.match(fnSource("render"), /placeTaskPop\(\);\s*placeTlCard\(\);/);
+  assert.match(src, /view\.addEventListener\("scroll", \(e\) => \{ if \(e\.target\.classList\?\.contains\("tl-scroll"\)\) placeTlCard\(\); \}, true\);/);
+  const rz = src.slice(src.indexOf('window.addEventListener("resize"'));
+  assert.ok(rz.slice(0, 500).includes("placeTlCard();"), "resize で呼ぶ");
+});
+
+test("theme.css: 浮かぶカードの層（.tl-cards）は時間軸の上に重ね、カード（.tlcard）だけが押せる。カードの幅の上限は、時刻のレール（44px）を除いた時間軸の幅（狭い時間軸で右へはみ出さない）", () => {
+  const rule = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(sel)) ?? "";
+  assert.equal(rule(".sday .tl-cards{"), ".sday .tl-cards{position:absolute;inset:0;pointer-events:none;z-index:2}");
+  assert.equal(rule(".sday .tlcard{"), ".sday .tlcard{position:absolute;width:520px;max-width:calc(100% - 44px);pointer-events:auto;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}");
+});
+
+test("受入 11: 日表示では、Done・閉じたプロジェクトのタスクの枠の予定変更・実績修正を閉じない（浮かぶカードを読み取り専用で開く）。週表示は、いまのまま閉じる", () => {
+  const f = fnSource("dropLockedStates");
+  assert.ok(f.includes('if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null;') && f.includes('if (S.sview !== "day" && sessLocked(S.actFix)) S.actFix = null;'), f);
+  assert.ok(fnSource("render").includes("if (!cardKey()) S.cardDraft = S.cardFrom = null;"), "閉じたカードの下書きと戻り先を残さない");
+});
+
+test("受入 13: 開いたときの 08:00 は、日表示では時刻のレール（.tl-rail。高さは 24 時間ちょうど）で測る（横のスクロールバーの分だけ高い .cal-grid では測らない）", () => {
+  const f = fnSource("scrollToMorning");
+  assert.ok(f.includes('view.querySelector(".tl-rail, .week .hrs")') && !f.includes(".cal-grid"), f);
+});
+
+test("受入 16: tl- の class を含む規則は、すべて .sday か #view .sday で始まる（日表示の新しい CSS は、週表示に漏らさない）", () => {
+  const sels = css.replace(/\/\*[\s\S]*?\*\//g, "").split(/\r?\n/).flatMap((l) => [...l.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())).flatMap((s) => s.split(",").map((x) => x.trim()));
+  const tl = sels.filter((s) => /\.tl-/.test(s));
+  assert.ok(tl.length > 20, "tl- の規則を拾えている: " + tl.length);
+  for (const s of tl) assert.ok(s.startsWith(".sday ") || s.startsWith("#view .sday "), s);
+});
+
+test("受入 15: 日表示の押せる件名（button.tl-ttl）は、3em より縮めない（216px の列でも押せる。SPEC の縮め方の例外）。会議の件名（span）は 0 まで縮む", () => {
+  const lines = css.split(/\r?\n/);
+  assert.ok(lines.some((l) => l.startsWith("#view .sday .tl-row>button.tl-ttl{min-width:3em}")));
+  assert.ok(lines.includes("#view .sday .tl-row>.tl-ttl{flex-shrink:1000}"), "件名を先に縮める規則は残す");
+});
+
+test("app.js: [data-cgtoggle] の押下で S.cgOpen を反転して描き直す。S.cgOpen は personal.json に書かない", () => {
+  assert.ok(src.includes("cgOpen: new Map()"), "S に Map で持つ");
+  const i = src.indexOf('q("[data-cgtoggle]")');
+  assert.ok(i > 0, "クリックの処理がある");
+  const h = src.slice(i, i + 400);
+  assert.ok(h.includes("S.cgOpen.set(") && h.includes("aria-expanded") && h.includes("render()"), h);
+  assert.ok(/side: \{[^}]*cgOpen: S\.cgOpen/.test(src), "scheduleOpts が side に渡す");
+  assert.ok(!/store\.[^\n]*cgOpen|personal[^\n]*cgOpen|cgOpen[^\n]*personal/.test(src.replace(/\/\/.*$/gm, "")), "保存へ渡さない");
+});
+
+// ---- 作業中の帯（#runband。day-layout-v2 タスク 3） ----
+test("sticky.js: --band-h を測って root に入れる（#runband の offsetHeight）", () => {
+  assert.match(stk, /root\.setProperty\("--band-h", `\$\{view\.querySelector\("#runband"\)\?\.offsetHeight \?\? 0\}px`\)/);
+});
+
+test("theme.css: .sday .dayright の top・max-height と、ブロックの scroll-margin-top が var(--band-h) を含む", () => {
+  const dr = css.match(/\.sday \.dayright\{position:sticky;[^}]*\}/)?.[0] ?? "";
+  assert.ok(dr.includes("top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)"), dr);
+  assert.ok(dr.includes("max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 76px)"), `下端は、画面の下端の依頼の帯（.ib-bar 52px）の上（24px + 52px）。列の末尾の見出し（「完了 N 件」）が帯の裏に入らない: ${dr}`);
+  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)"), "開始の直後のスクロールで、帯に隠れない");
+  assert.ok(css.includes("#view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)}"), "日表示の右の列の行（候補）も");
+  assert.ok(!css.includes(".runside"), "作業中の欄の規則は残さない");
+});
+
+test("theme.css: #runband は .stop・#mtgslot の下に貼り付き（sticky）、幅は時間軸と同じ（900px 以下は auto）。帯の規則は #view #runband か #view .sday で始まる", () => {
+  assert.ok(css.includes("#view #runband{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px));z-index:8;background:var(--surface);width:calc(100% - clamp(260px,22vw,340px) - 16px)}"));
+  assert.ok(/@media\(max-width:900px\)\{[^\n]*#view #runband\{width:auto\}/.test(css), "900px 以下は auto");
+  const rules = css.split(/\r?\n/).filter((l) => /\.rb[-{ :,.]|#runband/.test(l) && /^(#|\.|@media)/.test(l)); // 規則の行（説明のコメントの行を除く）
+  assert.ok(rules.length >= 4, rules.join("\n"));
+  for (const l of rules) for (const sel of l.replace(/\/\*.*?\*\//g, "").replace(/^@media\([^)]*\)\{/, "").split("}").map((x) => x.split("{")[0].trim()).filter(Boolean)) for (const one of sel.split(",")) assert.ok(/^#view (#runband|\.sday )/.test(one.trim()), `${one} / ${l}`);
+  assert.match(css, /#view #runband \.rb-card\{position:absolute;left:0;z-index:1;[^}]*width:520px;max-width:100%/);
+});
+
+test("theme.css: 低い窓（受入 29）: #runband は、固定の段の下の残りの半分までの高さで、中でスクロールする。浮かぶカード（.rb-card）を出している間は切らない。カードは帯（.rb）の直下（top を指定せず、元の位置）に出し、下端の依頼の帯の上に収める", () => {
+  assert.ok(css.includes("#view #runband{max-height:calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2);overflow-y:auto}"), "残りの半分まで");
+  assert.ok(css.includes("#view #runband:has(>.rb-card){overflow:visible}"), "カードを出している間は切らない");
+  const card = css.split(/\r?\n/).find((l) => l.startsWith("#view #runband .rb-card{")) ?? "";
+  assert.ok(card && !/(^|[{;])top:/.test(card.slice(card.indexOf("{"))), `top を指定しない（帯の下の「開始の時間です」の帯の下でなく、.rb の直下）: ${card}`);
+  assert.ok(card.includes("max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 52px);overflow-y:auto"), `カードの下端が、下端の依頼の帯（.ib 52px）の上に収まる（低い窓では中でスクロール）: ${card}`);
+});
+
+test("theme.css: 日表示の右の列の期限超過の候補のカード（li.late）は、左に赤の線（5px・--bad）。週表示の行（#view .tdlist>li.late）は変えない", () => {
+  assert.ok(css.includes("#view .sday .dayright .tdlist>li.late{box-shadow:inset 5px 0 0 var(--bad)}"));
+  assert.ok(css.includes("#view .tdlist>li.late{background:var(--surface)}"), "共通の規則はそのまま");
+});
+
+test("app.js: 帯のカードの外のクリックで閉じるとき、押した先がフォーカスを受ける部品（入力欄・ボタンなど）なら、状態の選択へフォーカスを戻さない", () => {
+  const ci = src.indexOf("if (S.screen === \"schedule\" && S.sview === \"day\" && (S.pendingWait || S.pendingDone) && view.querySelector(\".rb-card\")");
+  const line = src.slice(ci, src.indexOf("\n", ci));
+  assert.match(line, /closeRbCard\(\); if \(q\("input,select,textarea,button,a\[href\],\[tabindex\]"\)\) S\.focusSel = null; render\(\);/, line);
+});
+
+test("app.js: 切り替えの確認が出る（S.askSwitch が立つ）とき、S.pendingWait・S.pendingDone を null にする", () => {
+  const f = fnSource("startRun");
+  assert.match(f, /S\.pendingWait = S\.pendingDone = null; openOnly\("askSwitch", \{ target, slotId, floored \}\);/);
+});
+
+test("app.js: Esc は、状態の確認（pendingWait・pendingDone）を閉じて状態の選択へフォーカスを戻す。帯とカードの外のクリックも同じ", () => {
+  const i = src.indexOf('if (e.key === "Escape" && S.screen === "schedule" && S.askSwitch)');
+  const esc = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
+  assert.ok(/if \(e\.key === "Escape" && S\.screen === "schedule" && \(S\.pendingWait \|\| S\.pendingDone\) && view\.querySelector\("\.rb-card"\)\) \{ closeRbCard\(\); render\(\); return; \}/.test(esc), esc);
+  assert.match(src, /const closeRbCard = \(\) => \{ S\.pendingWait = S\.pendingDone = null; S\.focusSel = '\.rb \[data-f="status"\]'; \};/);
+  const ci = src.indexOf("if (S.screen === \"schedule\" && S.sview === \"day\" && cardKey() && !q(\".tlcard\")");
+  const click = src.slice(ci, src.indexOf("const pk = blockPressKind(q);", ci));
+  assert.match(click, /if \(S\.screen === "schedule" && S\.sview === "day" && \(S\.pendingWait \|\| S\.pendingDone\) && view\.querySelector\("\.rb-card"\) && !q\("\.rb-card,\.rb"\)\) \{ closeRbCard\(\); if \(q\("input,select,textarea,button,a\[href\],\[tabindex\]"\)\) S\.focusSel = null; render\(\); \}/);
+});
+
+test("app.js: 帯のカードの中の保存・キャンセルで閉じたあとも、状態の選択へフォーカスを戻す（render がカードの有無を見る）", () => {
+  const r = fnSource("render");
+  const a = r.indexOf('const fromRb = !!document.activeElement?.closest?.(".rb-card");'), draw = r.indexOf("view.innerHTML = renderBody();"), back = r.indexOf('if (fromRb && !S.focusSel && !view.querySelector(".rb-card")) S.focusSel = \'.rb [data-f="status"]\';'), fs = r.indexOf("if (S.focusSel) {");
+  assert.ok(a > 0 && draw > a && back > draw && fs > back, `${a} ${draw} ${back} ${fs}`);
+});
+
+test("app.js: stackBottom は作業中の帯の高さ（--band-h）も足す", () => {
+  assert.ok(fnSource("stackBottom").includes('"--band-h"'));
+});
+
+// ---- 「開始の時間です」の帯（day-layout-v2 タスク 4） ----
+test("app.js: [data-duemore] の押下で S.dueMore（真偽。保存しない）を反転して描き直す", () => {
+  assert.ok(src.includes("dueMore: false"), "S に真偽で持つ");
+  const i = src.indexOf('q("[data-duemore]")');
+  assert.ok(i > 0, "ハンドラ");
+  const h = src.slice(i, src.indexOf("\n", i));
+  assert.ok(h.includes("S.dueMore = !S.dueMore") && h.includes("render()"), h);
+  assert.ok(/dueMore: S\.dueMore/.test(src), "scheduleOpts が渡す");
+  assert.ok(!/store\.[^\n]*dueMore|personal[^\n]*dueMore|dueMore[^\n]*personal/.test(src.replace(/\/\/.*$/gm, "")), "保存へ渡さない");
+});
+
+test("app.js: 帯の「開始」は、既存の [data-runstart-block] の結線（startRun。作業中があれば切り替えの確認）を通る", () => {
+  const i = src.indexOf('q("[data-runstart-block]")');
+  assert.ok(src.slice(i, src.indexOf("\n", i)).includes("startRun("));
+  assert.ok(fnSource("startRun").includes("openOnly(\"askSwitch\""));
+});
+
+test("theme.css: .rb-due は予定色（--accent のベタ塗り・2px solid var(--act-edge)）で、#view #runband の下。新しい CSS 変数を足さない", () => {
+  const l = css.split(/\r?\n/).filter((x) => x.includes(".rb-due"));
+  assert.ok(l.length && l.every((x) => x.startsWith("#view #runband")), l.join("\n"));
+  assert.ok(l.some((x) => x.includes("background:var(--accent)") && x.includes("border:2px solid var(--act-edge)")), l.join("\n"));
+  assert.ok(!l.some((x) => /--[\w-]+\s*:/.test(x)), "変数を定義しない");
+});
+
+test("受入 24: updateBelow は描き直しのあと・ページのスクロール・resize で呼び、rAF で 1 フレームに 1 回にまとめる。参加しない・作業中の枠は数えない", () => {
+  const f = fnSource("updateBelow");
+  for (const s of ["belowCount(", ".tl-more", "[data-blk]", ".skip", "[data-runblk]", "belowLimit(", "window.innerHeight", ".ib-bar", ".cal-body", "hidden"]) assert.ok(f.includes(s), s);
+  assert.match(fnSource("render"), /placeTlCard\(\);\s*updateBelow\(\);/);
+  assert.match(src, /window\.addEventListener\("scroll", queueBelow, \{ passive: true \}\);/);
+  const q = fnSource("queueBelow");
+  assert.ok(q.includes("requestAnimationFrame") && q.includes("belowQueued"), q);
+  const rz = src.slice(src.indexOf('window.addEventListener("resize"'));
+  assert.ok(rz.slice(0, 600).includes("queueBelow();"), "resize で呼ぶ");
+  const click = src.slice(src.indexOf("[data-belowmore]"));
+  assert.ok(click.includes('scrollIntoView({ block: "nearest" })'), click.slice(0, 400));
+});
+
+test("theme.css: .tl-more は時間軸の下端に貼り付く（position:sticky・bottom:0・高さ 36px）。週表示に漏らさない", () => {
+  const rules = css.split(/\r?\n/).filter((l) => l.startsWith("#view .sday .tl-more"));
+  const main = rules.find((l) => l.startsWith("#view .sday .tl-more{")) ?? "";
+  for (const s of ["position:sticky", "bottom:0", "height:36px"]) assert.ok(main.includes(s), s + ": " + main);
+  assert.ok(css.includes("#view .sday .tl-more[hidden]{display:none}"), "hidden で消える");
+});
+
+test("app.js: tick は msToNextQuarter で次を予約し、固定の時計（?today=）では予約しない", () => {
+  assert.match(src, /setTimeout\(\(\) => runThenRearm\(tick, scheduleTick\), msToNextQuarter\(\)\)/);
+  assert.match(src, /const fixedClock = !!params\.get\("today"\)/);
+  assert.match(src, /if \(!fixedClock\) scheduleTick\(\)/);
+  assert.match(src, /tickAction\(\{ screen: S\.screen, busy: busy\(\), fixed: fixedClock \}\)/);
+});
+
+test("app.js: busy は入力・カード・確認・ドラッグ・押下中を見る。busy のとき render せず tickPending を立て、15 秒ごとに描き直す", () => {
+  const m = src.match(/function busy\(\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  for (const k of ["isEditing()", "anyPane()", "S.tpop", "S.pendingWait", "S.pendingDone", "S.askSwitch", "drag", "pressing"]) assert.ok(m.includes(k), `busy に ${k} が無い`);
+  assert.match(src, /S\.tickPending = true/);
+  assert.match(src, /setInterval\(\(\) => \{ if \(S\.tickPending && !busy\(\)\) \{ S\.tickPending = false; render\(\); \} \}, 15000\)/);
+});
+
+test("app.js: moveNowLine は .nowline の top を calendarGeometry().tp(...) に直す", () => {
+  const m = src.match(/function moveNowLine\(\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(m, /querySelectorAll\("\.nowline"\)/);
+  assert.match(m, /calendarGeometry\(\)\.tp\(toMin\(clock\(\)\.time\)\)/);
 });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sessionKind, actualSlots, actualSpans, addSession, addActual, setActual, clearActual, moveSession, resizeSession, removeSession, futurePlanned, runningPlanned } from "../plugins/project-lens/src/core/sessions.js";
+import { sessionKind, actualSlots, actualSpans, addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession, futurePlanned, runningPlanned } from "../plugins/project-lens/src/core/sessions.js";
 import * as sessionsMod from "../plugins/project-lens/src/core/sessions.js";
 
 test("予定の枠を実績に書き換える confirmSession は持たない（実績は addActual で、予定とは別の枠として入れる）", () => {
@@ -89,6 +89,18 @@ test("removeSession と、枠の操作でタスクの状態は変わらない", 
   x = resizeSession(x, "S5", "17:00").data;
   x = removeSession(x, "S2");
   assert.equal(JSON.stringify(x.tasks.map((t) => [t.id, t.status, t.doneAt])), before);
+});
+
+test("removeSession: タスクの最後の枠を外しても、タスクは残り、状態・実績・ほかのタスクは変わらない", () => {
+  const d = load();
+  const t = d.tasks.find((x) => x.sessions.some((s) => s.kind === "planned" && !s.actual));
+  let x = d;
+  for (const s of t.sessions.map((y) => y.id)) x = removeSession(x, s);
+  const u = x.tasks.find((y) => y.id === t.id);
+  assert.deepEqual(u.sessions, []);
+  assert.equal(u.status, t.status);
+  assert.equal(u.doneAt, t.doneAt);
+  assert.equal(x.tasks.length, d.tasks.length);
 });
 
 test("futurePlanned", () => {
@@ -192,7 +204,7 @@ test("addSession: 土日祝を営業日に数える設定がオンなら、土�
 
 test("resizeSession: 会議と重なると warning を返す（moveSession と同じ。画面が注意を出せるように）。重ならなければ warning なし", () => {
   const d = load();
-  const t = d.tasks.find((x) => (x.sessions ?? []).length === 0 && x.projectId);
+  const t = d.tasks.find((x) => (x.sessions ?? []).length === 0 && x.projectId && x.status !== "Done");
   t.sessions = [{ id: "SX", date: "2026-10-21", start: "09:00", end: "09:30", kind: "planned" }];
   d.events = [{ id: "mX", date: "2026-10-21", start: "10:00", end: "11:00", title: "会議X", source: "manual", skip: false, externalId: null, confirmed: false, projectId: null }];
   const NOW0 = { date: "2026-10-20", time: "10:00" };
@@ -363,15 +375,8 @@ test("addActual・moveSession・resizeSession: 予定の枠の actual と重な�
   const d2 = load(); d2.events = [];
   task(d2, "AA-0004").sessions = [P({ actual: { date: "2026-10-20", start: "10:00", end: "11:00" } }), { id: "S31", date: "2026-10-20", start: "09:00", end: "10:00", kind: "actual" }];
   assert.match(resizeSession(d2, "S31", "10:30", NOW).error, /他の実績の枠（10:00〜11:00）/);
-  assert.equal(moveSession(d, "S30", { date: "2026-10-20", start: "09:00" }, NOW).error, undefined, "予定の枠は、実績と重なって動かせる");
-});
-
-test("moveSession: 予定の枠を別の日へ動かしても actual.date は変わらない", () => {
-  const d = load(); d.events = [];
-  task(d, "AA-0004").sessions = [P({ actual: { date: "2026-10-20", start: "08:00", end: "09:00" } })];
-  const m = moveSession(d, "S30", { date: "2026-10-23", start: "14:00" }, NOW);
-  assert.equal(m.error, undefined);
-  assert.deepEqual(sx(m.data, "S30"), P({ date: "2026-10-23", start: "14:00", end: "15:00", actual: { date: "2026-10-20", start: "08:00", end: "09:00" } }));
+  task(d, "AA-0004").sessions.push({ id: "S32", date: "2026-10-20", start: "12:00", end: "13:00", kind: "planned" });
+  assert.equal(moveSession(d, "S32", { date: "2026-10-20", start: "09:30" }, NOW).error, undefined, "実績の無い予定の枠は、実績と重なって動かせる");
 });
 
 test("futurePlanned: actual を持つ未来の予定の枠は含まない（actual の無い未来の枠は含む）", () => {
@@ -383,4 +388,112 @@ test("futurePlanned: actual を持つ未来の予定の枠は含まない（actu
   assert.ok(!futurePlanned(d, t.id, NOW).includes("S8"));
   delete s8.actual;
   assert.ok(futurePlanned(d, t.id, NOW).includes("S8"));
+});
+
+test("retimeSession: 日付・開始・終了を直す。開始が元の終了より後になるときだけ、終了が期間を保って動く", () => {
+  const d = load(); // S5: 10/22 10:00-12:00（予定）
+  const a = sess(retimeSession(d, "S5", { date: "2026-10-22", start: "13:00", end: "12:00" }, NOW).data, "S5");
+  assert.deepEqual([a.date, a.start, a.end], ["2026-10-22", "13:00", "15:00"], "開始 13:00 が元の終了 12:00 より後: 期間 2 時間を保つ");
+  const b = sess(retimeSession(d, "S5", { date: "2026-10-22", start: "11:00", end: "12:00" }, NOW).data, "S5");
+  assert.deepEqual([b.start, b.end], ["11:00", "12:00"], "元の終了より前: 終了は変えない");
+  const c = sess(retimeSession(d, "S5", { date: "2026-10-23", start: "09:00", end: "10:00" }, NOW).data, "S5");
+  assert.deepEqual([c.date, c.start, c.end], ["2026-10-23", "09:00", "10:00"], "終了も打ったときは、打った値");
+  assert.equal(sess(d, "S5").start, "10:00", "元のデータは変えない");
+  const e = sess(retimeSession(d, "S5", { date: "2026-10-22", start: "23:00", end: "12:00" }, NOW).data, "S5");
+  assert.equal(e.end, "23:59", "23:59 で止まる");
+});
+
+test("retimeSession: 会議と重なると warning を返す（moveSession と同じ。画面が注意を出せるように）。重ならなければ warning なし", () => {
+  const d = load();
+  const t = d.tasks.find((x) => (x.sessions ?? []).length === 0 && x.projectId && x.status !== "Done");
+  t.sessions = [{ id: "SX", date: "2026-10-21", start: "09:00", end: "09:30", kind: "planned" }];
+  d.events = [{ id: "mX", date: "2026-10-21", start: "10:00", end: "11:00", title: "会議X", source: "manual", skip: false, externalId: null, confirmed: false, projectId: null }];
+  const NOW0 = { date: "2026-10-20", time: "10:00" };
+  const over = retimeSession(d, "SX", { date: "2026-10-21", start: "10:00", end: "10:30" }, NOW0);
+  assert.match(over.warning, /会議「会議X」/);
+  assert.deepEqual([sess(over.data, "SX").start, sess(over.data, "SX").end], ["10:00", "10:30"], "警告でも保存はする");
+  assert.equal(retimeSession(d, "SX", { date: "2026-10-21", start: "09:00", end: "09:45" }, NOW0).warning, undefined);
+});
+
+test("retimeSession: 重なり・休みの日・23:59 超え・終了≦開始は例外で、欄の名前が入る。実績つきの枠は「実績修正で実績を外す」を促す例外", () => {
+  const d = load();
+  assert.throws(() => retimeSession(d, "S20", { date: "2026-10-22", start: "11:00", end: "12:30" }, NOW), /開始・終了: .*重なっています/, "S5（10:00-12:00）と重なる");
+  assert.throws(() => retimeSession(d, "S5", { date: "2026-10-24", start: "10:00", end: "12:00" }, NOW), /日付: .*置けません/, "土曜");
+  assert.throws(() => retimeSession(d, "S5", { date: "2026-10-22", start: "10:00", end: "10:00" }, NOW), /終了は開始より後/);
+  assert.throws(() => retimeSession(d, "S5", { date: "2026-10-22", start: "10:00", end: "24:00" }, NOW), /終了は 23:59 までにしてください/);
+  assert.throws(() => retimeSession(d, "S8", { date: "2026-10-15", start: "09:00", end: "10:00" }, NOW), /実績のある枠の予定は変えられません。実績を外すと変えられます/);
+  assert.throws(() => retimeSession(d, "S99", { date: "2026-10-22", start: "09:00", end: "10:00" }, NOW), /S99/);
+});
+
+// ---- 完了・中止したプロジェクトの読み取り専用（枠の拒否） ----
+const LOCK = "完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます";
+/** AB を完了にしたデータ。AB-0002 の S20 に実績を付け、プロジェクトが不明な XX-0001 を足す */
+const closedData = () => {
+  const d = load();
+  sess(d, "S20").actual = { date: "2026-10-20", start: "18:00", end: "19:00" };
+  d.tasks.push({ ...task(d, "ZZ-0001"), id: "XX-0001", projectId: "XX", sessions: [] });
+  d.projects.find((p) => p.id === "AB").status = "完了";
+  return d;
+};
+
+test("閉じたプロジェクト: 枠の関数は、持ち主のタスクが閉じていれば { data（同じ）, error: lockReason } を返す", () => {
+  const d = closedData();
+  const before = JSON.stringify(d);
+  const rs = [
+    addSession(d, "AB-0002", { date: "2026-10-23", start: "09:00", end: "10:00" }),
+    addActual(d, "AB-0002", { date: "2026-10-20", start: "09:00", end: "10:00" }, NOW),
+    setActual(d, "S5", { date: "2026-10-20", start: "09:00", end: "10:00" }, NOW),
+    clearActual(d, "S20"),
+    moveSession(d, "S5", { date: "2026-10-23", start: "09:00" }, NOW),
+    resizeSession(d, "S5", "12:30", NOW),
+  ];
+  for (const r of rs) {
+    assert.equal(r.data, d);
+    assert.equal(r.error, LOCK);
+  }
+  assert.equal(JSON.stringify(d), before);
+});
+
+test("閉じたプロジェクト: retimeSession・removeSession は、既存の形のとおり、lockReason で投げる", () => {
+  const d = closedData();
+  const before = JSON.stringify(d);
+  assert.throws(() => retimeSession(d, "S5", { date: "2026-10-22", start: "10:00", end: "12:30" }, NOW), (e) => e.message === LOCK);
+  assert.throws(() => removeSession(d, "S4"), (e) => e.message === LOCK);
+  assert.equal(JSON.stringify(d), before);
+});
+
+test("閉じたプロジェクト: 進行中・プロジェクトなし・不明なプロジェクトのタスクの枠は、今のまま直せる", () => {
+  const d = closedData();
+  for (const id of ["ZZ-0001", "XX-0001", "AC-0001"]) assert.equal(addSession(d, id, { date: "2026-10-23", start: "09:00", end: "10:00" }).error, undefined, id);
+  assert.equal(moveSession(d, "S3", { date: "2026-10-23", start: "13:00" }, NOW).error, undefined);
+  assert.equal(clearActual(d, "S8").error, undefined);
+  assert.notEqual(removeSession(d, "S6"), d);
+});
+
+test("実績のある予定の枠は、予定の時刻を変えられない（moveSession・resizeSession・retimeSession）。実績を外すと変えられる。実績だけの枠・実績の無い枠は今までどおり", () => {
+  const d = load();
+  const WHY = "実績のある枠の予定は変えられません。実績を外すと変えられます";
+  assert.equal(sess(d, "S8").kind, "planned");
+  assert.ok(sess(d, "S8").actual, "S8 は実績つきの予定の枠");
+  const m = moveSession(d, "S8", { date: "2026-10-16", start: "09:00" }, NOW);
+  assert.equal(m.error, WHY);
+  assert.equal(m.data, d);
+  const r = resizeSession(d, "S8", "18:00", NOW);
+  assert.equal(r.error, WHY);
+  assert.equal(r.data, d);
+  assert.throws(() => retimeSession(d, "S8", { date: "2026-10-16", start: "09:00", end: "10:00" }, NOW), (e) => e.message === WHY);
+  const cleared = clearActual(d, "S8").data;
+  assert.equal(moveSession(cleared, "S8", { date: "2026-10-16", start: "09:00" }, NOW).error, undefined, "実績を外すと動かせる");
+  assert.equal(resizeSession(d, "S5", "13:00", NOW).error, undefined, "実績の無い枠は今までどおり");
+});
+
+test("addSession: 新しい枠の ID は、行き場のない枠（orphanSessions）の ID とも重ならない", () => {
+  const d = load();
+  d.orphanSessions = [{ id: "S900", date: "2026-10-20", start: "09:00", end: "10:00", kind: "planned", from: "ZZ-0001" }];
+  const r = addSession(d, "AA-0005", { date: "2026-10-21", start: "09:00", end: "10:00" });
+  assert.ok(!r.error, r.error);
+  const out = r.data;
+  const ids = [...out.tasks.flatMap((t) => t.sessions), ...out.orphanSessions].map((x) => x.id);
+  assert.equal(new Set(ids).size, ids.length, ids.join());
+  assert.ok(out.tasks.flatMap((t) => t.sessions).some((x) => x.id === "S901"), "最大 + 1");
 });

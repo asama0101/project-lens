@@ -3,17 +3,17 @@
   "settings": { "waitingLongDays": 7,
     "projectRules": [ { "keyword": "ベンダーX", "projectId": "AA" } ], "labels": { "group": "大項目", "subgroup": "中項目" } },
   "projects": [
-    { "id": "AA", "name": "本社コアSW更改", "type": "更改", "status": "進行中", "start": "2026-06-01", "due": "2027-03-31",
+    { "id": "AA", "name": "本社コアSW更改", "status": "進行中", "start": "2026-06-01", "due": "2027-03-31",
       "milestones": [ { "name": "機器発注", "date": "2026-08-31" }, { "name": "本番切替", "date": "2027-02-20" } ] },
-    { "id": "AB", "name": "拠点B 回線増設", "type": "増設", "status": "進行中", "start": "2026-09-01", "due": "2026-12-18",
+    { "id": "AB", "name": "拠点B 回線増設", "status": "進行中", "start": "2026-09-01", "due": "2026-12-18",
       "milestones": [ { "name": "開通", "date": "2026-12-01" } ] },
-    { "id": "AC", "name": "VPN 断続切断の対処", "type": "不具合対処", "status": "進行中", "start": "2026-10-05", "due": "2026-11-13",
+    { "id": "AC", "name": "VPN 断続切断の対処", "status": "進行中", "start": "2026-10-05", "due": "2026-11-13",
       "milestones": [ { "name": "原因特定", "date": "2026-10-30" } ] }
   ],
   "tasks": [
     { "id": "AA-0001", "projectId": "AA", "group": "設計", "subgroup": "要件整理", "title": "要件整理", "due": "2026-07-31", "start": "2026-06-01", "status": "Done", "memo": "", "predecessors": [], "waitingOn": null, "doneAt": "2026-07-28", "checklist": [{ "id": "c1", "text": "現行構成の洗い出し", "done": true }, { "id": "c2", "text": "要件の一覧を作る", "done": true }, { "id": "c3", "text": "関係者のレビュー", "done": true }], "sessions": [] },
     { "id": "AA-0002", "projectId": "AA", "group": "調達", "subgroup": "機器選定", "title": "機器選定・見積取得", "due": "2026-08-20", "start": null, "status": "Done", "memo": "", "predecessors": ["AA-0001"], "waitingOn": null, "doneAt": "2026-08-18", "sessions": [] },
-    { "id": "AA-0003", "projectId": "AA", "group": "調達", "subgroup": "機器選定", "title": "機器の発注（ベンダーX）", "due": "2026-10-16", "start": null, "status": "Waiting", "memo": "納期回答待ち", "predecessors": ["AA-0002"], "waitingOn": { "party": "ベンダーX", "since": "2026-10-09" }, "important": true, "doneAt": null, "sessions": [] },
+    { "id": "AA-0003", "projectId": "AA", "group": "調達", "subgroup": "機器選定", "title": "機器の発注（ベンダーX）", "due": "2026-10-16", "start": null, "status": "Waiting", "memo": "納期回答待ち", "predecessors": ["AA-0002"], "waitingOn": { "party": "ベンダーX", "since": "2026-10-09" }, "doneAt": null, "sessions": [] },
     { "id": "AA-0004", "projectId": "AA", "group": "構築", "subgroup": "検証環境", "title": "検証環境の構築", "due": "2026-11-27", "start": null, "status": "To Do", "memo": "", "predecessors": ["AA-0003"], "waitingOn": null, "doneAt": null, "sessions": [] },
     { "id": "AA-0005", "projectId": "AA", "group": "構築", "subgroup": "切替準備", "title": "切替手順書の作成", "due": "2026-12-25", "start": "2026-10-12", "status": "In Progress", "memo": "", "predecessors": [], "waitingOn": null, "doneAt": null, "checklist": [{ "id": "c1", "text": "切替の流れを書く", "done": true }, { "id": "c2", "text": "切り戻し手順を書く", "done": true }, { "id": "c3", "text": "作業時間を見積もる", "done": false }, { "id": "c4", "text": "レビューを受ける", "done": false }],
       "sessions": [
@@ -21,7 +21,7 @@
         { "id": "S2", "date": "2026-10-19", "start": "10:00", "end": "11:30", "kind": "actual" },
         { "id": "S3", "date": "2026-10-21", "start": "14:00", "end": "16:00", "kind": "planned" } ] },
     { "id": "AA-0006", "projectId": "AA", "group": "構築", "subgroup": "切替準備", "title": "切替リハーサル", "due": "2027-02-05", "start": null, "status": "To Do", "memo": "", "predecessors": ["AA-0004", "AA-0005"], "waitingOn": null, "doneAt": null, "sessions": [] },
-    { "id": "AA-0007", "projectId": "AA", "group": "構築", "subgroup": "切替準備", "title": "本番切替", "due": "2027-02-20", "start": null, "status": "To Do", "memo": "", "predecessors": ["AA-0006"], "waitingOn": null, "important": true, "doneAt": null, "sessions": [] },
+    { "id": "AA-0007", "projectId": "AA", "group": "構築", "subgroup": "切替準備", "title": "本番切替", "due": "2027-02-20", "start": null, "status": "To Do", "memo": "", "predecessors": ["AA-0006"], "waitingOn": null, "doneAt": null, "sessions": [] },
     { "id": "AB-0001", "projectId": "AB", "title": "回線の申込", "due": "2026-09-15", "start": "2026-09-01", "status": "Done", "memo": "", "predecessors": [], "waitingOn": null, "doneAt": "2026-09-14", "sessions": [] },
     { "id": "AB-0002", "projectId": "AB", "title": "ルータ設定の作成", "due": "2026-10-23", "start": "2026-10-19", "status": "In Progress", "memo": "", "predecessors": [], "waitingOn": null, "doneAt": null,
       "sessions": [
@@ -30,8 +30,8 @@
         { "id": "S20", "date": "2026-10-20", "start": "18:00", "end": "19:00", "kind": "planned" } ] },
     { "id": "AB-0003", "projectId": "AB", "title": "現地工事の立会い調整", "due": "2026-11-20", "start": null, "status": "Waiting", "memo": "", "predecessors": ["AB-0001"], "waitingOn": { "party": "通信事業者", "since": "2026-10-15" }, "doneAt": null, "sessions": [] },
     { "id": "AB-0005", "projectId": "AB", "title": "回線図の更新", "due": "2026-10-16", "start": "2026-10-12", "status": "In Progress", "memo": "", "predecessors": [], "waitingOn": null, "doneAt": null, "sessions": [] },
-    { "id": "AB-0004", "projectId": "AB", "title": "開通試験", "due": "2026-12-01", "start": null, "status": "To Do", "memo": "", "predecessors": ["AB-0002", "AB-0003"], "waitingOn": null, "important": true, "doneAt": null, "sessions": [] },
-    { "id": "AC-0001", "projectId": "AC", "title": "ログの収集", "due": "2026-10-22", "start": "2026-10-19", "status": "In Progress", "memo": "", "predecessors": [], "waitingOn": null, "important": true, "doneAt": null,
+    { "id": "AB-0004", "projectId": "AB", "title": "開通試験", "due": "2026-12-01", "start": null, "status": "To Do", "memo": "", "predecessors": ["AB-0002", "AB-0003"], "waitingOn": null, "doneAt": null, "sessions": [] },
+    { "id": "AC-0001", "projectId": "AC", "title": "ログの収集", "due": "2026-10-22", "start": "2026-10-19", "status": "In Progress", "memo": "", "predecessors": [], "waitingOn": null, "doneAt": null,
       "sessions": [
         { "id": "S8", "date": "2026-10-15", "start": "09:00", "end": "10:00", "kind": "planned", "actual": { "date": "2026-10-15", "start": "09:10", "end": "10:10" } } ] },
     { "id": "AC-0002", "projectId": "AC", "title": "ベンダーへ問い合わせ", "due": "2026-10-28", "start": null, "status": "Waiting", "memo": "", "predecessors": ["AC-0001"], "waitingOn": { "party": "ベンダーY", "since": "2026-10-20" }, "doneAt": null, "sessions": [] },

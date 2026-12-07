@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { planDropAt, planOrderAt, planCkOrderAt } from "../plugins/project-lens/src/ui/dnd.js";
+import { groupSections, sectionKinds } from "../plugins/project-lens/src/core/groups.js";
+import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt, blockPressKind, BLOCK_BTN } from "../plugins/project-lens/src/ui/dnd.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-11-24", time: "10:15" };
@@ -37,14 +38,9 @@ test("planDropAt(sess): 枠の長さを保って動かす。next を当てると
   assert.deepEqual([moved.date, moved.start, moved.end], ["2026-11-25", "14:00", "15:00"]);
 });
 
-test("planDropAt(mtg): 会議を動かす。配置済みの枠と重なれば warning", () => {
-  const d = withSession();
-  const ok = planDropAt(d, { kind: "mtg", id: "m1" }, { date: "2026-11-24", at: 15 * 60 }, NOW);
-  assert.equal(ok.warning, "");
-  assert.match(ok.msg, /会議「定例」を 11\/24 15:00 に移動しました/);
-  assert.equal(ok.next(d).events[0].start, "15:00");
-  const clash = planDropAt(d, { kind: "mtg", id: "m1" }, { date: "2026-11-24", at: 9 * 60 + 15 }, NOW);
-  assert.equal(clash.warning, "配置済みの枠と重なっています");
+test("dnd.js: 会議の移動（kind mtg・updateMeeting）を持たない", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/ui/dnd.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /updateMeeting|kind === "mtg"|配置済みの枠と重なっています/);
 });
 
 // 行: タスク行は { id, pid }、見出し行は { pid, g, sg }
@@ -85,8 +81,127 @@ test("planCkOrderAt: 動かない落とし先（自分の前後）は null", () 
   assert.equal(planCkOrderAt(d, "AA-0005", "c2", ck, 0, false), null, "すぐ上の項目の下半分 = いまの位置");
 });
 
+const pj = ["AA", "AB", "AC"]; // サンプルのプロジェクトの並び
+
+test("planProjOrderAt: 上半分ならそのプロジェクトの前、下半分なら次のプロジェクトの前（最後は末尾）。完了も動かす", () => {
+  const d = load();
+  assert.deepEqual(planProjOrderAt(d, "AC", pj, 0, true), { beforeId: "AA", pos: "before" });
+  assert.deepEqual(planProjOrderAt(d, "AA", pj, 1, false), { beforeId: "AC", pos: "after" });
+  assert.deepEqual(planProjOrderAt(d, "AA", pj, 2, false), { beforeId: null, pos: "after" });
+  d.projects[0].status = "完了";
+  assert.deepEqual(planProjOrderAt(d, "AA", pj, 2, true), { beforeId: "AC", pos: "before" }, "完了でも動かす");
+});
+
+test("planProjOrderAt: 動かない落とし先（自分の前後）は null", () => {
+  const d = load();
+  assert.equal(planProjOrderAt(d, "AA", pj, 0, true), null, "自分の上半分");
+  assert.equal(planProjOrderAt(d, "AA", pj, 0, false), null, "自分の下半分");
+  assert.equal(planProjOrderAt(d, "AB", pj, 0, false), null, "すぐ上の下半分");
+  assert.equal(planProjOrderAt(d, "AA", pj, 1, true), null, "すぐ下の上半分");
+});
+
 test("planDropAt(task): 持ち主の無い ID は、例外でなく error（タスク XX がありません）", () => {
   const p = planDropAt(withSession(), { kind: "task", id: "XX" }, { date: "2026-11-24", at: 11 * 60 }, NOW);
   assert.match(p.error, /タスク XX がありません/);
 });
 
+// ---- 見出しの並び替え ----
+const T = (id, projectId, group, subgroup) => ({ id, projectId, group: group || null, subgroup: subgroup || null });
+const secData = () => ({ tasks: [T("a1", "AA", "G1", "s1"), T("a2", "AA", "G1", "s2"), T("a3", "AA", "G2", "s1"), T("a4", "AA", "G2", "s2"), T("a5", "AA")], projects: [{ id: "AA" }] });
+const secRows = [
+  { pid: "AA", g: "G1", sg: "s1" }, { id: "a1", pid: "AA" }, { pid: "AA", g: "G1", sg: "s2" }, { id: "a2", pid: "AA" },
+  { pid: "AA", g: "G2", sg: "s1" }, { id: "a3", pid: "AA" }, { pid: "AA", g: "G2", sg: "s2" }, { id: "a4", pid: "AA" },
+];
+
+test("sectionKinds: 大項目の最初の組は group、ほかは subgroup、大項目が空の組は null", () => {
+  const secs = (tasks) => groupSections(tasks);
+  assert.deepEqual(sectionKinds(secs(secData().tasks)), ["group", "subgroup", "group", "subgroup", null]);
+  assert.deepEqual(sectionKinds(secs([T("x", "AA", "G1", "s1"), T("y", "AA", "G2", "s1")])), ["group", "group"], "中項目が 1 つだけの大項目は group");
+});
+
+test("planSectionOrderAt: 大項目は、上半分ならその大項目の前、下半分なら次の大項目の前（なければ末尾）", () => {
+  const d = secData(), u = { kind: "group", group: "G1", subgroup: "", pid: "AA" };
+  assert.deepEqual(planSectionOrderAt(d, u, secRows, 4, false), { beforeGroup: null, beforeSubgroup: null }, "G2 の見出しの下半分 → 末尾");
+  assert.equal(planSectionOrderAt(d, u, secRows, 4, true), null, "G2 の前 = 今の並び");
+  const g2 = { kind: "group", group: "G2", subgroup: "", pid: "AA" };
+  assert.deepEqual(planSectionOrderAt(d, g2, secRows, 0, true), { beforeGroup: "G1", beforeSubgroup: null });
+  assert.equal(planSectionOrderAt(d, g2, secRows, 1, false), null, "G1 の下半分 = 次の大項目の前 = G2 自身の前 = 今の並び");
+});
+
+test("planSectionOrderAt: 中項目は、上半分ならその中項目の前、下半分なら次の中項目の前（なければ大項目の末尾）。別の大項目は null", () => {
+  const d = secData(), u = { kind: "subgroup", group: "G2", subgroup: "s2", pid: "AA" };
+  assert.deepEqual(planSectionOrderAt(d, u, secRows, 4, true), { beforeGroup: "G2", beforeSubgroup: "s1" });
+  assert.equal(planSectionOrderAt(d, u, secRows, 6, false), null, "自分の下 = 末尾 = 今の並び");
+  assert.equal(planSectionOrderAt(d, u, secRows, 2, true), null, "別の大項目");
+  const s1 = { kind: "subgroup", group: "G2", subgroup: "s1", pid: "AA" };
+  assert.deepEqual(planSectionOrderAt(d, s1, secRows, 7, false), { beforeGroup: "G2", beforeSubgroup: null }, "タスク行の下半分 → 大項目の末尾");
+});
+
+test("planSectionOrderAt: 別のプロジェクトの行へ落とすと null（同じ名前の見出しがあっても）。pid がなくても null", () => {
+  const d = secData();
+  d.tasks.push(T("b1", "AB", "G1", "s1"), T("b2", "AB", "G2", "s1"));
+  const rowsB = [{ pid: "AB", g: "G1", sg: "s1" }, { id: "b1", pid: "AB" }, { pid: "AB", g: "G2", sg: "s1" }, { id: "b2", pid: "AB" }];
+  assert.equal(planSectionOrderAt(d, { kind: "group", group: "G2", subgroup: "", pid: "AA" }, rowsB, 0, true), null, "大項目");
+  assert.equal(planSectionOrderAt(d, { kind: "subgroup", group: "G1", subgroup: "s1", pid: "AA" }, rowsB, 2, true), null, "中項目");
+  assert.equal(planSectionOrderAt(d, { kind: "group", group: "G2", subgroup: "" }, secRows, 0, true), null, "pid なし");
+  assert.deepEqual(planSectionOrderAt(d, { kind: "group", group: "G2", subgroup: "", pid: "AB" }, rowsB, 0, true), { beforeGroup: "G1", beforeSubgroup: null }, "同じプロジェクトなら動く");
+});
+
+test("planSectionOrderAt: 大項目を「大項目なし」の行へ落とすと、末尾（beforeGroup が null）", () => {
+  const rows = [...secRows, { pid: "AA", g: "", sg: "" }];
+  assert.deepEqual(planSectionOrderAt(secData(), { kind: "group", group: "G1", subgroup: "", pid: "AA" }, rows, 8, true), { beforeGroup: null, beforeSubgroup: null });
+});
+
+test("sectionDropMark: 線は、落とした行でなく、実際に入る境目の見出し行の上に出す（末尾は「大項目なし」の見出し、なければ最後の行の下）", () => {
+  const d = secData();
+  // 画面の行: 先頭に見出しでない行（ガントの日付・全体の行）、末尾に「（なし）」の見出しと a5
+  const rows = [{}, ...secRows, { pid: "AA", g: "", sg: "" }, { id: "a5" }];
+  const at = (u, i, upper) => { const plan = planSectionOrderAt(d, u, rows, i, upper); return plan && sectionDropMark(rows, u, plan); };
+  const G1 = { kind: "group", group: "G1", subgroup: "s1", pid: "AA" }, G2 = { kind: "group", group: "G2", subgroup: "s1", pid: "AA" };
+  // (a) G1 を G2 の途中のタスク行 a3 の下半分へ → G2 の後ろ = 「（なし）」の見出しの上
+  assert.deepEqual(at(G1, 6, false), { i: 9, pos: "before" });
+  // (b) G2 を G1 の 2 つ目の中項目の見出しの上半分へ → G1 の最初の見出しの上
+  assert.deepEqual(at(G2, 3, true), { i: 1, pos: "before" });
+  // (c) 中項目 G1/s1 を G1/s2 のタスク行 a2 の下半分へ → G1 の末尾 = G1 の次の見出し（G2/s1）の上
+  assert.deepEqual(at({ kind: "subgroup", group: "G1", subgroup: "s1", pid: "AA" }, 4, false), { i: 5, pos: "before" });
+  // 中項目 G2/s2 を G2/s1 のタスク行 a3 の上半分へ → G2/s1 の見出しの上
+  assert.deepEqual(at({ kind: "subgroup", group: "G2", subgroup: "s2", pid: "AA" }, 6, true), { i: 5, pos: "before" });
+  // 中項目を末尾へ、後ろに別の見出しがない → 最後の行の下
+  const noNone = [{}, ...secRows];
+  const u = { kind: "subgroup", group: "G2", subgroup: "s1", pid: "AA" };
+  assert.deepEqual(sectionDropMark(noNone, u, { beforeGroup: "G2", beforeSubgroup: null }), { i: 8, pos: "after" });
+  // 大項目を末尾へ、「大項目なし」の見出しがない → 最後の行の下
+  assert.deepEqual(sectionDropMark(noNone, G1, { beforeGroup: null, beforeSubgroup: null }), { i: 8, pos: "after" });
+});
+
+test("閉じたプロジェクト: 並べ替え・見出し・チェックの落とし先の判定は、例外を投げず null", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AA").status = "完了";
+  assert.equal(planOrderAt(d, "AA-0005", rows, 1, true), null);
+  const sd = { ...secData(), projects: [{ id: "AA", status: "完了" }] };
+  assert.equal(planSectionOrderAt(sd, { kind: "group", group: "G2", subgroup: "", pid: "AA" }, secRows, 0, true), null);
+  assert.equal(planCkOrderAt(d, "AA-0005", "c4", ck, 0, true), null);
+});
+
+test("blockPressKind: .tlb は button、つまみは rz、data-drag のブロックは drag、それ以外は null（週表示・日表示で同じ。受入 19）", () => {
+  const at = (...hits) => (sel) => (hits.includes(sel) ? {} : null);
+  assert.equal(BLOCK_BTN, ".tlb");
+  assert.equal(blockPressKind(at(".tlb", ".blk[data-drag]")), "button", "枠の中のボタンは、枠より先（ドラッグを始めない）");
+  assert.equal(blockPressKind(at("[data-rz]", ".blk[data-drag]")), "rz");
+  assert.equal(blockPressKind(at(".blk[data-drag]")), "drag", "ドラッグできる枠");
+  assert.equal(blockPressKind(at(".blk[data-focus]")), null, "data-focus は、もう押下の種類にならない");
+  assert.equal(blockPressKind(at()), null, "ドラッグできないブロック（会議・実績・ロック）");
+});
+
+test("planDropAt(sess): 週表示の別の日の列へ落とすと、落とした列の日付と、15 分に丸めた時刻へ動かす。Done のタスクの枠は error で、next は当てない", () => {
+  const d = withSession();
+  const p = planDropAt(d, { kind: "sess", id: "s1" }, { date: "2026-11-26", at: 14 * 60 + 8 }, NOW);
+  assert.deepEqual([p.st, p.end, p.error], [14 * 60 + 15, 15 * 60 + 15, undefined]);
+  const moved = p.next(d).tasks.find((t) => t.id === "AA-0004").sessions[0];
+  assert.deepEqual([moved.date, moved.start, moved.end], ["2026-11-26", "14:15", "15:15"]);
+  const done = withSession();
+  done.tasks.find((t) => t.id === "AA-0004").status = "Done";
+  const q = planDropAt(done, { kind: "sess", id: "s1" }, { date: "2026-11-26", at: 14 * 60 }, NOW);
+  assert.ok(q.error, "Done のタスクの枠は動かせない");
+  assert.throws(() => q.next(done));
+});

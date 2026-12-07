@@ -1,8 +1,11 @@
 // 作業枠（予定／実績）の規則。枠は「作業した時間の記録」で、タスクの状態は変えない。すべて不変更新。
-import { toMin, toHHMM, isTime, isWeekend } from "./dates.js";
+import { toMin, toHHMM, isTime, isWeekend, followEndTime } from "./dates.js";
 import { offDayChecker } from "./holidays.js";
+import { editLockReason } from "./schema.js";
 
-const MIN_LEN = 15;
+export const MIN_LEN = 15;
+/** 実績（actual）を持つ予定の枠の、予定の日付・時刻を変えようとしたときの拒否の理由（実績を外すと変えられる） */
+export const ACTUAL_PLAN_FIXED = "実績のある枠の予定は変えられません。実績を外すと変えられます";
 /** 枠の終了の上限（分）。時刻は HH:MM（00:00〜23:59）で持つので、24:00 は書けない */
 export const LAST_END = 23 * 60 + 59;
 
@@ -14,6 +17,12 @@ export function ownerOf(data, id) {
 /** タスクの全枠に taskId（持ち主の ID）・title・projectId を付けて平らに */
 export const allSessions = (data) => data.tasks.flatMap((t) => (t.sessions ?? []).map((s) => ({ ...s, taskId: t.id, title: t.title, projectId: t.projectId })));
 const findSession = (data, id) => allSessions(data).find((s) => s.id === id);
+/** 枠・タスクの編集を断る理由（閉じたプロジェクト、または Done のタスク）。枠は持ち主のタスクで見る。allowDone: 作業中の終了が実績を書くときだけ、Done のタスクも通す */
+const lockOf = (data, x, allowDone = false) => {
+  const t = x.status !== undefined ? x : data.tasks.find((o) => o.id === x.taskId) ?? x;
+  const why = editLockReason(data, t);
+  return allowDone && why && !editLockReason(data, { ...t, status: "To Do" }) ? null : why;
+};
 const clash = (a, b) => a.date === b.date && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
 const isPast = (slot, now) => slot.date < now.date || (slot.date === now.date && slot.end <= now.time);
 
@@ -34,7 +43,7 @@ export function sessionKind(session, now, actuals = []) {
 }
 
 const nextId = (data) => {
-  const max = allSessions(data).reduce((m, s) => Math.max(m, +(/^S(\d+)$/.exec(s.id)?.[1] ?? 0)), 0);
+  const max = [...allSessions(data), ...(data.orphanSessions ?? [])].reduce((m, s) => Math.max(m, +(/^S(\d+)$/.exec(s.id)?.[1] ?? 0)), 0);
   return `S${max + 1}`;
 };
 
@@ -65,6 +74,7 @@ const startsLater = (slot, now) => slot.date > now.date || (slot.date === now.da
 /** taskId はタスクの ID。新しい枠は、過去の時間に置いても予定（planned）。過ぎた予定は、重なる実績が無ければ未確認として出る */
 export function addSession(data, taskId, slot) {
   if (!ownerOf(data, taskId)) return { data, error: `タスク ${taskId} がありません` };
+  if (lockOf(data, ownerOf(data, taskId).item)) return { data, error: lockOf(data, ownerOf(data, taskId).item) };
   const r = check(data, slot);
   if (r.error) return { data, error: r.error };
   const s = { id: nextId(data), date: slot.date, start: slot.start, end: slot.end, kind: "planned" };
@@ -72,8 +82,9 @@ export function addSession(data, taskId, slot) {
 }
 
 /** 実績の枠を足す。予定と重なってよい（実績どうしは不可）。休みの日にも置ける。開始が今より後は error */
-export function addActual(data, taskId, slot, now) {
+export function addActual(data, taskId, slot, now, { allowDone = false } = {}) {
   if (!ownerOf(data, taskId)) return { data, error: `タスク ${taskId} がありません` };
+  if (lockOf(data, ownerOf(data, taskId).item, allowDone)) return { data, error: lockOf(data, ownerOf(data, taskId).item, allowDone) };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, undefined, "actual");
   if (r.error) return { data, error: r.error };
@@ -82,9 +93,10 @@ export function addActual(data, taskId, slot, now) {
 }
 
 /** 予定の枠の実績（actual）を書く（あれば上書き）。ほかの実績の区間とは重ねられない。休みの日にも書ける。開始が今より後は error */
-export function setActual(data, sessionId, slot, now) {
+export function setActual(data, sessionId, slot, now, { allowDone = false } = {}) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockOf(data, cur, allowDone)) return { data, error: lockOf(data, cur, allowDone) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, sessionId, "actual", "実績");
@@ -97,6 +109,7 @@ export function setActual(data, sessionId, slot, now) {
 export function clearActual(data, sessionId) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (!cur.actual) return { data, error: "この枠には実績がありません" };
   return { data: mapSessions(data, sessionId, ({ actual, ...s }) => s) };
@@ -106,6 +119,8 @@ export function clearActual(data, sessionId) {
 export function moveSession(data, sessionId, slot, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (cur.kind === "planned" && cur.actual) return { data, error: ACTUAL_PLAN_FIXED };
   const len = toMin(cur.end) - toMin(cur.start);
   const next = { date: slot.date, start: slot.start, end: toHHMM(toMin(slot.start) + len) };
   if (toMin(slot.start) + len > LAST_END) return { data, error: `終了は ${toHHMM(LAST_END)} までにしてください` };
@@ -119,12 +134,35 @@ export function moveSession(data, sessionId, slot, now) {
 export function resizeSession(data, sessionId, end, now) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
+  if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (cur.kind === "planned" && cur.actual) return { data, error: ACTUAL_PLAN_FIXED };
   const r = check(data, { date: cur.date, start: cur.start, end }, sessionId, cur.kind);
   if (r.error) return { data, error: r.error };
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, end })), ...(r.warning && { warning: r.warning }) };
 }
 
+/**
+ * 入力欄から、予定の枠の日付・開始・終了をまとめて直す。検査（重なり・休みの日・23:59・実績は今より後へ動かせない）は moveSession・resizeSession と同じ（check）。
+ * 開始だけが変わった（終了の入力が元の終了のまま）ときは、終了を followEndTime で動かす。実績（actual）を持つ枠は、先に実績修正で実績を外す必要がある。
+ * 戻り値は { data, warning? }（会議と重なるときの warning は moveSession と同じ。保存はする）。
+ * 失敗は例外（メッセージに欄の名前「日付」「開始」「終了」を入れる）。時刻の形（HH:MM）の検査は呼び出し側で行う。
+ */
+export function retimeSession(data, sessionId, { date, start, end }, now) {
+  const cur = findSession(data, sessionId);
+  if (!cur) throw new Error(`枠 ${sessionId} がありません`);
+  if (lockOf(data, cur)) throw new Error(lockOf(data, cur));
+  if (cur.actual) throw new Error(ACTUAL_PLAN_FIXED);
+  const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
+  const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
+  if (cur.kind === "actual" && startsLater(next, now)) fail("実績は、今より後の時間には動かせません");
+  const r = check(data, next, sessionId, cur.kind);
+  if (r.error) fail(r.error);
+  return { data: mapSessions(data, sessionId, (s) => ({ ...s, ...next })), ...(r.warning && { warning: r.warning }) };
+}
+
 export function removeSession(data, sessionId) {
+  const cur = findSession(data, sessionId);
+  if (cur && lockOf(data, cur)) throw new Error(lockOf(data, cur));
   return mapOwners(data, (t) => ((t.sessions ?? []).some((s) => s.id === sessionId) ? { ...t, sessions: t.sessions.filter((s) => s.id !== sessionId) } : t));
 }
 

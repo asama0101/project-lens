@@ -10,7 +10,7 @@ const ev = (id, title, extra = {}) => ({ id, date: D, start: "10:00", end: "11:0
 const f = (externalId, title, extra = {}) => ({ externalId, title, date: D, start: "10:00", end: "11:00", ...extra });
 const mk = (events) => ({
   version: 1, settings: { projectRules: [{ keyword: "ベンダーX", projectId: "AA" }] },
-  projects: [{ id: "AA", name: "A", type: "更改", status: "進行中", start: "2026-09-01", due: "2026-12-31", milestones: [] }],
+  projects: [{ id: "AA", name: "A", status: "進行中", start: "2026-09-01", due: "2026-12-31", milestones: [] }],
   tasks: [], events, changeLog: [],
 });
 

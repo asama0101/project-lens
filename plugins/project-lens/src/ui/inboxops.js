@@ -1,13 +1,14 @@
-// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask と moveDue だけ（PROPOSE_OPS）。
+// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask・moveDue・setProject（PROPOSE_OPS）。
+// setProject は、プロジェクトなしのタスク 1 つに付けるプロジェクトの候補（1〜3 件）で、ほかの操作と同じ依頼にしない。承認するときは、候補を 1 つ選ぶ（pickCandidate）。
 // 計画（planOps）は、操作を作業用のコピーに当てて、変更案の表・警告を作る。データは変えない。
 // 適用（applyProposal）は、いまのデータで同じ手順をもう一度計算して、提案の表と同じときだけ、変更履歴を足して返す。
 // 当てる順: addTask（前のタスクは足し終えてから結ぶ）→ moveDue（書かれた順）。次のタスクの動きは computeImpact の規則に合わせる。
 import { diffDays, dueAfter } from "../core/dates.js";
 import { calendarOf, offDayChecker } from "../core/holidays.js";
 import { computeImpact } from "../core/impact.js";
-import { CAUSES, PROPOSE_OPS, isClosed, validate } from "../core/schema.js";
+import { CAUSES, PROPOSE_OPS, isClosed, isProjectClosed, validate } from "../core/schema.js";
 import { getRequest, markApplied, markFailed } from "../core/inbox.js";
-import { addTask, newChecklist, updateTask } from "./edit.js";
+import { addTask, moveToProject, newChecklist, updateTask } from "./edit.js";
 
 const max = (a, b) => (a > b ? a : b);
 
@@ -17,8 +18,39 @@ function checkOps(ops) {
   for (const o of ops) if (!PROPOSE_OPS.includes(o?.op)) throw new Error(`この操作は依頼では受けられません: ${o?.op}（画面で行ってください）`);
 }
 
+/** 完了したプロジェクトへの変更は断る（編集の関数でも断るが、依頼には何ができないかを具体的に返す） */
+function refuseClosed(data, projectId, doing) {
+  const p = (data.projects ?? []).find((x) => x.id === projectId);
+  if (isProjectClosed(p)) throw new Error(`プロジェクト ${p.id} は${p.status}しているので、${doing}`);
+}
+
+/** setProject の候補の計画。候補が 1 つのときだけ、データに当てる（複数のときは、それぞれ当てられるかを確かめるだけ） */
+function simulateProject(data, ops) {
+  if (ops.some((o) => o.op !== "setProject")) throw new Error("setProject は、ほかの操作と同じ依頼にできません");
+  const id = ops[0].taskId;
+  if (ops.some((o) => o.taskId !== id)) throw new Error("setProject の候補は、1 つのタスクについて出してください");
+  if (ops.length > 3) throw new Error("setProject の候補は 3 件までにしてください");
+  if (new Set(ops.map((o) => o.projectId)).size !== ops.length) throw new Error("setProject の候補のプロジェクトが重複しています");
+  const t = data.tasks.find((x) => x.id === id);
+  if (!t) throw new Error(`タスク ${id} がありません`);
+  if (isClosed(t)) throw new Error(`タスク ${id} は完了しているので、プロジェクトを付けられません`);
+  if (t.projectId != null) refuseClosed(data, t.projectId, `タスク ${id} を付け替えられません`);
+  if (t.projectId != null) throw new Error(`タスク ${id} には、すでにプロジェクトがあります`);
+  const results = ops.map((o) => {
+    if (o.projectId == null) throw new Error(`setProject（${id}）には projectId が必要です`);
+    refuseClosed(data, o.projectId, `タスク ${id} を付けられません`);
+    return moveToProject(data, id, o.projectId); // 不明なプロジェクト・前のタスクや次のタスクがあるタスクは、画面の付け替えと同じく断る
+  });
+  const w = results.length === 1 ? results[0] : data;
+  const { errors } = validate(w);
+  if (errors.length) throw new Error(errors.join(" / "));
+  const rows = ops.map((o) => ({ taskId: id, title: t.title, projectId: o.projectId, reason: String(o.reason ?? "") }));
+  return { data: w, ops, sections: [{ kind: "project", rows }], warnings: [], moves: [], inboxIds: [], addCount: 0 };
+}
+
 function simulate(data, ops, today) {
   checkOps(ops);
+  if (ops.some((o) => o.op === "setProject")) return simulateProject(data, ops);
 
   const before = new Map(data.tasks.map((t) => [t.id, t]));
   let w = data;
@@ -64,6 +96,7 @@ function simulate(data, ops, today) {
     if (!ref) throw new Error("addTask には ref が必要です");
     if (o.days !== undefined) throw new Error(`addTask（${ref}）には days は使えません。営業日は businessDays で指定してください`);
     const hasDue = o.due !== undefined, hasDays = o.businessDays !== undefined;
+    refuseClosed(data, o.projectId, "タスクを追加できません");
     if (hasDue === hasDays) throw new Error(`addTask（${ref}）には due か businessDays のどちらか一方が必要です`);
   }
   // 期限を動かす操作と同じ依頼に営業日指定の登録があると、前のタスクの期限が動いて営業日が吸収される。2 回に分けてもらう（addTask 自体の誤りを先に知らせる）
@@ -121,6 +154,7 @@ function simulate(data, ops, today) {
     const id = resolve(o.taskId);
     const t = need(id);
     if (isClosed(t)) throw new Error(`タスク ${id} は完了しているので、期限を動かせません`);
+    if (t.projectId != null) refuseClosed(w, t.projectId, `${id} の期限を動かせません`);
     let delta;
     if (Number.isInteger(o.deltaDays)) delta = o.deltaDays;
     else if (typeof o.newDue === "string") delta = diffDays(o.newDue, t.due);
@@ -176,12 +210,14 @@ function simulate(data, ops, today) {
 
 /** 変更案の表の同一性（提案と、いまのデータでの計算結果の比較用）。登録する開始日の既定（日付で変わる）と、理由の文は含めない */
 const sectionsKey = (sections) => JSON.stringify(sections.map((s) => [s.kind, s.rows.map((r) =>
-  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
+  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : s.kind === "project" ? [r.taskId, r.projectId] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
 
 const count = (sections, kind) => sections.find((s) => s.kind === kind)?.rows.length ?? 0;
 
-/** 変更案（sections）の要約。例: 「登録 2 件・期限の変更 3 件」 */
+/** 変更案（sections）の要約。例: 「登録 2 件・期限の変更 3 件」。プロジェクトの候補は「プロジェクトの候補 2 件」（選んだあとの 1 件は「プロジェクトの付与 1 件」） */
 export function summarizeSections(sections) {
+  const n = count(sections, "project");
+  if (n) return n === 1 ? "プロジェクトの付与 1 件" : `プロジェクトの候補 ${n} 件`;
   return `登録 ${count(sections, "add")} 件・期限の変更 ${count(sections, "due")} 件`;
 }
 
@@ -191,6 +227,14 @@ export function planOps(data, ops, { today }) {
   return { ops: s.ops, sections: s.sections, warnings: s.warnings };
 }
 
+/** プロジェクトの候補から 1 つ（choice は 0 始まり）を選んだ提案。候補が 1 つなら choice は要らない。setProject でない提案は、そのまま返す */
+export function pickCandidate(proposal, choice) {
+  const rows = proposal.sections?.find((s) => s.kind === "project")?.rows;
+  if (!rows || (rows.length === 1 && choice == null)) return proposal;
+  if (!Number.isInteger(choice) || choice < 0 || choice >= rows.length) throw new Error(`候補を 1 つ選んでください（1〜${rows.length}）`);
+  return { ...proposal, ops: [proposal.ops[choice]], sections: [{ kind: "project", rows: [rows[choice]] }] };
+}
+
 /** 提案を適用する。いまのデータで操作をもう一度計算して、提案の表と違う（または計算できない）ときは、code: "stale" の例外（データは変えない） */
 export function applyProposal(data, proposal, { reason, cause, today }) {
   const why = String(reason ?? "").trim();
@@ -198,6 +242,7 @@ export function applyProposal(data, proposal, { reason, cause, today }) {
   if (!CAUSES.includes(cause)) throw new Error(`原因は ${CAUSES.join("・")} のいずれかにしてください`);
   // 保存済みの提案に、依頼で受けなくなった操作が残っていたら、提案後にデータが変わったときと同じく、失敗にする（code: "stale"）
   try { checkOps(proposal.ops); } catch (e) { throw Object.assign(e, { code: "stale" }); }
+  if (proposal.ops.filter((o) => o.op === "setProject").length > 1) throw new Error("プロジェクトの候補を 1 つ選んでください");
   const stale = (message = "提案のあとにデータが変わりました。もう一度提案してもらってください") => Object.assign(new Error(message), { code: "stale" });
 
   let s;
@@ -214,12 +259,13 @@ export function applyProposal(data, proposal, { reason, cause, today }) {
   return out;
 }
 
-/** 画面の承認（HTML 自身が適用して保存する）の編集。依頼が proposed でなければ例外。提案のあとにデータが変わっていた（stale）ときは、failed にする */
-export function approveEdit(data, id, { reason, cause, today, now }) {
+/** 画面の承認（HTML 自身が適用して保存する）の編集。依頼が proposed でなければ例外。提案のあとにデータが変わっていた（stale）ときは、failed にする。choice はプロジェクトの候補の番号（0 始まり） */
+export function approveEdit(data, id, { reason, cause, today, now, choice }) {
   const cur = getRequest(data, id);
   if (cur?.status !== "proposed") throw new Error("この依頼は、すでに処理されています");
+  const proposal = pickCandidate(cur.proposal, choice);
   let next;
-  try { next = applyProposal(data, cur.proposal, { reason, cause, today }); }
+  try { next = applyProposal(data, proposal, { reason, cause, today }); }
   catch (e) { if (e.code === "stale") return markFailed(data, id, e.message, now); throw e; }
-  return markApplied(next, id, { by: "html", summary: `${summarizeSections(cur.proposal.sections)}を反映しました`, now });
+  return markApplied(next, id, { by: "html", summary: `${summarizeSections(proposal.sections)}を反映しました`, now });
 }

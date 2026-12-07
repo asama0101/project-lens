@@ -30,6 +30,12 @@ export function groupSections(tasks, { ensureNone = false } = {}) {
   return out;
 }
 
+/** 各組の見出しの「⠿」の種類。大項目の最初の組は "group"、ほかは "subgroup"、大項目が空の組は null。secs: groupSections の出力 */
+export function sectionKinds(secs) {
+  const seen = new Set();
+  return secs.map((s) => (!s.group ? null : seen.has(s.group) ? "subgroup" : (seen.add(s.group), "group")));
+}
+
 /**
  * タスクの文字・状態での絞り込み（純関数。順序は保つ）。q は件名・待ち先（waitingOn.party）に含まれる文字（大文字小文字を区別せず、前後の空白を除く。
  * タスク ID は見ない）。status は状態の完全一致。どちらも空なら全件（同じ配列）

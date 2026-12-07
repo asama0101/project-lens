@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 1664" width="352" height="1664" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q1 新しいタブと、いまの「日」表示の…</text>
+<text x="24" y="52" fill="#212121">新しいタブは作らず、スケジュール…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q2 新しいタブの名前と位置</text>
+<text x="24" y="120" fill="#212121">決着</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q3 左半分（1 日のスケジュール）の…</text>
+<text x="24" y="188" fill="#212121">00:00〜24:00 のまま、…</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q4 右半分（タスクの管理）の中身</text>
+<text x="24" y="256" fill="#212121">いまの右の列（今日のタスク・催促…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q5 日表示の左右の幅（1 日の列の幅…</text>
+<text x="24" y="324" fill="#212121">週表示の 1 日の列と同じ幅（約…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q6 広がった右の領域のタスクの並べ方</text>
+<text x="24" y="392" fill="#212121">催促を上の帯にし、下を 2 列（…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q7 週表示の右の列の見直し</text>
+<text x="24" y="460" fill="#212121">中身を絞る・並べ替える（どの組を…</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="520" fill="#212121">Q8 起動時の画面の設定に「デイリー」…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q9 日表示の操作の行（凡例・会議の追…</text>
+<text x="24" y="596" fill="#212121">いまと同じ。画面の幅いっぱいの …</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="656" fill="#212121">Q10 「＋ 追加」の入口</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#eeeeee" stroke="#455a64"/>
+<text x="24" y="724" fill="#212121">Q11 枠をクリックしたときの編集欄の置…</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q12 週表示で右の列から外れる「今日の…</text>
+<text x="24" y="800" fill="#212121">日表示だけで見る（週表示には、何…</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q13 日表示で別の日を見ているときの右…</text>
+<text x="24" y="868" fill="#212121">見ている日の分に切り替える（見出…</text>
+<rect x="16" y="900" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="920" fill="#212121">Q14 別の日を見ているときの「完了」「…</text>
+<text x="24" y="936" fill="#212121">すべての操作を、見ている日に対し…</text>
+<rect x="16" y="968" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="988" fill="#212121">Q15 日表示の右の領域に足す情報（合計…</text>
+<text x="24" y="1004" fill="#212121">何も足さない</text>
+<rect x="16" y="1036" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1056" fill="#212121">Q16 別の日を見ているときの「催促」「…</text>
+<text x="24" y="1072" fill="#212121">催促は常に今日の基準。候補は、見…</text>
+<rect x="16" y="1104" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1124" fill="#212121">Q17 過去の日の「完了」「実績」の日付…</text>
+<text x="24" y="1140" fill="#212121">見ている日の日付で、実績を保存す…</text>
+<rect x="16" y="1172" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1192" fill="#212121">Q18 使えない操作（未来の日の完了・実…</text>
+<text x="24" y="1208" fill="#212121">押せない状態で出し、理由を添える…</text>
+<rect x="16" y="1240" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1260" fill="#212121">Q19 日表示の「この週のタスク候補」の…</text>
+<text x="24" y="1276" fill="#212121">日表示では、週の移動を消す（週は…</text>
+<rect x="16" y="1308" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1328" fill="#212121">Q20 日表示の右の領域の開閉の取っ手</text>
+<text x="24" y="1344" fill="#212121">日表示では、常に右の領域を出す（…</text>
+<rect x="16" y="1376" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1396" fill="#212121">Q21 週表示の候補の「今日へ」とドラッ…</text>
+<text x="24" y="1412" fill="#212121">「今日へ」のボタンをなくす。カレ…</text>
+<rect x="16" y="1444" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1464" fill="#212121">Q22 操作の行の合計の日付（見ている日…</text>
+<text x="24" y="1480" fill="#212121">見ている日の合計に切り替える</text>
+<rect x="16" y="1512" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1532" fill="#212121">Q23 会議の手動追加の入口の扱い</text>
+<text x="24" y="1548" fill="#212121">入口に加えて、手で足した会議の編…</text>
+<rect x="16" y="1580" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1600" fill="#212121">Q24 SPEC に書くコード上の名前の…</text>
+<text x="24" y="1616" fill="#212121">SPEC に、整理するものと残す…</text>
+</svg>

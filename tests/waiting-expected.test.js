@@ -29,7 +29,7 @@ test("rankTasks: 予定日が今日・なしなら、点数は変わらない", 
 
 test("updateTask: 回答予定日を保存・保持・削除し、Waiting を外すと消える", () => {
   const base = load();
-  const id = base.tasks.find((t) => t.status !== "Done" && t.status !== "Cancelled").id;
+  const id = base.tasks.find((t) => t.status !== "Done").id;
   let d = updateTask(base, id, { status: "Waiting", waitingOn: { party: "P", expected: "2026-10-30" } }, TODAY);
   assert.equal(d.tasks.find((t) => t.id === id).waitingOn.expected, "2026-10-30");
   d = updateTask(d, id, { title: "x" }, TODAY);
@@ -46,7 +46,7 @@ test("updateTask: 回答予定日を保存・保持・削除し、Waiting を外
 
 test("updateTask: 回答予定日が日付の形でなければ例外、validate も error", () => {
   const base = load();
-  const id = base.tasks.find((t) => t.status !== "Done" && t.status !== "Cancelled").id;
+  const id = base.tasks.find((t) => t.status !== "Done").id;
   assert.throws(() => updateTask(base, id, { status: "Waiting", waitingOn: { party: "P", expected: "10/30" } }, TODAY), /回答予定日/);
   const bad = updateTask(base, id, { status: "Waiting", waitingOn: { party: "P", expected: "2026-10-30" } }, TODAY);
   bad.tasks.find((t) => t.id === id).waitingOn.expected = "bad";

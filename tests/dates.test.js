@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueAfter, parseDateInput } from "../plugins/project-lens/src/core/dates.js";
+import { dueAfter, parseDateInput, followEndDate, followEndTime } from "../plugins/project-lens/src/core/dates.js";
 
 test("dueAfter: 営業日後の日付（土日を飛ばす。0 は同じ日、休日の起点もそのまま）", () => {
   assert.equal(dueAfter("2026-10-23", 1), "2026-10-26"); // 金 → 月
@@ -54,4 +54,21 @@ test("parseDateInput: 日本語入力の記号（・ ー ‐ − – — 。 ．
   for (const t of ["２０２６・１０・２０", "２０２６ー１０ー２０", "２０２６。１０。２０", "2026‐10‐20", "2026−10−20", "2026–10–20", "2026—10—20", "2026、10、20", "2026，10，20", "2026,10,20", "2026年10月20日", "２０２６年１０月２０日", "2026年10月20", "2026 年 10 月 20 日"]) assert.equal(parseDateInput(t), "2026-10-20", t);
   assert.equal(parseDateInput("2026年1月5日"), "2026-01-05");
   for (const t of ["・2026・10・20", "2026・・10・20", "2026・10・20・", "2026年10月", "10月20日", "2026年13月1日", "日2026年10月20"]) assert.equal(parseDateInput(t), null, t);
+});
+
+test("followEndDate: 新しい開始が元の終了より後のときだけ、期間を保って終了を動かす", () => {
+  assert.equal(followEndDate("2026-10-20", "2026-10-23", "2026-10-25"), "2026-10-28");
+  assert.equal(followEndDate("2026-10-20", "2026-10-23", "2026-10-23"), "2026-10-23"); // 終了と同じ日は動かさない
+  assert.equal(followEndDate("2026-10-20", "2026-10-23", "2026-10-21"), "2026-10-23");
+  assert.equal(followEndDate("2026-10-20", null, "2026-10-25"), null);
+  assert.equal(followEndDate("2026-10-20", "", "2026-10-25"), "");
+  assert.equal(followEndDate("", "2026-10-23", "2026-10-25"), "2026-10-23");
+});
+
+test("followEndTime: 新しい開始が元の終了より後のときだけ、期間を保って動かす。23:59 を超えたら 23:59", () => {
+  assert.equal(followEndTime("14:00", "16:00", "17:00"), "19:00");
+  assert.equal(followEndTime("14:00", "16:00", "15:00"), "16:00");
+  assert.equal(followEndTime("14:00", "16:00", "23:00"), "23:59");
+  assert.equal(followEndTime("", "16:00", "17:00"), "16:00");
+  assert.equal(followEndTime("14:00", "", "17:00"), "");
 });

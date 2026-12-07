@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 508" width="992" height="508" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<path d="M276 108 C306 108 306 40 336 40" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 244 C306 244 306 108 336 108" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 244 C306 244 306 176 336 176" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M596 108 C626 108 626 40 656 40" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M596 176 C626 176 626 108 656 108" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 176 C306 176 306 244 336 244" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 40 C306 40 306 312 336 312" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<path d="M276 380 C306 380 306 380 336 380" fill="none" stroke="#607d8b" stroke-width="1.5"/>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q1 時間軸の範囲と高さ</text>
+<text x="24" y="52" fill="#212121">いまのまま（00:00〜24:0…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q2 時間の重なる枠（会議どうし・会議…</text>
+<text x="24" y="120" fill="#212121">重なる枠を、横の列に分ける（重な…</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q3 短い枠・狭い枠での、ボタンの出し…</text>
+<text x="24" y="188" fill="#212121">ボタンは常に全部見せ、足りないと…</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q4 予定変更・実績修正・会議の設定の…</text>
+<text x="24" y="256" fill="#212121">枠の直下に、重ねて出す（浮かぶカ…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q5 細かい既定（凡例・いまの線・今日…</text>
+<text x="24" y="324" fill="#212121">この既定のまま進める</text>
+<rect x="336" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="36" fill="#212121">Q6 重なる枠が 4 つ以上あるとき</text>
+<text x="344" y="52" fill="#212121">列数に上限は付けず、1 列の最小…</text>
+<rect x="336" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="104" fill="#212121">Q7 作業中のタスクのチェックリスト・…</text>
+<text x="344" y="120" fill="#212121">右の列の上に「作業中」の欄を固定…</text>
+<rect x="336" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="172" fill="#212121">Q8 候補の「今日へ」を押したあとの動…</text>
+<text x="344" y="188" fill="#212121">右の列の上の欄（Q7 の「作業中…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q9 細部の既定（2）: 右の列の並び…</text>
+<text x="24" y="392" fill="#212121">この既定のまま進める</text>
+<rect x="656" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="664" y="36" fill="#212121">Q10 「作業中」の欄は、どの日を見てい…</text>
+<text x="664" y="52" fill="#212121">いまの規則のまま。今日の日表示を…</text>
+<rect x="656" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="664" y="104" fill="#212121">Q11 候補の「今日へ」の入力欄は、どこ…</text>
+<text x="664" y="120" fill="#212121">いまのまま。押した候補の行の下に…</text>
+<rect x="336" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="240" fill="#212121">Q12 15 分・30 分の短い枠のボタ…</text>
+<text x="344" y="256" fill="#212121">ボタンを高さ 20px・1 行に…</text>
+<rect x="336" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="308" fill="#212121">Q13 「この日の予定」の行にあった情報…</text>
+<text x="344" y="324" fill="#212121">遅れの札・「前のタスク待ち」・チ…</text>
+<rect x="336" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="344" y="376" fill="#212121">Q14 「参加しない」会議の枠と「参加に…</text>
+<text x="344" y="392" fill="#212121">いまの動きを枠へ写す。押した直後…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q15 細部の既定（3）: レビューで見…</text>
+<text x="24" y="460" fill="#212121">この既定のまま進める</text>
+</svg>

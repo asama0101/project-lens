@@ -1,0 +1,411 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1880" font-family="'Yu Gothic','Meiryo','Hiragino Sans',sans-serif" role="img" aria-labelledby="t d">
+<title id="t">日表示の画面案の比較（1 日の列の幅・右の領域の並べ方・レイアウト 6 案・見ている日ごとの操作）</title>
+<desc id="d">上から順に、Q5 日表示の左右の幅（1 日の列の幅）の比較、Q6・Q9 日表示の右の領域の並べ方と操作の行の置き場所、Q6 日表示のレイアウト 6 案、Q14 見ている日ごとに、右の領域で使える操作。</desc>
+<g transform="translate(0 0)">
+
+
+<style>text{fill:#1e293b} .s{font-size:10px} .h{font-size:13px;font-weight:bold} .mut{fill:#64748b} .g{fill:#1f6f4a;font-weight:bold} .fr{fill:#ffffff;stroke:#94a3b8;stroke-width:1.5} .ln{stroke:#e2e8f0;stroke-width:1} .card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1}</style>
+<rect width="960" height="440" fill="#ffffff"/>
+<g transform="translate(10 10)">
+<rect width="300" height="380" rx="8" fill="#f1f8f4" stroke="#1f6f4a" stroke-width="2"/>
+<text x="150" y="20" text-anchor="middle" class="h">A 週表示の 1 日の列と同じ幅（推奨）</text>
+<rect x="8" y="30" width="284" height="18" rx="9" fill="#e2e8f0"/>
+<text x="20" y="43" class="s">スケジュール ・ ガント ・ リスト ・ 稼働 ・ 設定</text>
+<rect x="8" y="54" width="284" height="20" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="14" y="68" class="s">← → 今日 10/20(火) ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="95" class="s mut">8</text>
+<line class="ln" x1="28" y1="92" x2="64" y2="92"/>
+<text x="8" y="119" class="s mut">9</text>
+<line class="ln" x1="28" y1="116" x2="64" y2="116"/>
+<text x="8" y="143" class="s mut">10</text>
+<line class="ln" x1="28" y1="140" x2="64" y2="140"/>
+<text x="8" y="167" class="s mut">11</text>
+<line class="ln" x1="28" y1="164" x2="64" y2="164"/>
+<text x="8" y="191" class="s mut">12</text>
+<line class="ln" x1="28" y1="188" x2="64" y2="188"/>
+<text x="8" y="215" class="s mut">13</text>
+<line class="ln" x1="28" y1="212" x2="64" y2="212"/>
+<text x="8" y="239" class="s mut">14</text>
+<line class="ln" x1="28" y1="236" x2="64" y2="236"/>
+<text x="8" y="263" class="s mut">15</text>
+<line class="ln" x1="28" y1="260" x2="64" y2="260"/>
+<text x="8" y="287" class="s mut">16</text>
+<line class="ln" x1="28" y1="284" x2="64" y2="284"/>
+<text x="8" y="311" class="s mut">17</text>
+<line class="ln" x1="28" y1="308" x2="64" y2="308"/>
+<text x="8" y="335" class="s mut">18</text>
+<line class="ln" x1="28" y1="332" x2="64" y2="332"/>
+<rect x="30" y="142" width="32" height="44" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/>
+<text x="33" y="156" class="s">NW運用</text>
+<rect x="30" y="214" width="32" height="20" rx="3" fill="#ece6f8" stroke="#8b6fd0"/>
+<text x="33" y="227" class="s">会議</text>
+<rect x="30" y="286" width="32" height="20" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/>
+<text x="33" y="299" class="s">ルータ</text>
+<line x1="28" y1="170" x2="64" y2="170" stroke="#c0392b" stroke-width="1.5"/>
+<line x1="68" y1="80" x2="68" y2="360" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="82" width="220" height="52" rx="4" class="card"/><text x="77" y="96" class="s g">今日のタスク</text><text x="77" y="112" class="s">ルータ設定の作成</text>
+<rect x="72" y="140" width="220" height="46" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="154" class="s">催促（1 件）</text><text x="77" y="170" class="s">機器の発注</text>
+<rect x="72" y="192" width="220" height="150" rx="4" class="card"/><text x="77" y="206" class="s g">この週のタスク候補</text>
+<rect x="76" y="214" width="212" height="34" rx="3" fill="#fbe0e0" stroke="#e8a0a0"/><text x="80" y="228" class="s">機器の発注</text><text x="80" y="241" class="s mut">期限超過 4 日</text>
+<rect x="76" y="254" width="212" height="30" rx="3" class="card"/><text x="80" y="272" class="s">ログの収集</text>
+<text x="150" y="372" text-anchor="middle" class="s mut">日の列 約 120px ・ 右 約 80%</text>
+</g>
+<g transform="translate(330 10)">
+<rect width="300" height="380" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">B 週表示の 2 日分の幅</text>
+<rect x="8" y="30" width="284" height="18" rx="9" fill="#e2e8f0"/>
+<text x="20" y="43" class="s">スケジュール ・ ガント ・ リスト ・ 稼働 ・ 設定</text>
+<rect x="8" y="54" width="284" height="20" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="14" y="68" class="s">← → 今日 10/20(火) ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="95" class="s mut">8</text>
+<line class="ln" x1="28" y1="92" x2="98" y2="92"/>
+<text x="8" y="119" class="s mut">9</text>
+<line class="ln" x1="28" y1="116" x2="98" y2="116"/>
+<text x="8" y="143" class="s mut">10</text>
+<line class="ln" x1="28" y1="140" x2="98" y2="140"/>
+<text x="8" y="167" class="s mut">11</text>
+<line class="ln" x1="28" y1="164" x2="98" y2="164"/>
+<text x="8" y="191" class="s mut">12</text>
+<line class="ln" x1="28" y1="188" x2="98" y2="188"/>
+<text x="8" y="215" class="s mut">13</text>
+<line class="ln" x1="28" y1="212" x2="98" y2="212"/>
+<text x="8" y="239" class="s mut">14</text>
+<line class="ln" x1="28" y1="236" x2="98" y2="236"/>
+<text x="8" y="263" class="s mut">15</text>
+<line class="ln" x1="28" y1="260" x2="98" y2="260"/>
+<text x="8" y="287" class="s mut">16</text>
+<line class="ln" x1="28" y1="284" x2="98" y2="284"/>
+<text x="8" y="311" class="s mut">17</text>
+<line class="ln" x1="28" y1="308" x2="98" y2="308"/>
+<text x="8" y="335" class="s mut">18</text>
+<line class="ln" x1="28" y1="332" x2="98" y2="332"/>
+<rect x="30" y="142" width="66" height="44" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/>
+<text x="33" y="156" class="s">NW運用定例</text>
+<rect x="30" y="214" width="66" height="20" rx="3" fill="#ece6f8" stroke="#8b6fd0"/>
+<text x="33" y="227" class="s">打合せ</text>
+<rect x="30" y="286" width="66" height="20" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/>
+<text x="33" y="299" class="s">ルータ設定</text>
+<line x1="28" y1="170" x2="98" y2="170" stroke="#c0392b" stroke-width="1.5"/>
+<line x1="102" y1="80" x2="102" y2="360" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="106" y="82" width="186" height="52" rx="4" class="card"/><text x="111" y="96" class="s g">今日のタスク</text><text x="111" y="112" class="s">ルータ設定の作成</text>
+<rect x="106" y="140" width="186" height="46" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="111" y="154" class="s">催促（1 件）</text><text x="111" y="170" class="s">機器の発注</text>
+<rect x="106" y="192" width="186" height="150" rx="4" class="card"/><text x="111" y="206" class="s g">この週のタスク候補</text>
+<rect x="110" y="214" width="178" height="34" rx="3" fill="#fbe0e0" stroke="#e8a0a0"/><text x="114" y="228" class="s">機器の発注</text><text x="114" y="241" class="s mut">期限超過 4 日</text>
+<rect x="110" y="254" width="178" height="30" rx="3" class="card"/><text x="114" y="272" class="s">ログの収集</text>
+<text x="150" y="372" text-anchor="middle" class="s mut">日の列 約 240px ・ 右 約 65%</text>
+</g>
+<g transform="translate(650 10)">
+<rect width="300" height="380" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">C 画面の約 1/3</text>
+<rect x="8" y="30" width="284" height="18" rx="9" fill="#e2e8f0"/>
+<text x="20" y="43" class="s">スケジュール ・ ガント ・ リスト ・ 稼働 ・ 設定</text>
+<rect x="8" y="54" width="284" height="20" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="14" y="68" class="s">← → 今日 10/20(火) ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="95" class="s mut">8</text>
+<line class="ln" x1="28" y1="92" x2="132" y2="92"/>
+<text x="8" y="119" class="s mut">9</text>
+<line class="ln" x1="28" y1="116" x2="132" y2="116"/>
+<text x="8" y="143" class="s mut">10</text>
+<line class="ln" x1="28" y1="140" x2="132" y2="140"/>
+<text x="8" y="167" class="s mut">11</text>
+<line class="ln" x1="28" y1="164" x2="132" y2="164"/>
+<text x="8" y="191" class="s mut">12</text>
+<line class="ln" x1="28" y1="188" x2="132" y2="188"/>
+<text x="8" y="215" class="s mut">13</text>
+<line class="ln" x1="28" y1="212" x2="132" y2="212"/>
+<text x="8" y="239" class="s mut">14</text>
+<line class="ln" x1="28" y1="236" x2="132" y2="236"/>
+<text x="8" y="263" class="s mut">15</text>
+<line class="ln" x1="28" y1="260" x2="132" y2="260"/>
+<text x="8" y="287" class="s mut">16</text>
+<line class="ln" x1="28" y1="284" x2="132" y2="284"/>
+<text x="8" y="311" class="s mut">17</text>
+<line class="ln" x1="28" y1="308" x2="132" y2="308"/>
+<text x="8" y="335" class="s mut">18</text>
+<line class="ln" x1="28" y1="332" x2="132" y2="332"/>
+<rect x="30" y="142" width="100" height="44" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/>
+<text x="33" y="156" class="s">NW運用定例</text>
+<rect x="30" y="214" width="100" height="20" rx="3" fill="#ece6f8" stroke="#8b6fd0"/>
+<text x="33" y="227" class="s">打合せ</text>
+<rect x="30" y="286" width="100" height="20" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/>
+<text x="33" y="299" class="s">ルータ設定</text>
+<line x1="28" y1="170" x2="132" y2="170" stroke="#c0392b" stroke-width="1.5"/>
+<line x1="136" y1="80" x2="136" y2="360" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="140" y="82" width="152" height="52" rx="4" class="card"/><text x="145" y="96" class="s g">今日のタスク</text><text x="145" y="112" class="s">ルータ設定の作成</text>
+<rect x="140" y="140" width="152" height="46" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="145" y="154" class="s">催促（1 件）</text><text x="145" y="170" class="s">機器の発注</text>
+<rect x="140" y="192" width="152" height="150" rx="4" class="card"/><text x="145" y="206" class="s g">この週のタスク候補</text>
+<rect x="144" y="214" width="144" height="34" rx="3" fill="#fbe0e0" stroke="#e8a0a0"/><text x="148" y="228" class="s">機器の発注</text><text x="148" y="241" class="s mut">期限超過 4 日</text>
+<rect x="144" y="254" width="144" height="30" rx="3" class="card"/><text x="148" y="272" class="s">ログの収集</text>
+<text x="150" y="372" text-anchor="middle" class="s mut">日の列 約 400px ・ 右 約 50%</text>
+</g>
+<text x="480" y="414" text-anchor="middle" class="s mut">幅は、1280px の画面での目安です。どの案も、操作の行は上に 1 本、右の領域は、いまの右の列の中身（Q4 は A）を広げたものです</text>
+<text x="480" y="430" text-anchor="middle" class="s mut">右の領域の並べ方（縦に積む・2 列に並べる）は、次の質問（Q6）で聞きます</text>
+</g>
+<g transform="translate(0 460)">
+
+
+<style>text{fill:#1e293b} .s{font-size:10px} .h{font-size:13px;font-weight:bold} .mut{fill:#64748b} .g{fill:#1f6f4a;font-weight:bold} .fr{fill:#ffffff;stroke:#94a3b8;stroke-width:1.5} .ln{stroke:#e2e8f0;stroke-width:1} .card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1}</style>
+<rect width="960" height="440" fill="#ffffff"/>
+<g transform="translate(10 10)"><rect x="0" y="0" width="300" height="380" rx="8" fill="#f1f8f4" stroke="#1f6f4a" stroke-width="2"/>
+<text x="150" y="20" text-anchor="middle" class="h">Q6 A 縦に積む（Q9 は上に全幅）</text>
+<rect x="8" y="30" width="284" height="18" rx="9" fill="#e2e8f0"/><text x="20" y="43" class="s">スケジュール ・ ガント ・ リスト ・ 稼働 ・ 設定</text>
+<rect x="8" y="54" width="284" height="20" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="68" class="s">← → 今日 10/20(火) ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="95" class="s mut">8</text><line class="ln" x1="28" y1="92" x2="64" y2="92"/>
+<text x="8" y="117" class="s mut">9</text><line class="ln" x1="28" y1="114" x2="64" y2="114"/>
+<text x="8" y="139" class="s mut">10</text><line class="ln" x1="28" y1="136" x2="64" y2="136"/>
+<text x="8" y="161" class="s mut">11</text><line class="ln" x1="28" y1="158" x2="64" y2="158"/>
+<text x="8" y="183" class="s mut">12</text><line class="ln" x1="28" y1="180" x2="64" y2="180"/>
+<text x="8" y="205" class="s mut">13</text><line class="ln" x1="28" y1="202" x2="64" y2="202"/>
+<text x="8" y="227" class="s mut">14</text><line class="ln" x1="28" y1="224" x2="64" y2="224"/>
+<text x="8" y="249" class="s mut">15</text><line class="ln" x1="28" y1="246" x2="64" y2="246"/>
+<text x="8" y="271" class="s mut">16</text><line class="ln" x1="28" y1="268" x2="64" y2="268"/>
+<text x="8" y="293" class="s mut">17</text><line class="ln" x1="28" y1="290" x2="64" y2="290"/>
+<text x="8" y="315" class="s mut">18</text><line class="ln" x1="28" y1="312" x2="64" y2="312"/>
+<rect x="30" y="138" width="32" height="40" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="152" class="s">定例</text>
+<rect x="30" y="204" width="32" height="20" rx="3" fill="#ece6f8" stroke="#8b6fd0"/><text x="33" y="217" class="s">会議</text>
+<rect x="30" y="270" width="32" height="20" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="283" class="s">設定</text>
+<line x1="68" y1="80" x2="68" y2="340" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="82" width="220" height="46" rx="4" class="card"/><text x="77" y="95" class="s g">今日のタスク</text><text x="77" y="110" class="s">ルータ設定の作成</text>
+<rect x="72" y="134" width="220" height="40" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="147" class="s g">催促（1 件）</text><text x="77" y="162" class="s">機器の発注</text>
+<rect x="72" y="180" width="220" height="150" rx="4" class="card"/><text x="77" y="193" class="s g">この週のタスク候補</text>
+<rect x="76" y="200" width="212" height="30" rx="3" fill="#fbe0e0" stroke="#e8a0a0"/><text x="80" y="219" class="s">機器の発注　期限超過 4 日</text>
+<rect x="76" y="236" width="212" height="26" rx="3" class="card"/><text x="80" y="253" class="s">ログの収集</text>
+<text x="150" y="362" text-anchor="middle" class="s mut">広い幅に、細長いカードが並ぶ。空白が残る</text></g>
+<g transform="translate(330 10)"><rect x="0" y="0" width="300" height="380" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">Q6 B 2 列に並べる（Q9 は上に全幅）</text>
+<rect x="8" y="30" width="284" height="18" rx="9" fill="#e2e8f0"/><text x="20" y="43" class="s">スケジュール ・ ガント ・ リスト ・ 稼働 ・ 設定</text>
+<rect x="8" y="54" width="284" height="20" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="68" class="s">← → 今日 10/20(火) ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="95" class="s mut">8</text><line class="ln" x1="28" y1="92" x2="64" y2="92"/>
+<text x="8" y="117" class="s mut">9</text><line class="ln" x1="28" y1="114" x2="64" y2="114"/>
+<text x="8" y="139" class="s mut">10</text><line class="ln" x1="28" y1="136" x2="64" y2="136"/>
+<text x="8" y="161" class="s mut">11</text><line class="ln" x1="28" y1="158" x2="64" y2="158"/>
+<text x="8" y="183" class="s mut">12</text><line class="ln" x1="28" y1="180" x2="64" y2="180"/>
+<text x="8" y="205" class="s mut">13</text><line class="ln" x1="28" y1="202" x2="64" y2="202"/>
+<text x="8" y="227" class="s mut">14</text><line class="ln" x1="28" y1="224" x2="64" y2="224"/>
+<text x="8" y="249" class="s mut">15</text><line class="ln" x1="28" y1="246" x2="64" y2="246"/>
+<text x="8" y="271" class="s mut">16</text><line class="ln" x1="28" y1="268" x2="64" y2="268"/>
+<text x="8" y="293" class="s mut">17</text><line class="ln" x1="28" y1="290" x2="64" y2="290"/>
+<text x="8" y="315" class="s mut">18</text><line class="ln" x1="28" y1="312" x2="64" y2="312"/>
+<rect x="30" y="138" width="32" height="40" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="152" class="s">定例</text>
+<rect x="30" y="204" width="32" height="20" rx="3" fill="#ece6f8" stroke="#8b6fd0"/><text x="33" y="217" class="s">会議</text>
+<rect x="30" y="270" width="32" height="20" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="283" class="s">設定</text>
+<line x1="68" y1="80" x2="68" y2="340" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="82" width="107" height="60" rx="4" class="card"/><text x="77" y="95" class="s g">今日のタスク</text><text x="77" y="110" class="s">ルータ設定</text>
+<rect x="72" y="148" width="107" height="50" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="161" class="s g">催促（1 件）</text><text x="77" y="176" class="s">機器の発注</text>
+<rect x="185" y="82" width="107" height="248" rx="4" class="card"/><text x="190" y="95" class="s g">今週の候補</text>
+<rect x="189" y="102" width="99" height="34" rx="3" fill="#fbe0e0" stroke="#e8a0a0"/><text x="193" y="117" class="s">機器の発注</text><text x="193" y="129" class="s mut">超過 4 日</text>
+<rect x="189" y="142" width="99" height="26" rx="3" class="card"/><text x="193" y="159" class="s">ログの収集</text>
+<rect x="189" y="174" width="99" height="26" rx="3" class="card"/><text x="193" y="191" class="s">問い合わせ</text>
+<text x="150" y="362" text-anchor="middle" class="s mut">「今日」と「候補」を、横に並べて見渡す</text></g>
+<g transform="translate(650 10)"><rect x="0" y="0" width="300" height="380" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">Q9 B 操作の行を 1 日の列の上に折り返す</text>
+<rect x="8" y="30" width="284" height="18" rx="9" fill="#e2e8f0"/><text x="20" y="43" class="s">スケジュール ・ ガント ・ リスト ・ 稼働 ・ 設定</text>
+<rect x="8" y="54" width="56" height="124" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="12" y="68" class="s">←　→</text>
+<text x="12" y="85" class="s">今日</text>
+<text x="12" y="102" class="s">10/20(火)</text>
+<text x="12" y="119" class="s">週｜日</text>
+<text x="12" y="136" class="s">＋ 会議</text>
+<text x="12" y="153" class="s">参加しない</text>
+<text x="12" y="170" class="s">凡例</text>
+<text x="8" y="193" class="s mut">8</text><line class="ln" x1="28" y1="190" x2="64" y2="190"/>
+<text x="8" y="215" class="s mut">9</text><line class="ln" x1="28" y1="212" x2="64" y2="212"/>
+<text x="8" y="237" class="s mut">10</text><line class="ln" x1="28" y1="234" x2="64" y2="234"/>
+<text x="8" y="259" class="s mut">11</text><line class="ln" x1="28" y1="256" x2="64" y2="256"/>
+<text x="8" y="281" class="s mut">12</text><line class="ln" x1="28" y1="278" x2="64" y2="278"/>
+<text x="8" y="303" class="s mut">13</text><line class="ln" x1="28" y1="300" x2="64" y2="300"/>
+<text x="8" y="325" class="s mut">14</text><line class="ln" x1="28" y1="322" x2="64" y2="322"/>
+<text x="8" y="347" class="s mut">15</text><line class="ln" x1="28" y1="344" x2="64" y2="344"/>
+<rect x="30" y="236" width="32" height="40" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="250" class="s">定例</text>
+<rect x="30" y="302" width="32" height="20" rx="3" fill="#ece6f8" stroke="#8b6fd0"/><text x="33" y="315" class="s">会議</text>
+<line x1="68" y1="54" x2="68" y2="340" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="54" width="220" height="46" rx="4" class="card"/><text x="77" y="67" class="s g">今日のタスク</text><text x="77" y="82" class="s">ルータ設定の作成</text>
+<rect x="72" y="106" width="220" height="40" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="119" class="s g">催促（1 件）</text><text x="77" y="134" class="s">機器の発注</text>
+<rect x="72" y="152" width="220" height="178" rx="4" class="card"/><text x="77" y="165" class="s g">この週のタスク候補</text>
+<text x="150" y="362" text-anchor="middle" class="s mut">時間軸が下がり、見える範囲が減る</text></g>
+<text x="480" y="414" text-anchor="middle" class="s mut">幅は目安です。Q6（右の領域の並べ方）と Q9（操作の行の置き場所）は、別々の質問です。組み合わせは自由です</text>
+<text x="480" y="430" text-anchor="middle" class="s mut">1 日の列は、Q5 の A（週表示の 1 日と同じ幅）で描いています</text>
+</g>
+<g transform="translate(0 920)">
+
+
+<style>text{fill:#1e293b} .s{font-size:10px} .h{font-size:13px;font-weight:bold} .mut{fill:#64748b} .g{fill:#1f6f4a;font-weight:bold} .fr{fill:#ffffff;stroke:#94a3b8;stroke-width:1.5} .ln{stroke:#e2e8f0;stroke-width:1} .card{fill:#ffffff;stroke:#cbd5e1;stroke-width:1}</style>
+<rect width="960" height="610" fill="#ffffff"/>
+<g transform="translate(10 10)">
+<rect width="300" height="280" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">A 縦に積む（いまと同じ並び）</text>
+<rect x="8" y="30" width="284" height="16" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="42" class="s">← → 今日 ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="79" class="s mut">8</text><line class="ln" x1="28" y1="76" x2="64" y2="76"/>
+<text x="8" y="113" class="s mut">10</text><line class="ln" x1="28" y1="110" x2="64" y2="110"/>
+<text x="8" y="147" class="s mut">12</text><line class="ln" x1="28" y1="144" x2="64" y2="144"/>
+<text x="8" y="181" class="s mut">14</text><line class="ln" x1="28" y1="178" x2="64" y2="178"/>
+<text x="8" y="215" class="s mut">16</text><line class="ln" x1="28" y1="212" x2="64" y2="212"/>
+<text x="8" y="249" class="s mut">18</text><line class="ln" x1="28" y1="246" x2="64" y2="246"/>
+<rect x="30" y="112" width="32" height="52" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="126" class="s">定例</text>
+<rect x="30" y="180" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="194" class="s">設定</text>
+<rect x="30" y="214" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="228" class="s">申請</text>
+<rect x="72" y="52" width="220" height="16" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="3 2"/><text x="77" y="63" class="s mut">合計・次の予定（Q15）</text>
+<line x1="68" y1="52" x2="68" y2="262" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="74" width="220" height="60" rx="4" class="card"/><text x="77" y="87" class="s g">今日のタスク</text><text x="77" y="101" class="s">ルータ設定の作成</text>
+<rect x="72" y="140" width="220" height="48" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="153" class="s g">催促（1 件）</text><text x="77" y="167" class="s">機器の発注</text>
+<rect x="72" y="194" width="220" height="68" rx="4" class="card"/><text x="77" y="207" class="s g">この日の候補</text><text x="77" y="221" class="s">機器の発注　期限超過</text><text x="77" y="234" class="s">ログの収集</text>
+</g>
+<g transform="translate(330 10)">
+<rect width="300" height="280" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">B 2 列（今日＋催促 ｜ 候補）</text>
+<rect x="8" y="30" width="284" height="16" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="42" class="s">← → 今日 ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="79" class="s mut">8</text><line class="ln" x1="28" y1="76" x2="64" y2="76"/>
+<text x="8" y="113" class="s mut">10</text><line class="ln" x1="28" y1="110" x2="64" y2="110"/>
+<text x="8" y="147" class="s mut">12</text><line class="ln" x1="28" y1="144" x2="64" y2="144"/>
+<text x="8" y="181" class="s mut">14</text><line class="ln" x1="28" y1="178" x2="64" y2="178"/>
+<text x="8" y="215" class="s mut">16</text><line class="ln" x1="28" y1="212" x2="64" y2="212"/>
+<text x="8" y="249" class="s mut">18</text><line class="ln" x1="28" y1="246" x2="64" y2="246"/>
+<rect x="30" y="112" width="32" height="52" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="126" class="s">定例</text>
+<rect x="30" y="180" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="194" class="s">設定</text>
+<rect x="30" y="214" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="228" class="s">申請</text>
+<rect x="72" y="52" width="220" height="16" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="3 2"/><text x="77" y="63" class="s mut">合計・次の予定（Q15）</text>
+<line x1="68" y1="52" x2="68" y2="262" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="74" width="107" height="84" rx="4" class="card"/><text x="77" y="87" class="s g">今日のタスク</text><text x="77" y="101" class="s">ルータ設定</text>
+<rect x="72" y="164" width="107" height="98" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="177" class="s g">催促（1 件）</text><text x="77" y="191" class="s">機器の発注</text>
+<rect x="185" y="74" width="107" height="188" rx="4" class="card"/><text x="190" y="87" class="s g">この日の候補</text><text x="190" y="101" class="s">機器の発注</text><text x="190" y="114" class="s">ログの収集</text><text x="190" y="127" class="s">問い合わせ</text>
+</g>
+<g transform="translate(650 10)">
+<rect width="300" height="280" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">C 3 列（今日 ｜ 催促 ｜ 候補）</text>
+<rect x="8" y="30" width="284" height="16" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="42" class="s">← → 今日 ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="79" class="s mut">8</text><line class="ln" x1="28" y1="76" x2="64" y2="76"/>
+<text x="8" y="113" class="s mut">10</text><line class="ln" x1="28" y1="110" x2="64" y2="110"/>
+<text x="8" y="147" class="s mut">12</text><line class="ln" x1="28" y1="144" x2="64" y2="144"/>
+<text x="8" y="181" class="s mut">14</text><line class="ln" x1="28" y1="178" x2="64" y2="178"/>
+<text x="8" y="215" class="s mut">16</text><line class="ln" x1="28" y1="212" x2="64" y2="212"/>
+<text x="8" y="249" class="s mut">18</text><line class="ln" x1="28" y1="246" x2="64" y2="246"/>
+<rect x="30" y="112" width="32" height="52" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="126" class="s">定例</text>
+<rect x="30" y="180" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="194" class="s">設定</text>
+<rect x="30" y="214" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="228" class="s">申請</text>
+<rect x="72" y="52" width="220" height="16" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="3 2"/><text x="77" y="63" class="s mut">合計・次の予定（Q15）</text>
+<line x1="68" y1="52" x2="68" y2="262" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="74" width="69" height="188" rx="4" class="card"/><text x="77" y="87" class="s g">今日</text><text x="77" y="101" class="s">ルータ設定</text>
+<rect x="147" y="74" width="69" height="188" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="152" y="87" class="s g">催促</text><text x="152" y="101" class="s">機器の発注</text>
+<rect x="222" y="74" width="69" height="188" rx="4" class="card"/><text x="227" y="87" class="s g">候補</text><text x="227" y="101" class="s">機器の発注</text><text x="227" y="114" class="s">ログ収集</text>
+</g>
+<g transform="translate(10 300)">
+<rect width="300" height="280" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">D 催促を上の帯、下を 2 列</text>
+<rect x="8" y="30" width="284" height="16" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="42" class="s">← → 今日 ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="79" class="s mut">8</text><line class="ln" x1="28" y1="76" x2="64" y2="76"/>
+<text x="8" y="113" class="s mut">10</text><line class="ln" x1="28" y1="110" x2="64" y2="110"/>
+<text x="8" y="147" class="s mut">12</text><line class="ln" x1="28" y1="144" x2="64" y2="144"/>
+<text x="8" y="181" class="s mut">14</text><line class="ln" x1="28" y1="178" x2="64" y2="178"/>
+<text x="8" y="215" class="s mut">16</text><line class="ln" x1="28" y1="212" x2="64" y2="212"/>
+<text x="8" y="249" class="s mut">18</text><line class="ln" x1="28" y1="246" x2="64" y2="246"/>
+<rect x="30" y="112" width="32" height="52" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="126" class="s">定例</text>
+<rect x="30" y="180" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="194" class="s">設定</text>
+<rect x="30" y="214" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="228" class="s">申請</text>
+<rect x="72" y="52" width="220" height="16" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="3 2"/><text x="77" y="63" class="s mut">合計・次の予定（Q15）</text>
+<line x1="68" y1="52" x2="68" y2="262" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="74" width="220" height="30" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="87" class="s g">催促（1 件）　機器の発注</text>
+<rect x="72" y="110" width="107" height="152" rx="4" class="card"/><text x="77" y="123" class="s g">今日のタスク</text><text x="77" y="137" class="s">ルータ設定</text>
+<rect x="185" y="110" width="107" height="152" rx="4" class="card"/><text x="190" y="123" class="s g">この日の候補</text><text x="190" y="137" class="s">機器の発注</text><text x="190" y="150" class="s">ログの収集</text>
+</g>
+<g transform="translate(330 300)">
+<rect width="300" height="280" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">E 今日のタスクを時間軸の左へ</text>
+<rect x="8" y="30" width="284" height="16" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="42" class="s">← → 今日 ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="82" y="79" class="s mut">8</text><line class="ln" x1="102" y1="76" x2="138" y2="76"/>
+<text x="82" y="113" class="s mut">10</text><line class="ln" x1="102" y1="110" x2="138" y2="110"/>
+<text x="82" y="147" class="s mut">12</text><line class="ln" x1="102" y1="144" x2="138" y2="144"/>
+<text x="82" y="181" class="s mut">14</text><line class="ln" x1="102" y1="178" x2="138" y2="178"/>
+<text x="82" y="215" class="s mut">16</text><line class="ln" x1="102" y1="212" x2="138" y2="212"/>
+<text x="82" y="249" class="s mut">18</text><line class="ln" x1="102" y1="246" x2="138" y2="246"/>
+<rect x="104" y="112" width="32" height="52" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="107" y="126" class="s">定例</text>
+<rect x="104" y="180" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="107" y="194" class="s">設定</text>
+<rect x="104" y="214" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="107" y="228" class="s">申請</text>
+<rect x="146" y="52" width="146" height="16" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="3 2"/><text x="151" y="63" class="s mut">合計・次の予定（Q15）</text>
+<rect x="8" y="52" width="70" height="210" rx="4" class="card"/><text x="13" y="65" class="s g">今日のタスク</text><text x="13" y="79" class="s">ルータ設定</text><text x="13" y="92" class="s"></text><text x="13" y="105" class="s">（完了など）</text>
+<rect x="146" y="74" width="146" height="56" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="151" y="87" class="s g">催促（1 件）</text><text x="151" y="101" class="s">機器の発注</text>
+<rect x="146" y="136" width="146" height="126" rx="4" class="card"/><text x="151" y="149" class="s g">この日の候補</text><text x="151" y="163" class="s">機器の発注</text><text x="151" y="176" class="s">ログの収集</text>
+</g>
+<g transform="translate(650 300)">
+<rect width="300" height="280" rx="8" class="fr"/>
+<text x="150" y="20" text-anchor="middle" class="h">F 今日のタスク欄を作らない</text>
+<rect x="8" y="30" width="284" height="16" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/><text x="14" y="42" class="s">← → 今日 ・ 週｜日 ・ ＋ 会議を追加 ・ 凡例</text>
+<text x="8" y="79" class="s mut">8</text><line class="ln" x1="28" y1="76" x2="64" y2="76"/>
+<text x="8" y="113" class="s mut">10</text><line class="ln" x1="28" y1="110" x2="64" y2="110"/>
+<text x="8" y="147" class="s mut">12</text><line class="ln" x1="28" y1="144" x2="64" y2="144"/>
+<text x="8" y="181" class="s mut">14</text><line class="ln" x1="28" y1="178" x2="64" y2="178"/>
+<text x="8" y="215" class="s mut">16</text><line class="ln" x1="28" y1="212" x2="64" y2="212"/>
+<text x="8" y="249" class="s mut">18</text><line class="ln" x1="28" y1="246" x2="64" y2="246"/>
+<rect x="30" y="112" width="32" height="52" rx="3" fill="#d9ccf0" stroke="#8b6fd0"/><text x="33" y="126" class="s">定例</text>
+<rect x="30" y="180" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="194" class="s">設定</text>
+<rect x="30" y="214" width="32" height="22" rx="3" fill="#d6ecf5" stroke="#3b8fb5"/><text x="33" y="228" class="s">申請</text>
+<rect x="72" y="52" width="220" height="16" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="3 2"/><text x="77" y="63" class="s mut">合計・次の予定（Q15）</text>
+<line x1="68" y1="52" x2="68" y2="262" stroke="#1f6f4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<rect x="72" y="74" width="220" height="50" rx="4" fill="#fde9c9" stroke="#e6b66a"/><text x="77" y="87" class="s g">催促（1 件）</text><text x="77" y="101" class="s">機器の発注</text>
+<rect x="72" y="130" width="220" height="132" rx="4" class="card"/><text x="77" y="143" class="s g">この日の候補</text><text x="77" y="157" class="s">機器の発注　期限超過</text><text x="77" y="170" class="s">ログの収集</text><text x="77" y="183" class="s">問い合わせ</text>
+<text x="8" y="274" class="s mut">枠＝今日のタスク（枠をクリックで完了・編集）</text>
+</g>
+<text x="480" y="598" text-anchor="middle" class="s mut">1 日の列は Q5 の A（週表示の 1 日と同じ幅）。点線の帯は、合計・次の予定などを出す場所の例で、出すかは Q15 で聞きます</text>
+</g>
+<g transform="translate(0 1550)">
+
+
+<style>text{fill:#1e293b} .s{font-size:11px} .h{font-size:13px;font-weight:bold} .mut{fill:#64748b} .ok{fill:#1f6f4a;font-weight:bold;font-size:14px} .no{fill:#94a3b8;font-size:14px} .ln{stroke:#cbd5e1;stroke-width:1}</style>
+<rect width="960" height="330" fill="#ffffff"/>
+<text x="8" y="70" class="s mut">見ている日 →</text>
+<rect x="186" y="12" width="182" height="262" rx="6" fill="#f1f8f4" stroke="#1f6f4a" stroke-width="2"/>
+<text x="277.0" y="34" text-anchor="middle" class="h">A 見ている日に対して使える（推奨）</text>
+<text x="219.0" y="70" text-anchor="middle" class="s mut">過去</text>
+<text x="219.0" y="100" text-anchor="middle" class="ok">○</text>
+<text x="219.0" y="142" text-anchor="middle" class="ok">○</text>
+<text x="219.0" y="184" text-anchor="middle" class="ok">○</text>
+<text x="219.0" y="226" text-anchor="middle" class="ok">○</text>
+<text x="277.0" y="70" text-anchor="middle" class="s mut">今日</text>
+<text x="277.0" y="100" text-anchor="middle" class="ok">○</text>
+<text x="277.0" y="142" text-anchor="middle" class="ok">○</text>
+<text x="277.0" y="184" text-anchor="middle" class="ok">○</text>
+<text x="277.0" y="226" text-anchor="middle" class="ok">○</text>
+<text x="335.0" y="70" text-anchor="middle" class="s mut">未来</text>
+<text x="335.0" y="100" text-anchor="middle" class="no">－</text>
+<text x="335.0" y="142" text-anchor="middle" class="no">－</text>
+<text x="335.0" y="184" text-anchor="middle" class="ok">○</text>
+<text x="335.0" y="226" text-anchor="middle" class="ok">○</text>
+<text x="473.0" y="34" text-anchor="middle" class="h">B 過去は見るだけ</text>
+<text x="415.0" y="70" text-anchor="middle" class="s mut">過去</text>
+<text x="415.0" y="100" text-anchor="middle" class="no">－</text>
+<text x="415.0" y="142" text-anchor="middle" class="no">－</text>
+<text x="415.0" y="184" text-anchor="middle" class="no">－</text>
+<text x="415.0" y="226" text-anchor="middle" class="no">－</text>
+<text x="473.0" y="70" text-anchor="middle" class="s mut">今日</text>
+<text x="473.0" y="100" text-anchor="middle" class="ok">○</text>
+<text x="473.0" y="142" text-anchor="middle" class="ok">○</text>
+<text x="473.0" y="184" text-anchor="middle" class="ok">○</text>
+<text x="473.0" y="226" text-anchor="middle" class="ok">○</text>
+<text x="531.0" y="70" text-anchor="middle" class="s mut">未来</text>
+<text x="531.0" y="100" text-anchor="middle" class="no">－</text>
+<text x="531.0" y="142" text-anchor="middle" class="no">－</text>
+<text x="531.0" y="184" text-anchor="middle" class="ok">○</text>
+<text x="531.0" y="226" text-anchor="middle" class="ok">○</text>
+<text x="669.0" y="34" text-anchor="middle" class="h">C 今日だけ操作できる</text>
+<text x="611.0" y="70" text-anchor="middle" class="s mut">過去</text>
+<text x="611.0" y="100" text-anchor="middle" class="no">－</text>
+<text x="611.0" y="142" text-anchor="middle" class="no">－</text>
+<text x="611.0" y="184" text-anchor="middle" class="no">－</text>
+<text x="611.0" y="226" text-anchor="middle" class="no">－</text>
+<text x="669.0" y="70" text-anchor="middle" class="s mut">今日</text>
+<text x="669.0" y="100" text-anchor="middle" class="ok">○</text>
+<text x="669.0" y="142" text-anchor="middle" class="ok">○</text>
+<text x="669.0" y="184" text-anchor="middle" class="ok">○</text>
+<text x="669.0" y="226" text-anchor="middle" class="ok">○</text>
+<text x="727.0" y="70" text-anchor="middle" class="s mut">未来</text>
+<text x="727.0" y="100" text-anchor="middle" class="no">－</text>
+<text x="727.0" y="142" text-anchor="middle" class="no">－</text>
+<text x="727.0" y="184" text-anchor="middle" class="no">－</text>
+<text x="727.0" y="226" text-anchor="middle" class="no">－</text>
+<text x="8" y="100" class="s">完了（Done にする）</text><line class="ln" x1="8" y1="114" x2="756" y2="114"/>
+<text x="8" y="142" class="s">実績の入力</text><line class="ln" x1="8" y1="156" x2="756" y2="156"/>
+<text x="8" y="184" class="s">「この日へ」で枠を置く</text><line class="ln" x1="8" y1="198" x2="756" y2="198"/>
+<text x="8" y="226" class="s">枠の時刻を直す・外す</text><line class="ln" x1="8" y1="240" x2="756" y2="240"/>
+<text x="480" y="298" text-anchor="middle" class="s mut">○ は使える、－ は使えない（見るだけ）。未来の日の「完了」「実績」は、案 A でも使えません（まだ起きていないため）</text>
+<text x="480" y="316" text-anchor="middle" class="s mut">過去の日の実績は、「昨日の分を、あとから入れる」ための操作です</text>
+</g>
+</svg>

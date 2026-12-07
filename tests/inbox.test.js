@@ -141,3 +141,42 @@ test("isWatching: 未来の印は、時計のずれ（5 分）までしか許さ
   assert.equal(isWatching(at(6 * 60 * 1000), NOW), false, "6 分先は、許さない");
   assert.equal(isWatching({ inbox: { watching: { at: "2099-01-01T00:00:00Z" }, requests: [] } }, NOW), false);
 });
+
+// ---- プロジェクト候補の依頼 ----
+import { submitProjectSuggestion, suggestionWaitingIds } from "../plugins/project-lens/src/core/inbox.js";
+
+const withTask = (projectId = null) => ({
+  projects: [{ id: "AA", name: "本社コアSW更改" }, { id: "AB", name: "拠点B 回線増設" }],
+  tasks: [{ id: "ZZ-0001", projectId, title: "問い合わせ対応", status: "To Do" }], events: [], changeLog: [],
+});
+
+test("submitProjectSuggestion: 依頼を 1 件だけ積む（pending・taskId つき・対象はすべて）。文章に件名とプロジェクトの一覧が入る", () => {
+  const d0 = withTask();
+  const d = submitProjectSuggestion(d0, "ZZ-0001", NOW);
+  assert.equal(d.inbox.requests.length, 1);
+  const r = getRequest(d, "R1");
+  assert.deepEqual([r.status, r.taskId, r.projectId], ["pending", "ZZ-0001", null]);
+  for (const w of ["ZZ-0001", "問い合わせ対応", "AA", "本社コアSW更改", "AB", "拠点B 回線増設"]) assert.ok(r.thread[0].text.includes(w), w);
+  assert.equal(d0.inbox, undefined, "元のデータは変えない");
+});
+
+test("submitProjectSuggestion: プロジェクトのあるタスク・無いタスクは例外", () => {
+  assert.throws(() => submitProjectSuggestion(withTask("AA"), "ZZ-0001", NOW), /すでにプロジェクト/);
+  assert.throws(() => submitProjectSuggestion(withTask(), "ZZ-0009", NOW), /ZZ-0009 がありません/);
+});
+
+test("submitProjectSuggestion: プロジェクトが多くても、文章を上限の文字数に収める", () => {
+  const d = withTask();
+  d.projects = Array.from({ length: 400 }, (_, i) => ({ id: `P${i}`, name: "とても長いプロジェクトの名前".repeat(3) }));
+  assert.ok(getRequest(submitProjectSuggestion(d, "ZZ-0001", NOW), "R1").thread[0].text.length <= MAX_TEXT);
+});
+
+test("suggestionWaitingIds: 候補の依頼が終わっていない（pending・working・question・proposed）プロジェクトなしのタスクだけ。承認・却下・失敗・手動付与・削除で消える", () => {
+  const d = submitProjectSuggestion(withTask(), "ZZ-0001", NOW);
+  const st = (status) => ({ ...d, inbox: { ...d.inbox, requests: d.inbox.requests.map((r) => ({ ...r, status })) } });
+  for (const s of ["pending", "working", "question", "proposed"]) assert.deepEqual([...suggestionWaitingIds(st(s))], ["ZZ-0001"], s);
+  for (const s of ["applied", "rejected", "failed"]) assert.equal(suggestionWaitingIds(st(s)).size, 0, s);
+  assert.equal(suggestionWaitingIds({ ...d, tasks: [{ ...d.tasks[0], projectId: "AA" }] }).size, 0, "手動付与");
+  assert.equal(suggestionWaitingIds({ ...d, tasks: [] }).size, 0, "削除");
+  assert.equal(suggestionWaitingIds(withTask()).size, 0, "依頼が無い");
+});

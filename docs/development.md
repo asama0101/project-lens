@@ -7,7 +7,7 @@ project-lens の開発者向けの情報です。利用者向けの説明は、�
 | 設計判断・実装の前提 | [development/design-decisions.md](development/design-decisions.md) |
 | 優先順位・日程変更・状態と進捗の計算 | [development/calculation.md](development/calculation.md) |
 | 全体の画面構造、ガントチャート、リスト | [development/ui-gantt-list.md](development/ui-gantt-list.md) |
-| 今日のタスク、スケジュール、ToDo タブ、会議と稼働 | [development/ui-today-todo.md](development/ui-today-todo.md) |
+| スケジュール（日表示の時間軸と枠）、開始と終了、作業中の帯、右の列（催促・今日へ・この週のタスク候補）、週表示の選んだ日の予定、タスク追加、会議と稼働 | [development/ui-today-todo.md](development/ui-today-todo.md) |
 | ファイルを開く、設定、祝日、共有・個人ファイル、保存と競合 | [development/ui-files.md](development/ui-files.md) |
 | Excel の WBS・会議の取り込み（intake） | [development/intake.md](development/intake.md) |
 | HTML からの依頼（inbox） | [development/inbox.md](development/inbox.md) |
@@ -25,6 +25,7 @@ npm run build   # plugins/project-lens/assets/project-lens.html（プラグイ�
 - `plugins/project-lens/src/` を変えたら `npm run build` を実行し、`assets/project-lens.html` をコミットする。古いと `npm test` が失敗する。
 - ヘッダーの題名の横の版の表記（`.ver`。11px・`--muted` の色）は、ビルドのとき、`tools/build.js` が `.claude-plugin/plugin.json` の `version` を読み、`src/ui/index.html` の印 `<!--__VERSION__-->` に「v」付きで入れる（ソースに版の数字は書かない。版はリリースのときだけ上げるので、表記もそのときだけ変わる。版を上げたら `npm run build` も要る）。確認したこと（Chromium・Playwright、`?today` なし、デモの 2 ファイル）: 幅 1400・900・700px の 5 つの画面で、表記を消したときとヘッダーの高さ（`--hh`）・日付の位置が同じ。未確認: 暗い配色。
 - GitHub Actions（`.github/workflows/test.yml`）が、`main` への push と pull request で、Windows・Node 24 の `npm test` を実行する。`engines`（`plugins/project-lens/package.json`）は `>=24`（README の表「Node.js | 24 以上」と同じ。それより古い版は未確認）。`engines` は npm の警告にしかならず、`node` の実行は止めない。ワークフローの実行は、GitHub 上では未確認。
+- `node scripts/smoke.mjs` は、実ブラウザ（Chromium）で `assets/project-lens.html` を開き、サンプルデータ（メモリ上の偽のファイル。実データには触れない）を読み込んで、全タブが空でなく描かれることと、コンソールのエラーが無いことを確かめる。`npm test` には含めない。Playwright が要り（`npm i --no-save playwright`・`npx playwright install chromium`）、無いときは終了コード 2、失敗は 1。
 - このリポジトリを直接開いてプラグインを試すときは、`claude --plugin-dir ./plugins/project-lens` で起動する。
 - 環境変数 `PROJECT_LENS_HOME` は、プラグイン専用のフォルダ（`${CLAUDE_PLUGIN_DATA}`）の場所を固定する。テストと開発用。`--plugin-dir` で読み込むと置き場が本番と別（`project-lens-inline`）になるので、開発時はこれで固定する。
 

@@ -119,3 +119,18 @@ export function nowLocal() {
   const n = new Date();
   return { date: today(), time: `${pad(n.getHours())}:${pad(n.getMinutes())}` };
 }
+
+/**
+ * 開始を oldStart → newStart に動かしたときの終了日。newStart が oldEnd より後のときだけ、元の期間（開始から終了まで）を保って動かす。
+ * それ以外、または oldStart・oldEnd が空のときは、oldEnd のまま
+ */
+export function followEndDate(oldStart, oldEnd, newStart) {
+  if (!oldStart || !oldEnd || !newStart || diffDays(newStart, oldEnd) <= 0) return oldEnd;
+  return addDays(newStart, diffDays(oldEnd, oldStart));
+}
+
+/** followEndDate の時刻版。23:59 を超えたら 23:59 */
+export function followEndTime(oldStart, oldEnd, newStart) {
+  if (!oldStart || !oldEnd || !newStart || toMin(newStart) <= toMin(oldEnd)) return oldEnd;
+  return toHHMM(Math.min(toMin(newStart) + toMin(oldEnd) - toMin(oldStart), 23 * 60 + 59));
+}

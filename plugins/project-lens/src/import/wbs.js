@@ -1,7 +1,7 @@
 // WBS（Excel など）の取り込み。エージェントが読み取って正規化した行（WbsRow）を、プロジェクトのタスクと照合する。
 // plan は data を変えない。apply の結果の検証は、書き込む側（tools/cli.js の save）が行う（Node 専用。ブラウザには入れない）。
 import { isDate } from "../core/dates.js";
-import { TASK_STATUS } from "../core/schema.js";
+import { TASK_STATUS, LEGACY_TASK_STATUS, DONE_LOCK_REASON, isClosed, isProjectClosed } from "../core/schema.js";
 import { addTask, updateTask } from "../ui/edit.js";
 
 const s = (v) => String(v ?? "").trim();
@@ -28,6 +28,7 @@ function rowProblem(r) {
   if (s(r.due) && !isDate(s(r.due))) return "期限の形式が不正です（YYYY-MM-DD）";
   if (s(r.start) && !isDate(s(r.start))) return "開始日の形式が不正です（YYYY-MM-DD）";
   if (s(r.status)) {
+    if (Object.hasOwn(LEGACY_TASK_STATUS, r.status)) return "中止・キャンセルの行は取り込みません（状態を廃止したため）";
     if (!TASK_STATUS.includes(r.status)) return `不明な状態です: ${r.status}`;
     if (r.status === "Waiting") return "Waiting は待ち先が必要なため、WBS からは設定できません";
   }
@@ -40,6 +41,8 @@ const given = (r, f) => r[f] !== undefined && r[f] !== null && !((f === "due" ||
 
 /** 行と既存タスクの照合。追加・更新・変更なし・WBS に無い既存・弾いた行・警告を返す。data は変えない */
 export function planWbsImport(data, projectId, rows) {
+  const project = data.projects.find((p) => p.id === projectId);
+  if (isProjectClosed(project)) throw new Error(`プロジェクト ${projectId} は${project.status}しているので、WBS を取り込めません。状態を戻すと取り込めます`);
   const tasks = data.tasks.filter((t) => t.projectId === projectId);
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const existing = new Map(tasks.filter((t) => t.wbsKey).map((t) => [t.wbsKey, t]));
@@ -129,6 +132,8 @@ export function planWbsImport(data, projectId, rows) {
       const want = [...predKeys].sort();
       if (now.join("\n") !== want.join("\n")) { before.predecessorKeys = now; after.predecessorKeys = predKeys; }
     }
+    // Done のタスクは、メモと状態の変更だけ取り込む。ほかを変える行は、行ごと弾く（閉じたプロジェクトと同じく、理由つき）
+    if (isClosed(cur) && Object.keys(after).some((k) => k !== "memo" && k !== "status")) { plan.rejected.push({ index, key, reason: DONE_LOCK_REASON }); continue; }
     if (Object.keys(after).length) plan.update.push({ taskId: cur.id, key, before, after });
     else plan.same.push(cur.id);
   }
@@ -145,19 +150,20 @@ export function applyWbsImport(data, projectId, plan, { today, source = null }) 
   let d = data;
   const idByKey = new Map(d.tasks.filter((t) => t.projectId === projectId && t.wbsKey).map((t) => [t.wbsKey, t.id]));
   for (const u of plan.update) idByKey.set(u.key, u.taskId); // wbsKey を付けて取り込む手入力のタスクも、前のタスクとして解決できるように
-  const added = [];
+  const added = [], statuses = [];
   for (const a of plan.add) {
     const had = new Set(d.tasks.map((t) => t.id));
     const r = a.row;
     d = addTask(d, { projectId, title: r.title, due: r.due, start: r.start ?? null, memo: r.memo ?? "", group: r.group ?? null, subgroup: r.subgroup ?? null, wbsKey: a.key });
     const id = d.tasks.find((t) => !had.has(t.id)).id;
-    if (r.status && r.status !== "To Do") d = updateTask(d, id, { status: r.status }, today);
+    if (r.status && r.status !== "To Do") statuses.push([id, r.status]);
     idByKey.set(a.key, id);
     added.push(id);
   }
   for (const u of plan.update) {
     const patch = {};
-    for (const f of ["due", "start", "status", "memo"]) if (f in u.after) patch[f] = u.after[f];
+    for (const f of ["due", "start", "memo"]) if (f in u.after) patch[f] = u.after[f];
+    if ("status" in u.after) statuses.push([u.taskId, u.after.status]);
     if (Object.keys(patch).length) d = updateTask(d, u.taskId, patch, today);
     const g = {};
     for (const f of ["group", "subgroup", "wbsKey"]) if (f in u.after) g[f] = u.after[f];
@@ -166,6 +172,8 @@ export function applyWbsImport(data, projectId, plan, { today, source = null }) 
   const setPreds = (id, keys) => { d = updateTask(d, id, { predecessors: keys.map((k) => idByKey.get(k)).filter(Boolean) }, today); };
   for (const a of plan.add) if (a.row.predecessorKeys?.length) setPreds(idByKey.get(a.key), a.row.predecessorKeys);
   for (const u of plan.update) if (u.after.predecessorKeys) setPreds(u.taskId, u.after.predecessorKeys);
+  // 状態は最後に変える（Done にすると、メモと状態以外は変えられないため。前のタスクの設定を先に済ませる）
+  for (const [id, status] of statuses) d = updateTask(d, id, { status }, today);
 
   d = {
     ...d,

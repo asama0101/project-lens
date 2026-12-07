@@ -97,6 +97,7 @@ node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" wait ".project-lens/data.json"
 
 利用者が端末で「R3 を承認」「R3 を却下」と伝えたら、自分で実行します。コマンドは `node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" <コマンド> ".project-lens/data.json" R3` の形です（`<コマンド>` は `get`・`approve`・`reject`）。
 - 承認は、`get R3`（提案の内容を読む）で提案の中身（`sections`・`warnings`）を見せてから、`approve R3`（承認して反映する）を実行します。`approve` は、「守ること」のとおり、実行の許可の確認を経ます。
+- プロジェクトの候補（`sections` の `project`）が 2 件以上の提案は、どの候補にするかを利用者に聞いてから、`approve R3 --choice <番号>`（1 から）を実行します。
 - HTML で先に承認・却下されていて失敗したら、その旨を伝えます。
 - 却下は `reject R3`（提案を却下する）を実行します。
 

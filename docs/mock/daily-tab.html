@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>日表示の見た目（モック）</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+  --bg:#F0F3F7; --surface:#FFFFFF; --ink:#16202E; --muted:#5A6678; --line:#D6DDE8; --line-soft:#E8ECF3;
+  --accent:#0B6E8A; --accent-soft:#DCEEF4; --warn:#B26B00; --warn-soft:#FBEBD0; --bad:#C23A3A; --bad-soft:#F9DEDE;
+  --ok:#2E7D5B; --todo:#8794A8; --meeting:#EBE4F7; --meeting-ink:#43346F; --meeting-edge:#7B5CC4; --free:#E9F4EC;
+  --f-body:"BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0E1520; --surface:#162030; --ink:#E5EBF3; --muted:#9AA7B9; --line:#2A3850; --line-soft:#1F2C40;
+  --accent:#55B8D4; --accent-soft:#17323D; --warn:#E3A94B; --warn-soft:#3A2D14; --bad:#EE7B7B; --bad-soft:#3B1D1F;
+  --ok:#5CC08F; --todo:#7B889C; --meeting:#2D2548; --meeting-ink:#D3C9F0; --meeting-edge:#9C84E0; --free:#14301F; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.55;padding:12px 16px 40px}
+.note{color:var(--muted);font-size:12px}
+.banner{background:var(--accent-soft);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;margin-bottom:10px}
+h1{font-size:18px;margin:0}
+nav{display:flex;gap:2px;background:var(--line-soft);padding:3px;border-radius:8px}
+nav span{padding:6px 14px;border-radius:6px;color:var(--muted)}
+nav span.on{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(20,30,50,.12)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.toolbar button,.seg button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:3px 10px;cursor:pointer}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.toolbar .sp{flex:1}
+.tot{font-variant-numeric:tabular-nums}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}
+.stage{display:grid;gap:12px;align-items:start}
+.stage.day{grid-template-columns:auto minmax(0,1fr)}
+.stage.week{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}
+@media (max-width:900px){.stage.day,.stage.week{grid-template-columns:1fr}.stage.day .daycol{width:auto!important}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+h2{font-size:14px;margin:0 0 8px}
+/* 時間軸 */
+.cal{display:flex;height:520px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.axis{width:34px;flex:none;position:relative;border-right:1px solid var(--line-soft)}
+.axis b{position:absolute;right:4px;font-weight:400;font-size:11px;color:var(--muted);transform:translateY(-7px)}
+.col{position:relative;flex:none;border-right:1px solid var(--line-soft)}
+.daycol{width:130px}
+.hl{position:absolute;left:0;right:0;border-top:1px solid var(--line-soft)}
+.ev{position:absolute;left:2px;right:2px;border-radius:5px;padding:2px 5px;font-size:11px;line-height:1.3;overflow:hidden;border:1px solid}
+.ev.mtg{background:var(--meeting);color:var(--meeting-ink);border-color:var(--meeting-edge)}
+.ev.plan{background:var(--accent-soft);border:1px dashed var(--accent)}
+.ev.act{background:var(--free);border-color:var(--ok)}
+.ev.unc{background:var(--warn-soft);border:1px dotted var(--warn)}
+.ev small{display:block;color:var(--muted)}
+.nowline{position:absolute;left:0;right:0;border-top:2px solid var(--bad)}
+/* 右の領域 */
+.right{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media (max-width:1100px){.cols2{grid-template-columns:1fr}}
+.chase{background:var(--warn-soft);border:1px solid var(--warn);border-radius:10px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.chase b{color:var(--warn)}
+ul.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.tl li{border:1px solid var(--line-soft);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.row1{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.id{font-family:ui-monospace,Consolas,monospace;color:var(--muted);font-size:12px}
+.pill{display:inline-flex;padding:0 9px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+.pill.late{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.wait{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.prog{border-color:var(--accent);color:var(--accent)}
+.pill.done{background:var(--free);color:var(--ok);border-color:transparent}
+.ktag{font-size:11px;border-radius:4px;padding:0 5px;border:1px solid}
+.ktag.p{color:var(--accent);border-color:var(--accent)} .ktag.a{color:var(--ok);border-color:var(--ok)} .ktag.u{color:var(--warn);border-color:var(--warn);border-style:dotted}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:1px 9px;cursor:pointer}
+.btns button.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btns button:disabled{opacity:.45;cursor:not-allowed}
+.why{font-size:12px;color:var(--warn)}
+.empty{color:var(--muted);font-size:13px;padding:6px 2px}
+/* 週 */
+.wk{display:grid;grid-template-columns:34px repeat(7,minmax(0,1fr))}
+.wk .hd{font-size:12px;text-align:center;padding:4px 0;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:2}
+.wk .hd.t{color:var(--accent);font-weight:700}
+.callout{font-size:12px;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="banner"><b>モックです（実際の画面ではありません）。</b> 1280px 前後の幅で見てください。「日」「週」と、日付の ← → を押すと、見ている日が過去・今日・未来のときの違いを確かめられます。</div>
+
+<header class="top">
+  <h1>project-lens <span class="note">2026-10-20（火）10:15</span></h1>
+  <nav><span class="on">スケジュール</span><span>ガントチャート</span><span>リスト</span><span>稼働</span><span>設定</span></nav>
+</header>
+
+<div class="toolbar" id="toolbar"></div>
+<div id="stage"></div>
+<p class="callout" id="callout"></p>
+
+<script>
+const BASE = new Date(2026, 9, 20); // 今日
+let mode = "day", off = 0;
+const fmt = d => `${d.getMonth()+1}/${d.getDate()}（${"日月火水木金土"[d.getDay()]}）`;
+const dayOf = o => new Date(2026, 9, 20 + o);
+const H = 44; // px / hour
+
+// 日ごとのデータ（モック）。start/end は時（小数）
+const DATA = {
+  "-1": { events:[{k:"mtg",t:"NW運用 定例",s:10,e:11.5},{k:"act",t:"設定作業 AA-0003",s:13,e:14.5,sub:"実績 1.5h"},{k:"unc",t:"申請書 AB-0002",s:15,e:16,sub:"未確認"}],
+    tasks:[{id:"AA-0003",ttl:"ルータ設定の作成",st:"In Progress",tm:"13:00–14:30",kind:"a"},{id:"AB-0002",ttl:"申請書の作成",st:"To Do",tm:"15:00–16:00",kind:"u"}], tot:"予定 2.5h・実績 1.5h" },
+  "0": { events:[{k:"mtg",t:"NW運用 定例",s:10,e:11.5},{k:"plan",t:"設定作業 AA-0003",s:13,e:14.5,sub:"予定"},{k:"act",t:"申請書 AB-0002",s:15,e:16,sub:"実績 1.0h"}],
+    tasks:[{id:"AA-0003",ttl:"ルータ設定の作成",st:"In Progress",tm:"13:00–14:30",kind:"p"},{id:"AB-0002",ttl:"申請書の作成",st:"In Progress",tm:"15:00–16:00",kind:"a"}], tot:"予定 2.5h・実績 1.0h" },
+  "1": { events:[{k:"mtg",t:"週次レビュー",s:9.5,e:10.5},{k:"plan",t:"ログ収集 AA-0008",s:14,e:15.5,sub:"予定"}],
+    tasks:[{id:"AA-0008",ttl:"ログの収集",st:"To Do",tm:"14:00–15:30",kind:"p"}], tot:"予定 2.5h・実績 0h" }
+};
+const CAND = [
+  {id:"AA-0007",ttl:"機器の発注",st:"Waiting",late:"期限超過 4 日",reg:false},
+  {id:"AA-0008",ttl:"ログの収集",st:"To Do",late:"今週の期限 10/23",reg:false},
+  {id:"AC-0004",ttl:"問い合わせ対応",st:"To Do",late:"今週に予定あり",reg:false}
+];
+const pill = s => `<span class="pill ${s==="Waiting"?"wait":s==="In Progress"?"prog":""}">${s}</span>`;
+const ktag = k => k==="p"?'<span class="ktag p">予定</span>':k==="a"?'<span class="ktag a">実績</span>':'<span class="ktag u">未確認</span>';
+
+function axisHtml(){ let s=""; for(let h=0;h<=24;h+=2) s+=`<b style="top:${h*H}px">${String(h).padStart(2,"0")}</b>`; return `<div class="axis" style="height:${24*H}px">${s}</div>`; }
+function colHtml(events,cls,extra=""){
+  let s=""; for(let h=0;h<24;h++) s+=`<div class="hl" style="top:${h*H}px"></div>`;
+  events.forEach(e=>{ s+=`<div class="ev ${e.k}" style="top:${e.s*H}px;height:${(e.e-e.s)*H-2}px">${e.t}${e.sub?`<small>${e.sub}</small>`:""}</div>`; });
+  return `<div class="col ${cls}" style="height:${24*H}px">${s}${extra}</div>`;
+}
+function candRows(isToday){
+  return CAND.map(c=>`<li><div class="row1"><span class="id">${c.id}</span><span>${c.ttl}</span>${pill(c.st)}</div>
+    <div class="row1"><span class="note">${c.late}</span></div>
+    ${mode==="day"?`<div class="btns"><button class="pri">${isToday?"今日へ":"この日へ"}</button></div>`:`<div class="note">カレンダーへドラッグして枠を置く</div>`}</li>`).join("");
+}
+function taskRows(d, future){
+  if(!d.tasks.length) return `<div class="empty">この日の枠のあるタスクはありません。候補から「この日へ」を押すか、カレンダーへドラッグします。</div>`;
+  return `<ul class="tl">`+d.tasks.map(t=>`<li><div class="row1">${ktag(t.kind)}<span class="id">${t.id}</span><span>${t.ttl}</span>${pill(t.st)}<span class="note">${t.tm}</span></div>
+    <div class="btns">
+      <button class="pri" ${future?"disabled":""}>${off===0?"今日の分を完了":"この日の分を完了"}</button>
+      <button ${future?"disabled":""}>完了</button>
+      <button>時刻を直す</button>
+      ${t.kind==="a"?`<button ${future?"disabled":""}>実績を外す</button>`:""}
+    </div>${future?`<div class="why">まだ始まっていない日です</div>`:""}</li>`).join("")+`</ul>`;
+}
+
+function render(){
+  const d = DATA[String(off)], dt = dayOf(off), isToday = off===0, future = off>0;
+  document.getElementById("toolbar").innerHTML = `
+    <button onclick="nav(-1)">←</button><button onclick="nav(1)">→</button><button onclick="nav(0,true)">今日</button>
+    <b>${mode==="day"?fmt(dt):"10/19〜10/25 の週"}</b>
+    <span class="seg"><button class="${mode==="week"?"on":""}" onclick="setMode('week')">週</button><button class="${mode==="day"?"on":""}" onclick="setMode('day')">日</button></span>
+    <span class="sp"></span>
+    <span class="tot">合計（${mode==="day"?fmt(dt):"今週"}）: ${mode==="day"?d.tot:"予定 8.0h・実績 2.5h"}</span>
+    <span class="leg note"><i style="background:var(--meeting-edge)"></i>会議<i style="background:var(--accent)"></i>予定<i style="background:var(--ok)"></i>実績<i style="background:var(--warn)"></i>未確認</span>`;
+  const st = document.getElementById("stage");
+  if(mode==="day"){
+    st.className="stage day";
+    const nowLine = isToday?`<div class="nowline" style="top:${(10+15/60)*H}px"></div>`:"";
+    st.innerHTML = `<div class="cal" id="cal">${axisHtml()}${colHtml(d.events,"daycol",nowLine)}</div>
+    <div class="right">
+      ${isToday?`<div class="chase"><b>催促（1 件）</b><span class="id">AA-0007</span><span>機器の発注</span>${pill("Waiting")}<span class="note">回答予定 10/16（4 日前）</span><span class="btns"><button>催促した</button><button>待ち先・予定日を直す</button></span></div>`
+               :`<div class="chase"><b>催促（1 件）</b><span class="id">AA-0007</span><span>機器の発注</span>${pill("Waiting")}<span class="note">回答予定 10/16（常に今日の基準）</span><span class="btns"><button>催促した</button><button>待ち先・予定日を直す</button></span></div>`}
+      <div class="cols2">
+        <section class="panel"><h2>この日のタスク（${fmt(dt)}）</h2>${taskRows(d,future)}</section>
+        <section class="panel"><h2>この週のタスク候補</h2><ul class="tl">${candRows(isToday)}</ul></section>
+      </div>
+    </div>`;
+    document.getElementById("callout").textContent = isToday
+      ? "今日を見ているとき: 左は 00:00〜24:00 を縦スクロール（開いたとき 08:00 が上端）。1 日の列は、週表示の 1 日の列と同じ式で決まる幅（この画面の幅では約 "+Math.round(weekColW())+"px）。"
+      : future ? "未来の日を見ているとき: 「完了」「この日の分を完了」「実績を外す」は押せない状態で出て、理由が添わります。候補は「この日へ」になります。催促は、見ている日に関係なく、常に今日の基準です。"
+               : "過去の日を見ているとき: 「完了」「この日の分を完了」で、見ている日の日付の実績を入れられます。候補は「この日へ」です。";
+    const cal = document.getElementById("cal"); cal.scrollTop = 8*H; fitDayCol();
+  } else {
+    st.className="stage week";
+    const days=[0,1,2,3,4,5,6].map(i=>new Date(2026,9,19+i));
+    let cols=""; days.forEach((x,i)=>{ const o=i-1; const dd=DATA[String(o)]; cols+=`<div class="hd ${o===0?"t":""}">${["月","火","水","木","金","土","日"][i]} ${x.getMonth()+1}/${x.getDate()}</div>`; });
+    let body=axisHtml(); days.forEach((x,i)=>{ const o=i-1; const dd=DATA[String(o)]||{events:[]}; body+=colHtml(dd.events,""); });
+    const hdrs = `<div class="hd"></div>`+cols;
+    st.innerHTML = `<div class="cal" id="cal" style="display:block;position:relative"><div class="wk">${hdrs}</div><div class="wk" style="height:${24*H}px">${axisHtml()}${days.map((x,i)=>colHtml((DATA[String(i-1)]||{events:[]}).events,"")).join("")}</div></div>
+      <aside class="panel"><h2>この週のタスク候補</h2><ul class="tl">${candRows(false)}</ul>
+      <p class="note">候補を、カレンダーへドラッグして、枠を置けます。「今日のタスク」と「催促」は、日表示で見ます。</p></aside>`;
+    // 週の列は固定幅の式で決まる（日表示の 1 日の列と同じ式）
+    document.getElementById("callout").textContent = "週表示: 右の列は「この週のタスク候補」だけ。開閉の取っ手はなく、常に出ます。候補の「今日へ」のボタンはなく、カレンダーへのドラッグだけです。";
+    document.getElementById("cal").scrollTop = 8*H;
+  }
+}
+
+// 週表示の 1 日の列の幅（日表示の 1 日の列も、同じ式で決める）
+function weekColW(){
+  const W = document.getElementById("stage").clientWidth;
+  const narrow = window.innerWidth <= 900;
+  const right = narrow ? 0 : Math.min(340, Math.max(260, window.innerWidth*0.22));
+  const gap = narrow ? 0 : 12;
+  const cal = document.getElementById("cal");
+  const chrome = cal ? cal.offsetWidth - cal.clientWidth : 17; // 枠線とスクロールバーの幅
+  return ((W - right - gap) - chrome - 34) / 7;
+}
+function fitDayCol(){
+  const c = document.querySelector(".daycol");
+  if(c && !(window.innerWidth <= 900)) c.style.width = weekColW()+"px";
+  const n = document.getElementById("wcw"); if(n) n.textContent = weekColW();
+}
+window.addEventListener("resize", fitDayCol);
+function nav(n,reset){ off = reset?0:Math.max(-1,Math.min(1,off+n)); render(); }
+function setMode(m){ mode=m; render(); }
+render();
+</script>
+</body>
+</html>
