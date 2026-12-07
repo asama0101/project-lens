@@ -1,4 +1,4 @@
-状態: 進行中
+状態: 完了
 
 # スケジュール日表示の画面構成の作り替え 実装計画
 
@@ -10,7 +10,7 @@
 
 **技術:** Node.js 24・`node --test`・単一 HTML（`npm run build`）。実ブラウザの確認は Playwright（Chromium。`file:///D:/Obsidian/local-repo/project-lens/plugins/project-lens/assets/project-lens.html?today=2026-12-09&time=13:30`。データは、未追跡の `demo/`・`demo-many/` の `data.json`。ファイルの開き方は `docs/development/ui-files.md`）。
 
-**SPEC:** [../spec/day-timeline.md](../spec/day-timeline.md)（「受入 N」は、その「受入条件」の番号。節は名前で探す）。守り続ける規則: [done-lock.md](../spec/done-lock.md)・[forms-inline.md](../spec/forms-inline.md)・[start-stop.md](../spec/start-stop.md)。
+**SPEC:** [../spec/day-timeline.md](../../spec/day-timeline.md)（「受入 N」は、その「受入条件」の番号。節は名前で探す）。守り続ける規則: [done-lock.md](../../spec/done-lock.md)・[forms-inline.md](../../spec/forms-inline.md)・[start-stop.md](../../spec/start-stop.md)。
 
 **ブランチ:** `feat/day-timeline`（SPEC のコミット `3fdb751` の続き）。
 
