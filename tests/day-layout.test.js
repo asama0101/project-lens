@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
-import { dueNowItems, elapsedText, msToNextQuarter, tickAction, runThenRearm } from "../plugins/project-lens/src/ui/running.js";
+import { dueNowItems, elapsedText, msToNextQuarter, tickAction, runThenRearm, confirmOpen, CONFIRM_PROMPT_SEL } from "../plugins/project-lens/src/ui/running.js";
 import { belowCount, belowLimit, renderSchedule } from "../plugins/project-lens/src/ui/views/schedule.js";
 import { renderSideFull, runBandHtml, dueBandsHtml } from "../plugins/project-lens/src/ui/views/todo.js";
 
@@ -269,4 +270,48 @@ test("runThenRearm: fn が例外を投げても arm を呼び、例外はその�
   assert.equal(armed, 1);
   runThenRearm(() => {}, () => armed++);
   assert.equal(armed, 2);
+});
+
+test("confirmOpen: 状態が残っていても、確認が画面に無ければ開いていない（15 分ごとの更新を止めない）", () => {
+  assert.equal(confirmOpen({ pendingWait: "T1", pendingDone: null, onScreen: false }), false);
+  assert.equal(confirmOpen({ pendingWait: null, pendingDone: { id: "T1" }, onScreen: false }), false);
+  assert.equal(confirmOpen({ pendingWait: "T1", pendingDone: null, onScreen: true }), true);
+  assert.equal(confirmOpen({ pendingWait: null, pendingDone: { id: "T1" }, onScreen: true }), true);
+  assert.equal(confirmOpen({ pendingWait: null, pendingDone: null, onScreen: true }), false);
+});
+
+test("CONFIRM_PROMPT_SEL: 待ち先と Done の確認が実際に出す部品を、すべて含む", async () => {
+  const { doneAskHtml } = await import("../plugins/project-lens/src/ui/views/prio.js");
+  const pd = { id: "T1", status: "Done", n: 1, future: [], open: ["a"], checkAll: false };
+  for (const stage of ["last", "check", "future"]) {
+    const html = doneAskHtml({ ...pd, stage });
+    assert.ok(CONFIRM_PROMPT_SEL.split(",").some((sel) => html.includes(sel.slice(1, -1))), stage);
+  }
+  assert.ok(CONFIRM_PROMPT_SEL.includes("[data-waitparty]"));
+});
+
+test("app.js: busy は確認を、画面に出ているときだけ数える。帯の追加欄の打ちかけも数える", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
+  const m = src.match(/function busy\(\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(m, /confirmOpen\(\{ pendingWait: S\.pendingWait, pendingDone: S\.pendingDone, onScreen: !!view\.querySelector\(CONFIRM_PROMPT_SEL\) \}\)/);
+  assert.ok(!/!!S\.pendingWait/.test(m) && !/!!S\.pendingDone/.test(m), "状態の有無だけで見ない");
+  assert.match(m, /hasDraftCheck\(\)/);
+  assert.match(src, /\.rb \[data-ckadd\]/);
+});
+
+test("schedule.js: 週表示は作業中の帯・開始の時間ですの帯を作らない（日表示の分岐の中で作る）", () => {
+  const sc = readFileSync(new URL("../plugins/project-lens/src/ui/views/schedule.js", import.meta.url), "utf8");
+  const i = sc.indexOf('if (view === "day") {');
+  assert.ok(i > 0);
+  assert.ok(sc.indexOf("runBandHtml(") > i, "runBandHtml は日表示の分岐の中");
+});
+
+test("dueBandsHtml: 時刻はエスケープして出す", () => {
+  const todo = readFileSync(new URL("../plugins/project-lens/src/ui/views/todo.js", import.meta.url), "utf8");
+  assert.match(todo, /esc\(span\.start\)\}–\$\{esc\(span\.end\)/);
+});
+
+test("theme.css: 浮かぶカードを出している間は、開始の時間ですの帯・ほか N 件を隠す", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.ok(css.includes("#view #runband:has(>.rb-card) .rb-due,#view #runband:has(>.rb-card) .rb-more{visibility:hidden}"));
 });

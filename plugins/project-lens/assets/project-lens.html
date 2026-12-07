@@ -589,6 +589,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view #runband .rb-due>:not(.rb-ttl){flex:none}
 #view #runband .rb-due .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
 #view #runband .rb-more{margin-top:6px}
+#view #runband:has(>.rb-card) .rb-due,#view #runband:has(>.rb-card) .rb-more{visibility:hidden} /* 浮かぶカードを出している間は、カードが覆う帯を隠す（時間軸へはみ出さない） */
 @media(max-width:900px){#view #runband{width:auto}}
 /* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
    縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */
@@ -4091,7 +4092,7 @@ return { predecessorCandidates, updateTask, markChased, addChecklistItem, update
 })();
 
 /* src/ui/running.js */
-const { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, runThenRearm, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview } = (() => {
+const { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, CONFIRM_PROMPT_SEL, confirmOpen, runThenRearm, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview } = (() => {
 // 作業中（data.running）の開始・取り消す・終了。すべて不変更新で、断るときは例外にする（呼び出し側が理由を表示する）。
 
 
@@ -4139,6 +4140,14 @@ function msToNextQuarter(date = new Date()) {
 function tickAction({ screen, busy, fixed }) {
   if (screen !== "schedule" || fixed) return "none";
   return busy ? "line" : "redraw";
+}
+
+/** 待ち先の入力・Done の確認の、押す先（入力欄・ボタン）。画面に出ているかの判定に使う */
+const CONFIRM_PROMPT_SEL = "[data-waitparty],[data-doneok],[data-ckall],[data-lastok],[data-lastkeep],[data-doneno]";
+
+/** 待ち先の入力・Done の確認が「開いている」か。状態（pendingWait・pendingDone）が残っていても、確認が画面に出ていなければ（タブの切り替え・窓を閉じたあと）開いていない */
+function confirmOpen({ pendingWait, pendingDone, onScreen }) {
+  return !!(pendingWait || pendingDone) && !!onScreen;
 }
 
 /** fn を呼び、例外が出ても出なくても、そのあとで arm（次の予約）を呼ぶ。例外は握りつぶさず、そのまま伝える */
@@ -4289,7 +4298,7 @@ function switchPreview(data, target, floored) {
   return { text: `「${info.title}」を ${floored.time} で終了して実績にし、「${next}」を開始します${note}`, canSwitch: true };
 }
 
-return { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, runThenRearm, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview };
+return { floorQuarter, dueNowItems, elapsedText, msToNextQuarter, tickAction, CONFIRM_PROMPT_SEL, confirmOpen, runThenRearm, spansOf, runningInfo, canStart, startRunning, cancelRunning, finishRunning, switchRunning, switchPreview };
 })();
 
 /* src/ui/donecheck.js */
@@ -5957,7 +5966,7 @@ function dueBandsHtml(data, now, more) {
   const band = (it) => {
     const m = it.kind === "meeting", title = m ? it.meeting.title : it.task.title, span = m ? it.meeting : it.slot;
     const target = m ? `meeting:${it.meeting.id}` : `task:${it.task.id}`;
-    return `<div class="rb-due" data-due="${esc(it.key)}"><span class="pill">開始の時間です</span><span class="rb-ttl">${esc(title)}</span><span class="mono">${span.start}–${span.end}</span><button class="btn primary" data-runstart-block="${esc(target)}"${m ? "" : ` data-slot="${esc(it.slot.id)}"`} aria-label="${esc(title)} の 開始">開始</button></div>`;
+    return `<div class="rb-due" data-due="${esc(it.key)}"><span class="pill">開始の時間です</span><span class="rb-ttl">${esc(title)}</span><span class="mono">${esc(span.start)}–${esc(span.end)}</span><button class="btn primary" data-runstart-block="${esc(target)}"${m ? "" : ` data-slot="${esc(it.slot.id)}"`} aria-label="${esc(title)} の 開始">開始</button></div>`;
   };
   return shown.map(band).join("") + (items.length > 3 ? `<button class="btn rb-more" data-duemore aria-expanded="${more ? "true" : "false"}">${more ? "閉じる" : `ほか ${items.length - 3} 件`}</button>` : "");
 }
@@ -6420,8 +6429,10 @@ function renderSchedule(data, today, opts) {
     : renderSideFull(data, today, { ...sideOpts, week: weekStartOf(date), day: date }); // 日表示の右の列は、催促・候補（予定変更・実績修正・会議の設定は、時間軸の浮かぶカード tlCardHtml に開く）
   const head = `<div class="stop">${nav}${switchAskHtml(data, opts.askSwitch)}</div><div id="mtgslot">${urgentForm(data, opts.urgentDraft)}${bulkActAsk(data, now, days.includes(now.date) && opts.bulkAct)}</div>`;
   const cal = `<div id="calslot">${renderCalendar(data, today, calOpts)}</div>`;
-  const band = `<div id="runband">${runBandHtml(data, { now, today, day: date, statusOpts: { pendingWait: sideOpts.pendingWait, pendingDone: sideOpts.pendingDone } })}${date === today ? dueBandsHtml(data, now, opts.dueMore === true) : ""}</div>`; // 作業中の帯（日表示の、#mtgslot の下・時間軸の上の固定の段。帯の下の浮かぶカードも、この中）の下に、「開始の時間です」の帯
-  if (view === "day") return `<div class="sday"><section class="panel">${head}${band}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
+  if (view === "day") {
+    const band = `<div id="runband">${runBandHtml(data, { now, today, day: date, statusOpts: { pendingWait: sideOpts.pendingWait, pendingDone: sideOpts.pendingDone } })}${date === today ? dueBandsHtml(data, now, opts.dueMore === true) : ""}</div>`; // 作業中の帯（日表示の、#mtgslot の下・時間軸の上の固定の段。帯の下の浮かぶカードも、この中）の下に、「開始の時間です」の帯
+    return `<div class="sday"><section class="panel">${head}${band}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
+  }
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（dayPlanHtml の行と、行の下のその場入力）
   const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, sideOpts)}</section>`;
   return `<div class="cols"><section class="panel">${head}${cal}${plan}</section>${side}</div>${pop}`;
@@ -7006,6 +7017,8 @@ function isEditing() {
   const typing = el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["checkbox", "radio", "file", "button", "submit", "range", "color"].includes(el.type));
   return typing && el.value !== el.defaultValue;
 }
+/** 帯のチェックリストの追加欄に、打ったまま送っていない項目があるか（フォーカスが外れていても、描き直すと消える） */
+const hasDraftCheck = () => [...view.querySelectorAll(".rb [data-ckadd]")].some((el) => el.value.trim() !== "");
 
 /** 保存と読み直し（競合の当て直しを含む）。中身は ui/sync.js */
 const sync = createSync({
@@ -8512,7 +8525,7 @@ function approveRequest(id) {
 const fixedClock = !!params.get("today"); // ?today= の固定の時計では、予約しない（テスト・デモの画面を動かさない）
 /** 描き直すと失う・邪魔になる状態か。入力の打ちかけ、開いたカード・確認（切り替えの確認の文面は時刻を含む）、ドラッグ、押している最中 */
 function busy() {
-  return isEditing() || anyPane() || !!S.tpop || !!S.pendingWait || !!S.pendingDone || !!S.askSwitch || !!drag || pressing;
+  return isEditing() || hasDraftCheck() || anyPane() || !!S.tpop || confirmOpen({ pendingWait: S.pendingWait, pendingDone: S.pendingDone, onScreen: !!view.querySelector(CONFIRM_PROMPT_SEL) }) || !!S.askSwitch || !!drag || pressing;
 }
 /** 赤い線だけを、今の時刻へ動かす（描き直さない） */
 function moveNowLine() {

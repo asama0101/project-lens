@@ -372,7 +372,7 @@ export function dueBandsHtml(data, now, more) {
   const band = (it) => {
     const m = it.kind === "meeting", title = m ? it.meeting.title : it.task.title, span = m ? it.meeting : it.slot;
     const target = m ? `meeting:${it.meeting.id}` : `task:${it.task.id}`;
-    return `<div class="rb-due" data-due="${esc(it.key)}"><span class="pill">開始の時間です</span><span class="rb-ttl">${esc(title)}</span><span class="mono">${span.start}–${span.end}</span><button class="btn primary" data-runstart-block="${esc(target)}"${m ? "" : ` data-slot="${esc(it.slot.id)}"`} aria-label="${esc(title)} の 開始">開始</button></div>`;
+    return `<div class="rb-due" data-due="${esc(it.key)}"><span class="pill">開始の時間です</span><span class="rb-ttl">${esc(title)}</span><span class="mono">${esc(span.start)}–${esc(span.end)}</span><button class="btn primary" data-runstart-block="${esc(target)}"${m ? "" : ` data-slot="${esc(it.slot.id)}"`} aria-label="${esc(title)} の 開始">開始</button></div>`;
   };
   return shown.map(band).join("") + (items.length > 3 ? `<button class="btn rb-more" data-duemore aria-expanded="${more ? "true" : "false"}">${more ? "閉じる" : `ほか ${items.length - 3} 件`}</button>` : "");
 }

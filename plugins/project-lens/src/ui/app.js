@@ -310,6 +310,8 @@ function isEditing() {
   const typing = el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["checkbox", "radio", "file", "button", "submit", "range", "color"].includes(el.type));
   return typing && el.value !== el.defaultValue;
 }
+/** 帯のチェックリストの追加欄に、打ったまま送っていない項目があるか（フォーカスが外れていても、描き直すと消える） */
+const hasDraftCheck = () => [...view.querySelectorAll(".rb [data-ckadd]")].some((el) => el.value.trim() !== "");
 
 /** 保存と読み直し（競合の当て直しを含む）。中身は ui/sync.js */
 const sync = createSync({
@@ -1816,7 +1818,7 @@ function approveRequest(id) {
 const fixedClock = !!params.get("today"); // ?today= の固定の時計では、予約しない（テスト・デモの画面を動かさない）
 /** 描き直すと失う・邪魔になる状態か。入力の打ちかけ、開いたカード・確認（切り替えの確認の文面は時刻を含む）、ドラッグ、押している最中 */
 function busy() {
-  return isEditing() || anyPane() || !!S.tpop || !!S.pendingWait || !!S.pendingDone || !!S.askSwitch || !!drag || pressing;
+  return isEditing() || hasDraftCheck() || anyPane() || !!S.tpop || confirmOpen({ pendingWait: S.pendingWait, pendingDone: S.pendingDone, onScreen: !!view.querySelector(CONFIRM_PROMPT_SEL) }) || !!S.askSwitch || !!drag || pressing;
 }
 /** 赤い線だけを、今の時刻へ動かす（描き直さない） */
 function moveNowLine() {

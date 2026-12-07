@@ -47,6 +47,14 @@ export function tickAction({ screen, busy, fixed }) {
   return busy ? "line" : "redraw";
 }
 
+/** 待ち先の入力・Done の確認の、押す先（入力欄・ボタン）。画面に出ているかの判定に使う */
+export const CONFIRM_PROMPT_SEL = "[data-waitparty],[data-doneok],[data-ckall],[data-lastok],[data-lastkeep],[data-doneno]";
+
+/** 待ち先の入力・Done の確認が「開いている」か。状態（pendingWait・pendingDone）が残っていても、確認が画面に出ていなければ（タブの切り替え・窓を閉じたあと）開いていない */
+export function confirmOpen({ pendingWait, pendingDone, onScreen }) {
+  return !!(pendingWait || pendingDone) && !!onScreen;
+}
+
 /** fn を呼び、例外が出ても出なくても、そのあとで arm（次の予約）を呼ぶ。例外は握りつぶさず、そのまま伝える */
 export function runThenRearm(fn, arm) {
   try { fn(); } finally { arm(); }
