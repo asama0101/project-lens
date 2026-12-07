@@ -3,6 +3,9 @@
 
 # 作業用
 .superpowers/
+# scripts/make-demo.mjs が作る確認用のデモデータ（作り直せる）
+/demo/
+/demo-many/
 node_modules/
 .claude/settings.local.json
 
