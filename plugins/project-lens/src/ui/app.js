@@ -1028,7 +1028,7 @@ function updateBelow() {
   bar.style.bottom = `${ib}px`;
   const limit = belowLimit({ innerHeight: window.innerHeight, ib, bodyBottom: body.getBoundingClientRect().bottom, barH: 36 }); // 帯が出ているかによらず同じ値（出入りで揺れない）
   const items = [...body.querySelectorAll(".blk[data-blk]")]
-    .filter((b) => !b.matches('.skip, [data-runblk], [data-blk="run"]'))
+    .filter((b) => !b.matches('.skip, [data-runblk]'))
     .map((b) => ({ key: b, top: b.getBoundingClientRect().top }));
   const { n, first } = belowCount(items, limit);
   bar.hidden = n === 0;

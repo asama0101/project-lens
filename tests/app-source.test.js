@@ -2135,7 +2135,7 @@ test("theme.css: .rb-due は予定色（--accent のベタ塗り・2px solid var
 
 test("受入 24: updateBelow は描き直しのあと・ページのスクロール・resize で呼び、rAF で 1 フレームに 1 回にまとめる。参加しない・作業中の枠は数えない", () => {
   const f = fnSource("updateBelow");
-  for (const s of ["belowCount(", ".tl-more", "[data-blk]", ".skip", "[data-runblk]", 'data-blk="run"', "belowLimit(", "window.innerHeight", ".ib-bar", ".cal-body", "hidden"]) assert.ok(f.includes(s), s);
+  for (const s of ["belowCount(", ".tl-more", "[data-blk]", ".skip", "[data-runblk]", "belowLimit(", "window.innerHeight", ".ib-bar", ".cal-body", "hidden"]) assert.ok(f.includes(s), s);
   assert.match(fnSource("render"), /placeTlCard\(\);\s*updateBelow\(\);/);
   assert.match(src, /window\.addEventListener\("scroll", queueBelow, \{ passive: true \}\);/);
   const q = fnSource("queueBelow");
