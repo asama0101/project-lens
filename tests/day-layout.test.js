@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidateGroups, dueNowItems } from "../plugins/project-lens/src/core/week.js";
-import { elapsedText, msToNextQuarter } from "../plugins/project-lens/src/ui/running.js";
+import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
+import { dueNowItems, elapsedText, msToNextQuarter } from "../plugins/project-lens/src/ui/running.js";
 import { belowCount } from "../plugins/project-lens/src/ui/views/schedule.js";
 
 const D = "2026-12-09";
@@ -28,7 +28,7 @@ const proj = [{ id: "P", name: "P", status: "進行中" }];
 const slot = (id, start, end, extra = {}) => ({ id, kind: "planned", date: D, start, end, ...extra });
 const tk = (id, sessions, extra = {}) => ({ id, projectId: "P", title: id, status: "To Do", due: "2026-12-31", sessions, ...extra });
 const mt = (id, start, end, extra = {}) => ({ id, title: id, date: D, start, end, ...extra });
-const mk = (tasks, events = [], running) => ({ settings: {}, projects: proj, tasks, events, ...(running && { running }) });
+const mk = (tasks, events = [], running, projects = proj) => ({ settings: {}, projects, tasks, events, ...(running && { running }) });
 const keys = (data, time, date = D) => dueNowItems(data, { date, time }).map((i) => i.key);
 
 test("dueNowItems: 開始時刻から終了時刻の前まで。開始・実績のあるもの・Done・参加しない会議・作業中は入らない", () => {
@@ -50,6 +50,13 @@ test("dueNowItems: 開始時刻から終了時刻の前まで。開始・実績�
   assert.deepEqual(keys(mk([tk("T1", [slot("S1", "10:00", "11:00")])], [], running), "10:10"), []);
   const mrun = { kind: "meeting", eventId: "M1", date: D, start: "10:00" };
   assert.deepEqual(keys(mk([], [mt("M1", "10:00", "11:00")], mrun), "10:10"), []);
+});
+
+test("dueNowItems: 進行中でないプロジェクトのタスクと、別の日に実績のある枠は入らない", () => {
+  const off = mk([tk("T1", [slot("S1", "10:00", "11:00")])], [], undefined, [{ id: "P", name: "P", status: "保留" }]);
+  assert.deepEqual(keys(off, "10:10"), []);
+  const other = mk([tk("T1", [slot("S1", "10:00", "11:00", { actual: { date: "2026-12-08", start: "10:00", end: "10:30" } })])]);
+  assert.deepEqual(keys(other, "10:10"), []);
 });
 
 test("dueNowItems: 今日以外の日の枠は入らない・並びは開始時刻→key", () => {

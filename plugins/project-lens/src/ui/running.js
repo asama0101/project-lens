@@ -3,12 +3,30 @@ import { addDays, diffDays, toMin, toHHMM } from "../core/dates.js";
 import { LAST_END, MIN_LEN } from "../core/sessions.js";
 import { isClosed, isTaskInactive, lockReason } from "../core/schema.js";
 import { setMeetingActual } from "../core/schedule.js";
+import { todayTasks } from "../core/week.js";
 import { recordDayActual } from "./edit.js";
 
 const DAY = 24 * 60;
 
 /** 時刻を、超えない最大の 15 分の区切りへ切り下げる（"09:12" → "09:00"） */
 export const floorQuarter = (time) => toHHMM(Math.floor(toMin(time) / 15) * 15);
+
+/**
+ * 「開始の時間です」の対象。now.date の予定のうち、開始時刻 ≦ now.time < 終了時刻で、まだ始めていない（canStart が通る）もの。
+ * タスクは予定の枠で actual が無いもの、会議は参加する・確認済みでない・実績の無いもの。並びは開始時刻の昇順、同じなら key（task:<枠の ID>・meeting:<会議の ID>）
+ */
+export function dueNowItems(data, now) {
+  const inside = (start, end) => start <= now.time && now.time < end;
+  const items = [];
+  for (const { task, slots } of todayTasks(data, now.date)) {
+    if (!canStart(data, { kind: "task", taskId: task.id }, now).ok) continue;
+    for (const slot of slots) if (slot.kind === "planned" && !slot.actual && inside(slot.start, slot.end)) items.push({ kind: "task", task, slot, key: `task:${slot.id}`, start: slot.start });
+  }
+  for (const meeting of data.events ?? []) {
+    if (meeting.date === now.date && inside(meeting.start, meeting.end) && canStart(data, { kind: "meeting", eventId: meeting.id }, now).ok) items.push({ kind: "meeting", meeting, key: `meeting:${meeting.id}`, start: meeting.start });
+  }
+  return items.sort((a, b) => a.start.localeCompare(b.start) || a.key.localeCompare(b.key)).map(({ start, ...item }) => item);
+}
 
 /** 作業中の開始（run.date・run.start）から now（{ date, time }）までの経過 "HH:MM"。負にはしない */
 export function elapsedText(run, now) {
