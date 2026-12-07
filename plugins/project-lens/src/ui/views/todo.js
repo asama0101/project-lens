@@ -1,7 +1,8 @@
-// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、作業中の欄（runSideHtml。今日の日表示で作業中のときだけ）、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
+// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
+// 日表示の時間軸の上の作業中の帯（runBandHtml。今日の日表示で作業中のときだけ。置き場は schedule.js の #runband）も、ここに置く。
 // タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 週表示の「選んだ日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に）の行のボタン・欄の属性（結線は app.js）:
-//   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。作業中の欄 .runpane の中。日表示は右の列の runSideHtml）
+//   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。作業中の欄 .runpane の中。日表示は作業中の帯 runBandHtml）
 //   予定変更 data-rtopen="<枠 ID>"（その枠の時刻の行が retimeForm に変わる: data-rt=date|start|len|end・data-retimesave・data-retimecancel、その横に この枠を削除 data-delsess="<枠 ID>"（確認なし。押すとすぐ消す））
 //   実績修正（タスク）data-actfix="<枠 ID>"（その枠の時刻の行が actualFixForm に変わる: data-af=date|start|len|end・data-actfixsave="<枠 ID>"・data-actfixcancel、その横に 実績を外す data-actremove="<枠 ID>"）
 //   実績修正（会議）data-mtgfix="<会議 ID>"（会議の行の時刻の行が変わる: data-af=start|len|end・data-mtgfixsave="<会議 ID>"・data-actfixcancel、その横に 実績を消す data-mtgclear="<会議 ID>"）
@@ -14,7 +15,7 @@ import { weekTasks, todayTasks, chaseTasks, candidateGroups } from "../../core/w
 import { actualSlots, ACTUAL_PLAN_FIXED } from "../../core/sessions.js";
 import { isClosed, lockReason, editLockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
-import { canStart, runningInfo } from "../running.js";
+import { canStart, runningInfo, elapsedText } from "../running.js";
 import { checklistOf } from "../../core/checklist.js";
 import { esc, fmtMD, wdJa, overText, dateInputHtml, suggestWaitHtml, projectChoices } from "../common.js";
 import { statusPill, slotHtml, lateBadgesHtml, dueLateHtml, restReasons, doneAskHtml } from "./prio.js";
@@ -128,7 +129,7 @@ export function dayActions(data, item, ctx) {
   };
 }
 
-/** 作業中の行・右の列の作業中の欄（runSideHtml）の「終了」（runbtns）。終了できないとき（runningInfo の canFinish が偽）は、「終了」を押せなくして理由を title に出す。「取り消す」は行の下の欄（runPaneHtml） */
+/** 週表示の作業中の行の「終了」（runbtns）。終了できないとき（runningInfo の canFinish が偽）は、「終了」を押せなくして理由を title に出す。「取り消す」は行の下の欄（runPaneHtml） */
 const runBtnsHtml = (finish) =>
   `<span class="runbtns"><button class="btn primary" data-runfinish${finish.reason ? ` disabled title="${esc(finish.reason)}"` : ""}>終了</button></span>`;
 
@@ -346,32 +347,35 @@ function todoParts(data, today, opts) {
 }
 
 /**
- * 日表示の右の列の「作業中」の欄（見ている日が今日で、作業中のときだけ。ほかは ""）。札・件名・作業中の印・「終了」の行と、その下の作業中の欄（runPaneHtml。タスクはチェックリスト・状態の選択・「取り消す」、会議は「取り消す」だけ）。
- * 閉じたプロジェクトのタスクの作業中も出す（「終了」は runningInfo の canFinish が偽で押せない。チェック・状態の選択は runPaneHtml が押せなくする）。ctx は baseCtx に day（見ている日）を足したもの
+ * 日表示の作業中の帯（時間軸の上の固定の段 #runband の中身。見ている日が今日で、作業中のときだけ。ほかは ""）。ctx は { now, today, day, statusOpts: { pendingWait, pendingDone } }。
+ * 1 段目（.rb-r1）: 作業中の印・件名・経過時間（elapsedText）・「終了」（runningInfo の canFinish が偽なら押せなくして、理由を title に）・「取り消す」。
+ * 2 段目（.rb-r2。タスクだけ）: チェックリスト（項目があるときだけ。Done のタスクでもチェックは押せる。閉じたプロジェクトなら押せない）と、状態の選択（確認は欄に入れない）。
+ * 待ち先の入力・Done の確認は、帯の下に重ねて出す浮かぶカード（.rb-card。#runband が帯とカードを包む）。会議は 1 段目だけ
  */
-function runSideHtml(data, ctx) {
+export function runBandHtml(data, ctx) {
   const info = ctx.day === ctx.today ? runningInfo(data, ctx.now) : null;
   if (!info) return "";
-  const task = info.kind === "task" ? data.tasks.find((t) => t.id === info.id) : null;
-  const tag = info.kind === "task" ? `<span class="kindtag task">タスク</span>` : `<span class="kindtag mtg">会議</span>`;
-  return `<section class="panel runside" aria-label="作業中"><h2>作業中</h2><div class="td-main">${tag}<span class="td-title">${esc(info.title)}</span><span class="pill runpill">${esc(runText(info, ctx.today))}</span>${runBtnsHtml({ reason: info.canFinish ? "" : info.reason })}</div>${runPaneHtml(data, { kind: info.kind, task }, ctx)}</section>`;
+  const t = info.kind === "task" ? data.tasks.find((x) => x.id === info.id) : null;
+  const r1 = `<div class="rb-r1"><span class="pill runpill">${esc(runText(info, ctx.today))}</span><span class="rb-ttl">${esc(info.title)}</span><span class="rb-el mono" title="経過時間">${elapsedText(info, ctx.now)}</span><button class="btn primary" data-runfinish${info.canFinish ? "" : ` disabled title="${esc(info.reason)}"`}>終了</button><button class="btn" data-runcancel>取り消す</button></div>`;
+  const r2 = t ? `<div class="rb-r2">${checklistOf(t).length > 0 ? checklistEditorHtml(t, { lock: editLockReason(data, t), ticks: !lockReason(data, t) }) : ""}${statusCellHtml(t, {}, false, { inline: false, lock: lockReason(data, t) })}</div>` : "";
+  const ask = t && (ctx.statusOpts.pendingWait === t.id || ctx.statusOpts.pendingDone?.id === t.id);
+  return `<div class="rb" role="group" aria-label="作業中">${r1}${r2}</div>${ask ? `<div class="rb-card" role="dialog" aria-label="状態の確認">${statusCellHtml(t, ctx.statusOpts, false, { inline: true })}</div>` : ""}`;
 }
 
 /**
- * スケジュール画面の日表示の右の列: 「催促」の帯・「作業中」の欄（runSideHtml）・「この週のタスク候補」（理由の組・この日に登録済み・完了。週の移動は無い）の順。見ている日の予定は、時間軸の枠に出す（この列には無い）。
+ * スケジュール画面の日表示の右の列: 「催促」の帯・「この週のタスク候補」（理由の組・この日に登録済み・完了。週の移動は無い）の順。見ている日の予定は、時間軸の枠に出す（この列には無い）。
  * 入力欄は data-td*・data-tp・data-ch（結線は app.js）
  * @param opts.week  候補の週の月曜日
- * @param opts.day   見ている日（省略は today）。登録済みの組・「この日へ」の文言と入力欄の初期値は、この日。催促・候補の並びと理由は today の基準。作業中の欄は、この日が today のときだけ
- * @param opts.now   {date, time} 未来の予定の枠の判定・作業中の「終了」を押せるか
+ * @param opts.day   見ている日（省略は today）。登録済みの組・「この日へ」の文言と入力欄の初期値は、この日。催促・候補の並びと理由は today の基準
+ * @param opts.now   {date, time} 未来の予定の枠の判定
  * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。候補の行にだけ出す
  * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
- * @param opts.pendingWait・opts.pendingDone 作業中の欄の状態の選択に出す確認（待ち先の入力・Done の確認）
  * @param opts.cgOpen  候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。無い組は、先頭の組だけ開く）
  */
 export function renderSideFull(data, today, opts) {
   const p = todoParts(data, today, opts);
   return `<div class="side full dayright">
-    ${p.chasePanel}${runSideHtml(data, { ...baseCtx(data, today, opts), day: opts.day ?? today })}
+    ${p.chasePanel}
     <section class="panel prio tdweek" aria-labelledby="h-rk"><h2 id="h-rk">この週のタスク候補</h2>${p.list}<p class="note" style="margin:10px 0 0">候補の行を時間軸へドラッグすると、落とした時刻に予定の枠を置けます(15分刻み・長さ1時間)。もう 1 枠は、登録済みの組の「もう 1 枠入れる」か、候補のドラッグで置けます。配置済みの枠もドラッグで移動できます。</p></section>
   </div>`;
 }

@@ -128,6 +128,7 @@ function render() {
   const tlLeft = view.querySelector(".tl-scroll")?.scrollLeft; // 日表示の時間軸の横の位置（重なる枠の列が多い日。開始・終了・ドラッグで描き直しても戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
   const keepFocus = focusSelector(document.activeElement);
+  const fromRb = !!document.activeElement?.closest?.(".rb-card"); // 作業中の帯の浮かぶカード（待ち先・Done の確認）の中の保存・キャンセルで閉じたら、状態の選択へフォーカスを戻す
   const card = view.querySelector(".tlcard"); if (card && card.dataset.cardfor === cardKey()) S.cardDraft = readCardDraft(card); // 日表示の浮かぶカードの入力途中の値を、作り直す前に写す（読み直しの描き直しでも消さない）
   try {
     view.innerHTML = renderBody();
@@ -135,6 +136,7 @@ function render() {
     view.innerHTML = `<section class="panel"><h2>画面を描けません</h2><p class="ask" style="max-width:none" role="alert">${esc(e.message)}</p><p>データファイル（data.json・personal.json）を直してから、このページを再読み込みしてください。</p></section>`;
     refreshBanner();
   }
+  if (fromRb && !S.focusSel && !view.querySelector(".rb-card")) S.focusSel = '.rb [data-f="status"]';
   if (S.pendingClose[0]) view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0], S.data.projects.find((p) => p.id === S.pendingClose[0].projectId).name));
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
@@ -227,9 +229,9 @@ function scrollToday(smooth) {
 
 /** syncSticky が測った高さ（CSS の変数。px） */
 const cssPx = (k) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(k)) || 0;
-/** スケジュールのページの固定の段（ヘッダー・操作の行・入力欄）の下端（画面の y）。週表示の日付の見出し・期限の行は、カレンダーの枠（.cal.wk）の中に固定するので、足さない */
+/** スケジュールのページの固定の段（ヘッダー・操作の行・入力欄・日表示の作業中の帯）の下端（画面の y）。週表示の日付の見出し・期限の行は、カレンダーの枠（.cal.wk）の中に固定するので、足さない */
 function stackBottom() {
-  return cssPx("--hh") + cssPx("--stop-h") + cssPx("--slot-h");
+  return cssPx("--hh") + cssPx("--stop-h") + cssPx("--slot-h") + cssPx("--band-h");
 }
 
 /** スケジュールを開いたとき（画面の切り替え・ファイルを開いたとき・「＋ 追加」のタスク追加）と、日表示・週表示を切り替えたときに、時間の軸の先頭に見せる時刻（分） */
@@ -471,6 +473,8 @@ function submitMsAdd(el) {
 /* ---------- 選択と削除 ---------- */
 /** 右の列の欄（予定変更・実績修正・今日へ・催促・会議の設定）と切り替えの確認を、すべて閉じる。作業中の欄（.runpane）は、画面の状態を持たないので、ここに入らない */
 const closePanes = () => { closeCard(); S.tdPlan = null; S.tdChase = null; S.askSwitch = null; };
+/** 日表示の作業中の帯の浮かぶカード（待ち先の入力・Done の確認）を閉じ、入力途中の値を捨てて、帯の状態の選択へフォーカスを戻す */
+const closeRbCard = () => { S.pendingWait = S.pendingDone = null; S.focusSel = '.rb [data-f="status"]'; };
 /** 開いている予定変更・実績修正・会議の設定（日表示の浮かぶカード。週表示は行の中の欄）の持ち主の枠の data-blk の値。無ければ null */
 const cardKey = () => S.rtOpen ?? S.actFix ?? (S.mtgSet ? `m:${S.mtgSet}` : null);
 /** 予定変更・実績修正・会議の設定を閉じ、下書きを捨てる。日表示では、開いたボタンへフォーカスを戻す（S.cardFrom） */
@@ -625,6 +629,7 @@ view.addEventListener("click", (e) => {
   const ckd = q("[data-ckdel]");
   if (ckd) { const [tid, iid] = ckd.dataset.ckdel.split("|"); apply((d) => removeChecklistItem(d, tid, iid)); return; }
   if (S.screen === "schedule" && S.sview === "day" && cardKey() && !q(".tlcard") && !q(`.blk[data-blk="${CSS.escape(cardKey())}"]`)) { S.cardFrom = null; closeCard(); render(); } // 浮かぶカードは、カードと持ち主の枠の外のクリックで閉じる（閉じたあと、押したものの操作もそのまま行う）
+  if (S.screen === "schedule" && S.sview === "day" && (S.pendingWait || S.pendingDone) && view.querySelector(".rb-card") && !q(".rb-card,.rb")) { closeRbCard(); render(); } // 作業中の帯のカードは、カードと帯の外のクリックで閉じる（同上）
   const pk = blockPressKind(q);
   const ge = q("[data-gedit]") ?? (S.screen === "schedule" && S.sview === "day" && Date.now() >= noBlockClickUntil && (pk === null || pk === "drag") ? q(".blk[data-blk]")?.querySelector("[data-gedit]") : null); // 日表示のタスクの枠は、件名を押したときと同じ（編集の窓）。ボタン・つまみ・ドラッグの直後は除く
   if (ge) { const r = ge.getBoundingClientRect(); openTaskPop(ge.dataset.gedit, e.detail ? e.clientX : r.left, e.detail ? e.clientY : r.bottom); return; } // キーボード(detail 0)は、ボタンの位置に出す
@@ -1002,7 +1007,7 @@ function startRun(target, slotId) {
   if (S.data.running) {
     const p = switchPreview(S.data, target, floored);
     if (!p.canSwitch) { toast(p.text); render(); return; } // 前の作業が「取り消す」だけの状態など: 確認は出さず、次も開始しない
-    openOnly("askSwitch", { target, slotId, floored }); render(); return;
+    S.pendingWait = S.pendingDone = null; openOnly("askSwitch", { target, slotId, floored }); render(); return; // 作業中の帯のカード（待ち先・Done の確認）は閉じ、入力途中の値を捨てる（同時に開くのは 1 つ）
   }
   const expect = seenRun();
   if (apply((d) => startRunning(d, target, floored, { slotId, expect }), `「${targetTitle(target)}」を ${floored.time} から作業中にしました`)) showRunningRow();
@@ -1322,10 +1327,10 @@ function onChange(el) {
   if (el.dataset.ckdone !== undefined) {
     const [tid, iid] = el.dataset.ckdone.split("|"), done = el.checked;
     const before = S.data.tasks.find((t) => t.id === tid);
-    const inForm = !!el.closest(".runpane"); // 作業中の欄（.runpane）のチェックだけは、Done のタスクでも押せる（updateChecklistItem の running）。apply で描き直したあとも、外れた古い要素の祖先で見分けられる
+    const inForm = !!el.closest(".runpane,.rb"); // 作業中の欄（.runpane）と作業中の帯（.rb）のチェックだけは、Done のタスクでも押せる（updateChecklistItem の running）。apply で描き直したあとも、外れた古い要素の祖先で見分けられる
     if (!apply((d) => updateChecklistItem(d, tid, iid, { done }, { running: inForm }))) return;
     if (!done) { S.ckKept.delete(tid); return; } // 外したら、「続ける」の記録を消す（最後のチェックを入れ直すと、また確認する）
-    // 最後のチェックを入れたら「Done にしますか？」。作業中の欄（.runpane）では出さない
+    // 最後のチェックを入れたら「Done にしますか？」。作業中の欄（.runpane）と作業中の帯（.rb）では出さない
     const c = clock();
     if (!inForm && lastCheckAsk(before, S.data.tasks.find((t) => t.id === tid), S.ckKept)) {
       const { future } = planDone(S.data, tid, "Done", c);
@@ -1680,6 +1685,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && imeActive(e)) return; // 日本語入力の変換中の Esc は、変換の取り消し（欄・浮かぶカードを閉じない）
   // 右の列の欄・確認は、開いている 1 つを閉じる（確認なら確認だけ。欄は残す）。タスク追加の下書きは、そのあと
   if (e.key === "Escape" && S.screen === "schedule" && S.askSwitch) { S.askSwitch = null; render(); return; }
+  if (e.key === "Escape" && S.screen === "schedule" && (S.pendingWait || S.pendingDone) && view.querySelector(".rb-card")) { closeRbCard(); render(); return; }
   if (e.key === "Escape" && S.screen === "schedule" && anyPane()) { closePanes(); render(); return; }
   if (e.key === "Escape" && S.screen === "schedule" && S.urgentDraft) { clearSel(); render(); }
 });

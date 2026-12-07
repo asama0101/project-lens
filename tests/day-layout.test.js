@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
 import { dueNowItems, elapsedText, msToNextQuarter } from "../plugins/project-lens/src/ui/running.js";
 import { belowCount } from "../plugins/project-lens/src/ui/views/schedule.js";
-import { renderSideFull } from "../plugins/project-lens/src/ui/views/todo.js";
+import { renderSideFull, runBandHtml } from "../plugins/project-lens/src/ui/views/todo.js";
 
 const D = "2026-12-09";
 const row = (id, group) => ({ task: { id }, group });
@@ -104,4 +104,70 @@ test("右の列: 期限超過だけが 36 件の日は、先頭の組が開き�
   assert.ok(h.includes('data-cgtoggle="overdue" aria-expanded="true">期限超過（36 件） ▾'), h.slice(0, 600));
   assert.ok(!/あと \d+ 件|ほか \d+ 件/.test(h));
   assert.ok(!h.includes("latebadge"), "候補のカードに期限超過の札が無い");
+});
+
+test("renderSideFull: 作業中の欄（.runside）が無い（作業中でも）", () => {
+  const data = mk([tk("T1", [slot("S1", "10:00", "11:00")])], [], { kind: "task", taskId: "T1", date: D, start: "09:00" });
+  const h = renderSideFull(data, D, { week: "2026-12-07", now: { date: D, time: "10:30" }, day: D });
+  assert.ok(!h.includes("runside") && !h.includes("data-runfinish") && !h.includes("data-runcancel") && !h.includes("runpane"), h);
+});
+
+// 作業中の帯（runBandHtml。時間軸の上の固定の段 #runband の中身）
+const NOW = { date: D, time: "10:30" };
+const bandCtx = (o = {}) => ({ now: NOW, today: D, day: D, statusOpts: { pendingWait: null, pendingDone: null }, ...o });
+const CK = [{ id: "c1", text: "一", done: true }, { id: "c2", text: "二", done: false }];
+const runTask = (extra = {}, projects = proj) => mk([tk("T1", [slot("S1", "10:00", "11:00")], { title: "帯のタスク", status: "In Progress", checklist: CK, ...extra })], [mt("M1", "10:00", "11:00", { title: "定例" })], { kind: "task", taskId: "T1", date: D, start: "09:00" }, projects);
+const btnIn = (h, attr) => h.match(new RegExp(`<button[^>]*${attr}[^>]*>[^<]*</button>`))?.[0] ?? "";
+const r1Of = (h) => h.match(/<div class="rb-r1">[^]*?<\/div>/)?.[0] ?? "";
+const rbOf = (h) => (h.includes('<div class="rb-card"') ? h.slice(0, h.indexOf('<div class="rb-card"')) : h);
+
+test("runBandHtml: 今日の日表示で作業中のときだけ出る（別の日・作業中なしは \"\"）", () => {
+  assert.ok(runBandHtml(runTask(), bandCtx()).startsWith('<div class="rb" role="group" aria-label="作業中">'));
+  assert.equal(runBandHtml(runTask(), bandCtx({ day: "2026-12-10" })), "", "別の日");
+  assert.equal(runBandHtml(mk([tk("T1", [slot("S1", "10:00", "11:00")])]), bandCtx()), "", "作業中なし");
+});
+
+test("runBandHtml: タスクは 2 段（1 段目に 終了・取り消す・経過時間、2 段目に チェックリストと状態の選択）。会議は 1 段目だけ", () => {
+  const h = runBandHtml(runTask(), bandCtx()), r1 = r1Of(h);
+  assert.ok(r1.includes('<span class="pill runpill">作業中 09:00〜</span>') && r1.includes('<span class="rb-ttl">帯のタスク</span>'), r1);
+  assert.ok(/<span class="rb-el[^"]*"[^>]*>01:30<\/span>/.test(r1), "経過時間（elapsedText）: " + r1);
+  assert.ok(btnIn(r1, "data-runfinish").includes(">終了<") && !btnIn(r1, "data-runfinish").includes("disabled"), r1);
+  assert.ok(btnIn(r1, "data-runcancel").includes(">取り消す<"), r1);
+  const r2 = h.slice(h.indexOf('<div class="rb-r2">'));
+  assert.ok(h.indexOf('<div class="rb-r1">') < h.indexOf('<div class="rb-r2">'), "1 段目の下に 2 段目");
+  assert.equal(r2.match(/data-ckdone=/g)?.length, 2, "チェックリスト");
+  const sel = r2.match(/<select[^]*?<\/select>/)?.[0] ?? "";
+  assert.ok(sel.includes('data-f="status" data-id="T1"') && !sel.includes("disabled"), sel);
+  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done"]);
+  const noCk = runBandHtml(runTask({ checklist: [] }), bandCtx());
+  assert.ok(noCk.includes('<div class="rb-r2">') && !noCk.includes("ckedit") && noCk.includes('data-f="status"'), "項目が無ければチェックリストを出さない: " + noCk);
+  const m = mk([], [mt("M1", "10:00", "11:00", { title: "定例" })], { kind: "meeting", eventId: "M1", date: D, start: "10:00" });
+  const mh = runBandHtml(m, bandCtx());
+  assert.ok(mh.includes('<span class="rb-ttl">定例</span>') && btnIn(mh, "data-runfinish") && btnIn(mh, "data-runcancel"), mh);
+  assert.ok(!mh.includes("rb-r2") && !mh.includes("ckedit") && !mh.includes('data-f="status"'), mh);
+});
+
+test("runBandHtml: 閉じたプロジェクトのタスク — 終了は disabled と title（理由）、取り消すは押せる、状態の選択は disabled、チェックは ticks なし", () => {
+  const h = runBandHtml(runTask({}, [{ id: "P", name: "P", status: "完了" }]), bandCtx());
+  assert.ok(h, "閉じたプロジェクトでも帯を出す");
+  assert.match(btnIn(h, "data-runfinish"), / disabled title="完了したプロジェクトのタスクは編集できません。状態を戻すと編集できます"/);
+  assert.ok(btnIn(h, "data-runcancel") && !btnIn(h, "data-runcancel").includes("disabled"), "取り消すは押せる");
+  assert.ok(/<select[^>]*data-f="status"[^>]*disabled/.test(h), "状態の選択は押せない");
+  assert.equal(h.match(/<input type="checkbox"[^>]*disabled/g)?.length, 2, "チェックは押せない");
+  const old = runBandHtml({ ...runTask(), running: { kind: "task", taskId: "T1", date: "2026-12-07", start: "09:00" } }, bandCtx());
+  assert.ok(btnIn(old, "data-runfinish").includes(' disabled title="2 日以上前に開始した作業中です。取り消してください"'), old);
+  const done = runBandHtml(runTask({ status: "Done" }), bandCtx());
+  assert.ok(!btnIn(done, "data-runfinish").includes("disabled") && !/<select[^>]*disabled/.test(done) && !/<input type="checkbox"[^>]*disabled/.test(done), "Done のタスクは、帯の中ではチェックと状態の選択を使える: " + done);
+});
+
+test("runBandHtml: Waiting の確認（pendingWait）と Done の確認（pendingDone）は、rb-card の中に出る。確認が無ければ rb-card が出ない", () => {
+  const w = runBandHtml(runTask(), bandCtx({ statusOpts: { pendingWait: "T1", pendingDone: null } }));
+  const card = w.slice(w.indexOf('<div class="rb-card" role="dialog" aria-label="状態の確認">'));
+  assert.ok(w.includes('<div class="rb-card" role="dialog" aria-label="状態の確認">') && card.includes('data-waitparty="T1"') && card.includes('data-waitok="T1"'), w);
+  assert.ok(!rbOf(w).includes("data-waitparty") && rbOf(w).includes('data-f="status"'), "帯の中は状態の選択のまま");
+  const pd = { id: "T1", status: "Done", n: 1, future: ["S1"], open: [], stage: "future", checkAll: false };
+  const d = runBandHtml(runTask(), bandCtx({ statusOpts: { pendingWait: null, pendingDone: pd } }));
+  assert.ok(d.slice(d.indexOf('<div class="rb-card"')).includes('data-doneok="T1"') && !rbOf(d).includes("data-doneok"), d);
+  assert.ok(!runBandHtml(runTask(), bandCtx()).includes("rb-card"), "確認が無い");
+  assert.ok(!runBandHtml(runTask(), bandCtx({ statusOpts: { pendingWait: "T9", pendingDone: null } })).includes("rb-card"), "ほかのタスクの確認");
 });

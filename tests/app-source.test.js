@@ -1320,14 +1320,14 @@ test("最後のチェックの Done の確認: onChange の ckdone の分岐で�
   const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
   assert.ok(i > 0, "ckdone の分岐");
   assert.ok(b.includes("lastCheckAsk(") && b.includes("S.ckKept"), b);
-  assert.ok(!b.includes("actualFormTask") && b.includes('el.closest(".runpane")'), "作業中の欄（.runpane の中のチェック）では出さない: " + b);
+  assert.ok(!b.includes("actualFormTask") && b.includes('el.closest(".runpane,.rb")'), "作業中の欄（.runpane）と作業中の帯（.rb）の中のチェックでは出さない: " + b);
   assert.ok(b.includes('stage: "last"') && b.includes('planDone(S.data, tid, "Done", '), b);
   assert.ok(b.includes("S.ckKept.delete(tid)"), "外したら「続ける」の記録を消す");
 });
 
-test("受入 3: 作業中の欄（.runpane）の中のチェックでは、最後の 1 つでも「Done にしますか？」（stage: \"last\"）を立てない", () => {
+test("受入 3: 作業中の欄（.runpane）・作業中の帯（.rb）の中のチェックでは、最後の 1 つでも「Done にしますか？」（stage: \"last\"）を立てない", () => {
   const oc = fnSource("onChange"), i = oc.indexOf("if (el.dataset.ckdone !== undefined)"), b = oc.slice(i, oc.indexOf("if (el.dataset.cktext !== undefined)", i));
-  assert.ok(/const inForm = !!el\.closest\("[^"]*\.runpane[^"]*"\)/.test(b), b);
+  assert.ok(/const inForm = !!el\.closest\("[^"]*\.runpane[^"]*"\)/.test(b) && b.includes('el.closest(".runpane,.rb")'), b);
 });
 
 test("受入 5・見直し 2: finishRun・cancelRun は、作業中のタスクの S.pendingDone・S.pendingWait を捨てる（欄が閉じたあと、行の下に確認を出し直さない）", () => {
@@ -1805,7 +1805,7 @@ test("受入 12: data-tddrop・clearTdDrop・data-tdrag・drag.today が app.js 
 });
 
 test("theme.css: 日表示の枠（.cal-body .blk）は、開始の直後のスクロールで、ページの固定の段と下端の帯に隠れない（scroll-margin）", () => {
-  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px}"));
+  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:64px}"));
 });
 
 test("上の固定の段の切り替えの確認（.runask）の押下では、タスク追加の下書きと切り替えの確認を消さない（欄外のクリックの許可リストに .runask）", () => {
@@ -2022,4 +2022,52 @@ test("app.js: [data-cgtoggle] の押下で S.cgOpen を反転して描き直す�
   assert.ok(h.includes("S.cgOpen.set(") && h.includes("aria-expanded") && h.includes("render()"), h);
   assert.ok(/side: \{[^}]*cgOpen: S\.cgOpen/.test(src), "scheduleOpts が side に渡す");
   assert.ok(!/store\.[^\n]*cgOpen|personal[^\n]*cgOpen|cgOpen[^\n]*personal/.test(src.replace(/\/\/.*$/gm, "")), "保存へ渡さない");
+});
+
+// ---- 作業中の帯（#runband。day-layout-v2 タスク 3） ----
+test("sticky.js: --band-h を測って root に入れる（#runband の offsetHeight）", () => {
+  assert.match(stk, /root\.setProperty\("--band-h", `\$\{view\.querySelector\("#runband"\)\?\.offsetHeight \?\? 0\}px`\)/);
+});
+
+test("theme.css: .sday .dayright の top・max-height と、ブロックの scroll-margin-top が var(--band-h) を含む", () => {
+  const dr = css.match(/\.sday \.dayright\{position:sticky;[^}]*\}/)?.[0] ?? "";
+  assert.ok(dr.includes("top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)"), dr);
+  assert.ok(dr.includes("max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 24px)"), dr);
+  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)"), "開始の直後のスクロールで、帯に隠れない");
+  assert.ok(css.includes("#view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)}"), "日表示の右の列の行（候補）も");
+  assert.ok(!css.includes(".runside"), "作業中の欄の規則は残さない");
+});
+
+test("theme.css: #runband は .stop・#mtgslot の下に貼り付き（sticky）、幅は時間軸と同じ（900px 以下は auto）。帯の規則は #view #runband か #view .sday で始まる", () => {
+  assert.ok(css.includes("#view #runband{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px));z-index:8;background:var(--surface);width:calc(100% - clamp(260px,22vw,340px) - 16px)}"));
+  assert.ok(/@media\(max-width:900px\)\{[^\n]*#view #runband\{width:auto\}/.test(css), "900px 以下は auto");
+  const rules = css.split(/\r?\n/).filter((l) => /\.rb[-{ :,.]|#runband/.test(l) && /^(#|\.|@media)/.test(l)); // 規則の行（説明のコメントの行を除く）
+  assert.ok(rules.length >= 4, rules.join("\n"));
+  for (const l of rules) for (const sel of l.replace(/\/\*.*?\*\//g, "").replace(/^@media\([^)]*\)\{/, "").split("}").map((x) => x.split("{")[0].trim()).filter(Boolean)) for (const one of sel.split(",")) assert.ok(/^#view (#runband|\.sday )/.test(one.trim()), `${one} / ${l}`);
+  assert.match(css, /#view #runband \.rb-card\{position:absolute;left:0;top:100%;[^}]*width:520px;max-width:100%/);
+});
+
+test("app.js: 切り替えの確認が出る（S.askSwitch が立つ）とき、S.pendingWait・S.pendingDone を null にする", () => {
+  const f = fnSource("startRun");
+  assert.match(f, /S\.pendingWait = S\.pendingDone = null; openOnly\("askSwitch", \{ target, slotId, floored \}\);/);
+});
+
+test("app.js: Esc は、状態の確認（pendingWait・pendingDone）を閉じて状態の選択へフォーカスを戻す。帯とカードの外のクリックも同じ", () => {
+  const i = src.indexOf('if (e.key === "Escape" && S.screen === "schedule" && S.askSwitch)');
+  const esc = src.slice(i, src.indexOf("\n", src.indexOf("\n", i) + 1));
+  assert.ok(/if \(e\.key === "Escape" && S\.screen === "schedule" && \(S\.pendingWait \|\| S\.pendingDone\) && view\.querySelector\("\.rb-card"\)\) \{ closeRbCard\(\); render\(\); return; \}/.test(esc), esc);
+  assert.match(src, /const closeRbCard = \(\) => \{ S\.pendingWait = S\.pendingDone = null; S\.focusSel = '\.rb \[data-f="status"\]'; \};/);
+  const ci = src.indexOf("if (S.screen === \"schedule\" && S.sview === \"day\" && cardKey() && !q(\".tlcard\")");
+  const click = src.slice(ci, src.indexOf("const pk = blockPressKind(q);", ci));
+  assert.match(click, /if \(S\.screen === "schedule" && S\.sview === "day" && \(S\.pendingWait \|\| S\.pendingDone\) && view\.querySelector\("\.rb-card"\) && !q\("\.rb-card,\.rb"\)\) \{ closeRbCard\(\); render\(\); \}/);
+});
+
+test("app.js: 帯のカードの中の保存・キャンセルで閉じたあとも、状態の選択へフォーカスを戻す（render がカードの有無を見る）", () => {
+  const r = fnSource("render");
+  const a = r.indexOf('const fromRb = !!document.activeElement?.closest?.(".rb-card");'), draw = r.indexOf("view.innerHTML = renderBody();"), back = r.indexOf('if (fromRb && !S.focusSel && !view.querySelector(".rb-card")) S.focusSel = \'.rb [data-f="status"]\';'), fs = r.indexOf("if (S.focusSel) {");
+  assert.ok(a > 0 && draw > a && back > draw && fs > back, `${a} ${draw} ${back} ${fs}`);
+});
+
+test("app.js: stackBottom は作業中の帯の高さ（--band-h）も足す", () => {
+  assert.ok(fnSource("stackBottom").includes('"--band-h"'));
 });

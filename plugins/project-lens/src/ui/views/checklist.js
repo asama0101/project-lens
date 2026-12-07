@@ -5,7 +5,7 @@ import { checklistOf } from "../../core/checklist.js";
 import { esc, checkMeterHtml, lockAttr } from "../common.js";
 
 /** lock: 編集できない理由（editLockReason）。あれば、チェック・文言・追加欄を disabled にし、取っ手と × を出さない。
- *  ticks: 作業中の欄（.runpane）で、Done のタスクのチェックだけは押せるようにする（lock があっても、チェックは disabled にしない） */
+ *  ticks: 作業中の欄（.runpane）・作業中の帯（.rb）で、Done のタスクのチェックだけは押せるようにする（lock があっても、チェックは disabled にしない） */
 export function checklistEditorHtml(t, { lock = null, ticks = false } = {}) {
   const id = esc(t.id);
   const off = lockAttr(lock), tickOff = ticks ? "" : off;

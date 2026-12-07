@@ -560,10 +560,23 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 日表示（スケジュール）: 時間軸（右の列を除いた幅いっぱい）と右の列（週表示の右の列と同じ幅） */
 .sday .dgrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);gap:16px;align-items:start}
 .sday .stop{width:calc(100% - clamp(260px,22vw,340px) - 16px)} /* 操作の行（切り替えの確認 .runask を含む）は、時間軸と同じ幅（右の列と、列のすきま 16px の分だけ狭い）。週表示のパネルの内側とも同じ幅で、「参加しない会議」と「週・日」のボタンが、週・日で同じ位置になる */
-.sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.sday .dayright{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:16px}
 @media(max-width:900px){.sday .stop{width:auto}.sday .dgrid{grid-template-columns:minmax(0,1fr)}.sday .dayright{position:static;max-height:none;overflow:visible}}
-/* 右の列の作業中の欄（今日の日表示で作業中のときだけ。催促の帯の下・候補の上） */
-.sday .runside{background:var(--accent-soft);border-color:var(--line)}
+/* 作業中の帯（#runband。今日の日表示で作業中のときだけ中身がある）: .stop・#mtgslot の下に貼り付く固定の段（高さは sticky.js が --band-h に測り、右の列の固定の位置とブロックの scroll-margin に足す）。幅は .stop と同じ（時間軸と同じ幅）。
+   帯（.rb）は 2 段（タスク。1 段目は作業中の印・件名・経過時間・終了・取り消す、2 段目はチェックリストと状態の選択）か 1 段（会議）。待ち先の入力・Done の確認は、帯の下に重ねて出す浮かぶカード（.rb-card。時間軸の枠は動かさない。色は .tlcard と同じ） */
+#view #runband{position:sticky;top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px));z-index:8;background:var(--surface);width:calc(100% - clamp(260px,22vw,340px) - 16px)}
+#view #runband:not(:empty){padding-bottom:8px}
+#view #runband .rb{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft)}
+#view #runband .rb-r1{display:flex;align-items:center;gap:8px;min-width:0}
+#view #runband .rb-r1>:not(.rb-ttl){flex:none}
+#view #runband .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
+#view #runband .rb-el{color:var(--ink)}
+#view #runband .rb-r2{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px}
+#view #runband .rb-r2 .ckedit{flex:1 1 320px;min-width:0;max-height:92px;overflow-y:auto;padding:0 4px;border:0} /* 帯が時間軸を狭めすぎないよう、チェックリストは約 2 行の高さで、中でスクロールする */
+#view #runband .rb-r2 .ck-row,#view #runband .rb-r2 .ck-add{min-height:28px}
+#view #runband .rb-r2>select{flex:none;width:auto}
+#view #runband .rb-card{position:absolute;left:0;top:100%;z-index:1;box-sizing:border-box;width:520px;max-width:100%;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}
+@media(max-width:900px){#view #runband{width:auto}}
 /* 日表示の時間軸: 左の時刻のレール（.tl-rail）は固定し、重なる枠の列（1 列 220px 以上。--lanes は列数の最大）が幅を超えるときは、時間軸（.dz）の外側の .tl-scroll だけが横にスクロールする。
    縦の内側スクロールは作らない（高さは内容どおり、縦はページのスクロール）。1 時間ごとの線は、.dz の背景で描く（レールの .hour の線はレールの幅だけ） */
 .sday .tl-grid{display:grid;grid-template-columns:44px minmax(0,1fr);height:auto}
@@ -655,7 +668,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}
 #view .wkplan>.tdlist{min-height:0;overflow-y:auto;padding:3px}
 #view .wkplan,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない。週表示は、行でなく欄に付ける（行に付けると、欄の中のスクロールでも固定の段の高さだけ離れる） */
-#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）、ページの固定の段と下端の帯に隠れない */
+#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:64px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）、ページの固定の段と下端の帯に隠れない */
+#view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)} /* 日表示の右の列の行（900px 以下で積むとき）は、作業中の帯の下にも隠れない */
 /* 週表示の日付の見出しの行は、カレンダーの枠の中の上端に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
 #view .cal.wk .week .dh{top:0}
 #view .cal.wk .week:first-child>div:first-child{position:sticky;top:0;z-index:7;background:var(--surface)}

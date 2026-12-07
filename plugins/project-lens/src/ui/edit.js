@@ -12,7 +12,7 @@ import { HOLIDAY_KINDS, isClosed, isTaskLocked, lockReason, lockReasonOfProject,
 const refuse = (reason) => {
   if (reason) throw new Error(reason);
 };
-/** allowDone: Done のタスクでも通す（メモ・状態の変更、Done にする流れの中の処理、作業中の欄のチェック）。閉じたプロジェクトは、これでも通さない */
+/** allowDone: Done のタスクでも通す（メモ・状態の変更、Done にする流れの中の処理、作業中の欄・作業中の帯のチェック）。閉じたプロジェクトは、これでも通さない */
 const mapTask = (data, id, fn, { allowDone = false } = {}) => {
   const cur = data.tasks.find((t) => t.id === id);
   if (!cur) throw new Error(`タスク ${id} がありません`);
@@ -146,7 +146,7 @@ export function addChecklistItem(data, taskId, text) {
 }
 
 /**
- * patch: { text?, done? }。opts.running: 作業中の欄（.runpane）のチェックから呼ぶときだけ true。作業中のタスクの「済み」の変更に限り、Done のタスクでも通す
+ * patch: { text?, done? }。opts.running: 作業中の欄（.runpane）・作業中の帯（.rb）のチェックから呼ぶときだけ true。作業中のタスクの「済み」の変更に限り、Done のタスクでも通す
  * （画面の状態ではなく、呼び出しの引数で決める。ガント・リストの窓から呼ぶ処理は渡さないので、Done のタスクは断る）
  */
 export function updateChecklistItem(data, taskId, itemId, patch, { running = false } = {}) {

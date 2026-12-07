@@ -4229,7 +4229,7 @@ test("カレンダーの会議のブロックは、押しても何も開かな�
 const stopOf = (html) => html.match(/<div class="stop">[^]*?<div id="mtgslot">/)?.[0] ?? "";
 const runAt = (d, run) => { d.running = run; return d; };
 
-test("作業中があっても、.stop に作業中の行は出ない（日表示・週表示・今日でない日、タスク・会議）。作業中の行は、選んだ日の予定の行（running）と日表示の右の列の作業中の欄", () => {
+test("作業中があっても、.stop に作業中の行は出ない（日表示・週表示・今日でない日、タスク・会議）。作業中の行は、選んだ日の予定の行（running）と日表示の時間軸の上の作業中の帯", () => {
   assert.equal(scheduleMod.runningBarHtml, undefined, "上の固定の段の作業中の行の部品は無い");
   const runs = [{ kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" }, { kind: "meeting", eventId: "M1", date: TODAY, start: "10:00" }, { kind: "task", taskId: "AA-0002", date: D19, start: "23:00" }];
   for (const run of runs) {
@@ -4359,7 +4359,7 @@ const paneOnly = (html) => {
 
 test("受入 2: 欄に状態の選択（To Do / In Progress / Waiting / Done の 4 つ）。select は data-f=\"status\" と data-id。いまの状態が選ばれている", () => {
   const d = ckData(), st = d.tasks.find((t) => t.id === "AA-0002").status;
-  const sel = paneOnly(tdHtml(d)).match(/<div class="rp-status">(<select[^]*?<\/select>)/)?.[1] ?? "";
+  const sel = paneOnly(tdPlan(d)).match(/<div class="rp-status">(<select[^]*?<\/select>)/)?.[1] ?? "";
   assert.ok(/^<select class="in" data-f="status" data-id="AA-0002"/.test(sel), sel);
   assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done"]);
   assert.ok(sel.includes(`<option selected>${st}</option>`), sel);
@@ -4367,7 +4367,7 @@ test("受入 2: 欄に状態の選択（To Do / In Progress / Waiting / Done の
 });
 
 test("受入 4: pendingWait が作業中のタスクなら、欄の中に待ち先の入力（data-waitparty・data-waitok）", () => {
-  const h = tdHtml(ckData(), { pendingWait: "AA-0002" }), pane = paneOnly(h);
+  const h = tdPlan(ckData(), { pendingWait: "AA-0002" }), pane = paneOnly(h);
   assert.ok(pane.includes('data-waitparty="AA-0002"') && pane.includes('data-waitok="AA-0002"') && pane.includes("data-waitno"), pane);
   assert.ok(!pane.includes('data-f="status"'), "確認の間は select の代わりに出す（リスト・ガントの窓と同じ）");
   assert.equal(count(h, /data-waitok=/g), 1, "欄の外には出ない");
@@ -4375,11 +4375,11 @@ test("受入 4: pendingWait が作業中のタスクなら、欄の中に待ち�
 
 test("受入 4: pendingDone（stage: \"check\"）なら、欄の中に「残りをすべてチェックして Done にする」、（stage: \"future\"）なら「解除して Done にする」。行の下（欄の外）には出ない", () => {
   const check = { id: "AA-0002", status: "Done", n: 0, future: [], open: ["二"], stage: "check", checkAll: false };
-  const h1 = tdHtml(ckData(), { pendingDone: check }), p1 = paneOnly(h1);
+  const h1 = tdPlan(ckData(), { pendingDone: check }), p1 = paneOnly(h1);
   assert.ok(btnOf(p1, 'data-ckall="AA-0002"').includes(">残りをすべてチェックして Done にする<") && p1.includes("data-doneno"), p1);
   assert.equal(count(h1, /data-ckall=/g), 1, "欄の外の data-ckall は 0");
   const future = { id: "AA-0002", status: "Done", n: 1, future: ["S2"], open: [], stage: "future", checkAll: false };
-  const h2 = tdHtml(ckData(), { pendingDone: future }), p2 = paneOnly(h2);
+  const h2 = tdPlan(ckData(), { pendingDone: future }), p2 = paneOnly(h2);
   assert.ok(btnOf(p2, 'data-doneok="AA-0002"').includes(">解除して Done にする<"), p2);
   assert.equal(count(h2, /data-doneok=/g), 1, "欄の外の data-doneok は 0");
 });
@@ -4392,10 +4392,11 @@ test("受入 3: 閉じたプロジェクトのタスクの作業中は、状態�
   assert.ok(/<select[^>]*data-f="status"[^>]*disabled/.test(statusCellHtml(t, {}, false, { inline: true, lock: "理由" })), "statusCellHtml は lock で select を disabled にする");
 });
 
-test("受入 4: 作業中のタスクの編集の窓を開いて Waiting を選んだときは、待ち先の入力は窓の中だけ（欄と二重にしない。submitWait が最初の入力を読むため）", () => {
+test("受入 4: 作業中のタスクの編集の窓を開いて Waiting を選んだときは、待ち先の入力は窓の中だけ（帯のカードと二重にしない。submitWait が最初の入力を読むため）", () => {
   const h = renderSchedule(ckData(), TODAY, { view: "day", date: TODAY, now: TD_NOW, tpop: { id: "AA-0002", x: 0, y: 0 }, pendingWait: "AA-0002" });
   assert.equal(count(h, /data-waitparty=/g), 1, h);
-  assert.ok(paneOnly(h).includes('data-f="status"') && !paneOnly(h).includes("data-waitparty"), paneOnly(h));
+  const band = h.slice(h.indexOf('<div id="runband">'), h.indexOf('<div class="dgrid">'));
+  assert.ok(band.includes('data-f="status"') && !band.includes("data-waitparty") && !band.includes("rb-card"), band);
 });
 
 test("受入 5: 作業中のタスクを Done にして、今日のただ 1 つの枠を解除しても、選んだ日の予定に行と欄が残り、「終了」を押せる", () => {
@@ -4885,9 +4886,9 @@ test("renderCalendar: Done のタスクの枠は薄く（locked）出し、ド�
   assert.ok(!html.includes('data-dragsess="S2"') && !html.includes('data-rz="S2"'), "S2 は AA-0002 の枠");
 });
 
-test("app.js: チェックの変更は、作業中の欄（.runpane）のときだけ running を渡す。ドラッグ・枠の安全網は editLockReason で見る", () => {
+test("app.js: チェックの変更は、作業中の欄（.runpane）と作業中の帯（.rb）のときだけ running を渡す。ドラッグ・枠の安全網は editLockReason で見る", () => {
   const app = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
-  assert.match(app, /const inForm = !!el\.closest\("\.runpane"\);/);
+  assert.match(app, /const inForm = !!el\.closest\("\.runpane,\.rb"\);/);
   assert.match(app, /updateChecklistItem\(d, tid, iid, \{ done \}, \{ running: inForm \}\)/);
   assert.match(app, /const sessLocked = .*editLockReason\(S\.data, t\)/);
   assert.match(app, /const te = .*editLockReason/);
@@ -5042,65 +5043,77 @@ test("浮かぶカード: 週表示は、いままでどおり行の中にその
   assert.ok(!h.includes("tlcard") && !h.includes("tl-cards") && wkPlan(h).includes('data-inl="rt"'), wkPlan(h));
 });
 
-/* ---------- 日表示の右の列（催促・作業中の欄・この週のタスク候補）と空の日の案内（SPEC day-timeline タスク 6） ---------- */
-/** 右の列の作業中の欄（section.runside）だけ */
-const runSideOf = (html) => html.match(/<section class="panel runside"[^]*?<\/section>/)?.[0] ?? "";
+/* ---------- 日表示の右の列（催促・この週のタスク候補）と、時間軸の上の作業中の帯（#runband）と、空の日の案内（SPEC day-timeline） ---------- */
+/** 日表示の作業中の帯（#runband の中身）。renderSchedule の日表示から切り出す */
+const bandOf = (html) => html.match(/<div id="runband">([^]*?)<\/div><div class="dgrid">/)?.[1] ?? "";
+const bandS = (d, o = {}) => bandOf(renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW, ...o }));
 const NOTE_T6 = "候補の行を時間軸へドラッグすると、落とした時刻に予定の枠を置けます(15分刻み・長さ1時間)。もう 1 枠は、登録済みの組の「もう 1 枠入れる」か、候補のドラッグで置けます。配置済みの枠もドラッグで移動できます。";
 
-test("受入 1: 日表示の右の列は、催促 → 作業中（今日・作業中のときだけ）→ 候補。「この日の予定」の見出し・.dcols・.tdtoday・data-tddrop が無い", () => {
+test("受入 1: 日表示の右の列は、催促 → 候補。作業中の欄（.runside）・「この日の予定」の見出し・.dcols・.tdtoday・data-tddrop が無い", () => {
   const d = runAt(plData(), { kind: "task", taskId: "AA-0002", date: TODAY, start: "09:00" });
   d.tasks.find((t) => t.id === "AA-0003").status = "Waiting";
   d.tasks.find((t) => t.id === "AA-0003").waitingOn = { party: "先方", since: "2026-10-10", expected: "2026-10-15" };
   const html = tdHtml(d);
   assert.ok(html.startsWith('<div class="side full dayright">'), html.slice(0, 60));
   const at = (s) => html.indexOf(s);
-  assert.ok(at('class="panel tdchase"') >= 0 && at('class="panel tdchase"') < at('class="panel runside"') && at('class="panel runside"') < at('id="h-rk"'), "催促 → 作業中 → 候補");
-  for (const k of ["この日の予定", "dcols", "tdtoday", "data-tddrop", 'id="h-td"', "todaytasks"]) assert.ok(!html.includes(k), k);
+  assert.ok(at('class="panel tdchase"') >= 0 && at('class="panel tdchase"') < at('id="h-rk"'), "催促 → 候補");
+  for (const k of ["runside", "data-runfinish", "data-runcancel", "この日の予定", "dcols", "tdtoday", "data-tddrop", 'id="h-td"', "todaytasks"]) assert.ok(!html.includes(k), k);
   const page = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW });
-  for (const k of ["この日の予定", "dcols", "tdtoday", "data-tddrop", 'id="h-td"']) assert.ok(!page.includes(k), `renderSchedule: ${k}`);
+  for (const k of ["runside", "この日の予定", "dcols", "tdtoday", "data-tddrop", 'id="h-td"']) assert.ok(!page.includes(k), `renderSchedule: ${k}`);
   assert.ok(page.indexOf('<div class="dgrid"><div id="calslot">') >= 0 && page.indexOf('id="calslot"') < page.indexOf('class="side full dayright"'), "時間軸 → 右の列");
 });
 
-test("受入 9: 作業中の欄（タスク）は、チェックリスト・状態の select（4 つ）・「取り消す」・「終了」。会議は「取り消す」「終了」だけ。今日でない日・作業中でないときは無い", () => {
-  const side = runSideOf(tdHtml(ckData()));
-  assert.ok(side.startsWith('<section class="panel runside" aria-label="作業中"><h2>作業中</h2><div class="td-main"><span class="kindtag task">タスク</span><span class="td-title">予定のタスク</span><span class="pill runpill">作業中 09:00〜</span>'), side);
-  assert.equal(count(side, /data-ckdone=/g), 2, "チェックリスト");
-  const sel = side.match(/<div class="rp-status">(<select[^]*?<\/select>)/)?.[1] ?? "";
+test("renderSchedule(day): #runband が #mtgslot の後・時間軸の前にある。週表示には出ない", () => {
+  const d = ckData();
+  const page = renderSchedule(d, TODAY, { view: "day", date: TODAY, now: TD_NOW });
+  const slot = page.indexOf('<div id="mtgslot">'), band = page.indexOf('<div id="runband">'), cal = page.indexOf('<div class="dgrid"><div id="calslot">');
+  assert.ok(slot >= 0 && slot < band && band < cal, `${slot} ${band} ${cal}`);
+  assert.ok(bandOf(page).startsWith('<div class="rb" role="group" aria-label="作業中">'), bandOf(page));
+  assert.equal(bandS(plData()), "", "作業中でなければ空の #runband");
+  assert.ok(renderSchedule(plData(), TODAY, { view: "day", date: TODAY, now: TD_NOW }).includes('<div id="runband"></div><div class="dgrid">'), "空でも置き場は残す");
+  assert.equal(bandS(d, { date: D21 }), "", "今日でない日");
+  for (const date of [TODAY, D21]) assert.ok(!renderSchedule(d, TODAY, { view: "week", date, now: TD_NOW }).includes("runband"), `週表示 ${date}`);
+});
+
+test("受入 9: 作業中の帯（タスク）は、チェックリスト・状態の select（4 つ）・「取り消す」・「終了」。会議は「取り消す」「終了」だけ", () => {
+  const band = bandS(ckData());
+  assert.ok(band.includes('<span class="pill runpill">作業中 09:00〜</span><span class="rb-ttl">予定のタスク</span>'), band);
+  assert.equal(count(band, /data-ckdone=/g), 2, "チェックリスト");
+  const sel = band.match(/<div class="rb-r2">[^]*?(<select[^]*?<\/select>)/)?.[1] ?? "";
   assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done"]);
-  assert.ok(btnOf(side, "data-runcancel").includes(">取り消す<") && btnOf(side, "data-runfinish").includes(">終了<") && !btnOf(side, "data-runfinish").includes("disabled"), side);
-  const m = runSideOf(tdHtml(runAt(plData(), { kind: "meeting", eventId: "M1", date: TODAY, start: "10:00" })));
-  assert.ok(m.includes('<span class="kindtag mtg">会議</span><span class="td-title">定例</span>'), m);
+  assert.ok(btnOf(band, "data-runcancel").includes(">取り消す<") && btnOf(band, "data-runfinish").includes(">終了<") && !btnOf(band, "data-runfinish").includes("disabled"), band);
+  const m = bandS(runAt(plData(), { kind: "meeting", eventId: "M1", date: TODAY, start: "10:00" }));
+  assert.ok(m.includes('<span class="rb-ttl">定例</span>'), m);
   assert.equal(count(m, /<button/g), 2, m);
-  assert.ok(btnOf(m, "data-runcancel") && btnOf(m, "data-runfinish") && !m.includes("rp-status") && !m.includes("ckedit"), m);
-  assert.equal(runSideOf(tdHtml(ckData(), { day: D21 })), "", "今日でない日");
-  assert.equal(runSideOf(tdHtml(plData())), "", "作業中でない");
+  assert.ok(btnOf(m, "data-runcancel") && btnOf(m, "data-runfinish") && !m.includes("rb-r2") && !m.includes("ckedit"), m);
 });
 
 test("受入 9: 2 日以上前に始めた作業中・閉じたプロジェクトのタスクは「終了」が disabled で title に理由", () => {
-  const old = runSideOf(tdHtml(runAt(plData(), { kind: "task", taskId: "AA-0002", date: "2026-10-18", start: "09:00" })));
+  const old = bandS(runAt(plData(), { kind: "task", taskId: "AA-0002", date: "2026-10-18", start: "09:00" }));
   assert.ok(btnOf(old, "data-runfinish").includes(' disabled title="2 日以上前に開始した作業中です。取り消してください"'), old);
   assert.ok(btnOf(old, "data-runcancel") && !btnOf(old, "data-runcancel").includes("disabled"), "取り消すは押せる");
   const d = ckData();
   d.projects[0].status = "完了";
-  const closed = runSideOf(tdHtml(d));
-  assert.ok(closed, "閉じたプロジェクトのタスクでも欄を出す");
+  const closed = bandS(d);
+  assert.ok(closed, "閉じたプロジェクトのタスクでも帯を出す");
   assert.match(btnOf(closed, "data-runfinish"), / disabled title="[^"]+"/, closed);
   assert.ok(btnOf(closed, "data-runcancel") && !btnOf(closed, "data-runcancel").includes("disabled"), "取り消すは押せる");
   assert.ok(/<select[^>]*data-f="status"[^>]*disabled/.test(closed), "状態の select は押せない");
 });
 
-test("受入 9・11: pendingWait・pendingDone の確認は欄の中に出る。Done のタスクの作業中も「終了」を押せる", () => {
-  const w = runSideOf(tdHtml(ckData(), { pendingWait: "AA-0002" }));
-  assert.ok(w.includes('data-waitparty="AA-0002"') && w.includes('data-waitok="AA-0002"'), w);
+test("受入 9・11: pendingWait・pendingDone の確認は帯の下のカード（.rb-card）に出る。Done のタスクの作業中も「終了」を押せる", () => {
+  const w = bandS(ckData(), { pendingWait: "AA-0002" });
+  const card = w.slice(w.indexOf('<div class="rb-card"'));
+  assert.ok(card.includes('data-waitparty="AA-0002"') && card.includes('data-waitok="AA-0002"'), w);
   const pd = { id: "AA-0002", status: "Done", n: 1, future: ["S2"], open: [], stage: "future", checkAll: false };
-  const h = tdHtml(ckData(), { pendingDone: pd });
-  assert.ok(btnOf(runSideOf(h), 'data-doneok="AA-0002"'), runSideOf(h));
-  assert.equal(count(h, /data-doneok=/g), 1, "欄の外には出ない");
+  const h = renderSchedule(ckData(), TODAY, { view: "day", date: TODAY, now: TD_NOW, pendingDone: pd });
+  assert.ok(btnOf(bandOf(h).slice(bandOf(h).indexOf('<div class="rb-card"')), 'data-doneok="AA-0002"'), bandOf(h));
+  assert.equal(count(h, /data-doneok=/g), 1, "カードの外には出ない");
   const done = ckData();
   done.tasks.find((t) => t.id === "AA-0002").status = "Done";
-  const s = runSideOf(tdHtml(done));
+  const s = bandS(done);
   assert.ok(btnOf(s, "data-runfinish") && !btnOf(s, "data-runfinish").includes("disabled"), s);
-  assert.ok(s.includes('data-f="status" data-id="AA-0002"') && s.includes("data-ckdone="), "Done のチェックと状態は欄の中で使える");
+  assert.ok(s.includes('data-f="status" data-id="AA-0002"') && s.includes("data-ckdone="), "Done のチェックと状態は帯の中で使える");
 });
 
 test("受入 12: 候補の列に「この日の予定」の語が無く、注記と「この日に登録済み（N 件）」が新しい文。data-tdrag が無く、data-dragtask は残る", () => {
