@@ -1181,3 +1181,15 @@ test("moveProjectTo: 完了のプロジェクトも動かせる。ないプロ�
   assert.throws(() => moveProjectTo(load(), "ZZ", { beforeId: null }), /プロジェクト ZZ がありません/);
   assert.throws(() => moveProjectTo(load(), "AA", { beforeId: "ZZ" }), /プロジェクト ZZ がありません/);
 });
+
+test("マイルストーン: 押した時点の { name, date } を渡すと、最新のデータで位置がずれても、押したものに当たる（保存の競合での当て直し）", () => {
+  const d = load();
+  const target = { name: "本番切替", date: proj(d, "AA").milestones[1].date };
+  const fresh = addMilestone(d, "AA", { name: "設計完了", date: "2026-01-01" }); // 他の人が、より早い日付を足した（位置が 1 つずれる）
+  const names = (x) => proj(x, "AA").milestones.map((m) => m.name);
+  assert.deepEqual(names(deleteMilestone(fresh, "AA", 1, target)), ["設計完了", "機器発注"], "位置 1 でなく、名前と日付で消す");
+  assert.deepEqual(names(deleteMilestone(fresh, "AA", 1)), ["設計完了", "本番切替"], "expect が無ければ、これまでどおり位置（対照）");
+  assert.equal(proj(moveMilestone(fresh, "AA", 1, 3, target), "AA").milestones.find((m) => m.name === "本番切替").date, addDays(target.date, 3));
+  assert.equal(proj(updateMilestone(fresh, "AA", 1, { name: "新" }, target), "AA").milestones.some((m) => m.name === "新"), true);
+  assert.throws(() => deleteMilestone(d, "AA", 1, { name: "本番切替", date: "1999-01-01" }), /見つかりません/);
+});

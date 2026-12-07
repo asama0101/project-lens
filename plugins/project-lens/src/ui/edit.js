@@ -218,15 +218,23 @@ const sortedMs = (list) => [...list].sort(byDate);
 const checkIndex = (p, index) => {
   if (!Number.isInteger(index) || index < 0 || index >= (p.milestones ?? []).length) throw new Error(`マイルストーン ${index} がありません`);
 };
+/** 編集の対象の位置。expect（押した時点の { name, date }）があれば、最新のデータから名前と日付で探し直す
+ *  （保存の競合で当て直すとき、他の人が足した・消したマイルストーンで位置がずれても、別のものに当たらない）。見つからなければ throw。 */
+const msIndex = (p, index, expect) => {
+  if (!expect) { checkIndex(p, index); return index; }
+  const i = (p.milestones ?? []).findIndex((m) => m.name === expect.name && m.date === expect.date);
+  if (i < 0) throw new Error(`マイルストーン「${expect.name}」が見つかりません（他の変更で、名前か日付が変わったか、消えました）`);
+  return i;
+};
 
 export function addMilestone(data, projectId, m) {
   if (!isDate(m.date)) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
   return mapProject(data, projectId, (p) => ({ ...p, milestones: sortedMs([...(p.milestones ?? []), { name: m.name, date: m.date }]) }));
 }
 
-export function updateMilestone(data, projectId, index, patch) {
+export function updateMilestone(data, projectId, index, patch, expect = null) {
   return mapProject(data, projectId, (p) => {
-    checkIndex(p, index);
+    index = msIndex(p, index, expect);
     const cur = p.milestones[index];
     const next = { name: cur.name, date: cur.date };
     if ("name" in patch) next.name = String(patch.name ?? "").trim() || cur.name;
@@ -238,17 +246,18 @@ export function updateMilestone(data, projectId, index, patch) {
   });
 }
 
-export function deleteMilestone(data, projectId, index) {
+export function deleteMilestone(data, projectId, index, expect = null) {
   return mapProject(data, projectId, (p) => {
-    checkIndex(p, index);
+    index = msIndex(p, index, expect);
     return { ...p, milestones: p.milestones.filter((_, i) => i !== index) };
   });
 }
 
-export function moveMilestone(data, projectId, index, days) {
-  const cur = data.projects.find((p) => p.id === projectId)?.milestones?.[index];
+export function moveMilestone(data, projectId, index, days, expect = null) {
+  const ms = data.projects.find((p) => p.id === projectId)?.milestones ?? [];
+  const cur = expect ? ms.find((m) => m.name === expect.name && m.date === expect.date) : ms[index];
   if (!cur) throw new Error(`マイルストーン ${index} がありません`);
-  return updateMilestone(data, projectId, index, { date: addDays(cur.date, days) });
+  return updateMilestone(data, projectId, index, { date: addDays(cur.date, days) }, expect);
 }
 
 // ---- ガントのドラッグ ----

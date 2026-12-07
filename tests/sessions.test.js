@@ -486,3 +486,14 @@ test("実績のある予定の枠は、予定の時刻を変えられない（mo
   assert.equal(moveSession(cleared, "S8", { date: "2026-10-16", start: "09:00" }, NOW).error, undefined, "実績を外すと動かせる");
   assert.equal(resizeSession(d, "S5", "13:00", NOW).error, undefined, "実績の無い枠は今までどおり");
 });
+
+test("addSession: 新しい枠の ID は、行き場のない枠（orphanSessions）の ID とも重ならない", () => {
+  const d = load();
+  d.orphanSessions = [{ id: "S900", date: "2026-10-20", start: "09:00", end: "10:00", kind: "planned", from: "ZZ-0001" }];
+  const r = addSession(d, "AA-0005", { date: "2026-10-21", start: "09:00", end: "10:00" });
+  assert.ok(!r.error, r.error);
+  const out = r.data;
+  const ids = [...out.tasks.flatMap((t) => t.sessions), ...out.orphanSessions].map((x) => x.id);
+  assert.equal(new Set(ids).size, ids.length, ids.join());
+  assert.ok(out.tasks.flatMap((t) => t.sessions).some((x) => x.id === "S901"), "最大 + 1");
+});

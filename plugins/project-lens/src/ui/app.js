@@ -53,6 +53,9 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
+/** 押した時点の画面のマイルストーン（{ name, date }）。保存の競合で当て直すとき、位置がずれても別のものに当たらないよう、編集に渡す。 */
+const msKey = (pid, i) => { const m = S.data.projects.find((p) => p.id === pid)?.milestones?.[i]; return m ? { name: m.name, date: m.date } : null; };
+
 const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, dueMore: S.dueMore, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null, cardDraft: S.cardDraft, cgOpen: S.cgOpen } });
 
 function renderBody() {
@@ -700,7 +703,7 @@ view.addEventListener("click", (e) => {
   const ma = q("[data-msadd]");
   if (ma) { const p = S.data.projects.find((x) => x.id === ma.dataset.msadd); apply((d) => addMilestone(d, p.id, { name: "新しいマイルストーン", date: p.due }), "マイルストーンを追加しました"); return; }
   const md = q("[data-msdel]");
-  if (md) { const [pid, i] = md.dataset.msdel.split("|"); apply((d) => deleteMilestone(d, pid, +i), "マイルストーンを削除しました"); return; }
+  if (md) { const [pid, i] = md.dataset.msdel.split("|"); const ms = msKey(pid, +i); apply((d) => deleteMilestone(d, pid, +i, ms), "マイルストーンを削除しました"); return; }
   const dl = q("[data-del]");
   if (dl && S.screen === "schedule") { S.tpop = { ...S.tpop, askDel: true }; render(); return; } // スケジュールは、窓の中に削除の確認を出す（ガントは、行の上に出す）
   if (dl) { S.askDel = dl.dataset.del; S.tpop = null; render(); return; }
@@ -1349,8 +1352,8 @@ function onChange(el) {
     return;
   }
   if (el.dataset.mf) {
-    const pid = el.dataset.pid, i = +el.dataset.i;
-    apply((d) => updateMilestone(d, pid, i, { [el.dataset.mf]: el.value }), "マイルストーンを更新しました");
+    const pid = el.dataset.pid, i = +el.dataset.i, ms = msKey(pid, i);
+    apply((d) => updateMilestone(d, pid, i, { [el.dataset.mf]: el.value }, ms), "マイルストーンを更新しました");
     return;
   }
   if (el.dataset.ckdone !== undefined) {
@@ -1694,8 +1697,9 @@ view.addEventListener("mousedown", (e) => {
       msg = `${p.name}: ${fmtMD(mode === "l" ? addDays(s0, ns) : p.start)}〜${fmtMD(mode === "r" ? addDays(s0, ne) : p.due)}`;
     } else {
       const pid = p.id;
-      try { result = { data: moveMilestone(S.data, pid, mIdx, dd) }; } catch (err) { result = { error: err.message }; } // moveMilestone は拒否を投げる（apply の外で試すため）
-      dragEdit = (d) => moveMilestone(d, pid, mIdx, dd);
+      const ms = msKey(pid, mIdx);
+      try { result = { data: moveMilestone(S.data, pid, mIdx, dd, ms) }; } catch (err) { result = { error: err.message }; } // moveMilestone は拒否を投げる（apply の外で試すため）
+      dragEdit = (d) => moveMilestone(d, pid, mIdx, dd, ms);
       msg = `マイルストーン「${p.milestones[mIdx].name}」を ${fmtMD(addDays(s0, ne))} に変更しました`;
     }
     if (result.error) { toast(result.error); render(); return; }

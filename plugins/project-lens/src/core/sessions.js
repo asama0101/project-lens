@@ -43,7 +43,7 @@ export function sessionKind(session, now, actuals = []) {
 }
 
 const nextId = (data) => {
-  const max = allSessions(data).reduce((m, s) => Math.max(m, +(/^S(\d+)$/.exec(s.id)?.[1] ?? 0)), 0);
+  const max = [...allSessions(data), ...(data.orphanSessions ?? [])].reduce((m, s) => Math.max(m, +(/^S(\d+)$/.exec(s.id)?.[1] ?? 0)), 0);
   return `S${max + 1}`;
 };
 

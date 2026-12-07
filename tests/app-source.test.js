@@ -1462,7 +1462,7 @@ test("app.js: ガントのドラッグは、閉じたプロジェクトのタス
   assert.match(md, /const locked = kind === "t" && !!editLockReason\(S\.data, t\)/, "閉じたプロジェクト・Done のタスクは、動かさない（クリックで窓は開く）");
   assert.match(md, /if \(locked\) return;/, "mousemove で動かさない");
   assert.match(md, /if \(kind !== "t" && lockReasonOfProject\(p\)\) return;/, "◆・全体バーは始めない");
-  assert.match(md, /try \{ result = \{ data: moveMilestone\(S\.data, pid, mIdx, dd\) \}; \} catch \(err\) \{ result = \{ error: err\.message \}; \}/);
+  assert.match(md, /try \{ result = \{ data: moveMilestone\(S\.data, pid, mIdx, dd, ms\) \}; \} catch \(err\) \{ result = \{ error: err\.message \}; \}/);
 });
 
 test("app.js: プロジェクトを閉じた直後の通知（closedMsg）は、長く出す（CLOSED_MS）", () => {
