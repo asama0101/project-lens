@@ -1834,6 +1834,22 @@ test("theme.css: 日表示の枠のボタン（.tlb）は高さ 20px、tl-big �
     assert.ok(r.slice(0, r.indexOf("{")).split(",").every((s) => /^\s*#view \.sday /.test(s)), `日表示の接頭辞: ${r}`);
 });
 
+test("theme.css: 作業中でない枠のボタンは opacity:0 だけで隠し（Tab で届く）、:hover と :focus-within で opacity:1。作業中の枠（data-runblk）は、いつも opacity:1", () => {
+  const lines = css.split(/\r?\n/).filter((l) => /\.tl-btns\b/.test(l) && /opacity/.test(l) && !l.startsWith("/*"));
+  const hide = lines.find((l) => /:not\(\[data-runblk\]\) \.tl-btns\{[^}]*opacity:0/.test(l)) ?? "";
+  assert.ok(hide.startsWith("#view .sday "), `隠す規則が無い: ${lines}`);
+  assert.ok(!/display:|visibility:/.test(hide), "display・visibility では隠さない");
+  assert.match(css, /#view \.sday \.blk:hover \.tl-btns,#view \.sday \.blk:focus-within \.tl-btns\{opacity:1\}/);
+  assert.match(css, /#view \.sday \.blk\[data-runblk\] \.tl-btns\{opacity:1\}/);
+  const btns = css.split(/\r?\n/).filter((l) => /\.tl-btns\b/.test(l) && !l.startsWith("/*") && !/opacity:0/.test(l));
+  assert.ok(btns.every((l) => !/display:none|visibility:hidden/.test(l)), "ボタンを display:none・visibility:hidden にしない");
+});
+
+test("theme.css: 縮め方は「ボタンが出ているとき、全部見せる」（旧「ボタンは常に全部見せる」は残さない）", () => {
+  assert.ok(css.includes("出ているとき、全部見せる"));
+  assert.ok(!css.includes("ボタンは常に全部見せる"));
+});
+
 test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（週の題と日の題で、左の組の幅をそろえる）", () => {
   const box = /#view \.toolbar \.ttlbox\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.match(box, /min-width:\s*11em/);

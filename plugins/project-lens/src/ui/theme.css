@@ -695,7 +695,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 30 分未満の枠・会議（short）は、時刻と件名を 1 行に並べ、上下の余白を詰める（15 分は 22px） */
 #view .cal .blk.short{padding-top:1px;padding-bottom:1px;white-space:nowrap;text-overflow:ellipsis}
 #view .cal .blk.short .tm{display:inline;margin-right:4px}
-/* 日表示の枠の中身（.tl-row: 札・プロジェクト名・件名・時刻・状態などの札。.tl-btns: 文字のボタン .tlb）。ボタンは常に全部見せ、幅が足りないときは、件名 → プロジェクト名 → 時刻 → 札の順に「…」で縮める。
+/* 日表示の枠の中身（.tl-row: 札・プロジェクト名・件名・時刻・状態などの札。.tl-btns: 文字のボタン .tlb）。ボタンは、乗せた枠・Tab で入った枠にだけ出し（opacity:0 で隠すので Tab で届く。作業中の枠は、いつも出す）、出ているとき、全部見せる。幅が足りないときは、件名 → プロジェクト名 → 時刻 → 札の順に「…」で縮める。
    最低の高さは 20px。ボタンは枠の上辺側に置き、下端の掴み（.rz・高さ 6px）と重ねない（15 分の枠だけは、掴みを 4px にしてボタンの下端に重ねる）: 15 分の枠（tl-s15・20px）は件名と同じ行の右寄せ、30 分の枠（tl-s30・42px）は 上の線 1 + 件名 12 + 1 + ボタン 20 = 34px で .rz の上端 35px より上 */
 #view .sday .cal .blk{min-height:20px}
 #view .sday .tl-row{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
@@ -708,6 +708,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .sday .tl-ttl{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-align:left}
 #view .sday span.tl-ttl{cursor:inherit}
 #view .sday .tl-btns{display:flex;gap:3px;flex:none}
+#view .sday .blk:not([data-runblk]) .tl-btns{opacity:0}
+#view .sday .blk:hover .tl-btns,#view .sday .blk:focus-within .tl-btns{opacity:1}
+#view .sday .blk[data-runblk] .tl-btns{opacity:1}
 #view .sday .tlb{height:20px;padding:0 5px;font-size:11px;line-height:18px}
 #view .sday .blk.tl-big .tlb{height:24px;line-height:22px}
 #view .sday .blk.tl-s15{padding-block:0;border-block-width:0}
