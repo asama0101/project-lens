@@ -41,6 +41,12 @@ export function msToNextQuarter(date = new Date()) {
   return Q - (t % Q) + 500;
 }
 
+/** 15 分ごとの更新で何をするか。"none" は何もしない（スケジュール以外・固定の時計）、"line" は赤い線だけ動かす（入力・カード・ドラッグなどの最中）、"redraw" は描き直す */
+export function tickAction({ screen, busy, fixed }) {
+  if (screen !== "schedule" || fixed) return "none";
+  return busy ? "line" : "redraw";
+}
+
 /** 作業中が同じか（種別・タスクか会議の ID・日付・開始・枠 ID）。どちらも無ければ同じ */
 const sameRun = (a, b) => {
   if (!a || !b) return !a && !b;

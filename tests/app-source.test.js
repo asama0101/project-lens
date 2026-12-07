@@ -2131,3 +2131,23 @@ test("theme.css: .tl-more は時間軸の下端に貼り付く（position:sticky
   for (const s of ["position:sticky", "bottom:0", "height:36px"]) assert.ok(main.includes(s), s + ": " + main);
   assert.ok(css.includes("#view .sday .tl-more[hidden]{display:none}"), "hidden で消える");
 });
+
+test("app.js: tick は msToNextQuarter で次を予約し、固定の時計（?today=）では予約しない", () => {
+  assert.match(src, /setTimeout\(\(\) => \{ tick\(\); scheduleTick\(\); \}, msToNextQuarter\(\)\)/);
+  assert.match(src, /const fixedClock = !!params\.get\("today"\)/);
+  assert.match(src, /if \(!fixedClock\) scheduleTick\(\)/);
+  assert.match(src, /tickAction\(\{ screen: S\.screen, busy: busy\(\), fixed: fixedClock \}\)/);
+});
+
+test("app.js: busy は入力・カード・確認・ドラッグ・押下中を見る。busy のとき render せず tickPending を立て、15 秒ごとに描き直す", () => {
+  const m = src.match(/function busy\(\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  for (const k of ["isEditing()", "anyPane()", "S.tpop", "S.pendingWait", "S.pendingDone", "S.askSwitch", "drag", "pressing"]) assert.ok(m.includes(k), `busy に ${k} が無い`);
+  assert.match(src, /S\.tickPending = true/);
+  assert.match(src, /setInterval\(\(\) => \{ if \(S\.tickPending && !busy\(\)\) \{ S\.tickPending = false; render\(\); \} \}, 15000\)/);
+});
+
+test("app.js: moveNowLine は .nowline の top を calendarGeometry().tp(...) に直す", () => {
+  const m = src.match(/function moveNowLine\(\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(m, /querySelectorAll\("\.nowline"\)/);
+  assert.match(m, /calendarGeometry\(\)\.tp\(toMin\(clock\(\)\.time\)\)/);
+});

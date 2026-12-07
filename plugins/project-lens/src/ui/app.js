@@ -1812,6 +1812,27 @@ function approveRequest(id) {
   toast(after === "applied" ? "反映しました" : "提案のあとにデータが変わったので、反映しませんでした。「もう一度提案してもらう」を押してください");
 }
 
+// 15 分刻み（:00・:15・:30・:45）の自動更新。赤い線・経過時間・未確認・「いま」・「開始の時間です」の帯を、時刻に合わせる
+const fixedClock = !!params.get("today"); // ?today= の固定の時計では、予約しない（テスト・デモの画面を動かさない）
+/** 描き直すと失う・邪魔になる状態か。入力の打ちかけ、開いたカード・確認（切り替えの確認の文面は時刻を含む）、ドラッグ、押している最中 */
+function busy() {
+  return isEditing() || anyPane() || !!S.tpop || !!S.pendingWait || !!S.pendingDone || !!S.askSwitch || !!drag || pressing;
+}
+/** 赤い線だけを、今の時刻へ動かす（描き直さない） */
+function moveNowLine() {
+  const top = calendarGeometry().tp(toMin(clock().time));
+  view.querySelectorAll(".nowline").forEach((el) => { el.style.top = top; });
+}
+function tick() {
+  const act = tickAction({ screen: S.screen, busy: busy(), fixed: fixedClock });
+  if (act === "none") return;
+  moveNowLine();
+  if (act === "redraw") { S.tickPending = false; render(); } else S.tickPending = true; // 入力などの最中は線だけ動かし、残りは 15 秒ごとの再試行で、閉じたあとに描く
+}
+function scheduleTick() { setTimeout(() => { tick(); scheduleTick(); }, msToNextQuarter()); }
+if (!fixedClock) scheduleTick();
+setInterval(() => { if (S.tickPending && !busy()) { S.tickPending = false; render(); } }, 15000);
+
 // Claude Code の更新（受け取り・提案・見ている印）を読み直す。帯が開いている、または処理中の依頼があるときは 4 秒ごと、そうでなければ 16 秒ごと
 setInterval(() => sync.pollInbox(), 4000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync.pollInbox(true); });

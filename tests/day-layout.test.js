@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
-import { dueNowItems, elapsedText, msToNextQuarter } from "../plugins/project-lens/src/ui/running.js";
+import { dueNowItems, elapsedText, msToNextQuarter, tickAction } from "../plugins/project-lens/src/ui/running.js";
 import { belowCount, belowLimit, renderSchedule } from "../plugins/project-lens/src/ui/views/schedule.js";
 import { renderSideFull, runBandHtml, dueBandsHtml } from "../plugins/project-lens/src/ui/views/todo.js";
 
@@ -254,4 +254,11 @@ test("belowLimit: 本体が窓の下へ続くなら 窓の下端 - 依頼の帯 
   // 23:50 の枠（本体の下端から 15px 上）は、下端が見えているとき数えない
   const bodyBottom = 700, limit = belowLimit({ innerHeight: 900, ib: 52, bodyBottom, barH: 36 });
   assert.deepEqual(belowCount([{ key: "late", top: bodyBottom - 15 }], limit), { n: 0, first: null });
+});
+
+test("tickAction: スケジュール以外・固定の時計は何もしない。作業中（busy）は線だけ、そうでなければ描き直す", () => {
+  assert.equal(tickAction({ screen: "gantt", busy: false, fixed: false }), "none");
+  assert.equal(tickAction({ screen: "schedule", busy: false, fixed: true }), "none");
+  assert.equal(tickAction({ screen: "schedule", busy: true, fixed: false }), "line");
+  assert.equal(tickAction({ screen: "schedule", busy: false, fixed: false }), "redraw");
 });
