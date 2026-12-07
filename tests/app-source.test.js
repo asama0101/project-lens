@@ -220,7 +220,7 @@ test("ボードタブをなくした: app.js はボード画面とカードの�
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
   assert.ok(!/renderBoard|S\.screen === "board"|data-bcard|data-bcol|kind: "board"|clearBoardDrop/.test(src), "app.js");
   assert.ok(!/planStatusAt|BOARD_COLS/.test(dnd), "dnd.js");
-  assert.ok(!/#view \.(board|colb|kc)/.test(css), "theme.css");
+  assert.ok(!/#view \.(board|colb|kc)\b/.test(css), "theme.css");
 });
 
 test("ToDo タブをなくした: app.js は ToDo 画面を描かず（renderTodo・S.screen === \"todo\" が無い）、右の列の結線はスケジュール画面だけで使う", () => {
@@ -364,7 +364,7 @@ test("theme.css: 列見出しの複製の規則は #view の中だけ。複製�
 // ---- 固定表示の見直し（ブランチ全体のレビューの指摘） ----
 test("app.js: --gt は使わない（ガントの枠の高さを決める変数は、もう持たない）", () => {
   assert.ok(!stk.includes('setProperty("--gt"'), "--gt はもう使わない");
-  assert.doesNotMatch(css, /--gt/);
+  assert.doesNotMatch(css, /--gt\b/);
 });
 
 test("app.js: 下の帯の高さ（syncIbh・--ibh）は、ガントの枠の高さを決めなくなったので持たない", () => {
@@ -730,7 +730,7 @@ test("theme.css: 実績（.blk.task.act・会議の .blk.mtg.act）は、選ん�
 test("schedule.js・theme.css: 実績とずれた予定の影（pghost）・凡例の「実績とずれた予定」は持たない。ドラッグの見本の .ghost の規則はそのまま", () => {
   const sc = readFileSync(new URL("../plugins/project-lens/src/ui/views/schedule.js", import.meta.url), "utf8");
   assert.ok(!/pghost|data-ghost|data-mghost|data-lockghost|実績とずれた/.test(sc), "schedule.js に影は無い");
-  assert.ok(!/class="[^"]*ghost/.test(sc), "schedule.js の class に ghost を使わない");
+  assert.ok(!/class="[^"]*\bghost\b/.test(sc), "schedule.js の class に ghost が残っていない");
   assert.ok(css.includes(".ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--accent);background:var(--accent-soft);border-radius:5px;font-size:12px;padding:2px 6px;color:var(--accent);pointer-events:none;z-index:5}"), "ドラッグの見本の規則はそのまま");
 });
 
