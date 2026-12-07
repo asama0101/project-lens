@@ -2013,3 +2013,13 @@ test("受入 15: 日表示の押せる件名（button.tl-ttl）は、3em より�
   assert.ok(lines.some((l) => l.startsWith("#view .sday .tl-row>button.tl-ttl{min-width:3em}")));
   assert.ok(lines.includes("#view .sday .tl-row>.tl-ttl{flex-shrink:1000}"), "件名を先に縮める規則は残す");
 });
+
+test("app.js: [data-cgtoggle] の押下で S.cgOpen を反転して描き直す。S.cgOpen は personal.json に書かない", () => {
+  assert.ok(src.includes("cgOpen: new Map()"), "S に Map で持つ");
+  const i = src.indexOf('q("[data-cgtoggle]")');
+  assert.ok(i > 0, "クリックの処理がある");
+  const h = src.slice(i, i + 400);
+  assert.ok(h.includes("S.cgOpen.set(") && h.includes("aria-expanded") && h.includes("render()"), h);
+  assert.ok(/side: \{[^}]*cgOpen: S\.cgOpen/.test(src), "scheduleOpts が side に渡す");
+  assert.ok(!/store\.[^\n]*cgOpen|personal[^\n]*cgOpen|cgOpen[^\n]*personal/.test(src.replace(/\/\/.*$/gm, "")), "保存へ渡さない");
+});

@@ -772,6 +772,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.td-row.running .td-title{color:var(--ink)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
+/* 日表示の右の列の組（候補の理由の組・登録済み・完了）。見出しは 1 行の開閉ボタン（幅いっぱい・左寄せ）。期限超過の組の見出しだけ赤 */
+#view .sday .cg h3{margin:10px 0 4px;font-size:13px;color:var(--ink)}
+#view .sday .cg:first-of-type h3{margin-top:0}
+#view .sday .cg-h{display:block;width:100%;box-sizing:border-box;margin:0;padding:4px 0;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;cursor:pointer}
+#view .sday .cg[data-cg="overdue"] .cg-h{color:var(--bad-ink)}
 
 /* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
 #view .bulk{position:sticky;top:var(--hh,0px);z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -4600,9 +4605,9 @@ const { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskH
 const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done" };
 const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">${t.status === "Done" ? "✓ " : ""}${esc(t.status)}</span>`;
 
-/** 遅れの札（件名の横・下に置く）。期限超過・回答予定日の超過。色だけでなく文字と日数でも伝える。遅れが無ければ空文字 */
-const lateBadgesHtml = (info) =>
-  (info.lapsed ? `<span class="latebadge">回答予定 ${overText(info.lapsed)}</span>` : "") + (info.overdue ? `<span class="latebadge">期限超過 ${info.overdue}日</span>` : "");
+/** 遅れの札（件名の横・下に置く）。期限超過・回答予定日の超過。色だけでなく文字と日数でも伝える。遅れが無ければ空文字。opts.overdue が false なら、期限超過の札は出さない（日表示の右の列の候補。組の見出しと左の赤い線で伝える） */
+const lateBadgesHtml = (info, { overdue = true } = {}) =>
+  (info.lapsed ? `<span class="latebadge">回答予定 ${overText(info.lapsed)}</span>` : "") + (overdue && info.overdue ? `<span class="latebadge">期限超過 ${info.overdue}日</span>` : "");
 
 /** 期限の表示。期限を過ぎていれば、太字で日数を添える（赤にしない。赤は行の帯と札だけ）（`<b>` の中身は呼び出し側の日付） */
 const dueLateHtml = (dueText, info) => (info.overdue ? `<span class="duelate">期限 <b class="mono">${dueText}</b>（${info.overdue} 日超過）</span>` : `<span>期限 <b class="mono">${dueText}</b></span>`);
@@ -5540,7 +5545,7 @@ return { statusCellHtml, chipProjects, renderProjects, renderProjSort };
 
 /* src/ui/views/todo.js */
 const { urgentDefaultStart, urgentForm, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, renderSideFull, renderWeekSide } = (() => {
-// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、作業中の欄（runSideHtml。今日の日表示で作業中のときだけ）、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
+// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、作業中の欄（runSideHtml。今日の日表示で作業中のときだけ）、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
 // タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 週表示の「選んだ日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に）の行のボタン・欄の属性（結線は app.js）:
 //   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。作業中の欄 .runpane の中。日表示は右の列の runSideHtml）
@@ -5763,7 +5768,7 @@ function row(data, r, ctx, why = []) {
     return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }, { lock }) : slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
   };
   const focus = r.slots && ctx.highlight === `task:${t.id}`;
-  const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
+  const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late, { overdue: !(ctx.col === "week" && !ctx.plain) })}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
     <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
@@ -5868,7 +5873,15 @@ function todoParts(data, today, opts) {
   const inToday = new Set(trows.map((r) => r.task.id)); // この日に登録済み（見ている日に枠がある）のタスク
   const fresh = plain ? todo : todo.filter((r) => !inToday.has(r.task.id)), regd = plain ? [] : todo.filter((r) => inToday.has(r.task.id));
   const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
-  const list = rows.length
+  const open = (key, dflt) => (opts.cgOpen?.has(key) ? opts.cgOpen.get(key) : dflt); // 組の開閉。覚えが無ければ、先頭の組だけ開く（登録済み・完了は閉じる）
+  const cgSection = (key, label, body, isOpen) => `<section class="cg" data-cg="${key}"><h3><button class="cg-h" data-cgtoggle="${key}" aria-expanded="${isOpen}">${label} ${isOpen ? "▾" : "▸"}</button></h3>${isOpen ? body : ""}</section>`;
+  const dayList = () => { // 日表示: 候補を理由の組（期限超過・今週の期限・今週に予定あり）に分け、登録済み・完了は閉じた 1 行
+    const groups = candidateGroups(fresh, rank);
+    return groups.map((g, i) => cgSection(g.key, `${g.label}（${g.rows.length} 件）`, `<ul class="tdlist">${g.rows.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>`, open(g.key, i === 0))).join("")
+      + (regd.length ? cgSection("regd", `この日に登録済み ${regd.length} 件`, `<ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>`, open("regd", false)) : "")
+      + (closed.length ? cgSection("done", `完了 ${closed.length} 件`, `<ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>`, open("done", false)) : "");
+  };
+  const list = rows.length && !plain ? dayList() : rows.length
     ? (fresh.length ? `<ul class="tdlist">${fresh.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>` : "") + (regd.length ? `<h3>この日に登録済み（${regd.length} 件）</h3><ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>` : "") + (closed.length ? `<h3>完了</h3><ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>` : "")
     : `<p class="muted">この週のタスクはありません。</p>`;
   const crows = chaseTasks(data, today);
@@ -5892,7 +5905,7 @@ function runSideHtml(data, ctx) {
 }
 
 /**
- * スケジュール画面の日表示の右の列: 「催促」の帯・「作業中」の欄（runSideHtml）・「この週のタスク候補」（登録済みの組・完了の組。週の移動は無い）の順。見ている日の予定は、時間軸の枠に出す（この列には無い）。
+ * スケジュール画面の日表示の右の列: 「催促」の帯・「作業中」の欄（runSideHtml）・「この週のタスク候補」（理由の組・この日に登録済み・完了。週の移動は無い）の順。見ている日の予定は、時間軸の枠に出す（この列には無い）。
  * 入力欄は data-td*・data-tp・data-ch（結線は app.js）
  * @param opts.week  候補の週の月曜日
  * @param opts.day   見ている日（省略は today）。登録済みの組・「この日へ」の文言と入力欄の初期値は、この日。催促・候補の並びと理由は today の基準。作業中の欄は、この日が today のときだけ
@@ -5900,6 +5913,7 @@ function runSideHtml(data, ctx) {
  * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。候補の行にだけ出す
  * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
  * @param opts.pendingWait・opts.pendingDone 作業中の欄の状態の選択に出す確認（待ち先の入力・Done の確認）
+ * @param opts.cgOpen  候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。無い組は、先頭の組だけ開く）
  */
 function renderSideFull(data, today, opts) {
   const p = todoParts(data, today, opts);
@@ -6634,7 +6648,7 @@ const S = {
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date,
-  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), highlight: null, askSwitch: null, wkDay: null, cgOpen: new Map(), cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）。highlight: 強調する行 { key: "task:<ID>"|"meeting:<ID>", until: ミリ秒 }（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -6673,7 +6687,7 @@ function startScreen() {
     ${S.openError ? `<p class="ask" style="max-width:none" role="alert">${esc(S.openError)}</p>` : ""}</section>`;
 }
 
-const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null, cardDraft: S.cardDraft } });
+const scheduleOpts = () => ({ view: S.sview, date: S.sdate, now: clock(), urgentDraft: S.urgentDraft, tpop: S.tpop, pendingWait: S.pendingWait, showSkipped: S.prefs.showSkipped, showDue: S.prefs.showDue, pendingDone: S.pendingDone, askSwitch: S.askSwitch, bulkAct: S.bulkAct, wkDay: S.wkDay, side: { week: S.todoWeek, plan: S.tdPlan, chase: S.tdChase, retime: S.rtOpen, actFix: S.actFix, mtgSet: S.mtgSet, mtgSkipped: S.mtgSkipped, highlight: S.highlight && S.highlight.until > Date.now() ? S.highlight.key : null, cardDraft: S.cardDraft, cgOpen: S.cgOpen } });
 
 function renderBody() {
   const { date: today } = clock();
@@ -7366,6 +7380,8 @@ view.addEventListener("click", (e) => {
   if (afo || mfo) { const key = afo ? afo.dataset.actfix : `m:${mfo.dataset.mtgfix}`; openOnly("actFix", S.actFix === key ? null : key); S.focusSel = S.actFix ? '[data-af="start"]:not([disabled])' : S.focusSel; if (S.actFix && S.sview === "day") S.cardFrom = afo ? `[data-actfix="${CSS.escape(key)}"]` : `[data-mtgfix="${CSS.escape(mfo.dataset.mtgfix)}"]`; render(); return; }
   const mso = q("[data-mtgset]"); // 「会議の設定」。行の下に、プロジェクトの選択の欄を開く
   if (mso) { const id = mso.dataset.mtgset; openOnly("mtgSet", S.mtgSet === id ? null : id); if (S.mtgSet && S.sview === "day") { S.cardFrom = `[data-mtgset="${CSS.escape(id)}"]`; S.focusSel = '.tlcard [data-mt="projectId"]'; } render(); return; }
+  const cgt = q("[data-cgtoggle]"); // 右の列の組・登録済み・完了の開閉（画面だけで持つ。ファイルには書かない）
+  if (cgt) { S.cgOpen.set(cgt.dataset.cgtoggle, cgt.getAttribute("aria-expanded") !== "true"); render(); return; }
   const tw = q("[data-tdweek]"); if (tw) { moveTodoWeek(addDays(S.todoWeek, 7 * +tw.dataset.tdweek)); return; }
   if (q("[data-tdweek-today]")) { moveTodoWeek(mondayOf(today)); return; }
   const tdp = q("[data-tdplan]"); // 今日へ（右の列の行）。開閉。ほかの欄は閉じる

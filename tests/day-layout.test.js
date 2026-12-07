@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
 import { dueNowItems, elapsedText, msToNextQuarter } from "../plugins/project-lens/src/ui/running.js";
 import { belowCount } from "../plugins/project-lens/src/ui/views/schedule.js";
+import { renderSideFull } from "../plugins/project-lens/src/ui/views/todo.js";
 
 const D = "2026-12-09";
 const row = (id, group) => ({ task: { id }, group });
@@ -85,4 +86,22 @@ test("belowCount: limit 以上の top を数え、最小の top の key を返�
   assert.deepEqual(belowCount(items, 300), { n: 3, first: "c" });
   assert.deepEqual(belowCount(items, 501), { n: 0, first: null });
   assert.deepEqual(belowCount([], 0), { n: 0, first: null });
+});
+
+// 右の列（候補の組）。見直し 7: 候補が 0 件の日と、期限超過だけが多い日
+const sideOf = (tasks, opts = {}) => renderSideFull({ projects: proj, events: [], settings: {}, tasks }, D, { week: "2026-12-07", now: { date: D, time: "13:30" }, day: D, ...opts });
+
+test("右の列: 候補が 0 件の日は、組の見出しが出ない（案内の文だけ）", () => {
+  const h = sideOf([]);
+  assert.ok(!h.includes("cg-h") && !h.includes("data-cgtoggle") && h.includes("この週のタスクはありません。"), h);
+});
+
+test("右の列: 期限超過だけが 36 件の日は、先頭の組が開き、36 件がすべて出る（あと N 件の省略が無い）。ほかの組の見出しは出ない", () => {
+  const tasks = Array.from({ length: 36 }, (_, i) => tk(`T${String(i).padStart(2, "0")}`, [], { due: "2026-11-30" }));
+  const h = sideOf(tasks);
+  assert.equal(h.match(/data-tdrow="T\d\d"/g)?.length, 36);
+  assert.equal(h.match(/data-cgtoggle="(overdue|due|scheduled)"/g)?.length, 1);
+  assert.ok(h.includes('data-cgtoggle="overdue" aria-expanded="true">期限超過（36 件） ▾'), h.slice(0, 600));
+  assert.ok(!/あと \d+ 件|ほか \d+ 件/.test(h));
+  assert.ok(!h.includes("latebadge"), "候補のカードに期限超過の札が無い");
 });

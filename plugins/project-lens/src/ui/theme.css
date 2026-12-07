@@ -765,6 +765,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .tdlist>li.td-row.running .td-title{color:var(--ink)}
 #view .regchk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;flex:none}
 #view .tdweek h3{margin:14px 0 6px}
+/* 日表示の右の列の組（候補の理由の組・登録済み・完了）。見出しは 1 行の開閉ボタン（幅いっぱい・左寄せ）。期限超過の組の見出しだけ赤 */
+#view .sday .cg h3{margin:10px 0 4px;font-size:13px;color:var(--ink)}
+#view .sday .cg:first-of-type h3{margin-top:0}
+#view .sday .cg-h{display:block;width:100%;box-sizing:border-box;margin:0;padding:4px 0;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-align:left;cursor:pointer}
+#view .sday .cg[data-cg="overdue"] .cg-h{color:var(--bad-ink)}
 
 /* リストの一括操作: 行頭のチェックと、選んでいる間だけ出る帯 */
 #view .bulk{position:sticky;top:var(--hh,0px);z-index:10;background:var(--accent);color:var(--on-accent);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}

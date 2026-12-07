@@ -1,4 +1,4 @@
-// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、作業中の欄（runSideHtml。今日の日表示で作業中のときだけ）、表示中の週のタスク候補（weekTasks のうち未完了を、優先順位 rankTasks の順に 1 つの一覧で、理由つき。完了は見出し「完了」の下で末尾）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
+// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、作業中の欄（runSideHtml。今日の日表示で作業中のときだけ）、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
 // タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 週表示の「選んだ日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に）の行のボタン・欄の属性（結線は app.js）:
 //   開始 data-runstart="task:<タスク ID>" / "meeting:<会議 ID>"、終了 data-runfinish、取り消す data-runcancel（作業中は 1 つなので値なし。作業中の欄 .runpane の中。日表示は右の列の runSideHtml）
@@ -10,7 +10,7 @@
 import { addDays, toMin, toHHMM } from "../../core/dates.js";
 import { rankTasks, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
-import { weekTasks, todayTasks, chaseTasks } from "../../core/week.js";
+import { weekTasks, todayTasks, chaseTasks, candidateGroups } from "../../core/week.js";
 import { actualSlots, ACTUAL_PLAN_FIXED } from "../../core/sessions.js";
 import { isClosed, lockReason, editLockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
@@ -221,7 +221,7 @@ function row(data, r, ctx, why = []) {
     return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }, { lock }) : slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
   };
   const focus = r.slots && ctx.highlight === `task:${t.id}`;
-  const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late)}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
+  const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late, { overdue: !(ctx.col === "week" && !ctx.plain) })}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${focus ? " focus" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
     <div class="td-main">${todayDone ? `<span class="regchk" title="${dayLabel}の分は記録済み" aria-label="${dayLabel}の分は記録済み">✓</span>` : ""}${r.slots ? `<span class="kindtag task">タスク</span>` : ""}<span class="pj">${proj}</span>${ctx.plain ? `<span class="td-title">${esc(t.title)}</span>` : `<button class="td-title g-name" data-gedit="${id}" aria-haspopup="dialog" title="クリックで編集">${esc(t.title)}</button>`}${run ? "" : pills}${runBtns}${canPlan ? `<button class="btn" data-tdplan="${id}" aria-expanded="${planOpen}">${dayLabel}へ</button>` : ""}</div>
     ${run ? `<div class="td-pills">${pills}</div>` : ""}${future ? `<span class="note tdwhy">${FUTURE_REASON}</span>` : ""}
@@ -326,7 +326,15 @@ function todoParts(data, today, opts) {
   const inToday = new Set(trows.map((r) => r.task.id)); // この日に登録済み（見ている日に枠がある）のタスク
   const fresh = plain ? todo : todo.filter((r) => !inToday.has(r.task.id)), regd = plain ? [] : todo.filter((r) => inToday.has(r.task.id));
   const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
-  const list = rows.length
+  const open = (key, dflt) => (opts.cgOpen?.has(key) ? opts.cgOpen.get(key) : dflt); // 組の開閉。覚えが無ければ、先頭の組だけ開く（登録済み・完了は閉じる）
+  const cgSection = (key, label, body, isOpen) => `<section class="cg" data-cg="${key}"><h3><button class="cg-h" data-cgtoggle="${key}" aria-expanded="${isOpen}">${label} ${isOpen ? "▾" : "▸"}</button></h3>${isOpen ? body : ""}</section>`;
+  const dayList = () => { // 日表示: 候補を理由の組（期限超過・今週の期限・今週に予定あり）に分け、登録済み・完了は閉じた 1 行
+    const groups = candidateGroups(fresh, rank);
+    return groups.map((g, i) => cgSection(g.key, `${g.label}（${g.rows.length} 件）`, `<ul class="tdlist">${g.rows.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>`, open(g.key, i === 0))).join("")
+      + (regd.length ? cgSection("regd", `この日に登録済み ${regd.length} 件`, `<ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>`, open("regd", false)) : "")
+      + (closed.length ? cgSection("done", `完了 ${closed.length} 件`, `<ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>`, open("done", false)) : "");
+  };
+  const list = rows.length && !plain ? dayList() : rows.length
     ? (fresh.length ? `<ul class="tdlist">${fresh.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>` : "") + (regd.length ? `<h3>この日に登録済み（${regd.length} 件）</h3><ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>` : "") + (closed.length ? `<h3>完了</h3><ul class="tdlist">${closed.map((r) => row(data, r, ctx)).join("")}</ul>` : "")
     : `<p class="muted">この週のタスクはありません。</p>`;
   const crows = chaseTasks(data, today);
@@ -350,7 +358,7 @@ function runSideHtml(data, ctx) {
 }
 
 /**
- * スケジュール画面の日表示の右の列: 「催促」の帯・「作業中」の欄（runSideHtml）・「この週のタスク候補」（登録済みの組・完了の組。週の移動は無い）の順。見ている日の予定は、時間軸の枠に出す（この列には無い）。
+ * スケジュール画面の日表示の右の列: 「催促」の帯・「作業中」の欄（runSideHtml）・「この週のタスク候補」（理由の組・この日に登録済み・完了。週の移動は無い）の順。見ている日の予定は、時間軸の枠に出す（この列には無い）。
  * 入力欄は data-td*・data-tp・data-ch（結線は app.js）
  * @param opts.week  候補の週の月曜日
  * @param opts.day   見ている日（省略は today）。登録済みの組・「この日へ」の文言と入力欄の初期値は、この日。催促・候補の並びと理由は today の基準。作業中の欄は、この日が today のときだけ
@@ -358,6 +366,7 @@ function runSideHtml(data, ctx) {
  * @param opts.plan  「今日へ」の入力欄（{ key: タスクの ID, start, minutes }）か null。候補の行にだけ出す
  * @param opts.chase 催促の入力欄（{ key: タスクの ID, mode: "done"|"edit", days, party, expected }）か null。催促の組の行にだけ出す
  * @param opts.pendingWait・opts.pendingDone 作業中の欄の状態の選択に出す確認（待ち先の入力・Done の確認）
+ * @param opts.cgOpen  候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。無い組は、先頭の組だけ開く）
  */
 export function renderSideFull(data, today, opts) {
   const p = todoParts(data, today, opts);
