@@ -334,10 +334,10 @@ test("Waiting の確認: 回答予定日を入れて確定すると、waitingOn.
   assert.ok(CONFIRM_PROMPT_SEL.includes("[data-waitexp]") || CONFIRM_PROMPT_SEL.includes("[data-waitparty]"));
 });
 
-test("theme.css: 作業中の帯は枠 3px・塗りを --plan-bg に、開始の時間ですの帯は枠を青緑に・背景を少し濃くする（新しい色変数は足さない）", () => {
+test("theme.css: 作業中の帯は枠 3px・塗りを --accent の 38%、開始の時間ですの帯は枠 2px の青緑・塗りを --accent の 24% にする（新しい色変数は足さない）", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
   const rb = css.split("\n").find((l) => l.startsWith("#view #runband .rb{"));
   const due = css.split("\n").find((l) => l.startsWith("#view #runband .rb-due{"));
-  assert.ok(rb.includes("border:3px solid var(--accent)") && rb.includes("background:var(--plan-bg)"), rb);
-  assert.ok(due.includes("border:2px solid var(--accent)") && /background:color-mix\(in srgb,var\(--accent-soft\)[^;]*var\(--plan-bg\)/.test(due), due);
+  assert.ok(rb.includes("border:3px solid var(--accent)") && rb.includes("background:color-mix(in srgb,var(--accent) 38%,var(--surface))"), rb);
+  assert.ok(due.includes("border:2px solid var(--accent)") && due.includes("background:color-mix(in srgb,var(--accent) 24%,var(--surface))"), due);
 });
