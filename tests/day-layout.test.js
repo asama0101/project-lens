@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { candidateGroups } from "../plugins/project-lens/src/core/week.js";
 import { dueNowItems, elapsedText, msToNextQuarter } from "../plugins/project-lens/src/ui/running.js";
-import { belowCount, renderSchedule } from "../plugins/project-lens/src/ui/views/schedule.js";
+import { belowCount, belowLimit, renderSchedule } from "../plugins/project-lens/src/ui/views/schedule.js";
 import { renderSideFull, runBandHtml, dueBandsHtml } from "../plugins/project-lens/src/ui/views/todo.js";
 
 const D = "2026-12-09";
@@ -245,4 +245,13 @@ test("renderSchedule(day): .tl-more が .cal.tl の末尾に hidden で付く。
   assert.equal(h.match(/class="tl-more"/g)?.length, 1);
   assert.ok(renderSchedule(d, D, { view: "day", date: "2026-12-10", now: NOW }).includes('class="tl-more" hidden'), "今日以外の日にも出る");
   assert.ok(!renderSchedule(d, D, { view: "week", date: D, now: NOW }).includes("tl-more"), "週表示");
+});
+
+test("belowLimit: 本体が窓の下へ続くなら 窓の下端 - 依頼の帯 - 帯の高さ。本体の下端が見えているなら本体の下端（帯の出入りで N が揺れない）", () => {
+  assert.equal(belowLimit({ innerHeight: 900, ib: 52, bodyBottom: 2000, barH: 36 }), 812);
+  assert.equal(belowLimit({ innerHeight: 900, ib: 52, bodyBottom: 700, barH: 36 }), 700);
+  assert.equal(belowLimit({ innerHeight: 900, ib: 52, bodyBottom: 848, barH: 36 }), 848, "ちょうど境");
+  // 23:50 の枠（本体の下端から 15px 上）は、下端が見えているとき数えない
+  const bodyBottom = 700, limit = belowLimit({ innerHeight: 900, ib: 52, bodyBottom, barH: 36 });
+  assert.deepEqual(belowCount([{ key: "late", top: bodyBottom - 15 }], limit), { n: 0, first: null });
 });

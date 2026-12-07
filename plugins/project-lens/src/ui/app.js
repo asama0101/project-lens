@@ -1016,14 +1016,14 @@ function startRun(target, slotId) {
   if (apply((d) => startRunning(d, target, floored, { slotId, expect }), `「${targetTitle(target)}」を ${floored.time} から作業中にしました`)) showRunningRow();
 }
 
-/** 日表示の時間軸の下端の「これより後に N 件」: 見える下端（帯の上端。帯が出ていなければ、窓の下端から下端の依頼の帯（.ib-bar）を引いたものか時間軸の下端の近いほう - 帯の高さ 36px）より下に上端がある枠・会議を数える。参加しない会議・作業中の枠は数えない。0 件なら帯を隠す。週表示は帯が無いので何もしない */
+/** 日表示の時間軸の下端の「これより後に N 件」: 見える下端（belowLimit。時間軸の下端が窓の下端から下端の依頼の帯（.ib-bar）を引いた位置より下なら、帯の上端。下端が見えているなら、時間軸の下端）より下に上端がある枠・会議を数える。参加しない会議・作業中の枠は数えない。0 件なら帯を隠す。週表示は帯が無いので何もしない */
 function updateBelow() {
   const bar = view.querySelector(".tl-more");
   if (!bar) return;
   const body = view.querySelector(".cal-body");
   const ib = document.querySelector(".ib-bar")?.offsetHeight ?? 0; // 画面の下端に固定の「Claude Code に依頼する」の帯（.ib）の分だけ、帯を上げる
   bar.style.bottom = `${ib}px`;
-  const limit = bar.hidden ? Math.min(window.innerHeight - ib, body.getBoundingClientRect().bottom) - 36 : bar.getBoundingClientRect().top;
+  const limit = belowLimit({ innerHeight: window.innerHeight, ib, bodyBottom: body.getBoundingClientRect().bottom, barH: 36 }); // 帯が出ているかによらず同じ値（出入りで揺れない）
   const items = [...body.querySelectorAll(".blk[data-blk]")]
     .filter((b) => !b.matches('.skip, [data-runblk], [data-blk="run"]'))
     .map((b) => ({ key: b, top: b.getBoundingClientRect().top }));

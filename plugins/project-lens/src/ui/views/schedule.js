@@ -34,6 +34,9 @@ export function belowCount(items, limit) {
   return { n: below.length, first: first ? first.key : null };
 }
 
+/** 「これより後に N 件」の見える範囲の下端（画面の y）。本体（.cal-body）の下端が、窓の下端から下端の依頼の帯を引いた位置より下なら、帯（高さ barH）がそこに貼り付くので、帯の上端。本体の下端が見えているなら、帯は本体の直下に出るので、本体の下端。帯が出ているか否かによらず、同じ入力なら同じ値（出入りで N が揺れない） */
+export const belowLimit = ({ innerHeight, ib, bodyBottom, barH }) => (bodyBottom > innerHeight - ib ? innerHeight - ib - barH : bodyBottom);
+
 /** 重なる枠を横の列に分ける。items は [{ key, a, b }]（描いた区間の分）。重なりの塊ごとに列数 of を持つ */
 export function laneLayout(items) {
   const lanes = new Map();
