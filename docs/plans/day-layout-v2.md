@@ -69,8 +69,8 @@
 
 **ファイル:**
 - 直す: `docs/README.md`（27 行目「進行中の計画はない。…」を、実装計画の表に置き換える。表の書き方は `~/.claude/reference/docs-rules.md` の台帳の例）
-- 直す: `plugins/project-lens/src/core/week.js`（`candidateGroups`・`dueNowItems` を足す）
-- 直す: `plugins/project-lens/src/ui/running.js`（`elapsedText`・`msToNextQuarter` を足す）
+- 直す: `plugins/project-lens/src/core/week.js`（`candidateGroups` を足す）
+- 直す: `plugins/project-lens/src/ui/running.js`（`dueNowItems`・`elapsedText`・`msToNextQuarter` を足す）
 - 直す: `plugins/project-lens/src/ui/views/schedule.js`（`belowCount` を足す）
 - テスト: `tests/day-layout.test.js`（新規）
 
@@ -186,7 +186,7 @@
 - テスト: `tests/views.test.js`・`tests/day-layout.test.js`・`tests/app-source.test.js`
 
 **インターフェース:**
-- Consumes: `dueNowItems`（タスク 1）、`data-runstart-block`・`data-slot`（既存の結線。`app.js` の `startRun`）。
+- Consumes: `dueNowItems`（タスク 1。`ui/running.js`）、`data-runstart-block`・`data-slot`（既存の結線。`app.js` の `startRun`）。
 - Produces: `dueBandsHtml(data, now, more): string` — 今日の日表示でだけ。`dueNowItems(data, now)` が空なら `""`。1 件 1 本の `<div class="rb-due" data-due="<key>">`（札「開始の時間です」・件名（`.rb-ttl`）・予定時刻 `HH:MM–HH:MM`・`<button class="btn primary" data-runstart-block="task:<ID>" data-slot="<枠の ID>">開始</button>`、会議は `data-runstart-block="meeting:<ID>"`、`aria-label="件名 の 開始"`）。`more` が偽で 4 件以上のときは、先頭の 3 本と、`<button class="btn rb-more" data-duemore aria-expanded="false">ほか N 件</button>` の 1 本。`more` が真なら全件（押すと閉じる）。
 
 - [ ] **Step 1: 失敗するテストを書く**
