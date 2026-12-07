@@ -672,7 +672,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}
 #view .wkplan>.tdlist{min-height:0;overflow-y:auto;padding:3px}
 #view .wkplan,#view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* ブロックを押して行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない。週表示は、行でなく欄に付ける（行に付けると、欄の中のスクロールでも固定の段の高さだけ離れる） */
-#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:64px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）、ページの固定の段と下端の帯に隠れない */
+#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:96px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）と「これより後に N 件」を押したとき、ページの固定の段と下端の帯（.ib 52px + .tl-more 36px + 余白 8px）に隠れない */
 #view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)} /* 日表示の右の列の行（900px 以下で積むとき）は、作業中の帯の下にも隠れない */
 /* 週表示の日付の見出しの行は、カレンダーの枠の中の上端に固定する。左端のセル（時刻の列の上）も固定し、時刻の文字が透けないようにする */
 #view .cal.wk .week .dh{top:0}
@@ -698,6 +698,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 日表示の枠の中身（.tl-row: 札・プロジェクト名・件名・時刻・状態などの札。.tl-btns: 文字のボタン .tlb）。ボタンは、乗せた枠・Tab で入った枠にだけ出し（opacity:0 で隠すので Tab で届く。作業中の枠は、いつも出す）、出ているとき、全部見せる。幅が足りないときは、件名 → プロジェクト名 → 時刻 → 札の順に「…」で縮める。
    最低の高さは 20px。ボタンは枠の上辺側に置き、下端の掴み（.rz・高さ 6px）と重ねない（15 分の枠だけは、掴みを 4px にしてボタンの下端に重ねる）: 15 分の枠（tl-s15・20px）は件名と同じ行の右寄せ、30 分の枠（tl-s30・42px）は 上の線 1 + 件名 12 + 1 + ボタン 20 = 34px で .rz の上端 35px より上 */
 #view .sday .cal .blk{min-height:20px}
+/* 「これより後に N 件」（app.js の updateBelow）: 時間軸の下端に貼り付く帯。高さ 36px は updateBelow の limit の計算と同じ */
+#view .sday .tl-more{position:sticky;bottom:0;z-index:3;height:36px;display:flex;align-items:center;justify-content:center;background:var(--surface)}
+#view .sday .tl-more[hidden]{display:none}
 #view .sday .tl-row{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
 #view .sday .tl-row>*{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #view .sday .tl-row>.tl-ttl{flex-shrink:1000}

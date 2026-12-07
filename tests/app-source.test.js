@@ -1805,7 +1805,7 @@ test("受入 12: data-tddrop・clearTdDrop・data-tdrag・drag.today が app.js 
 });
 
 test("theme.css: 日表示の枠（.cal-body .blk）は、開始の直後のスクロールで、ページの固定の段と下端の帯に隠れない（scroll-margin）", () => {
-  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:64px}"));
+  assert.ok(css.includes("#view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:96px}"));
 });
 
 test("上の固定の段の切り替えの確認（.runask）の押下では、タスク追加の下書きと切り替えの確認を消さない（欄外のクリックの許可リストに .runask）", () => {
@@ -2110,4 +2110,24 @@ test("theme.css: .rb-due は予定色（--accent-soft の背景・1px solid var(
   assert.ok(l.length && l.every((x) => x.startsWith("#view #runband ")), l.join("\n"));
   assert.ok(l.some((x) => x.includes("background:var(--accent-soft)") && x.includes("border:1px solid var(--line)")), l.join("\n"));
   assert.ok(!l.some((x) => /--[\w-]+\s*:/.test(x)), "変数を定義しない");
+});
+
+test("受入 24: updateBelow は描き直しのあと・ページのスクロール・resize で呼び、rAF で 1 フレームに 1 回にまとめる。参加しない・作業中の枠は数えない", () => {
+  const f = fnSource("updateBelow");
+  for (const s of ["belowCount(", ".tl-more", "[data-blk]", ".skip", "[data-runblk]", 'data-blk="run"', "window.innerHeight", ".ib-bar", ".cal-body", "- 36", "hidden"]) assert.ok(f.includes(s), s);
+  assert.match(fnSource("render"), /placeTlCard\(\);\s*updateBelow\(\);/);
+  assert.match(src, /window\.addEventListener\("scroll", queueBelow, \{ passive: true \}\);/);
+  const q = fnSource("queueBelow");
+  assert.ok(q.includes("requestAnimationFrame") && q.includes("belowQueued"), q);
+  const rz = src.slice(src.indexOf('window.addEventListener("resize"'));
+  assert.ok(rz.slice(0, 600).includes("queueBelow();"), "resize で呼ぶ");
+  const click = src.slice(src.indexOf("[data-belowmore]"));
+  assert.ok(click.includes('scrollIntoView({ block: "nearest" })'), click.slice(0, 400));
+});
+
+test("theme.css: .tl-more は時間軸の下端に貼り付く（position:sticky・bottom:0・高さ 36px）。週表示に漏らさない", () => {
+  const rules = css.split(/\r?\n/).filter((l) => l.startsWith("#view .sday .tl-more"));
+  const main = rules.find((l) => l.startsWith("#view .sday .tl-more{")) ?? "";
+  for (const s of ["position:sticky", "bottom:0", "height:36px"]) assert.ok(main.includes(s), s + ": " + main);
+  assert.ok(css.includes("#view .sday .tl-more[hidden]{display:none}"), "hidden で消える");
 });

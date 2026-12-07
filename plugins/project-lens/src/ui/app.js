@@ -172,6 +172,7 @@ function render() {
   drawAllDeps();
   placeTaskPop();
   placeTlCard();
+  updateBelow();
   if (S.hlId) {
     const row = view.querySelector(`[data-row="${CSS.escape(S.hlId)}"]`);
     S.hlId = null;
@@ -733,6 +734,7 @@ view.addEventListener("click", (e) => {
   }
 
   /* 作業中（右の列の行・カレンダーのブロックのボタン・上の固定の段の切り替えの確認） */
+  if (q("[data-belowmore]")) { view.querySelector(".tl-more")._first?.scrollIntoView({ block: "nearest" }); return; } // 数えた枠のうち、いちばん上の枠を見える所へ（固定の段と帯に隠れないのは、枠の scroll-margin）
   const rs = q("[data-runstart]"); if (rs) { const v = rs.dataset.runstart, k = v.indexOf(":"), kind = v.slice(0, k), id = v.slice(k + 1); startRun(kind === "meeting" ? { kind, eventId: id } : { kind: "task", taskId: id }); return; }
   if (q("[data-runfinish]")) { finishRun(); return; }
   if (q("[data-runcancel]")) { cancelRun(); return; }
@@ -1013,6 +1015,25 @@ function startRun(target, slotId) {
   const expect = seenRun();
   if (apply((d) => startRunning(d, target, floored, { slotId, expect }), `「${targetTitle(target)}」を ${floored.time} から作業中にしました`)) showRunningRow();
 }
+
+/** 日表示の時間軸の下端の「これより後に N 件」: 見える下端（帯の上端。帯が出ていなければ、窓の下端から下端の依頼の帯（.ib-bar）を引いたものか時間軸の下端の近いほう - 帯の高さ 36px）より下に上端がある枠・会議を数える。参加しない会議・作業中の枠は数えない。0 件なら帯を隠す。週表示は帯が無いので何もしない */
+function updateBelow() {
+  const bar = view.querySelector(".tl-more");
+  if (!bar) return;
+  const body = view.querySelector(".cal-body");
+  const ib = document.querySelector(".ib-bar")?.offsetHeight ?? 0; // 画面の下端に固定の「Claude Code に依頼する」の帯（.ib）の分だけ、帯を上げる
+  bar.style.bottom = `${ib}px`;
+  const limit = bar.hidden ? Math.min(window.innerHeight - ib, body.getBoundingClientRect().bottom) - 36 : bar.getBoundingClientRect().top;
+  const items = [...body.querySelectorAll(".blk[data-blk]")]
+    .filter((b) => !b.matches('.skip, [data-runblk], [data-blk="run"]'))
+    .map((b) => ({ key: b, top: b.getBoundingClientRect().top }));
+  const { n, first } = belowCount(items, limit);
+  bar.hidden = n === 0;
+  bar.querySelector("b").textContent = n;
+  bar._first = first;
+}
+let belowQueued = false;
+function queueBelow() { if (!belowQueued) { belowQueued = true; requestAnimationFrame(() => { belowQueued = false; updateBelow(); }); } } // スクロール・リサイズの間は、1 フレームに 1 回だけ数える
 
 /** 開始・切り替えの直後だけ: 日表示は、時間軸の作業中の枠（data-runblk。今日の日表示だけにある）が見えるよう、ページと時間軸の横スクロールを動かす。週表示は、見ている日（行の日）が作業中の日なら、選んだ日の予定の作業中の行を見せる */
 function showRunningRow() {
@@ -1845,7 +1866,9 @@ window.addEventListener("resize", () => {
   if (!depsQueued) { depsQueued = true; requestAnimationFrame(() => { depsQueued = false; drawAllDeps(); }); } // ウィンドウを引っ張る間、線は 1 フレームに 1 回だけ引き直す
   placeFileInfo();
   placeTlCard();
+  queueBelow();
 });
+window.addEventListener("scroll", queueBelow, { passive: true });
 view.addEventListener("scroll", (e) => { if (e.target.classList?.contains("tl-scroll")) placeTlCard(); }, true); // 時間軸の横スクロールで、浮かぶカードを枠に付いて動かす（ページの縦スクロールは、同じ .cal の中の層なので計算し直さなくてよい）
 
 installTimeFields(document);

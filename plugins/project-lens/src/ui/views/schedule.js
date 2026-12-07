@@ -366,7 +366,7 @@ export function renderCalendar(data, today, opts) {
     const offNote = isOff(date) ? `<p class="note" style="margin:0 0 8px">この日は休みです（${offKinds}）。作業枠は置けません。設定タブの「営業日として扱う日」に指定すると置けます。</p>` : "";
     const { html, max, n } = dayBlocks(data, date, g, ctx); // 時刻のレールは左に固定し、時間軸（.dz）だけを、外側の .tl-scroll で横にスクロールする
     const empty = n || offNote ? "" : `<p class="note tl-empty">この日に予定はありません。候補から「${date === ctx.now.date ? "今日" : "この日"}へ」を押すか、時間軸へドラッグします。</p>`; // 会議も枠も無い日の案内（休みの日は、作業枠を置けないので出さず、休みの案内だけ）
-    cal = `${offNote}${empty}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards">${tlCardHtml(data, opts.side ?? {}, ctx.now)}</div></div>`; // 浮かぶカードは、時間軸（.tl-scroll）の外の重ね層（.tl-cards）に置く
+    cal = `${offNote}${empty}<div class="cal tl"><div class="cal-grid tl-grid"><div class="tl-rail">${hoursHtml(g)}</div><div class="tl-scroll"><div class="cal-body dz" id="calbody" data-date="${date}" style="--lanes:${max}">${html}${nowLine}</div></div></div><div class="tl-cards">${tlCardHtml(data, opts.side ?? {}, ctx.now)}</div><div class="tl-more" hidden><button class="btn" data-belowmore>▼ これより後に <b>0</b> 件</button></div></div>`; // 浮かぶカードは、時間軸（.tl-scroll）の外の重ね層（.tl-cards）に置く
   }
   return cal;
 }

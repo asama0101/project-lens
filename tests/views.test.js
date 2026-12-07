@@ -4996,7 +4996,7 @@ test("浮かぶカード: 予定変更を開くと .tl-cards の中に .tlcard�
   assert.ok(c.includes('<div class="tlcard" data-card="rt" data-cardfor="S20" role="dialog" aria-label="予定変更">'), c);
   assert.ok(c.includes('class="inl" data-inl="rt"') && c.includes('data-retimesave="S20"') && c.includes('data-delsess="S20"'), c);
   assert.ok(!sidePart(h).includes('class="inl"'), "右の列には開かない");
-  assert.ok(cardsPart(cardS(load())) === '<div class="tl-cards"></div></div></div>', "閉じているときは空: " + cardsPart(cardS(load())));
+  assert.ok(cardsPart(cardS(load())).startsWith('<div class="tl-cards"></div><div class="tl-more" hidden>'), "閉じているときは空: " + cardsPart(cardS(load())));
 });
 
 test("浮かぶカード: 開いても .cal-body の中身（枠の位置と高さ）は開く前と同じ（受入 6）", () => {

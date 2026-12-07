@@ -237,3 +237,12 @@ test("renderSchedule(day): more（dueMore）が全件を出す。別の日・週
   assert.ok(!bandOf(other).includes("rb-due"), "別の日");
   assert.ok(!renderSchedule(d, D, { view: "week", date: D, now: NOW }).includes("rb-due"), "週表示");
 });
+
+test("renderSchedule(day): .tl-more が .cal.tl の末尾に hidden で付く。週表示には出ない", () => {
+  const d = mk([tk("T1", [slot("S1", "10:00", "11:00")])]);
+  const h = schedOf(d), calTl = h.slice(h.indexOf('<div class="cal tl">'), h.indexOf('<div class="side full dayright">'));
+  assert.ok(calTl.endsWith('<div class="tl-more" hidden><button class="btn" data-belowmore>▼ これより後に <b>0</b> 件</button></div></div></div>'), calTl.slice(-200));
+  assert.equal(h.match(/class="tl-more"/g)?.length, 1);
+  assert.ok(renderSchedule(d, D, { view: "day", date: "2026-12-10", now: NOW }).includes('class="tl-more" hidden'), "今日以外の日にも出る");
+  assert.ok(!renderSchedule(d, D, { view: "week", date: D, now: NOW }).includes("tl-more"), "週表示");
+});
