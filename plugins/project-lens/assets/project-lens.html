@@ -6842,7 +6842,8 @@ function render() {
     refreshBanner();
   }
   if (fromRb && !S.focusSel && !view.querySelector(".rb-card")) S.focusSel = '.rb [data-f="status"]';
-  if (S.pendingClose[0]) view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0], S.data.projects.find((p) => p.id === S.pendingClose[0].projectId).name));
+  const pcProject = S.pendingClose[0] && S.data.projects.find((p) => p.id === S.pendingClose[0].projectId);
+  if (pcProject) view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0], pcProject.name)); // 読み直しでプロジェクトが消えていたら、確認は出さない
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
   const reset = S.resetScroll;
@@ -8095,7 +8096,7 @@ function onChange(el) {
       apply((d) => updateTask(d, id, { repeat: r }, today), "変更を保存しました");
       return;
     }
-    if (f === "expected") { apply((d) => updateTask(d, id, { waitingOn: { party: t.waitingOn.party, since: t.waitingOn.since, expected: el.value } }, today), "変更を保存しました"); return; }
+    if (f === "expected") { if (!t.waitingOn) return; apply((d) => updateTask(d, id, { waitingOn: { party: t.waitingOn.party, since: t.waitingOn.since, expected: el.value } }, today), "変更を保存しました"); return; }
     if (f === "group" || f === "subgroup") S.hlId = id; // 該当グループへ移った行を強調して見失わないようにする
     apply((d) => updateTask(d, id, { [f]: el.value }, today), "変更を保存しました");
   }

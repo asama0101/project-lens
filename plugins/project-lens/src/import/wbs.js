@@ -150,19 +150,20 @@ export function applyWbsImport(data, projectId, plan, { today, source = null }) 
   let d = data;
   const idByKey = new Map(d.tasks.filter((t) => t.projectId === projectId && t.wbsKey).map((t) => [t.wbsKey, t.id]));
   for (const u of plan.update) idByKey.set(u.key, u.taskId); // wbsKey を付けて取り込む手入力のタスクも、前のタスクとして解決できるように
-  const added = [];
+  const added = [], statuses = [];
   for (const a of plan.add) {
     const had = new Set(d.tasks.map((t) => t.id));
     const r = a.row;
     d = addTask(d, { projectId, title: r.title, due: r.due, start: r.start ?? null, memo: r.memo ?? "", group: r.group ?? null, subgroup: r.subgroup ?? null, wbsKey: a.key });
     const id = d.tasks.find((t) => !had.has(t.id)).id;
-    if (r.status && r.status !== "To Do") d = updateTask(d, id, { status: r.status }, today);
+    if (r.status && r.status !== "To Do") statuses.push([id, r.status]);
     idByKey.set(a.key, id);
     added.push(id);
   }
   for (const u of plan.update) {
     const patch = {};
-    for (const f of ["due", "start", "status", "memo"]) if (f in u.after) patch[f] = u.after[f];
+    for (const f of ["due", "start", "memo"]) if (f in u.after) patch[f] = u.after[f];
+    if ("status" in u.after) statuses.push([u.taskId, u.after.status]);
     if (Object.keys(patch).length) d = updateTask(d, u.taskId, patch, today);
     const g = {};
     for (const f of ["group", "subgroup", "wbsKey"]) if (f in u.after) g[f] = u.after[f];
@@ -171,6 +172,8 @@ export function applyWbsImport(data, projectId, plan, { today, source = null }) 
   const setPreds = (id, keys) => { d = updateTask(d, id, { predecessors: keys.map((k) => idByKey.get(k)).filter(Boolean) }, today); };
   for (const a of plan.add) if (a.row.predecessorKeys?.length) setPreds(idByKey.get(a.key), a.row.predecessorKeys);
   for (const u of plan.update) if (u.after.predecessorKeys) setPreds(u.taskId, u.after.predecessorKeys);
+  // 状態は最後に変える（Done にすると、メモと状態以外は変えられないため。前のタスクの設定を先に済ませる）
+  for (const [id, status] of statuses) d = updateTask(d, id, { status }, today);
 
   d = {
     ...d,

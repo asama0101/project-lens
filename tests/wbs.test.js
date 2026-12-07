@@ -333,3 +333,15 @@ test("planWbsImport: 完了したプロジェクトへの取り込みは、計�
   }
   assert.doesNotThrow(() => planWbsImport(empty(), "AA", rows()));
 });
+
+test("apply: 状態が Done で前のタスクがある行も、取り込みが止まらない（前のタスクを先に設定し、状態は最後）", () => {
+  const rows = [
+    { title: "先行", due: "2026-11-01", status: "Done" },
+    { title: "後続", due: "2026-11-02", status: "Done", predecessorKeys: ["先行"] },
+  ];
+  const d = run(empty(), rows);
+  const a = d.tasks.find((t) => t.title === "先行"), b = d.tasks.find((t) => t.title === "後続");
+  assert.equal(a.status, "Done");
+  assert.equal(b.status, "Done");
+  assert.deepEqual(b.predecessors, [a.id]);
+});
