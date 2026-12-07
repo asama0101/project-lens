@@ -280,7 +280,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .blk.task{padding-bottom:6px}
 .blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}
-.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
 .blk .rz::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--ink);opacity:.35}
 .nowline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--bad);z-index:6;pointer-events:none}
@@ -326,10 +326,12 @@ tr.hl td{transition:background .3s}
 .slegend span{display:inline-flex;align-items:center}
 .sw{display:inline-block;width:20px;height:12px;border-radius:3px;margin-right:6px}
 .sw.mtg{background:var(--meeting)}
-.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}
 .sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.sw.unconf.t{border-left-color:var(--accent)}
+.sw.unconf.m{border-left-color:var(--meeting-edge)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
 
@@ -673,7 +675,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 作業中のブロック（点線。開始〜今の時刻の線）: 背景は透明で、ほかのブロックの上に重ねても隠さない。押下は下のブロックへ通し、日表示の中のボタン（.tl-btns）だけ押せる */
 #view .blk.run{left:2px;right:2px;padding:0;background:transparent;border:2px dotted var(--accent);z-index:6;pointer-events:none;overflow:visible}
 #view .blk.run.rmtg{border-color:var(--meeting-edge)}
-#view .sday .blk.run .tl-btns{pointer-events:auto}
 /* 日表示の枠の下端の掴み（.rz）は、枠の中身より上に出す。週表示は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
 #view .cal-body .blk .rz{z-index:8}
 /* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。日表示の枠は重なれば横の列に分かれる（dayBlocks）ので、ほかの枠と重ならない */
@@ -723,9 +724,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .sday .tl-ttl{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-align:left}
 #view .sday span.tl-ttl{cursor:inherit}
 #view .sday .tl-btns{display:flex;gap:3px;flex:none}
-#view .sday .blk:not([data-runblk]) .tl-btns{opacity:0}
+#view .sday .blk .tl-btns{opacity:0}
 #view .sday .blk:hover .tl-btns,#view .sday .blk:focus-within .tl-btns{opacity:1}
-#view .sday .blk[data-runblk] .tl-btns{opacity:1}
 #view .sday .tlb{height:20px;padding:0 5px;font-size:11px;line-height:18px}
 #view .sday .blk.tl-big .tlb{height:24px;line-height:22px}
 #view .sday .blk.tl-s15{padding-block:0;border-block-width:0}
@@ -6283,19 +6283,16 @@ function sessionBlocks(data, d, g, ctx) {
 /**
  * 作業中のブロック（点線。背景は透明で、ほかのブロックを隠さない）。開始〜今の時刻の線。日をまたいだ作業中は、開始の日は開始〜その日の終わり（23:59）、今日は 00:00〜今。
  * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title）、押せないので行を引く属性も付けない。
- * 「終了」「取り消す」は、日表示・今日だけ（「終了」は、終了できないとき押せなくして理由を title に出す）。ふつうは「開始」を出していた予定の枠・会議のブロックに出し（carried）、そのブロックが今日に無いときだけ、このブロックの中（.tl-btns）に置く
+ * 日表示には描かない（作業中は、時間軸の上の作業中の帯と、いまの時刻の線で示す。「終了」「取り消す」は帯と、「開始」を出していた予定の枠・会議のブロックにある）。週表示だけ描く。
  */
-function runningBlock(data, d, g, ctx, carried = false) {
+function runningBlock(data, d, g, ctx) {
   const info = runningInfo(data, ctx.now), run = data.running;
-  if (!info) return [];
+  if (!info || ctx.dayView) return [];
   const today = ctx.now.date, n = toMin(ctx.now.time), st = toMin(info.start);
   const [a, b] = d === info.date && d === today ? [st, n] : d === info.date && d < today ? [st, LAST_END] : d === today && info.date < today ? [0, n] : [null, null];
   if (a === null || b < a) return [];
   const cls = `blk run${run.kind === "meeting" ? " rmtg" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`, title = `${esc(info.title)}(${esc(runText(info, today))})`;
-  if (!ctx.dayView) return [{ key: "run", a, b, html: () => `<div class="${cls}" style="${style}" title="${title}"></div>` }];
-  const show = ctx.btns && d === today && !carried;
-  const btns = show ? `<span class="tl-btns">${tlBtn("data-runfinish", "終了", info.title, info.reason)}${tlBtn("data-runcancel", "取り消す", info.title)}</span>` : "";
-  return [{ key: "run", a, b, html: (lane) => `<div class="${cls}" data-blk="run"${show ? " data-runblk" : ""} style="${style}${lane}" title="${title}">${btns}</div>` }];
+  return [{ key: "run", a, b, html: () => `<div class="${cls}" style="${style}" title="${title}"></div>` }];
 }
 
 /**
@@ -6304,7 +6301,7 @@ function runningBlock(data, d, g, ctx, carried = false) {
  */
 function dayBlocks(data, d, g, ctx) {
   const items = [...meetingBlocks(data, d, g, ctx), ...sessionBlocks(data, d, g, ctx)];
-  const all = [...items, ...runningBlock(data, d, g, ctx, items.some((x) => x.html("").includes("data-runcancel")))];
+  const all = [...items, ...runningBlock(data, d, g, ctx)];
   if (!ctx.dayView) return all.map((x) => x.html("")).join("");
   const { lanes, max } = laneLayout(all.map(({ key, a, b }) => { const [x, y] = drawnSpan(a, b); return { key, a: x, b: y }; }));
   const html = all.map((x) => ({ x, ...lanes.get(x.key) })).sort((p, q) => p.x.a - q.x.a || p.lane - q.lane).map(({ x, lane, of }) => x.html(laneStyle(lane, of))).join("");
@@ -6343,7 +6340,7 @@ const bulkActAsk = (data, now, open) => {
 };
 
 /** 色の凡例（上の操作の行に置く）。枠・会議それぞれの予定・実績と、両方に共通の未確認（同じ琥珀の点線）。現在時刻の線、参加しない会議の印（最後。出さないときは見えなくして場所だけ残す。切り替えで凡例の幅が変わり、上の操作の行が折り返すのを防ぐ） */
-const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定・会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span><span><i class="sw now"></i>現在時刻</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : '<span style="visibility:hidden" aria-hidden="true"><i class="sw skipsw"></i>参加しない会議</span>'}</div>`;
+const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf t"></i>未確認の予定(過ぎた予定)</span><span><i class="sw unconf m"></i>未確認の会議(過ぎた会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span><span><i class="sw now"></i>現在時刻</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : '<span style="visibility:hidden" aria-hidden="true"><i class="sw skipsw"></i>参加しない会議</span>'}</div>`;
 
 /** 現在時刻の赤い線。その日が今日のときだけ（日表示・週表示で共通） */
 const nowLineHtml = (d, g, ctx) => d === ctx.now.date && toMin(ctx.now.time) >= g.h0 && toMin(ctx.now.time) <= g.h0 + g.span ? `<span class="nowline" style="top:${g.tp(toMin(ctx.now.time))}" title="現在 ${ctx.now.time}"></span>` : "";

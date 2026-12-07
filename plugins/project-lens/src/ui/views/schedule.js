@@ -274,19 +274,16 @@ function sessionBlocks(data, d, g, ctx) {
 /**
  * 作業中のブロック（点線。背景は透明で、ほかのブロックを隠さない）。開始〜今の時刻の線。日をまたいだ作業中は、開始の日は開始〜その日の終わり（23:59）、今日は 00:00〜今。
  * それ以外の日（2 日以上またいだ間の日・開始が今日より後）には描かない。ブロックの中に文字は出さず（件名と開始の時刻は title）、押せないので行を引く属性も付けない。
- * 「終了」「取り消す」は、日表示・今日だけ（「終了」は、終了できないとき押せなくして理由を title に出す）。ふつうは「開始」を出していた予定の枠・会議のブロックに出し（carried）、そのブロックが今日に無いときだけ、このブロックの中（.tl-btns）に置く
+ * 日表示には描かない（作業中は、時間軸の上の作業中の帯と、いまの時刻の線で示す。「終了」「取り消す」は帯と、「開始」を出していた予定の枠・会議のブロックにある）。週表示だけ描く。
  */
-function runningBlock(data, d, g, ctx, carried = false) {
+function runningBlock(data, d, g, ctx) {
   const info = runningInfo(data, ctx.now), run = data.running;
-  if (!info) return [];
+  if (!info || ctx.dayView) return [];
   const today = ctx.now.date, n = toMin(ctx.now.time), st = toMin(info.start);
   const [a, b] = d === info.date && d === today ? [st, n] : d === info.date && d < today ? [st, LAST_END] : d === today && info.date < today ? [0, n] : [null, null];
   if (a === null || b < a) return [];
   const cls = `blk run${run.kind === "meeting" ? " rmtg" : ""}`, style = `top:${g.tp(a)};height:${g.ht(a, b)}`, title = `${esc(info.title)}(${esc(runText(info, today))})`;
-  if (!ctx.dayView) return [{ key: "run", a, b, html: () => `<div class="${cls}" style="${style}" title="${title}"></div>` }];
-  const show = ctx.btns && d === today && !carried;
-  const btns = show ? `<span class="tl-btns">${tlBtn("data-runfinish", "終了", info.title, info.reason)}${tlBtn("data-runcancel", "取り消す", info.title)}</span>` : "";
-  return [{ key: "run", a, b, html: (lane) => `<div class="${cls}" data-blk="run"${show ? " data-runblk" : ""} style="${style}${lane}" title="${title}">${btns}</div>` }];
+  return [{ key: "run", a, b, html: () => `<div class="${cls}" style="${style}" title="${title}"></div>` }];
 }
 
 /**
@@ -295,7 +292,7 @@ function runningBlock(data, d, g, ctx, carried = false) {
  */
 function dayBlocks(data, d, g, ctx) {
   const items = [...meetingBlocks(data, d, g, ctx), ...sessionBlocks(data, d, g, ctx)];
-  const all = [...items, ...runningBlock(data, d, g, ctx, items.some((x) => x.html("").includes("data-runcancel")))];
+  const all = [...items, ...runningBlock(data, d, g, ctx)];
   if (!ctx.dayView) return all.map((x) => x.html("")).join("");
   const { lanes, max } = laneLayout(all.map(({ key, a, b }) => { const [x, y] = drawnSpan(a, b); return { key, a: x, b: y }; }));
   const html = all.map((x) => ({ x, ...lanes.get(x.key) })).sort((p, q) => p.x.a - q.x.a || p.lane - q.lane).map(({ x, lane, of }) => x.html(laneStyle(lane, of))).join("");
@@ -334,7 +331,7 @@ const bulkActAsk = (data, now, open) => {
 };
 
 /** 色の凡例（上の操作の行に置く）。枠・会議それぞれの予定・実績と、両方に共通の未確認（同じ琥珀の点線）。現在時刻の線、参加しない会議の印（最後。出さないときは見えなくして場所だけ残す。切り替えで凡例の幅が変わり、上の操作の行が折り返すのを防ぐ） */
-const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf"></i>未確認(過ぎた予定・会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span><span><i class="sw now"></i>現在時刻</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : '<span style="visibility:hidden" aria-hidden="true"><i class="sw skipsw"></i>参加しない会議</span>'}</div>`;
+const legendHtml = (showSkipped) => `<div class="slegend" aria-label="色の凡例"><span><i class="sw plan"></i>予定</span><span><i class="sw unconf t"></i>未確認の予定(過ぎた予定)</span><span><i class="sw unconf m"></i>未確認の会議(過ぎた会議)</span><span><i class="sw act"></i>実績(✓)</span><span><i class="sw mtg"></i>会議</span><span><i class="sw mtgact"></i>会議の実績(✓)</span><span><i class="sw now"></i>現在時刻</span>${showSkipped ? '<span><i class="sw skipsw"></i>参加しない会議</span>' : '<span style="visibility:hidden" aria-hidden="true"><i class="sw skipsw"></i>参加しない会議</span>'}</div>`;
 
 /** 現在時刻の赤い線。その日が今日のときだけ（日表示・週表示で共通） */
 const nowLineHtml = (d, g, ctx) => d === ctx.now.date && toMin(ctx.now.time) >= g.h0 && toMin(ctx.now.time) <= g.h0 + g.span ? `<span class="nowline" style="top:${g.tp(toMin(ctx.now.time))}" title="現在 ${ctx.now.time}"></span>` : "";

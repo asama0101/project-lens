@@ -273,7 +273,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .blk.task{padding-bottom:6px}
 .blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}
-.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
 .blk .rz::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--ink);opacity:.35}
 .nowline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--bad);z-index:6;pointer-events:none}
@@ -319,10 +319,12 @@ tr.hl td{transition:background .3s}
 .slegend span{display:inline-flex;align-items:center}
 .sw{display:inline-block;width:20px;height:12px;border-radius:3px;margin-right:6px}
 .sw.mtg{background:var(--meeting)}
-.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}
 .sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
 .sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
+.sw.unconf.t{border-left-color:var(--accent)}
+.sw.unconf.m{border-left-color:var(--meeting-edge)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
 
@@ -666,7 +668,6 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 作業中のブロック（点線。開始〜今の時刻の線）: 背景は透明で、ほかのブロックの上に重ねても隠さない。押下は下のブロックへ通し、日表示の中のボタン（.tl-btns）だけ押せる */
 #view .blk.run{left:2px;right:2px;padding:0;background:transparent;border:2px dotted var(--accent);z-index:6;pointer-events:none;overflow:visible}
 #view .blk.run.rmtg{border-color:var(--meeting-edge)}
-#view .sday .blk.run .tl-btns{pointer-events:auto}
 /* 日表示の枠の下端の掴み（.rz）は、枠の中身より上に出す。週表示は、日付の見出しの固定（7）より上に出さないため、日表示（.cal-body）だけ */
 #view .cal-body .blk .rz{z-index:8}
 /* 日表示のいまのブロックは、重ね合わせの文脈を作らない（.blk.now の z-index を外す）。日表示の枠は重なれば横の列に分かれる（dayBlocks）ので、ほかの枠と重ならない */
@@ -716,9 +717,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .sday .tl-ttl{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-align:left}
 #view .sday span.tl-ttl{cursor:inherit}
 #view .sday .tl-btns{display:flex;gap:3px;flex:none}
-#view .sday .blk:not([data-runblk]) .tl-btns{opacity:0}
+#view .sday .blk .tl-btns{opacity:0}
 #view .sday .blk:hover .tl-btns,#view .sday .blk:focus-within .tl-btns{opacity:1}
-#view .sday .blk[data-runblk] .tl-btns{opacity:1}
 #view .sday .tlb{height:20px;padding:0 5px;font-size:11px;line-height:18px}
 #view .sday .blk.tl-big .tlb{height:24px;line-height:22px}
 #view .sday .blk.tl-s15{padding-block:0;border-block-width:0}

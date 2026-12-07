@@ -1829,18 +1829,18 @@ test("theme.css: 日表示の枠のボタン（.tlb）は高さ 20px、tl-big �
   assert.ok(!css.includes(".bbtn"), ".bbtns・.bbtn の規則は無い");
   const run = /#view \.blk\.run\{[^}]*\}/.exec(css)?.[0] ?? "";
   assert.match(run, /dotted/); assert.match(run, /background:transparent/); assert.match(run, /pointer-events:none/);
-  assert.match(css, /#view \.sday \.blk\.run \.tl-btns\{pointer-events:auto\}/, "作業中のブロックのボタンだけは押せる");
+  assert.ok(!/\.blk\.run \.tl-btns/.test(css), "作業中のブロックの中のボタンの規則は無い（日表示には作業中のブロックが無い）");
   for (const r of css.split(/\r?\n/).filter((l) => /\.(tlb|tl-row|tl-btns|tl-ttl|tl-ck|tl-s15|tl-s30|tl-big)\b/.test(l) && !l.startsWith("/*")))
     assert.ok(r.slice(0, r.indexOf("{")).split(",").every((s) => /^\s*#view \.sday /.test(s)), `日表示の接頭辞: ${r}`);
 });
 
-test("theme.css: 作業中でない枠のボタンは opacity:0 だけで隠し（Tab で届く）、:hover と :focus-within で opacity:1。作業中の枠（data-runblk）は、いつも opacity:1", () => {
+test("theme.css: どの枠のボタンも opacity:0 だけで隠し（Tab で届く）、:hover と :focus-within で opacity:1。作業中の枠（data-runblk）の例外は無い", () => {
   const lines = css.split(/\r?\n/).filter((l) => /\.tl-btns\b/.test(l) && /opacity/.test(l) && !l.startsWith("/*"));
-  const hide = lines.find((l) => /:not\(\[data-runblk\]\) \.tl-btns\{[^}]*opacity:0/.test(l)) ?? "";
+  const hide = lines.find((l) => /^#view \.sday \.blk \.tl-btns\{[^}]*opacity:0/.test(l)) ?? "";
   assert.ok(hide.startsWith("#view .sday "), `隠す規則が無い: ${lines}`);
   assert.ok(!/display:|visibility:/.test(hide), "display・visibility では隠さない");
   assert.match(css, /#view \.sday \.blk:hover \.tl-btns,#view \.sday \.blk:focus-within \.tl-btns\{opacity:1\}/);
-  assert.match(css, /#view \.sday \.blk\[data-runblk\] \.tl-btns\{opacity:1\}/);
+  assert.ok(!/data-runblk\][^{]*\.tl-btns/.test(css), "作業中の枠だけ、いつも出す例外は無い");
   const btns = css.split(/\r?\n/).filter((l) => /\.tl-btns\b/.test(l) && !l.startsWith("/*") && !/opacity:0/.test(l));
   assert.ok(btns.every((l) => !/display:none|visibility:hidden/.test(l)), "ボタンを display:none・visibility:hidden にしない");
 });
@@ -1855,13 +1855,15 @@ test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（�
   assert.match(box, /min-width:\s*11em/);
 });
 
-test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認の会議は、未確認の過ぎた予定と同じ琥珀の点線。未確認の会議の見本（.sw.mtgun）は持たない", () => {
+test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認は背景と点線の枠が琥珀で、左の帯だけタスク（青緑）と会議（緑）で分ける。未確認の会議の見本（.sw.mtgun）は持たない", () => {
   const block = (re) => css.match(re)[1];
   const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
   for (const v of ["--meeting:#D6E9C0;", "--meeting-line:#739E50;", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
   for (const d of darks) for (const v of ["--meeting:#283F1E;", "--meeting-line:#5E8E42;", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
   assert.ok(!/--meeting[a-z-]*:\s*[a-z-]*gradient/.test(css), "会議は単色（斜線を使わない）");
-  assert.ok(css.includes(".blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}"));
+  assert.ok(css.includes(".blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}"));
+  assert.ok(css.includes(".sw.unconf.t{border-left-color:var(--accent)}") && css.includes(".sw.unconf.m{border-left-color:var(--meeting-edge)}"));
   assert.ok(!css.includes(".sw.mtgun"));
 });
 
