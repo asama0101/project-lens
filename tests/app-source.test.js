@@ -2124,10 +2124,10 @@ test("app.js: 帯の「開始」は、既存の [data-runstart-block] の結線�
   assert.ok(fnSource("startRun").includes("openOnly(\"askSwitch\""));
 });
 
-test("theme.css: .rb-due は予定色（--accent を面の色に 24% 混ぜた背景・2px solid var(--accent)）で、#view #runband の下。新しい CSS 変数を足さない", () => {
+test("theme.css: .rb-due は予定色（--accent のベタ塗り・2px solid var(--act-edge)）で、#view #runband の下。新しい CSS 変数を足さない", () => {
   const l = css.split(/\r?\n/).filter((x) => x.includes(".rb-due"));
   assert.ok(l.length && l.every((x) => x.startsWith("#view #runband")), l.join("\n"));
-  assert.ok(l.some((x) => x.includes("background:color-mix(in srgb,var(--accent) 24%,var(--surface))") && x.includes("border:2px solid var(--accent)")), l.join("\n"));
+  assert.ok(l.some((x) => x.includes("background:var(--accent)") && x.includes("border:2px solid var(--act-edge)")), l.join("\n"));
   assert.ok(!l.some((x) => /--[\w-]+\s*:/.test(x)), "変数を定義しない");
 });
 

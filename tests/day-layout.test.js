@@ -334,10 +334,18 @@ test("Waiting の確認: 回答予定日を入れて確定すると、waitingOn.
   assert.ok(CONFIRM_PROMPT_SEL.includes("[data-waitexp]") || CONFIRM_PROMPT_SEL.includes("[data-waitparty]"));
 });
 
-test("theme.css: 作業中の帯は枠 3px・塗りを --accent の 38%、開始の時間ですの帯は枠 2px の青緑・塗りを --accent の 24% にする（新しい色変数は足さない）", () => {
+test("theme.css: 作業中・開始の時間ですの帯は --accent のベタ塗り＋ --on-accent の文字（白抜き）。札と主ボタンは反転する（新しい色変数は足さない）", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
   const rb = css.split("\n").find((l) => l.startsWith("#view #runband .rb{"));
   const due = css.split("\n").find((l) => l.startsWith("#view #runband .rb-due{"));
-  assert.ok(rb.includes("border:3px solid var(--accent)") && rb.includes("background:color-mix(in srgb,var(--accent) 38%,var(--surface))"), rb);
-  assert.ok(due.includes("border:2px solid var(--accent)") && due.includes("background:color-mix(in srgb,var(--accent) 24%,var(--surface))"), due);
+  assert.ok(rb.includes("border:3px solid var(--act-edge)") && rb.includes("background:var(--accent)") && rb.includes("color:var(--on-accent)"), rb);
+  assert.ok(css.includes("#view #runband .rb-r2 .ckedit{") && /#view #runband \.rb-r2 \.ckedit\{[^}]*color:var\(--ink\)/.test(css), "チェックリストの欄の文字は ink（塗りの帯の白抜きを引き継がない）");
+  assert.ok(css.includes("#view #runband .rb .runpill,#view #runband .rb-due .pill{background:var(--on-accent);color:var(--accent)") && css.includes("#view #runband .rb .btn.primary,#view #runband .rb-due .btn.primary{background:var(--on-accent);color:var(--accent)"), "札と主ボタンは反転");
+  assert.ok(due.includes("border:2px solid var(--act-edge)") && due.includes("background:var(--accent)") && due.includes("color:var(--on-accent)"), due);
+});
+
+test("theme.css: 作業中の帯のチェックリストは、約 5 行（168px）まで見せ、超える分は中でスクロールする", () => {
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  const l = css.split("\n").find((x) => x.startsWith("#view #runband .rb-r2 .ckedit{"));
+  assert.ok(l.includes("max-height:168px") && l.includes("overflow-y:auto"), l);
 });

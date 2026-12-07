@@ -568,19 +568,21 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view #runband{max-height:calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2);overflow-y:auto} /* 低い窓で、帯（作業中の帯＋「開始の時間です」の帯 3 本＋「ほか N 件」）が時間軸を覆わないよう、固定の段の下の残りの半分までにし、中でスクロールする（1000×600 で、帯 352px が時間軸を 0 にした。実測） */
 #view #runband:has(>.rb-card){overflow:visible} /* 浮かぶカードを出している間は切らない（カードは帯の外へ重なる） */
 #view #runband:not(:empty){padding-bottom:8px}
-#view #runband .rb{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border:3px solid var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 38%,var(--surface))}
+#view #runband .rb{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border:3px solid var(--act-edge);border-radius:8px;background:var(--accent);color:var(--on-accent)}
 #view #runband .rb-r1{display:flex;align-items:center;gap:8px;min-width:0}
 #view #runband .rb-r1>:not(.rb-ttl){flex:none}
-#view #runband .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
-#view #runband .rb-el{color:var(--ink)}
+#view #runband .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--on-accent)}
+#view #runband .rb-el{color:var(--on-accent)}
 #view #runband .rb-r2{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px}
-#view #runband .rb-r2 .ckedit{flex:1 1 320px;min-width:0;max-height:92px;overflow-y:auto;padding:0 4px;border:0} /* 帯が時間軸を狭めすぎないよう、チェックリストは約 2 行の高さで、中でスクロールする */
+#view #runband .rb-r2 .ckedit{flex:1 1 320px;min-width:0;max-height:168px;overflow-y:auto;padding:0 4px;border:0;color:var(--ink)} /* チェックリストは約 5 行の高さまで。超える分は中でスクロールする（帯全体の高さは、#runband の上限が抑える） */
 #view #runband .rb-r2 .ck-row,#view #runband .rb-r2 .ck-add{min-height:28px}
 #view #runband .rb-r2>select{flex:none;width:auto}
 #view #runband .rb-card{position:absolute;left:0;z-index:1;box-sizing:border-box;width:520px;max-width:100%;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px;max-height:calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - var(--band-h,0px) - 52px);overflow-y:auto} /* top を指定せず、元の位置（帯 .rb の直下。「開始の時間です」の帯の上に重なる）に出す。top:100% では「開始の時間です」の帯の下に出て、状態の選択から離れた（低い窓では画面の外。実測）。下端は、画面の下端の依頼の帯（.ib 52px）の上に収め、入らない低い窓では中でスクロールする（1000×600 の Done の確認のボタンが、依頼の帯の裏に入った。実測） */
-#view #runband .rb-due{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 24%,var(--surface))}
+#view #runband .rb-due{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px;padding:6px 10px;border:2px solid var(--act-edge);border-radius:8px;background:var(--accent);color:var(--on-accent)}
 #view #runband .rb-due>:not(.rb-ttl){flex:none}
-#view #runband .rb-due .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
+#view #runband .rb-due .rb-ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--on-accent)}
+#view #runband .rb .runpill,#view #runband .rb-due .pill{background:var(--on-accent);color:var(--accent);border-color:var(--on-accent);font-weight:700} /* 塗りの帯の上の札は、白抜き（色を反転）にする */
+#view #runband .rb .btn.primary,#view #runband .rb-due .btn.primary{background:var(--on-accent);color:var(--accent);border-color:var(--on-accent)}
 #view #runband .rb-more{margin-top:6px}
 #view #runband:has(>.rb-card) .rb-due,#view #runband:has(>.rb-card) .rb-more{visibility:hidden} /* 浮かぶカードを出している間は、カードが覆う帯を隠す（時間軸へはみ出さない） */
 @media(max-width:900px){#view #runband{width:auto}}
