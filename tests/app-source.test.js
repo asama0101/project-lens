@@ -961,7 +961,7 @@ test("稼働タブ: 気づきの処理は無く、フォーカス・打ちかけ
   assert.ok(fs.length > 0 && !fs.includes('"tdnote"'));
   const ed = src.slice(src.indexOf("function isEditing("), src.indexOf("function isEditing(") + 400);
   assert.ok(ed.includes('el.tagName === "TEXTAREA"') && !ed.includes("S.screen"), "打ちかけの textarea は画面によらず守る");
-  assert.ok(src.includes('if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock() });'), "稼働は表示中の日（S.wdate）を渡す");
+  assert.ok(src.includes('if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock(), wl: S.wlEdit });'), "稼働は表示中の日（S.wdate）を渡す");
 });
 
 test("枠の削除: 作業枠は選べないので、Delete・Backspace キーでは消さない（選んでいる会議にだけ、消せない理由を通知する）。「予定変更」の欄の「この枠を削除」（data-delsess）は、確認を出さず、すぐ removeSession で消す", () => {

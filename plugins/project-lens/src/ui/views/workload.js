@@ -1,6 +1,6 @@
 // 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と消化率（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
-import { addDays } from "../../core/dates.js";
-import { workload, periodRange } from "../../core/workload.js";
+import { addDays, toMin } from "../../core/dates.js";
+import { workload, periodRange, periodActuals } from "../../core/workload.js";
 import { taskRate } from "../../core/metrics.js";
 import { rangeTasks, progressByProject } from "../../core/week.js";
 import { esc, fmtMD, wdJa } from "../common.js";
@@ -18,9 +18,11 @@ export function periodLabel(period, range) {
  * @param opts.period "day" | "week" | "month"
  * @param opts.date   表示する日（その日・その日を含む週・月）
  * @param opts.now    {date, time} 未確認の件数を数えるための現在時刻
+ * @param opts.wl     {open, edit} 「タスク」の表の ▸ で開いているタスクの ID と、「編集」を押しているもの（app.js の S.wlEdit）。一覧は見るだけ
  */
 export function renderWorkload(data, today, opts = {}) {
-  const { period = "day", date = today, now } = opts;
+  const { period = "day", date = today, now, wl = {} } = opts;
+  const wlOpen = new Set(wl.open ?? []);
   const range = periodRange(period, date);
   const w = workload(data, range, now);
   const [y, m] = date.split("-").map(Number);
@@ -45,7 +47,13 @@ export function renderWorkload(data, today, opts = {}) {
     : `<td class="num mono">—</td><td></td>`;
   const projName = (id) => data.projects.find((p) => p.id === id)?.name ?? "プロジェクトなし";
   const tasksTbl = taskRows.length
-    ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>タスク</th><th class="num">チェック</th><th class="num">進捗率</th><th class="num">予定</th><th class="num">実績</th></tr></thead><tbody>${taskRows.map((r) => `<tr><td>${esc(projName(r.task.projectId))}</td><td>${esc(r.task.title)}</td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>タスク</th><th class="num">チェック</th><th class="num">進捗率</th><th class="num">予定</th><th class="num">実績</th></tr></thead><tbody>${taskRows.map((r) => {
+      const id = r.task.id;
+      const isOpen = wlOpen.has(id);
+      const acts = isOpen ? periodActuals(data, id, range) : [];
+      const list = isOpen ? `<tr class="wl-acts"><td></td><td colspan="5">${acts.length ? `<ul>${acts.map((a) => `<li class="mono">${fmtMD(a.date)} ${a.start}〜${a.end} ${toMin(a.end) - toMin(a.start)} 分</li>`).join("")}</ul>` : `<span class="muted">この期間の実績はありません</span>`}</td></tr>` : "";
+      return `<tr><td>${esc(projName(r.task.projectId))}</td><td><button class="btn wl-open" data-wlopen="${esc(id)}" aria-expanded="${isOpen}" aria-label="${esc(r.task.title)} の実績を${isOpen ? "閉じる" : "開く"}">${isOpen ? "▾" : "▸"}</button> ${esc(r.task.title)} <button class="btn" data-wledit="${esc(id)}" aria-pressed="${wl.edit?.kind === "task" && wl.edit.taskId === id}">編集</button></td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>${list}`;
+    }).join("")}</tbody></table></div>`
     : `<p class="muted">この期間のタスクはありません。</p>`;
   const rows = w.rows.map((r) => `<tr><td>${esc(data.projects.find((p) => p.id === r.projectId)?.name ?? r.projectId)}</td><td class="num mono">${h(r.task)}</td><td class="num mono">${h(r.meeting)}</td><td class="num mono"><b>${h(r.total)}</b></td><td>${bar(r.task, r.meeting)}</td>${progCells(prog.get(r.projectId) ?? { done: 0, total: 0 })}</tr>`).join("");
   const un = unTotal > 0 || unProg.total > 0

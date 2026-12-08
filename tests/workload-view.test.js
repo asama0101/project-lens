@@ -155,3 +155,38 @@ test("renderWorkload: 消化率の列に棒と％の数字。「タスク」の�
   assert.ok(r2.includes("—") && r2.includes("100%"), r2);
   assert.ok(r3.includes("—") && r3.includes("0%"), r3);
 });
+
+test("renderWorkload: 「タスク」の表の各行に ▸ と「編集」のボタンがあり、開いたタスクの下に期間の実績が昇順で出る（見るだけ）", () => {
+  const d = mk();
+  d.tasks[0].sessions.push(sess("S3", D, "08:00", "08:30"), { id: "S4", date: D, start: "12:00", end: "13:00", kind: "planned", actual: { date: D, start: "11:00", end: "11:20" } });
+  const closed = wl(d);
+  assert.match(closed, /<button[^>]*data-wlopen="AA-0001"[^>]*aria-expanded="false"/);
+  assert.match(closed, /<button[^>]*data-wledit="AA-0001"[^>]*aria-pressed="false"/);
+  assert.ok(!closed.includes("wl-acts"), "閉じているときは一覧がない");
+  const html = wl(d, { wl: { open: ["AA-0001"], edit: null } });
+  assert.match(html, /data-wlopen="AA-0001"[^>]*aria-expanded="true"/);
+  const list = html.match(/<tr class="wl-acts">[\s\S]*?<\/tr>/)[0];
+  const at = ["10/20 08:00〜08:30 30 分", "10/20 09:00〜10:30 90 分", "10/20 11:00〜11:20 20 分"].map((s) => list.indexOf(s));
+  assert.ok(at[0] >= 0 && at[0] < at[1] && at[1] < at[2], list);
+  assert.ok(!list.includes("<button"), "［直す］などのボタンはない");
+});
+
+test("renderWorkload: 実績が 0 件のタスクを開くと「この期間の実績はありません」。開いていないタスクの ID が残っても壊れない", () => {
+  const d = mk();
+  d.tasks[0].sessions = [sess("S7", "2026-10-21", "09:00", "10:00", "planned")];
+  const html = wl(d, { wl: { open: ["AA-0001", "ZZ-9999"] } });
+  assert.match(html, /<tr class="wl-acts">[\s\S]*?この期間の実績はありません/);
+});
+
+test("renderWorkload: Done・作業中・完了したプロジェクトのタスクでも ▸ は押せる", () => {
+  const d = mk();
+  d.tasks[0].status = "Done"; d.tasks[1].status = "In Progress"; d.projects[1].status = "完了";
+  const html = wl(d);
+  for (const id of ["AA-0001", "AB-0001"]) assert.match(html, new RegExp(`<button(?![^>]*disabled)[^>]*data-wlopen="${id}"`));
+});
+
+test("renderWorkload: 「編集」の aria-pressed は opts.wl.edit が、そのタスクのときだけ true", () => {
+  const html = wl(mk(), { wl: { open: [], edit: { kind: "task", taskId: "AA-0001" } } });
+  assert.match(html, /data-wledit="AA-0001"[^>]*aria-pressed="true"/);
+  assert.match(html, /data-wledit="AB-0001"[^>]*aria-pressed="false"/);
+});

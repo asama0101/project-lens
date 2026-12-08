@@ -2533,7 +2533,7 @@ test("renderWorkload: タスクの表の件名・プロジェクト名は esc() 
   d.projects[0].name = "<i>&";
   const rv = tasksPart(wlHtml(d));
   assert.ok(!rv.includes("<b>&") && !rv.includes("<i>&"), "生のタグが無い");
-  assert.ok(rv.includes("<td>&lt;b&gt;&amp;</td>") && rv.includes("<td>&lt;i&gt;&amp;</td>"), rv);
+  assert.ok(rv.includes("</button> &lt;b&gt;&amp; <button") && rv.includes("<td>&lt;i&gt;&amp;</td>"), rv);
 });
 
 test("右の列: 週にタスクが無ければ、一覧は案内だけ。稼働タブのタスクの表は 0 件で、例外にならない", () => {

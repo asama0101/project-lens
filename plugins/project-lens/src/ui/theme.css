@@ -619,6 +619,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #addpop .note{margin:8px 0 0}
 .toast .toast-act{margin-left:10px;font:inherit;font-size:13px;color:var(--bg);background:transparent;border:1px solid var(--bg);border-radius:6px;padding:1px 10px;cursor:pointer}
 
+/* 稼働の「タスク」の表: ▸ で開く期間の実績の一覧（見るだけ） */
+.wl-acts td{padding-top:0;border-top:0}
+.wl-acts ul{margin:0;padding-left:18px;color:var(--ink)}
+.wl-open{padding:0 6px;margin-right:2px}
+
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
 #banner:not(:empty){margin-block:8px}
