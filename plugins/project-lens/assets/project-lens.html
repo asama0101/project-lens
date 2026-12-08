@@ -773,7 +773,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .dpick, #addpop .dpick{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:4px 4px;cursor:pointer}
 #view .dpick:disabled, #addpop .dpick:disabled{opacity:.4;cursor:default}
 #view .dpick-in, #addpop .dpick-in{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
-#view .din.bad,#view .in.bad{outline:2px solid var(--bad);outline-offset:1px}
+#view .din.bad,#view .in.bad,#addpop .din.bad,#addpop .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 /* ガントも、リストと同じく、プロジェクトごとに 1 枚のカード（section.pg。リストの section.panel と同じ線・角丸・背景・余白）に分け、カードの間を 16px 空ける。操作の帯（.gtop）も 1 枚のカード。
    外側の panel は枠を持たず、.gtop の sticky の範囲（全プロジェクト）としてだけ残す。カードの上の余白は .pgstick の中に持たせる（固定したとき、見出しの上にも同じ余白） */
 #view section.panel:has(> .gtop){background:none;border:0;border-radius:0;padding:0}
@@ -6053,10 +6053,10 @@ function openWlMtg(wl, id) {
 /** ［＋ ほかのタスクの実績を足す］で選べるタスク: そのプロジェクトのタスク（Done も。projectId が空は「プロジェクトなし」のタスク）。作業中のタスクは、終了するまで足せないので出さない */
 const otherTasks = (data, projectId) => data.tasks.filter((t) => (t.projectId ?? "") === projectId && !(data.running?.kind === "task" && data.running.taskId === t.id));
 
-/** ［＋ ほかのタスクの実績を足す］を開くときの状態: 最初のプロジェクトとそのタスク、日付は［＋実績を足す］と同じ規則。プロジェクトが無ければ null */
+/** ［＋ ほかのタスクの実績を足す］を開くときの状態: 最初のプロジェクトとそのタスク、日付は［＋実績を足す］と同じ規則。プロジェクトが無ければ「プロジェクトなし」（空文字） */
 function otherInit(data, period, range, today) {
-  const projectId = data.projects[0]?.id;
-  return projectId == null ? null : { projectId, taskId: otherTasks(data, projectId)[0]?.id ?? "", date: addDefaultDate(period, range, today) };
+  const projectId = data.projects[0]?.id ?? "";
+  return { projectId, taskId: otherTasks(data, projectId)[0]?.id ?? "", date: addDefaultDate(period, range, today) };
 }
 
 /** ［＋実績を足す］を開くときの日付: 日は選んだ日。週・月は、今日が期間内なら今日、期間が過去なら期間の最終日、期間が未来なら空（未来には実績を置けない） */
@@ -6149,7 +6149,7 @@ function renderWorkload(data, today, opts = {}) {
       return `<tr><td>${esc(projName(r.task.projectId))}</td><td><button class="btn wl-open" data-wlopen="${esc(id)}" aria-expanded="${isOpen}" aria-label="${esc(r.task.title)} の実績を${isOpen ? "閉じる" : "開く"}">${isOpen ? "▾" : "▸"}</button> ${esc(r.task.title)} <button class="btn" data-wledit="${esc(id)}" aria-pressed="${isEdit}"${dis}>編集</button></td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>${list}`;
     }).join("")}</tbody></table></div>`
     : `<p class="muted">この期間のタスクはありません。</p>`;
-  const otherBox = !data.projects.length ? "" : !wl.other ? `<div class="wl-other"><button class="btn" data-wlother>＋ ほかのタスクの実績を足す</button></div>` : (() => {
+  const otherBox = !wl.other ? `<div class="wl-other"><button class="btn" data-wlother>＋ ほかのタスクの実績を足す</button></div>` : (() => {
     const o = wl.other, tasks = otherTasks(data, o.projectId);
     const sel = `<select class="in" data-wlotherproj aria-label="プロジェクト">${[{ id: "", name: "プロジェクトなし" }, ...data.projects].map((p) => `<option value="${esc(p.id)}"${p.id === o.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
       + `<select class="in" data-wlothertask aria-label="タスク">${tasks.length ? tasks.map((t) => `<option value="${esc(t.id)}"${t.id === o.taskId ? " selected" : ""}>${esc(t.title)}${t.status === "Done" ? "（Done）" : ""}</option>`).join("") : `<option value="">（足せるタスクがありません）</option>`}</select>`;
@@ -7771,7 +7771,6 @@ view.addEventListener("click", (e) => {
   }
   if (q("[data-wlother]")) { // 稼働の［＋ ほかのタスクの実績を足す］: 表の下の入力欄を開く。編集の状態は 1 か所だけなので、ほかの編集は捨てる
     const o = otherInit(S.data, S.wperiod, periodRange(S.wperiod, S.wdate), today);
-    if (!o) return;
     S.wlEdit = { ...S.wlEdit, edit: null, fix: null, add: null, other: o, mtg: null }; S.focusSel = o.date ? '[data-wf="start"]' : '[data-wf="date"]'; render(); return;
   }
   if (q("[data-wlothercancel]")) { S.wlEdit = { ...S.wlEdit, other: null }; S.focusSel = "[data-wlother]"; render(); return; }

@@ -294,10 +294,15 @@ test("reconcileWl: 開いているだけ（見るだけ）の一覧が表から�
 
 const optsOf = (html, attr) => [...(html.match(new RegExp(`<select[^>]*${attr}[^>]*>([^]*?)</select>`))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
 
-test("renderWorkload: 表の下に［＋ ほかのタスクの実績を足す］。プロジェクトが無ければ出さない", () => {
+test("renderWorkload: 表の下に［＋ ほかのタスクの実績を足す］。プロジェクトが 0 件でも出て、選べるのは「プロジェクトなし」のタスクだけ", () => {
   assert.match(wl(mk()), /<button[^>]*data-wlother>＋ ほかのタスクの実績を足す/);
-  const d = mk(); d.projects = []; d.tasks = [];
-  assert.ok(!wl(d).includes("data-wlother"));
+  const d = mk(); d.projects = []; d.tasks = [task("ZZ-0001", null)];
+  assert.match(wl(d), /<button[^>]*data-wlother>＋ ほかのタスクの実績を足す/);
+  const o = otherInit(d, "week", periodRange("week", D), D);
+  assert.deepEqual([o.projectId, o.taskId], ["", "ZZ-0001"]);
+  const html = wl(d, { wl: wlst({ other: o }) });
+  assert.deepEqual(optsOf(html, "data-wlotherproj"), [""]);
+  assert.deepEqual(optsOf(html, "data-wlothertask"), ["ZZ-0001"]);
 });
 
 test("renderWorkload: ほかのタスクの入力欄 — プロジェクトに完了したものが出る。タスクは、Done が出て、作業中が出ない。プロジェクトを変えるとそのプロジェクトのタスクだけ", () => {
@@ -324,12 +329,12 @@ test("renderWorkload: ほかのタスクの入力欄の日付と時刻は、状�
   assert.match(html, /data-wf="end"[^>]*value="09:30"/);
 });
 
-test("otherInit: 最初のプロジェクトとそのタスク、日付は addDefaultDate と同じ規則。プロジェクトが無ければ null", () => {
+test("otherInit: 最初のプロジェクトとそのタスク、日付は addDefaultDate と同じ規則。プロジェクトが無ければ「プロジェクトなし」（空文字）から始める", () => {
   const d = mk(), T = D;
   assert.deepEqual(otherInit(d, "week", periodRange("week", T), T), { projectId: "AA", taskId: "AA-0001", date: T });
   assert.equal(otherInit(d, "day", periodRange("day", "2026-10-05"), T).date, "2026-10-05");
   assert.equal(otherInit(d, "week", periodRange("week", "2026-11-03"), T).date, "");
-  d.projects = []; assert.equal(otherInit(d, "week", periodRange("week", T), T), null);
+  d.projects = []; assert.equal(otherInit(d, "week", periodRange("week", T), T).projectId, "");
   assert.deepEqual(otherTasks(mk(), "ZZ"), []);
 });
 

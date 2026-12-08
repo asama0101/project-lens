@@ -1265,6 +1265,9 @@ test("theme.css: 赤い欄（.in.bad）の規則は、#view の外にある依�
   const bar = sels.find((x) => /#claudebar \.in\.bad/.test(x.sel));
   assert.ok(bar, "#claudebar の中");
   assert.ok(bar.body.includes("outline:2px solid var(--bad)"), bar.body);
+  const pop = sels.find((x) => /#addpop \.in\.bad/.test(x.sel) && /#addpop \.din\.bad/.test(x.sel));
+  assert.ok(pop, "#addpop（「＋ 追加」の窓。#view の外）の中も、.din.bad と .in.bad");
+  assert.ok(pop.body.includes("outline:2px solid var(--bad)"), pop.body);
   assert.equal((css.match(/--bad:/g) ?? []).length, 3, "明・暗・自動の暗の 3 か所が --bad を持つ");
   const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
   assert.ok(/<main[^>]*id="view"[^>]*>[\s\S]*?<\/main>/.test(html) && !/<main[^>]*id="view"[^>]*>[\s\S]*id="claudebar"[\s\S]*?<\/main>/.test(html), "#claudebar は #view の外");
