@@ -4720,15 +4720,15 @@ test("日表示の枠: 角のボタン（bbtn・bbtns）が無い（受入 2）"
 });
 
 /* ---------- 週表示の「選んだ日の予定」（SPEC start-stop。受入 27・28） ---------- */
-const wkPlan = (html) => html.match(/<section class="panel wkplan"[^]*?<\/section>/)?.[0] ?? "";
+const wkPlan = (html) => html.match(/<details class="panel wkplan fold"[^]*?<\/details>/)?.[0] ?? "";
 const wkS = (d, o = {}) => renderSchedule(d, TODAY, { view: "week", date: TODAY, now: TD_NOW, ...o });
 
 test("受入 28: 週表示は、カレンダーの下に「選んだ日の予定（M/D）」を出す。選んだ日（wkDay）が無いときは今日。中は「この日の予定」と同じ行。右の列は候補だけ", () => {
   const html = wkS(plData(), { showSkipped: true }), p = wkPlan(html);
   assert.ok(p.includes('<h2 id="h-wp">選んだ日の予定（10/20）</h2>'), p.slice(0, 200));
   for (const s of ['data-mtgrow="M1"', 'data-mtgrow="M3"', 'data-tdrow="AA-0002"', 'data-tdrow="AA-0007"']) assert.ok(p.includes(s), s);
-  assert.equal(p.replace(/<section class="panel wkplan"[^>]*><h2[^>]*>[^<]*<\/h2>/, "").replace(/<\/section>$/, ""), dayPlanHtml(plData(), TODAY, TODAY, { now: TD_NOW, showSkipped: true, weekView: true }), "日表示と同じ部品（weekView の案内）");
-  const cal = html.indexOf('<div id="calslot">'), pi = html.indexOf('<section class="panel wkplan"');
+  assert.equal(p.replace(/<details class="panel wkplan fold"[^>]*><summary><h2[^>]*>[^<]*<\/h2><\/summary>/, "").replace(/<\/details>$/, ""), dayPlanHtml(plData(), TODAY, TODAY, { now: TD_NOW, showSkipped: true, weekView: true }), "日表示と同じ部品（weekView の案内）");
+  const cal = html.indexOf('<div id="calslot">'), pi = html.indexOf('<details class="panel wkplan fold"');
   assert.ok(cal >= 0 && pi > cal, `${cal} ${pi}`);
   const side = html.slice(html.indexOf('<div class="side full wkside">'));
   assert.ok(!side.includes("wkplan") && !side.includes('id="h-td"'), "右の列は候補だけ");
@@ -5298,3 +5298,12 @@ test("taskAddError: 空の件名・日付の形・期限が開始より前・使
   assert.deepEqual(taskAddError(d, { ...f, projectId: "AB" }), { field: "projectId", error: "このプロジェクトは使えません。選び直してください" });
   assert.deepEqual(taskAddError(d, { ...f, projectId: "ZZ" }), { field: "projectId", error: "このプロジェクトは使えません。選び直してください" });
 });
+
+test("週表示の「選んだ日の予定」: 見出し（summary）を押して開閉する。既定は開く。畳んだ状態（wkPlanOff）では open を付けず、見出しだけが残る", () => {
+  const open = wkPlan(wkS(plData())), shut = wkPlan(wkS(plData(), { wkPlanOff: true }));
+  assert.ok(open.startsWith('<details class="panel wkplan fold" data-wkfold aria-labelledby="h-wp" open><summary><h2 id="h-wp">選んだ日の予定（10/20）</h2></summary>'), open.slice(0, 220));
+  assert.ok(shut.startsWith('<details class="panel wkplan fold" data-wkfold aria-labelledby="h-wp"><summary>') && !/ open>/.test(shut.slice(0, 120)), "畳んだら open が無い");
+  assert.ok(shut.includes("<h2 id=\"h-wp\">選んだ日の予定（10/20）</h2>"), "見出しは残る");
+  assert.ok(!sched(plData()).includes("data-wkfold"), "日表示には出さない");
+});
+
