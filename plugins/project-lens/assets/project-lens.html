@@ -630,6 +630,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .wl-acts td{padding-top:0;border-top:0}
 .wl-acts ul{margin:0;padding-left:18px;color:var(--ink)}
 .wl-open{padding:0 6px;margin-right:2px}
+/* 稼働の「編集」の状態: 実績の行の［直す］［外す］、直す・足すの入力欄（.inl）、［＋実績を足す］ */
+.wl-acts li{margin:2px 0}
+.wl-acts li>.btn.sm{margin-left:6px}
+.wl-acts .inl{margin:4px 0}
+.wl-acts td>div{margin-top:4px}
 
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
@@ -3430,7 +3435,7 @@ return { depPath, depMarkup, drawDeps, focusDeps };
 })();
 
 /* src/ui/edit.js */
-const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveProjectTo, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, recordDayActual, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, addProjectFull, deleteProject } = (() => {
+const { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveProjectTo, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, saveWlActual, addWlActual, removeWlActual, confirmSlotsAsPlanned, recordDayActual, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, addProjectFull, deleteProject } = (() => {
 // 画面からの編集（追加・削除・更新）。すべて不変更新で、不正な入力は例外にする（呼び出し側が理由を表示する）。
 
 
@@ -3939,6 +3944,36 @@ function recordSlotActual(data, sessionId, slot, now, opts) {
 }
 
 /**
+ * 稼働タブの実績の保存（直す）。予定の枠（planned）の実績は recordSlotActual、実績だけの枠（actual）は retimeSession（スケジュールの実績修正と同じ分け方）。
+ * Done・完了したプロジェクトのタスクでも通す（allowLocked）。状態・完了日・予定の枠は変えない。失敗は Error。{ data, warning? }
+ */
+function saveWlActual(data, sessionId, slot, now) {
+  const s = allSessions(data).find((x) => x.id === sessionId);
+  if (!s) throw new Error(`枠 ${sessionId} がありません`);
+  const r = s.kind === "planned" ? recordSlotActual(data, sessionId, slot, now, { allowLocked: true }) : retimeSession(data, sessionId, slot, now, { allowLocked: true });
+  return { data: r.data, ...(r.warning && { warning: r.warning }) };
+}
+
+/** 稼働タブで、タスクに実績だけの枠を足す（recordActual。Done・完了したプロジェクトのタスクも通す）。{ data, warning? } */
+function addWlActual(data, taskId, slot, now) {
+  const r = recordActual(data, taskId, slot, now, { allowLocked: true });
+  return { data: r.data, ...(r.warning && { warning: r.warning }) };
+}
+
+/**
+ * 稼働タブの「外す」。予定の枠の実績は actual だけを外し（clearActual。予定の枠は残る）、実績だけの枠は枠ごと消す（removeSession）。
+ * now は、Done のタスクの未来の予定の枠を外せなくする判定に使う（アプリの今の日時を渡す）。外せないときは Error
+ */
+function removeWlActual(data, sessionId, now) {
+  const s = allSessions(data).find((x) => x.id === sessionId);
+  if (!s) throw new Error(`枠 ${sessionId} がありません`);
+  if (s.kind !== "planned") return removeSession(data, sessionId, { allowLocked: true });
+  const r = clearActual(data, sessionId, { allowLocked: true, now });
+  if (r.error) throw new Error(r.error);
+  return r.data;
+}
+
+/**
  * 未確認の予定の枠を、予定の日付・時刻のまま、まとめて実績にする（ids の各枠に recordSlotActual）。
  * 渡されたデータの中で、枠があり、今日の枠で、完了していないタスクの枠で、sessionKind が unconfirmed（実績が未入力）のものだけ書く。
  * それ以外は飛ばす（例外にしない）。この判定は編集関数の中で行うので、競合の当て直しで最新のファイルに再適用されても、毎回やり直される。
@@ -4157,7 +4192,7 @@ function deleteProject(data, projectId) {
   return { ...data, settings, events, ...(inbox ? { inbox } : {}), projects: data.projects.filter((p) => p.id !== projectId), tasks: data.tasks.filter((t) => t.projectId !== projectId) };
 }
 
-return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveProjectTo, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, confirmSlotsAsPlanned, recordDayActual, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, addProjectFull, deleteProject };
+return { predecessorCandidates, updateTask, markChased, addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, newChecklist, updateProject, addMilestone, updateMilestone, deleteMilestone, moveMilestone, moveTaskDates, addPredecessor, moveTask, moveSection, moveProjectOrder, moveProjectTo, moveToProject, moveProjectDates, nextProjectId, nextTaskId, spawnNextRepeat, addTaskQuick, addTaskFull, recordActual, recordSlotActual, saveWlActual, addWlActual, removeWlActual, confirmSlotsAsPlanned, recordDayActual, applyStatus, bulkUpdate, addTask, deleteTask, updateSettings, addHoliday, holidayRangeDays, addHolidayRange, removeHoliday, addWorkday, removeWorkday, addProject, addProjectFull, deleteProject };
 })();
 
 /* src/ui/running.js */
@@ -5012,100 +5047,6 @@ function renderGantt(data, projectIds, today, opts = {}) {
 return { CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, renderGantt };
 })();
 
-/* src/ui/views/workload.js */
-const { periodLabel, renderWorkload, shiftWorkloadDate } = (() => {
-// 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と消化率（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
-
-
-
-
-
-
-const h = (v) => `${v.toFixed(1)}h`;
-
-/** 期間の呼び名。日は 12/9、週は 12/7〜12/13、月は 12月 */
-function periodLabel(period, range) {
-  if (period === "day") return fmtMD(range.start);
-  if (period === "week") return `${fmtMD(range.start)}〜${fmtMD(range.end)}`;
-  return `${+range.start.split("-")[1]}月`;
-}
-
-/**
- * @param opts.period "day" | "week" | "month"
- * @param opts.date   表示する日（その日・その日を含む週・月）
- * @param opts.now    {date, time} 未確認の件数を数えるための現在時刻
- * @param opts.wl     {open, edit} 「タスク」の表の ▸ で開いているタスクの ID と、「編集」を押しているもの（app.js の S.wlEdit）。一覧は見るだけ
- */
-function renderWorkload(data, today, opts = {}) {
-  const { period = "day", date = today, now, wl = {} } = opts;
-  const wlOpen = new Set(wl.open ?? []);
-  const range = periodRange(period, date);
-  const w = workload(data, range, now);
-  const [y, m] = date.split("-").map(Number);
-  const title = period === "day" ? `${date.replace(/-/g, "/")}(${wdJa(date)})` : period === "week" ? `${fmtMD(range.start)}〜${fmtMD(range.end)} の週` : `${y}年${m}月`;
-  const todayLabel = { day: "今日", week: "今週" }[period] ?? "今月";
-  const unTotal = w.unassigned.task + w.unassigned.meeting;
-  const max = Math.max(0, ...w.rows.map((r) => r.total), unTotal);
-  const bar = (task, meeting) => {
-    const total = task + meeting;
-    const width = max ? (total / max) * 100 : 0;
-    const tp = total ? (task / total) * 100 : 0;
-    return `<div class="wl-bar" style="width:${width.toFixed(1)}%"><i class="t" style="width:${tp.toFixed(1)}%"></i><i class="m" style="width:${(100 - tp).toFixed(1)}%"></i></div>`;
-  };
-  const ids = new Set(data.projects.map((p) => p.id));
-  const taskRows = rangeTasks(data, range, today);
-  const prog = progressByProject(taskRows);
-  const unProg = { done: 0, total: 0 }; // プロジェクト未設定（null・存在しない）は、workload() の unassigned と同じく 1 行に寄せる
-  for (const [id, p] of prog) if (!ids.has(id)) { unProg.done += p.done; unProg.total += p.total; }
-  const sumProg = { done: taskRows.filter((r) => r.task.status === "Done").length, total: taskRows.length };
-  const progCells = ({ done, total }) => total
-    ? `<td class="num mono">${done} / ${total} 件</td><td><div class="wl-prog"><i style="width:${((done / total) * 100).toFixed(1)}%"></i></div> <span class="mono">${Math.round((done / total) * 100)}%</span></td>`
-    : `<td class="num mono">—</td><td></td>`;
-  const projName = (id) => data.projects.find((p) => p.id === id)?.name ?? "プロジェクトなし";
-  const tasksTbl = taskRows.length
-    ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>タスク</th><th class="num">チェック</th><th class="num">進捗率</th><th class="num">予定</th><th class="num">実績</th></tr></thead><tbody>${taskRows.map((r) => {
-      const id = r.task.id;
-      const isOpen = wlOpen.has(id);
-      const acts = isOpen ? periodActuals(data, id, range) : [];
-      const list = isOpen ? `<tr class="wl-acts"><td></td><td colspan="5">${acts.length ? `<ul>${acts.map((a) => `<li class="mono">${fmtMD(a.date)} ${a.start}〜${a.end} ${toMin(a.end) - toMin(a.start)} 分</li>`).join("")}</ul>` : `<span class="muted">この期間の実績はありません</span>`}</td></tr>` : "";
-      return `<tr><td>${esc(projName(r.task.projectId))}</td><td><button class="btn wl-open" data-wlopen="${esc(id)}" aria-expanded="${isOpen}" aria-label="${esc(r.task.title)} の実績を${isOpen ? "閉じる" : "開く"}">${isOpen ? "▾" : "▸"}</button> ${esc(r.task.title)} <button class="btn" data-wledit="${esc(id)}" aria-pressed="${wl.edit?.kind === "task" && wl.edit.taskId === id}">編集</button></td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>${list}`;
-    }).join("")}</tbody></table></div>`
-    : `<p class="muted">この期間のタスクはありません。</p>`;
-  const rows = w.rows.map((r) => `<tr><td>${esc(data.projects.find((p) => p.id === r.projectId)?.name ?? r.projectId)}</td><td class="num mono">${h(r.task)}</td><td class="num mono">${h(r.meeting)}</td><td class="num mono"><b>${h(r.total)}</b></td><td>${bar(r.task, r.meeting)}</td>${progCells(prog.get(r.projectId) ?? { done: 0, total: 0 })}</tr>`).join("");
-  const un = unTotal > 0 || unProg.total > 0
-    ? `<tr class="muted"><td>プロジェクト未設定</td><td class="num mono">${h(w.unassigned.task)}</td><td class="num mono">${h(w.unassigned.meeting)}</td><td class="num mono"><b>${h(unTotal)}</b></td><td>${bar(w.unassigned.task, w.unassigned.meeting).replace('class="wl-bar"', 'class="wl-bar un"')}</td>${progCells(unProg)}</tr>`
-    : "";
-  const sumTask = w.rows.reduce((a, r) => a + r.task, 0) + w.unassigned.task;
-  const sumMtg = w.rows.reduce((a, r) => a + r.meeting, 0) + w.unassigned.meeting;
-  const note = w.unconfirmed > 0
-    ? `<div class="banner">未確認 ${w.unconfirmed}件（作業枠 ${w.unconfirmedTasks}・会議 ${w.unconfirmedMeetings}）は、まだ含まれていません。スケジュール画面で実績を入れると加わります。</div>`
-    : "";
-  const none = data.projects.length ? "" : `<p class="muted">プロジェクトがありません。ガントチャートかリストの「＋ プロジェクトを追加」から追加してください。</p>`;
-  return `<section class="panel wl" aria-label="稼働">
-    <div class="toolbar"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn" data-wnav="-1" aria-label="前へ">←</button><button class="btn" data-wnav="1" aria-label="次へ">→</button><button class="btn" data-wtoday>${todayLabel}</button><strong style="margin-left:6px">${title}</strong></div>
-      <div class="seg" role="group" aria-label="期間"><button data-wperiod="day" aria-pressed="${period === "day"}">日</button><button data-wperiod="week" aria-pressed="${period === "week"}">週</button><button data-wperiod="month" aria-pressed="${period === "month"}">月</button></div></div>
-    <div class="legend"><span><i class="sw wl-t"></i>タスク（実績の作業枠）</span><span><i class="sw wl-m"></i>会議（確認済み・参加するもの）</span></div>
-    ${none}
-    <div class="tscroll"><table class="tbl wl-tbl"><thead><tr><th>プロジェクト</th><th class="num">タスク</th><th class="num">会議</th><th class="num">合計</th><th>内訳</th><th class="num">完了</th><th title="下の「タスク」の表のタスクだけで数えます">${periodLabel(period, range)}の消化率</th></tr></thead><tbody>${rows}${un}</tbody>
-      <tfoot><tr><td>合計</td><td class="num mono">${h(sumTask)}</td><td class="num mono">${h(sumMtg)}</td><td class="num mono">${h(w.total)}</td><td></td>${progCells(sumProg)}</tr></tfoot></table></div>
-    ${note}
-    <h2>タスク</h2>
-    ${tasksTbl}
-  </section>`;
-}
-
-/** 期間を 1 つ前後へ動かした日（日は 1 日、週は 7 日、月は 1 か月） */
-function shiftWorkloadDate(period, date, dir) {
-  if (period === "day") return addDays(date, dir);
-  if (period === "week") return addDays(date, 7 * dir);
-  const [y, m] = date.split("-").map(Number);
-  const t = y * 12 + (m - 1) + dir;
-  return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-01`;
-}
-
-return { periodLabel, renderWorkload, shiftWorkloadDate };
-})();
-
 /* src/ui/views/settings.js */
 const { settingsInputValues, renderSettings } = (() => {
 // 「設定」タブ: 基本の設定（営業日の数え方・待ち長期化の日数・見出しの呼び名）と、休みと営業日（日本の祝日（表示のみ）・休み（手動）・営業日として扱う日）と、キーワード規則（会議名。編集できる）と、WBS の取り込み記録（表示のみ）。節は折りたため、閉じている節は opts.closed で渡す。
@@ -5676,7 +5617,7 @@ return { statusCellHtml, chipProjects, renderProjects, renderProjSort };
 })();
 
 /* src/ui/views/todo.js */
-const { urgentDefaultStart, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, dueBandsHtml, renderSideFull, renderWeekSide } = (() => {
+const { urgentDefaultStart, inlHtml, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, dueBandsHtml, renderSideFull, renderWeekSide } = (() => {
 // スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
 // 日表示の時間軸の上の作業中の帯（runBandHtml。今日の日表示で作業中のときだけ。置き場は schedule.js の #runband）も、ここに置く。
 // タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
@@ -6068,7 +6009,140 @@ function renderWeekSide(data, today, opts) {
   </div>`;
 }
 
-return { urgentDefaultStart, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, dueBandsHtml, renderSideFull, renderWeekSide };
+return { urgentDefaultStart, inlHtml, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, dueBandsHtml, renderSideFull, renderWeekSide };
+})();
+
+/* src/ui/views/workload.js */
+const { addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate } = (() => {
+// 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と消化率（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
+
+
+
+
+
+
+
+
+const h = (v) => `${v.toFixed(1)}h`;
+const BUSY = "作業中です。終了してから直してください";
+const dateIn = (value) => dateInputHtml({ value, attrs: 'data-wf="date"', label: "日付" });
+const fixForm = (a) => {
+  const id = esc(a.sessionId);
+  return inlHtml("wf", "実績修正", dateIn(a.date), timeFieldHtml({ attr: "wf", start: a.start, end: a.end }),
+    `<button class="btn sm primary" data-wlfixsave="${id}">保存</button><button class="btn sm" data-wlfixcancel>キャンセル</button><button type="button" class="btn sm danger" data-wlremove="${id}">実績を外す</button>`);
+};
+const addForm = (add) => inlHtml("wf", "実績を足す", dateIn(add.date), timeFieldHtml({ attr: "wf", start: "", end: "" }),
+  `<button class="btn sm primary" data-wladdsave="${esc(add.taskId)}">保存</button><button class="btn sm" data-wladdcancel>キャンセル</button>`);
+
+/** ［＋実績を足す］を開くときの日付: 日は選んだ日。週・月は、今日が期間内なら今日、期間が過去なら期間の最終日、期間が未来なら空（未来には実績を置けない） */
+function addDefaultDate(period, range, today) {
+  if (period === "day") return range.start;
+  if (today >= range.start && today <= range.end) return today;
+  return range.end < today ? range.end : "";
+}
+
+/**
+ * 読み直し・保存・外したあとの、稼働の編集の状態（S.wlEdit）の取り直し。
+ * open は、期間の「タスク」の表に無いタスクを外す（黙って）。edit・fix・add は、対象（表のタスク・期間内の実績）が無ければ null にし、そのとき（own でないとき）だけ dropped: true。
+ * own は、自分の保存・外すの直後（対象が表から消えるのは自分の操作なので知らせない）。today は、期限超過のタスクを表に数えるために要る
+ */
+function reconcileWl(data, wl, range, { own = false, today } = {}) {
+  const ids = new Set(rangeTasks(data, range, today).map((r) => r.task.id));
+  const edit = wl.edit?.kind === "task" && !ids.has(wl.edit.taskId) ? null : wl.edit;
+  const task = edit?.kind === "task" ? edit.taskId : null;
+  const fix = wl.fix != null && !(task && periodActuals(data, task, range).some((a) => a.sessionId === wl.fix)) ? null : wl.fix;
+  const add = wl.add && wl.add.taskId !== task ? null : wl.add;
+  const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add);
+  return { wl: { ...wl, open: (wl.open ?? []).filter((id) => ids.has(id)), edit, fix, add }, dropped: !!lost && !own };
+}
+
+/** 期間の呼び名。日は 12/9、週は 12/7〜12/13、月は 12月 */
+function periodLabel(period, range) {
+  if (period === "day") return fmtMD(range.start);
+  if (period === "week") return `${fmtMD(range.start)}〜${fmtMD(range.end)}`;
+  return `${+range.start.split("-")[1]}月`;
+}
+
+/**
+ * @param opts.period "day" | "week" | "month"
+ * @param opts.date   表示する日（その日・その日を含む週・月）
+ * @param opts.now    {date, time} 未確認の件数を数えるための現在時刻
+ * @param opts.wl     {open, edit, fix, add} 「タスク」の表の ▸ で開いているタスクの ID と、「編集」を押しているもの・直している実績・足す入力（app.js の S.wlEdit）。edit が無い一覧は見るだけ
+ */
+function renderWorkload(data, today, opts = {}) {
+  const { period = "day", date = today, now, wl = {} } = opts;
+  const wlOpen = new Set(wl.open ?? []);
+  const range = periodRange(period, date);
+  const w = workload(data, range, now);
+  const [y, m] = date.split("-").map(Number);
+  const title = period === "day" ? `${date.replace(/-/g, "/")}(${wdJa(date)})` : period === "week" ? `${fmtMD(range.start)}〜${fmtMD(range.end)} の週` : `${y}年${m}月`;
+  const todayLabel = { day: "今日", week: "今週" }[period] ?? "今月";
+  const unTotal = w.unassigned.task + w.unassigned.meeting;
+  const max = Math.max(0, ...w.rows.map((r) => r.total), unTotal);
+  const bar = (task, meeting) => {
+    const total = task + meeting;
+    const width = max ? (total / max) * 100 : 0;
+    const tp = total ? (task / total) * 100 : 0;
+    return `<div class="wl-bar" style="width:${width.toFixed(1)}%"><i class="t" style="width:${tp.toFixed(1)}%"></i><i class="m" style="width:${(100 - tp).toFixed(1)}%"></i></div>`;
+  };
+  const ids = new Set(data.projects.map((p) => p.id));
+  const taskRows = rangeTasks(data, range, today);
+  const prog = progressByProject(taskRows);
+  const unProg = { done: 0, total: 0 }; // プロジェクト未設定（null・存在しない）は、workload() の unassigned と同じく 1 行に寄せる
+  for (const [id, p] of prog) if (!ids.has(id)) { unProg.done += p.done; unProg.total += p.total; }
+  const sumProg = { done: taskRows.filter((r) => r.task.status === "Done").length, total: taskRows.length };
+  const progCells = ({ done, total }) => total
+    ? `<td class="num mono">${done} / ${total} 件</td><td><div class="wl-prog"><i style="width:${((done / total) * 100).toFixed(1)}%"></i></div> <span class="mono">${Math.round((done / total) * 100)}%</span></td>`
+    : `<td class="num mono">—</td><td></td>`;
+  const projName = (id) => data.projects.find((p) => p.id === id)?.name ?? "プロジェクトなし";
+  const tasksTbl = taskRows.length
+    ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>タスク</th><th class="num">チェック</th><th class="num">進捗率</th><th class="num">予定</th><th class="num">実績</th></tr></thead><tbody>${taskRows.map((r) => {
+      const id = r.task.id;
+      const isOpen = wlOpen.has(id);
+      const acts = isOpen ? periodActuals(data, id, range) : [];
+      const isEdit = wl.edit?.kind === "task" && wl.edit.taskId === id;
+      const dis = data.running?.kind === "task" && data.running.taskId === id ? ` disabled title="${BUSY}"` : ""; // 作業中のタスクは、終了するまで直せない
+      const line = (a) => `${fmtMD(a.date)} ${a.start}〜${a.end} ${toMin(a.end) - toMin(a.start)} 分`;
+      const item = (a) => wl.fix === a.sessionId ? `<li>${fixForm(a)}</li>`
+        : `<li class="mono">${line(a)}${isEdit ? ` <button class="btn sm" data-wlfix="${esc(a.sessionId)}">直す</button><button class="btn sm danger" data-wlremove="${esc(a.sessionId)}">外す</button>` : ""}</li>`;
+      const foot = !isEdit ? "" : wl.add?.taskId === id ? addForm(wl.add) : `<div><button class="btn sm" data-wladd="${esc(id)}"${dis}>＋実績を足す</button></div>`;
+      const list = isOpen ? `<tr class="wl-acts"><td></td><td colspan="5">${acts.length ? `<ul>${acts.map(item).join("")}</ul>` : `<span class="muted">この期間の実績はありません</span>`}${foot}</td></tr>` : "";
+      return `<tr><td>${esc(projName(r.task.projectId))}</td><td><button class="btn wl-open" data-wlopen="${esc(id)}" aria-expanded="${isOpen}" aria-label="${esc(r.task.title)} の実績を${isOpen ? "閉じる" : "開く"}">${isOpen ? "▾" : "▸"}</button> ${esc(r.task.title)} <button class="btn" data-wledit="${esc(id)}" aria-pressed="${isEdit}"${dis}>編集</button></td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>${list}`;
+    }).join("")}</tbody></table></div>`
+    : `<p class="muted">この期間のタスクはありません。</p>`;
+  const rows = w.rows.map((r) => `<tr><td>${esc(data.projects.find((p) => p.id === r.projectId)?.name ?? r.projectId)}</td><td class="num mono">${h(r.task)}</td><td class="num mono">${h(r.meeting)}</td><td class="num mono"><b>${h(r.total)}</b></td><td>${bar(r.task, r.meeting)}</td>${progCells(prog.get(r.projectId) ?? { done: 0, total: 0 })}</tr>`).join("");
+  const un = unTotal > 0 || unProg.total > 0
+    ? `<tr class="muted"><td>プロジェクト未設定</td><td class="num mono">${h(w.unassigned.task)}</td><td class="num mono">${h(w.unassigned.meeting)}</td><td class="num mono"><b>${h(unTotal)}</b></td><td>${bar(w.unassigned.task, w.unassigned.meeting).replace('class="wl-bar"', 'class="wl-bar un"')}</td>${progCells(unProg)}</tr>`
+    : "";
+  const sumTask = w.rows.reduce((a, r) => a + r.task, 0) + w.unassigned.task;
+  const sumMtg = w.rows.reduce((a, r) => a + r.meeting, 0) + w.unassigned.meeting;
+  const note = w.unconfirmed > 0
+    ? `<div class="banner">未確認 ${w.unconfirmed}件（作業枠 ${w.unconfirmedTasks}・会議 ${w.unconfirmedMeetings}）は、まだ含まれていません。スケジュール画面で実績を入れると加わります。</div>`
+    : "";
+  const none = data.projects.length ? "" : `<p class="muted">プロジェクトがありません。ガントチャートかリストの「＋ プロジェクトを追加」から追加してください。</p>`;
+  return `<section class="panel wl" aria-label="稼働">
+    <div class="toolbar"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn" data-wnav="-1" aria-label="前へ">←</button><button class="btn" data-wnav="1" aria-label="次へ">→</button><button class="btn" data-wtoday>${todayLabel}</button><strong style="margin-left:6px">${title}</strong></div>
+      <div class="seg" role="group" aria-label="期間"><button data-wperiod="day" aria-pressed="${period === "day"}">日</button><button data-wperiod="week" aria-pressed="${period === "week"}">週</button><button data-wperiod="month" aria-pressed="${period === "month"}">月</button></div></div>
+    <div class="legend"><span><i class="sw wl-t"></i>タスク（実績の作業枠）</span><span><i class="sw wl-m"></i>会議（確認済み・参加するもの）</span></div>
+    ${none}
+    <div class="tscroll"><table class="tbl wl-tbl"><thead><tr><th>プロジェクト</th><th class="num">タスク</th><th class="num">会議</th><th class="num">合計</th><th>内訳</th><th class="num">完了</th><th title="下の「タスク」の表のタスクだけで数えます">${periodLabel(period, range)}の消化率</th></tr></thead><tbody>${rows}${un}</tbody>
+      <tfoot><tr><td>合計</td><td class="num mono">${h(sumTask)}</td><td class="num mono">${h(sumMtg)}</td><td class="num mono">${h(w.total)}</td><td></td>${progCells(sumProg)}</tr></tfoot></table></div>
+    ${note}
+    <h2>タスク</h2>
+    ${tasksTbl}
+  </section>`;
+}
+
+/** 期間を 1 つ前後へ動かした日（日は 1 日、週は 7 日、月は 1 か月） */
+function shiftWorkloadDate(period, date, dir) {
+  if (period === "day") return addDays(date, dir);
+  if (period === "week") return addDays(date, 7 * dir);
+  const [y, m] = date.split("-").map(Number);
+  const t = y * 12 + (m - 1) + dir;
+  return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-01`;
+}
+
+return { addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate };
 })();
 
 /* src/ui/views/schedule.js */
@@ -6923,6 +6997,11 @@ function render() {
   if (S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)) S.tpop = null; // 読み直しで対象のタスクが消えたら、窓も閉じる
   if (S.projSort && S.screen !== "gantt" && S.screen !== "list") S.projSort = false; // プロジェクトの並べ替えの窓は、ガント・リストにだけ出す（メモリのみ）
   if (S.screen !== "workload") S.wlEdit = wlInit(); // 稼働の実績の編集の状態は、稼働を離れたら初期値へ
+  if (S.screen === "workload" && S.data) { // 読み直し・実績を外したあとで、開いている一覧・編集の対象が表から消えたら外す（自分の保存・外すは wlAfterEdit が先に直す）。編集中の実績・足す対象が見つからなくなったときだけ知らせる
+    const r = reconcileWl(S.data, S.wlEdit, periodRange(S.wperiod, S.wdate), { today: clock().date });
+    S.wlEdit = r.wl;
+    if (r.dropped) toast("編集中の内容が見つからないため、未保存の入力を捨てました");
+  }
   if (S.bulkAct && S.screen !== "schedule") S.bulkAct = false; // 今日の未確認をまとめて実績にする確認は、スケジュールでだけ出す
   if (S.actFix && (S.screen !== "schedule" || (S.actFix.startsWith("m:") ? !S.data.events?.some((m) => `m:${m.id}` === S.actFix) : !allSessions(S.data).some((x) => x.id === S.actFix && (x.kind === "actual" || x.actual))))) S.actFix = null; // 「実績修正」の欄は、その枠（実績のある枠）か会議があるうちだけ。読み直し・実績を外したあとで無くなったら閉じる
   if (S.mtgSet && (S.screen !== "schedule" || !S.data.events?.some((m) => m.id === S.mtgSet))) S.mtgSet = null; // 「会議の設定」は、その会議があるうちだけ
@@ -7629,6 +7708,44 @@ view.addEventListener("click", (e) => {
   const wp = q("[data-wperiod]"); if (wp) { S.wperiod = wp.dataset.wperiod; S.wlEdit = wlInit(); render(); return; }
   const wn = q("[data-wnav]"); if (wn) { S.wdate = shiftWorkloadDate(S.wperiod, S.wdate, +wn.dataset.wnav); S.wlEdit = wlInit(); render(); return; }
   if (q("[data-wtoday]")) { S.wdate = today; S.wlEdit = wlInit(); render(); return; }
+  const wed = q("[data-wledit]"); // 稼働の「編集」: そのタスクの一覧を開いて編集の状態にする。もう一度押すと編集の状態だけ終える（一覧は残る）。編集の状態は 1 か所だけなので、ほかの入力は捨てる
+  if (wed) {
+    const id = wed.dataset.wledit, on = S.wlEdit.edit?.kind === "task" && S.wlEdit.edit.taskId === id;
+    S.wlEdit = { ...S.wlEdit, open: on || S.wlEdit.open.includes(id) ? S.wlEdit.open : [...S.wlEdit.open, id], edit: on ? null : { kind: "task", taskId: id }, fix: null, add: null, other: null, mtg: null };
+    S.focusSel = `[data-wledit="${CSS.escape(id)}"]`; render(); return;
+  }
+  const wfx = q("[data-wlfix]"); // 稼働の［直す］: その行を入力欄にする（直す・足すは同時に開かない）
+  if (wfx) { S.wlEdit = { ...S.wlEdit, fix: wfx.dataset.wlfix, add: null }; S.focusSel = '[data-wf="start"]'; render(); return; }
+  if (q("[data-wlfixcancel]")) { const sid = S.wlEdit.fix; S.wlEdit = { ...S.wlEdit, fix: null }; S.focusSel = `[data-wlfix="${CSS.escape(sid ?? "")}"]`; render(); return; }
+  const wfs = q("[data-wlfixsave]"); // 稼働の実績の保存。Done・完了したプロジェクトのタスクも通す。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
+  if (wfs) {
+    const box = wfs.closest(".inl"), sid = wfs.dataset.wlfixsave, slot = readWlSlot(box);
+    if (!slot) return;
+    let r; try { r = saveWlActual(S.data, sid, slot, now); } catch (e) { toast(e.message); return; }
+    if (apply((d) => saveWlActual(d, sid, slot, now).data, null, { quiet: true })) wlAfterEdit(`[data-wlfix="${CSS.escape(sid)}"]`, r.warning);
+    return;
+  }
+  const wrm = q("[data-wlremove]"); // 稼働の［外す］（確認なし）: 予定の枠の実績は actual だけを外し、実績だけの枠は枠ごと消す。外せないとき（Done のタスクの未来の予定の枠など）は理由を出す
+  if (wrm) {
+    const sid = wrm.dataset.wlremove, s = allSessions(S.data).find((x) => x.id === sid);
+    if (!s) { render(); return; }
+    if (apply((d) => removeWlActual(d, sid, now), null, { quiet: true })) wlAfterEdit(`[data-wledit="${CSS.escape(s.taskId)}"]`);
+    return;
+  }
+  const wad = q("[data-wladd]"); // 稼働の［＋実績を足す］: 日付だけを入れた入力欄を開く
+  if (wad) {
+    const date = addDefaultDate(S.wperiod, periodRange(S.wperiod, S.wdate), today);
+    S.wlEdit = { ...S.wlEdit, fix: null, add: { taskId: wad.dataset.wladd, date } }; S.focusSel = date ? '[data-wf="start"]' : '[data-wf="date"]'; render(); return;
+  }
+  if (q("[data-wladdcancel]")) { const id = S.wlEdit.add?.taskId; S.wlEdit = { ...S.wlEdit, add: null }; S.focusSel = `[data-wladd="${CSS.escape(id ?? "")}"]`; render(); return; }
+  const was = q("[data-wladdsave]");
+  if (was) {
+    const box = was.closest(".inl"), id = was.dataset.wladdsave, slot = readWlSlot(box);
+    if (!slot) return;
+    let r; try { r = addWlActual(S.data, id, slot, now); } catch (e) { toast(e.message); return; }
+    if (apply((d) => addWlActual(d, id, slot, now).data, null, { quiet: true })) wlAfterEdit(`[data-wladd="${CSS.escape(id)}"]`, r.warning);
+    return;
+  }
 
   /* スケジュール画面 */
   const sv = q("[data-sview]"); if (sv) { S.sview = sv.dataset.sview; closePanes(); render(); return; }
@@ -7760,6 +7877,22 @@ function tdChaseDraft(form, key, mode) {
 function tdPlanDraft(form, key) {
   const f = (k) => form?.querySelector(`[data-tp="${k}"]`)?.value ?? "";
   return { key, start: f("start"), minutes: parseLength(f("len")) ?? (S.tdPlan?.key === key ? S.tdPlan.minutes : 60) };
+}
+
+/** 稼働の入力欄（.inl。日付と時刻の部品 wf）の値を { date, start, end } で返す。正しくないときは、欄に出して null */
+function readWlSlot(box) {
+  const dateEl = box.querySelector('[data-wf="date"]'), date = dateEl?.value.trim() ?? "";
+  if (!isDate(date) || dateEl.classList.contains("bad")) { badField(dateEl, date ? "日付の形が正しくありません（2026-10-20 の形）" : "日付が空です"); return null; }
+  const tf = readTimeField(box, "wf");
+  if (tf.error) { showTfError(box, tf.error); return null; }
+  return { date, start: tf.start, end: tf.end };
+}
+
+/** 稼働の保存・外す・足すのあと: 直す・足す入力だけを閉じ（一覧と編集の状態は残す）、整合を取り直し（自分の操作でタスクが表から消えても黙って外す）、描き直して focusSel へフォーカスを戻す。warning（会議と重なるなど）があれば出す */
+function wlAfterEdit(focusSel, warning) {
+  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
+  S.focusSel = focusSel; render();
+  if (warning) toast(warning);
 }
 
 /** 時刻の部品の入力エラーを、部品の赤い文（tf-err）に出す。保存はしない */

@@ -114,6 +114,11 @@ function render() {
   if (S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)) S.tpop = null; // 読み直しで対象のタスクが消えたら、窓も閉じる
   if (S.projSort && S.screen !== "gantt" && S.screen !== "list") S.projSort = false; // プロジェクトの並べ替えの窓は、ガント・リストにだけ出す（メモリのみ）
   if (S.screen !== "workload") S.wlEdit = wlInit(); // 稼働の実績の編集の状態は、稼働を離れたら初期値へ
+  if (S.screen === "workload" && S.data) { // 読み直し・実績を外したあとで、開いている一覧・編集の対象が表から消えたら外す（自分の保存・外すは wlAfterEdit が先に直す）。編集中の実績・足す対象が見つからなくなったときだけ知らせる
+    const r = reconcileWl(S.data, S.wlEdit, periodRange(S.wperiod, S.wdate), { today: clock().date });
+    S.wlEdit = r.wl;
+    if (r.dropped) toast("編集中の内容が見つからないため、未保存の入力を捨てました");
+  }
   if (S.bulkAct && S.screen !== "schedule") S.bulkAct = false; // 今日の未確認をまとめて実績にする確認は、スケジュールでだけ出す
   if (S.actFix && (S.screen !== "schedule" || (S.actFix.startsWith("m:") ? !S.data.events?.some((m) => `m:${m.id}` === S.actFix) : !allSessions(S.data).some((x) => x.id === S.actFix && (x.kind === "actual" || x.actual))))) S.actFix = null; // 「実績修正」の欄は、その枠（実績のある枠）か会議があるうちだけ。読み直し・実績を外したあとで無くなったら閉じる
   if (S.mtgSet && (S.screen !== "schedule" || !S.data.events?.some((m) => m.id === S.mtgSet))) S.mtgSet = null; // 「会議の設定」は、その会議があるうちだけ
@@ -820,6 +825,44 @@ view.addEventListener("click", (e) => {
   const wp = q("[data-wperiod]"); if (wp) { S.wperiod = wp.dataset.wperiod; S.wlEdit = wlInit(); render(); return; }
   const wn = q("[data-wnav]"); if (wn) { S.wdate = shiftWorkloadDate(S.wperiod, S.wdate, +wn.dataset.wnav); S.wlEdit = wlInit(); render(); return; }
   if (q("[data-wtoday]")) { S.wdate = today; S.wlEdit = wlInit(); render(); return; }
+  const wed = q("[data-wledit]"); // 稼働の「編集」: そのタスクの一覧を開いて編集の状態にする。もう一度押すと編集の状態だけ終える（一覧は残る）。編集の状態は 1 か所だけなので、ほかの入力は捨てる
+  if (wed) {
+    const id = wed.dataset.wledit, on = S.wlEdit.edit?.kind === "task" && S.wlEdit.edit.taskId === id;
+    S.wlEdit = { ...S.wlEdit, open: on || S.wlEdit.open.includes(id) ? S.wlEdit.open : [...S.wlEdit.open, id], edit: on ? null : { kind: "task", taskId: id }, fix: null, add: null, other: null, mtg: null };
+    S.focusSel = `[data-wledit="${CSS.escape(id)}"]`; render(); return;
+  }
+  const wfx = q("[data-wlfix]"); // 稼働の［直す］: その行を入力欄にする（直す・足すは同時に開かない）
+  if (wfx) { S.wlEdit = { ...S.wlEdit, fix: wfx.dataset.wlfix, add: null }; S.focusSel = '[data-wf="start"]'; render(); return; }
+  if (q("[data-wlfixcancel]")) { const sid = S.wlEdit.fix; S.wlEdit = { ...S.wlEdit, fix: null }; S.focusSel = `[data-wlfix="${CSS.escape(sid ?? "")}"]`; render(); return; }
+  const wfs = q("[data-wlfixsave]"); // 稼働の実績の保存。Done・完了したプロジェクトのタスクも通す。欄の値は押したときに読み、失敗しても欄は描き直さない（打った値を残す）
+  if (wfs) {
+    const box = wfs.closest(".inl"), sid = wfs.dataset.wlfixsave, slot = readWlSlot(box);
+    if (!slot) return;
+    let r; try { r = saveWlActual(S.data, sid, slot, now); } catch (e) { toast(e.message); return; }
+    if (apply((d) => saveWlActual(d, sid, slot, now).data, null, { quiet: true })) wlAfterEdit(`[data-wlfix="${CSS.escape(sid)}"]`, r.warning);
+    return;
+  }
+  const wrm = q("[data-wlremove]"); // 稼働の［外す］（確認なし）: 予定の枠の実績は actual だけを外し、実績だけの枠は枠ごと消す。外せないとき（Done のタスクの未来の予定の枠など）は理由を出す
+  if (wrm) {
+    const sid = wrm.dataset.wlremove, s = allSessions(S.data).find((x) => x.id === sid);
+    if (!s) { render(); return; }
+    if (apply((d) => removeWlActual(d, sid, now), null, { quiet: true })) wlAfterEdit(`[data-wledit="${CSS.escape(s.taskId)}"]`);
+    return;
+  }
+  const wad = q("[data-wladd]"); // 稼働の［＋実績を足す］: 日付だけを入れた入力欄を開く
+  if (wad) {
+    const date = addDefaultDate(S.wperiod, periodRange(S.wperiod, S.wdate), today);
+    S.wlEdit = { ...S.wlEdit, fix: null, add: { taskId: wad.dataset.wladd, date } }; S.focusSel = date ? '[data-wf="start"]' : '[data-wf="date"]'; render(); return;
+  }
+  if (q("[data-wladdcancel]")) { const id = S.wlEdit.add?.taskId; S.wlEdit = { ...S.wlEdit, add: null }; S.focusSel = `[data-wladd="${CSS.escape(id ?? "")}"]`; render(); return; }
+  const was = q("[data-wladdsave]");
+  if (was) {
+    const box = was.closest(".inl"), id = was.dataset.wladdsave, slot = readWlSlot(box);
+    if (!slot) return;
+    let r; try { r = addWlActual(S.data, id, slot, now); } catch (e) { toast(e.message); return; }
+    if (apply((d) => addWlActual(d, id, slot, now).data, null, { quiet: true })) wlAfterEdit(`[data-wladd="${CSS.escape(id)}"]`, r.warning);
+    return;
+  }
 
   /* スケジュール画面 */
   const sv = q("[data-sview]"); if (sv) { S.sview = sv.dataset.sview; closePanes(); render(); return; }
@@ -951,6 +994,22 @@ function tdChaseDraft(form, key, mode) {
 function tdPlanDraft(form, key) {
   const f = (k) => form?.querySelector(`[data-tp="${k}"]`)?.value ?? "";
   return { key, start: f("start"), minutes: parseLength(f("len")) ?? (S.tdPlan?.key === key ? S.tdPlan.minutes : 60) };
+}
+
+/** 稼働の入力欄（.inl。日付と時刻の部品 wf）の値を { date, start, end } で返す。正しくないときは、欄に出して null */
+function readWlSlot(box) {
+  const dateEl = box.querySelector('[data-wf="date"]'), date = dateEl?.value.trim() ?? "";
+  if (!isDate(date) || dateEl.classList.contains("bad")) { badField(dateEl, date ? "日付の形が正しくありません（2026-10-20 の形）" : "日付が空です"); return null; }
+  const tf = readTimeField(box, "wf");
+  if (tf.error) { showTfError(box, tf.error); return null; }
+  return { date, start: tf.start, end: tf.end };
+}
+
+/** 稼働の保存・外す・足すのあと: 直す・足す入力だけを閉じ（一覧と編集の状態は残す）、整合を取り直し（自分の操作でタスクが表から消えても黙って外す）、描き直して focusSel へフォーカスを戻す。warning（会議と重なるなど）があれば出す */
+function wlAfterEdit(focusSel, warning) {
+  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
+  S.focusSel = focusSel; render();
+  if (warning) toast(warning);
 }
 
 /** 時刻の部品の入力エラーを、部品の赤い文（tf-err）に出す。保存はしない */

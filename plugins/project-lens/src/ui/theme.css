@@ -623,6 +623,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .wl-acts td{padding-top:0;border-top:0}
 .wl-acts ul{margin:0;padding-left:18px;color:var(--ink)}
 .wl-open{padding:0 6px;margin-right:2px}
+/* 稼働の「編集」の状態: 実績の行の［直す］［外す］、直す・足すの入力欄（.inl）、［＋実績を足す］ */
+.wl-acts li{margin:2px 0}
+.wl-acts li>.btn.sm{margin-left:6px}
+.wl-acts .inl{margin:4px 0}
+.wl-acts td>div{margin-top:4px}
 
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}

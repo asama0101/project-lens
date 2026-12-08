@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { renderWorkload, periodLabel } from "../plugins/project-lens/src/ui/views/workload.js";
+import { renderWorkload, periodLabel, reconcileWl, addDefaultDate } from "../plugins/project-lens/src/ui/views/workload.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { periodRange } from "../plugins/project-lens/src/core/workload.js";
@@ -189,4 +189,104 @@ test("renderWorkload: 「編集」の aria-pressed は opts.wl.edit が、その
   const html = wl(mk(), { wl: { open: [], edit: { kind: "task", taskId: "AA-0001" } } });
   assert.match(html, /data-wledit="AA-0001"[^>]*aria-pressed="true"/);
   assert.match(html, /data-wledit="AB-0001"[^>]*aria-pressed="false"/);
+});
+
+// ---- タスクの行の編集（直す・外す・足す）と整合の取り直し ----
+const EDIT = { kind: "task", taskId: "AA-0001" };
+const wlst = (o = {}) => ({ open: [], edit: null, fix: null, add: null, other: null, mtg: null, ...o });
+const tasksTbl = (html) => html.slice(html.indexOf("<h2>タスク</h2>"));
+
+test("renderWorkload: 編集の状態の行に［直す］［外す］と［＋実績を足す］が出る。「編集」をもう一度押す（edit: null）と、一覧は見るだけで残る", () => {
+  const html = tasksTbl(wl(mk(), { wl: wlst({ open: ["AA-0001"], edit: EDIT }) }));
+  assert.match(html, /<button[^>]*data-wlfix="S1"/);
+  assert.match(html, /<button[^>]*data-wlremove="S1"/);
+  assert.match(html, /<button[^>]*data-wladd="AA-0001"/);
+  assert.match(html, /data-wledit="AA-0001"[^>]*aria-pressed="true"/);
+  const off = tasksTbl(wl(mk(), { wl: wlst({ open: ["AA-0001"], edit: null }) }));
+  assert.ok(off.includes("wl-acts") && off.includes("09:00〜10:30") && !/data-wlfix|data-wlremove|data-wladd/.test(off));
+});
+
+test("renderWorkload: 実績が 0 件のタスクの編集の状態は、「この期間の実績はありません」と［＋実績を足す］だけ", () => {
+  const d = mk();
+  d.tasks[0].sessions = [sess("S7", "2026-10-21", "09:00", "10:00", "planned")];
+  const html = wl(d, { wl: wlst({ open: ["AA-0001"], edit: EDIT }) });
+  assert.match(html, /この期間の実績はありません/);
+  assert.match(html, /data-wladd="AA-0001"/);
+  assert.ok(!/data-wlfix=|data-wlremove=/.test(html));
+});
+
+test("renderWorkload: ［直す］を押した行は入力欄（wf の欄・data-wlfixsave・data-wlfixcancel）に変わる。スケジュールの属性は使わない", () => {
+  const html = tasksTbl(wl(mk(), { wl: wlst({ open: ["AA-0001"], edit: EDIT, fix: "S1" }) }));
+  assert.match(html, /<button[^>]*data-wlfixsave="S1"/);
+  assert.match(html, /<button[^>]*data-wlfixcancel/);
+  assert.match(html, /<button[^>]*data-wlremove="S1"/, "入力欄にも「実績を外す」");
+  assert.match(html, /data-wf="date"[^>]*value="2026-10-20"/);
+  assert.match(html, /data-wf="start"[^>]*value="09:00"/);
+  assert.match(html, /data-wf="end"[^>]*value="10:30"/);
+  assert.ok(!/data-af=|data-actfix|data-actremove|data-mtgfix|data-mtgclear/.test(html));
+});
+
+test("renderWorkload: ［＋実績を足す］を押すと、日付が入って開始・終了は空の入力欄（data-wladdsave・data-wladdcancel）が出る", () => {
+  const html = tasksTbl(wl(mk(), { wl: wlst({ open: ["AA-0001"], edit: EDIT, add: { taskId: "AA-0001", date: "2026-10-20" } }) }));
+  assert.match(html, /<button[^>]*data-wladdsave="AA-0001"/);
+  assert.match(html, /<button[^>]*data-wladdcancel/);
+  assert.match(html, /data-wf="date"[^>]*value="2026-10-20"/);
+  assert.match(html, /data-wf="start"[^>]*value=""/);
+  assert.match(html, /data-wf="end"[^>]*value=""/);
+  assert.ok(!/data-wladd="AA-0001"/.test(html), "足す入力欄が開いている間は、［＋実績を足す］のボタンは出さない");
+});
+
+test("renderWorkload: 作業中のタスクの「編集」と［＋実績を足す］は disabled で、title が理由。▸ は押せる", () => {
+  const d = mk();
+  d.running = { kind: "task", taskId: "AA-0001", date: D, start: "17:00" };
+  const html = tasksTbl(wl(d, { wl: wlst({ open: ["AA-0001"], edit: EDIT }) }));
+  const why = 'title="作業中です。終了してから直してください"';
+  assert.match(html, new RegExp(`<button[^>]*data-wledit="AA-0001"[^>]*disabled[^>]*${why}|<button[^>]*data-wledit="AA-0001"[^>]*${why}[^>]*disabled`));
+  assert.match(html, new RegExp(`<button[^>]*data-wladd="AA-0001"[^>]*disabled[^>]*${why}|<button[^>]*data-wladd="AA-0001"[^>]*${why}[^>]*disabled`));
+  assert.match(html, /<button(?![^>]*disabled)[^>]*data-wlopen="AA-0001"/);
+  assert.match(html, /<button(?![^>]*disabled)[^>]*data-wledit="AB-0001"/, "作業中でないタスクは押せる");
+});
+
+test("addDefaultDate: 日は選んだ日。週・月は、今日が期間内なら今日、期間が過去なら期間の最終日、期間が未来なら空", () => {
+  const T = "2026-10-20";
+  assert.equal(addDefaultDate("day", periodRange("day", "2026-10-05"), T), "2026-10-05");
+  assert.equal(addDefaultDate("day", periodRange("day", "2026-12-05"), T), "2026-12-05");
+  assert.equal(addDefaultDate("week", periodRange("week", T), T), T);
+  assert.equal(addDefaultDate("month", periodRange("month", "2026-10-03"), T), T);
+  assert.equal(addDefaultDate("week", periodRange("week", "2026-10-07"), T), "2026-10-11");
+  assert.equal(addDefaultDate("month", periodRange("month", "2026-09-10"), T), "2026-09-30");
+  assert.equal(addDefaultDate("week", periodRange("week", "2026-11-03"), T), "");
+  assert.equal(addDefaultDate("month", periodRange("month", "2026-11-03"), T), "");
+});
+
+test("reconcileWl: 外して（保存で期間外へ直して）タスクが表から消えたとき、open・edit から黙って外れる（own: true なら dropped: false）。読み直しなら dropped: true", () => {
+  const range = periodRange("week", D), AB = { kind: "task", taskId: "AB-0001" };
+  const d = mk();
+  d.tasks[1].sessions = []; // AB-0001（期限は期間の外）は、実績を外すと表から消える
+  const own = reconcileWl(d, wlst({ open: ["AB-0001", "AA-0001"], edit: AB, fix: "S2" }), range, { own: true, today: D });
+  assert.deepEqual([own.wl.open, own.wl.edit, own.wl.fix, own.dropped], [["AA-0001"], null, null, false]);
+  const d2 = mk();
+  d2.tasks[1].sessions = [sess("S2", "2026-11-30", "13:00", "14:00")]; // 保存で日付を期間外へ直した
+  const saved = reconcileWl(d2, wlst({ open: ["AB-0001"], edit: AB, fix: "S2" }), range, { own: true, today: D });
+  assert.deepEqual([saved.wl.open, saved.wl.edit, saved.wl.fix, saved.dropped], [[], null, null, false]);
+  const reread = reconcileWl(d, wlst({ open: ["AB-0001"], edit: AB }), range, { today: D });
+  assert.deepEqual([reread.wl.open, reread.wl.edit, reread.dropped], [[], null, true]);
+});
+
+test("reconcileWl: 読み直しで、直している実績・足す対象が見つからなくなったら null にして dropped: true。見つかるうちはそのまま", () => {
+  const range = periodRange("week", D), d = mk();
+  const keep = reconcileWl(d, wlst({ open: ["AA-0001"], edit: EDIT, fix: "S1" }), range, { today: D });
+  assert.deepEqual([keep.wl.edit, keep.wl.fix, keep.dropped], [EDIT, "S1", false]);
+  const gone = reconcileWl(d, wlst({ open: ["AA-0001"], edit: EDIT, fix: "S404" }), range, { today: D });
+  assert.deepEqual([gone.wl.edit, gone.wl.fix, gone.wl.open, gone.dropped], [EDIT, null, ["AA-0001"], true], "編集の状態は残し、直す欄だけ閉じる");
+  const add = reconcileWl(d, wlst({ open: ["AA-0001"], edit: EDIT, add: { taskId: "AA-0001", date: D } }), range, { today: D });
+  assert.deepEqual([add.wl.add, add.dropped], [{ taskId: "AA-0001", date: D }, false]);
+  const noTask = reconcileWl(d, wlst({ open: [], edit: EDIT, add: { taskId: "ZZ-9", date: D } }), range, { today: D });
+  assert.deepEqual([noTask.wl.add, noTask.dropped], [null, true]);
+});
+
+test("reconcileWl: 開いているだけ（見るだけ）の一覧が表から消えても、知らせない。会議・ほかのタスクの状態は触らない", () => {
+  const range = periodRange("week", D);
+  const r = reconcileWl(mk(), wlst({ open: ["ZZ-9999"], other: { projectId: "AA", taskId: "AA-0001", date: D }, mtg: { id: "m1" } }), range, { today: D });
+  assert.deepEqual([r.wl.open, r.dropped, r.wl.other.taskId, r.wl.mtg.id], [[], false, "AA-0001", "m1"]);
 });

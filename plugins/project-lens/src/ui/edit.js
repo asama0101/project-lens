@@ -3,7 +3,7 @@ import { addDays, diffDays, isDate, isWeekend, nowLocal, followEndDate } from ".
 import { calendarOf } from "../core/holidays.js";
 import { taskStart } from "../core/metrics.js";
 import { groupSections } from "../core/groups.js";
-import { addActual, setActual, allSessions, futurePlanned, removeSession, sessionKind, actualSlots } from "../core/sessions.js";
+import { addActual, setActual, allSessions, futurePlanned, removeSession, retimeSession, clearActual, sessionKind, actualSlots } from "../core/sessions.js";
 import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
 import { HOLIDAY_KINDS, isClosed, isTaskLocked, lockReason, lockReasonOfProject, editLockReason, DONE_LOCK_REASON } from "../core/schema.js";
@@ -503,6 +503,36 @@ export function recordSlotActual(data, sessionId, slot, now, opts) {
   const taskId = allSessions(data).find((s) => s.id === sessionId).taskId, from = data.tasks.find((x) => x.id === taskId).status;
   const statusChanged = (from === "To Do" || from === "Waiting") && !lockedByProject(data, taskId, opts);
   return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from, ...(r.warning && { warning: r.warning }) };
+}
+
+/**
+ * 稼働タブの実績の保存（直す）。予定の枠（planned）の実績は recordSlotActual、実績だけの枠（actual）は retimeSession（スケジュールの実績修正と同じ分け方）。
+ * Done・完了したプロジェクトのタスクでも通す（allowLocked）。状態・完了日・予定の枠は変えない。失敗は Error。{ data, warning? }
+ */
+export function saveWlActual(data, sessionId, slot, now) {
+  const s = allSessions(data).find((x) => x.id === sessionId);
+  if (!s) throw new Error(`枠 ${sessionId} がありません`);
+  const r = s.kind === "planned" ? recordSlotActual(data, sessionId, slot, now, { allowLocked: true }) : retimeSession(data, sessionId, slot, now, { allowLocked: true });
+  return { data: r.data, ...(r.warning && { warning: r.warning }) };
+}
+
+/** 稼働タブで、タスクに実績だけの枠を足す（recordActual。Done・完了したプロジェクトのタスクも通す）。{ data, warning? } */
+export function addWlActual(data, taskId, slot, now) {
+  const r = recordActual(data, taskId, slot, now, { allowLocked: true });
+  return { data: r.data, ...(r.warning && { warning: r.warning }) };
+}
+
+/**
+ * 稼働タブの「外す」。予定の枠の実績は actual だけを外し（clearActual。予定の枠は残る）、実績だけの枠は枠ごと消す（removeSession）。
+ * now は、Done のタスクの未来の予定の枠を外せなくする判定に使う（アプリの今の日時を渡す）。外せないときは Error
+ */
+export function removeWlActual(data, sessionId, now) {
+  const s = allSessions(data).find((x) => x.id === sessionId);
+  if (!s) throw new Error(`枠 ${sessionId} がありません`);
+  if (s.kind !== "planned") return removeSession(data, sessionId, { allowLocked: true });
+  const r = clearActual(data, sessionId, { allowLocked: true, now });
+  if (r.error) throw new Error(r.error);
+  return r.data;
 }
 
 /**

@@ -33,7 +33,7 @@ export function urgentDefaultStart(now) {
 /**
  * その場入力（.inl）の形: 1 行目（.inl-r1。部品の間で折り返す）に日付と時刻の部品、2 行目（.inl-r2。折り返さない）に「保存」「キャンセル」と、予定変更は「この枠を削除」・実績修正は「実績を外す」（会議は「実績を消す」）、最後に案内の文
  */
-const inlHtml = (kind, label, date, field, btns, why) =>
+export const inlHtml = (kind, label, date, field, btns, why) =>
   `<div class="inl" data-inl="${kind}" role="group" aria-label="${label}"><div class="inl-r1">${date}${field}</div><div class="inl-r2">${btns}</div>${why ? `<span class="note">${esc(why)}</span>` : ""}</div>`;
 /** その場入力の日付の入力欄（attr は rt か af） */
 const inlDate = (attr, value, off) => `<input class="in inl-date" type="text" inputmode="numeric" autocomplete="off" data-${attr}="date" value="${esc(value)}" placeholder="2026-10-20" aria-label="日付"${off ? " disabled" : ""}>`;

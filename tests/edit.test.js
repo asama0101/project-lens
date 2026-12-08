@@ -1270,3 +1270,83 @@ test("recordActual: 実績どうしが重なる・開始が今より後・終了
   ]) assert.throws(() => recordActual(d, "AA-0004", slot, now, { allowLocked: true }));
   assert.equal(JSON.stringify(d), json);
 });
+
+// ---- 稼働タブの実績の編集（saveWlActual・addWlActual・removeWlActual） ----
+import { saveWlActual, addWlActual, removeWlActual } from "../plugins/project-lens/src/ui/edit.js";
+import { moveSession } from "../plugins/project-lens/src/core/sessions.js";
+
+const wlNow = { date: TODAY, time: "20:00" };
+const D17 = "2026-10-17";
+/** AA-0004 に、過去の予定の枠の実績（S91）・実績だけの枠（S93）・未来の予定の枠（S90）を持たせる。lock: "done" で Done、"closed" で完了したプロジェクト */
+const wlData = (lock) => {
+  const d = load();
+  Object.assign(task(d, "AA-0004"), { sessions: [
+    { id: "S91", date: D17, start: "10:00", end: "11:00", kind: "planned", actual: { date: D17, start: "10:00", end: "11:00" } },
+    { id: "S93", date: D17, start: "15:00", end: "16:00", kind: "actual" },
+    { id: "S90", date: "2026-10-22", start: "10:00", end: "11:00", kind: "planned" },
+  ] });
+  if (lock === "done") Object.assign(task(d, "AA-0004"), { status: "Done", doneAt: "2026-10-19" });
+  if (lock === "closed") closedAA(d);
+  return d;
+};
+const planned = (d) => JSON.stringify(task(d, "AA-0004").sessions.filter((s) => s.kind === "planned").map(({ actual, ...s }) => s));
+
+for (const lock of ["done", "closed"]) {
+  test(`saveWlActual: ${lock === "done" ? "Done のタスク" : "完了したプロジェクトのタスク"}の、予定の枠の実績と実績だけの枠を直せる。status・doneAt・予定の枠は変わらない`, () => {
+    const d = wlData(lock), t0 = task(d, "AA-0004");
+    const a = saveWlActual(d, "S91", { date: D17, start: "10:30", end: "11:30" }, wlNow);
+    const b = saveWlActual(a.data, "S93", { date: D17, start: "16:00", end: "17:00" }, wlNow);
+    const t = task(b.data, "AA-0004");
+    assert.deepEqual(t.sessions.find((s) => s.id === "S91").actual, { date: D17, start: "10:30", end: "11:30" });
+    assert.deepEqual(t.sessions.find((s) => s.id === "S93"), { id: "S93", date: D17, start: "16:00", end: "17:00", kind: "actual" });
+    assert.deepEqual([t.status, t.doneAt], [t0.status, t0.doneAt]);
+    assert.equal(planned(b.data), planned(d));
+    assert.throws(() => saveWlActual(d, "S91", { date: D17, start: "10:00", end: "10:00" }, wlNow), "終了が開始以前は断る");
+  });
+
+  test(`removeWlActual: ${lock === "done" ? "Done のタスク" : "完了したプロジェクトのタスク"}で、予定の枠の実績は実績だけを消して枠を残し、実績だけの枠は枠ごと消す。status・doneAt・予定の枠は変わらない`, () => {
+    const d = wlData(lock), t0 = task(d, "AA-0004");
+    const r = removeWlActual(removeWlActual(d, "S91", wlNow), "S93", wlNow), t = task(r, "AA-0004");
+    assert.deepEqual(t.sessions.map((s) => s.id), ["S91", "S90"]);
+    assert.equal(t.sessions[0].actual, undefined);
+    assert.deepEqual([t.status, t.doneAt], [t0.status, t0.doneAt]);
+    assert.equal(planned(r), planned(d));
+  });
+
+  test(`addWlActual: ${lock === "done" ? "Done のタスク" : "完了したプロジェクトのタスク"}に実績だけの枠を足せる。状態は変わらず、予定の枠は変わらない。予定の枠の変更は断る`, () => {
+    const d = wlData(lock), t0 = task(d, "AA-0004");
+    const r = addWlActual(d, "AA-0004", { date: D17, start: "12:00", end: "13:00" }, wlNow), t = task(r.data, "AA-0004");
+    assert.equal(t.sessions.filter((s) => s.kind === "actual").length, 2);
+    assert.deepEqual([t.status, t.doneAt], [t0.status, t0.doneAt]);
+    assert.equal(planned(r.data), planned(d));
+    assert.ok(moveSession(d, "S90", { date: "2026-10-23", start: "10:00" }, wlNow).error, "allowLocked を渡さない予定の枠の変更は断る");
+  });
+}
+
+test("addWlActual: 会議と重なるときは warning を返して保存する。重ならなければ warning は無い", () => {
+  const d = load(); // m1: 10/20 09:30〜10:30（確認済み）
+  const r = addWlActual(d, "AA-0004", { date: TODAY, start: "10:00", end: "11:00" }, wlNow);
+  assert.equal(typeof r.warning, "string");
+  assert.equal(task(r.data, "AA-0004").sessions.length, 1);
+  assert.equal("warning" in addWlActual(d, "AA-0004", { date: TODAY, start: "11:00", end: "12:00" }, wlNow), false);
+  assert.throws(() => addWlActual(d, "AA-0004", { date: TODAY, start: "21:00", end: "22:00" }, wlNow), "開始が今より後は断る");
+});
+
+test("saveWlActual: 会議と重なる直しは warning を返す", () => {
+  const d = wlData();
+  const r = saveWlActual(d, "S93", { date: TODAY, start: "10:00", end: "11:00" }, wlNow);
+  assert.equal(typeof r.warning, "string");
+});
+
+test("removeWlActual: Done のタスクの未来の予定の枠の実績は外せず、理由で throw する。無い枠も throw", () => {
+  const d = wlData("done");
+  task(d, "AA-0004").sessions.find((s) => s.id === "S90").actual = { date: "2026-10-22", start: "10:00", end: "11:00" };
+  assert.throws(() => removeWlActual(d, "S90", wlNow), /未来の予定の枠は外せません/);
+  assert.throws(() => removeWlActual(d, "S999", wlNow), /S999/);
+});
+
+test("removeWlActual: 実時計でなく、渡した now で未来の枠を判定する", () => {
+  const d = wlData("done");
+  task(d, "AA-0004").sessions.find((s) => s.id === "S90").actual = { date: "2026-10-22", start: "10:00", end: "11:00" };
+  assert.doesNotThrow(() => removeWlActual(d, "S90", { date: "2026-10-23", time: "12:00" }));
+});
