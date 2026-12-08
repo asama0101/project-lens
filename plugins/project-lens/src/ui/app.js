@@ -846,6 +846,24 @@ view.addEventListener("click", (e) => {
     if (apply((d) => addWlActual(d, id, slot, now).data, null, { quiet: true })) wlAfterEdit("[data-wlother]", r.warning);
     return;
   }
+  const wmt = q("[data-wlmtg]"); // 稼働の会議の「編集」: その行の下に入力欄を開く。編集の状態は 1 か所だけなので、ほかの編集は捨てる。もう一度押すと閉じる
+  if (wmt) { S.wlEdit = openWlMtg(S.wlEdit, wmt.dataset.wlmtg); S.focusSel = S.wlEdit.mtg ? '[data-wf="start"]' : `[data-wlmtg="${CSS.escape(wmt.dataset.wlmtg)}"]`; render(); return; }
+  if (q("[data-wlmtgcancel]")) { const id = S.wlEdit.mtg?.id; S.wlEdit = { ...S.wlEdit, mtg: null }; S.focusSel = `[data-wlmtg="${CSS.escape(id ?? "")}"]`; render(); return; }
+  const wms = q("[data-wlmtgsave]"); // 稼働の会議の実績の保存（スケジュールの会議の実績修正と同じ setMeetingActual）。失敗しても欄は描き直さない
+  if (wms) {
+    const box = wms.closest(".inl"), id = wms.dataset.wlmtgsave, tf = readTimeField(box, "wf");
+    if (tf.error) { showTfError(box, tf.error); return; }
+    const edit = (d) => setMeetingActual(d, id, { start: tf.start, end: tf.end }, now);
+    try { edit(S.data); } catch (e) { toast(e.message); return; }
+    if (apply(edit, null, { quiet: true })) wlAfterEdit(`[data-wlmtg="${CSS.escape(id)}"]`);
+    return;
+  }
+  const wmc = q("[data-wlmtgclear]"); // 稼働の会議の「実績を消す」（確認なし）: 会議が確認済みでなくなるので表から外れる
+  if (wmc) {
+    const id = wmc.dataset.wlmtgclear;
+    if (apply((d) => clearMeetingActual(d, id), null, { quiet: true })) wlAfterEdit(`[data-wlmtg="${CSS.escape(id)}"]`);
+    return;
+  }
   const wfx = q("[data-wlfix]"); // 稼働の［直す］: その行を入力欄にする（直す・足すは同時に開かない）
   if (wfx) { S.wlEdit = { ...S.wlEdit, fix: wfx.dataset.wlfix, add: null }; S.focusSel = '[data-wf="start"]'; render(); return; }
   if (q("[data-wlfixcancel]")) { const sid = S.wlEdit.fix; S.wlEdit = { ...S.wlEdit, fix: null }; S.focusSel = `[data-wlfix="${CSS.escape(sid ?? "")}"]`; render(); return; }
@@ -1020,9 +1038,9 @@ function readWlSlot(box) {
   return { date, start: tf.start, end: tf.end };
 }
 
-/** 稼働の保存・外す・足すのあと: 直す・足す入力だけを閉じ（一覧と編集の状態は残す）、整合を取り直し（自分の操作でタスクが表から消えても黙って外す）、描き直して focusSel へフォーカスを戻す。warning（会議と重なるなど）があれば出す */
+/** 稼働の保存・外す・足すのあと: 直す・足す・会議の入力だけを閉じ（一覧と編集の状態は残す）、整合を取り直し（自分の操作でタスクが表から消えても黙って外す）、描き直して focusSel へフォーカスを戻す。warning（会議と重なるなど）があれば出す */
 function wlAfterEdit(focusSel, warning) {
-  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null, other: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
+  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null, other: null, mtg: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
   S.focusSel = focusSel; render();
   if (warning) toast(warning);
 }

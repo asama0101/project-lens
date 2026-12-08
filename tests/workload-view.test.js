@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { renderWorkload, periodLabel, reconcileWl, addDefaultDate, otherTasks, otherInit } from "../plugins/project-lens/src/ui/views/workload.js";
+import { renderWorkload, periodLabel, reconcileWl, addDefaultDate, otherTasks, otherInit, openWlMtg } from "../plugins/project-lens/src/ui/views/workload.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { periodRange } from "../plugins/project-lens/src/core/workload.js";
 import { projectHours } from "../plugins/project-lens/src/core/workload.js";
+import { setMeetingActual, clearMeetingActual } from "../plugins/project-lens/src/core/schedule.js";
 
 const D = "2026-10-20";
 const sess = (id, date, start, end, kind = "actual") => ({ id, date, start, end, kind });
@@ -345,4 +346,86 @@ test("reconcileWl: ほかのタスクの入力欄は、プロジェクト・タ�
   assert.equal(reconcileWl(running, wlst({ other: o }), range, { today: D }).wl.other, null, "選んだタスクが作業中になった");
   const empty = reconcileWl(mk(), wlst({ other: { projectId: "AB", taskId: "", date: D } }), range, { today: D });
   assert.deepEqual([empty.wl.other.taskId, empty.dropped], ["", false], "足せるタスクが無い（taskId 空）状態は、プロジェクトがあるうち保つ");
+});
+
+const mtgTbl = (html) => html.slice(html.indexOf("<h2>会議</h2>"));
+const mtgData = () => {
+  const d = mk();
+  d.events.push(mtg("m4", D, "08:00", "09:00", { confirmed: true, actual: { start: "08:15", end: "08:45" } }), mtg("m5", "2026-10-19", "09:00", "09:30", { confirmed: true }), mtg("m6", D, "12:00", "13:00", { confirmed: true, skip: true }));
+  return d;
+};
+
+test("renderWorkload: 「会議」の表は、確認済みで参加する会議だけを、日付・実績の開始の昇順で出す。未確認・参加しないは出ない", () => {
+  const html = mtgTbl(wl(mtgData()));
+  const ids = [...html.matchAll(/data-wlmtg="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ["m5", "m4", "m1", "m2"], "10/19 → 10/20 の 08:15（実績）→ 10:30 → 14:00");
+  assert.ok(!ids.includes("m3") && !ids.includes("m6"));
+  assert.match(html, /<th>日付<\/th><th>会議<\/th><th>プロジェクト<\/th><th>開始〜終了<\/th><th class="num">時間<\/th>/);
+  assert.match(html, /<td class="mono">08:15〜08:45<\/td><td class="num mono">30 分<\/td>/, "実績の時間で出す");
+  assert.match(html, /拠点A/);
+  assert.match(html, /プロジェクト未設定/, "プロジェクトの無い会議");
+});
+
+test("renderWorkload: 期間に出す会議が 0 件のとき、「会議」の表（見出しも）が出ない", () => {
+  const d = mk(); d.events = d.events.filter((e) => e.id === "m3");
+  assert.ok(!wl(d).includes("<h2>会議</h2>") && !wl(d).includes("data-wlmtg"));
+  assert.ok(!wl(mk(), { period: "day", date: "2026-12-01" }).includes("data-wlmtg"), "期間外");
+});
+
+test("renderWorkload: 会議の「編集」を押すと、その行の下に、開始・長さ・終了（wf）と保存・実績を消す・キャンセルの入力欄が出る。日付は固定", () => {
+  const html = mtgTbl(wl(mk(), { wl: wlst({ mtg: { id: "m1" } }) }));
+  assert.match(html, /<button[^>]*data-wlmtg="m1"[^>]*aria-pressed="true"/);
+  assert.match(html, /<button[^>]*data-wlmtg="m2"[^>]*aria-pressed="false"/);
+  assert.match(html, /<button[^>]*data-wlmtgsave="m1"/);
+  assert.match(html, /<button[^>]*data-wlmtgclear="m1"/);
+  assert.match(html, /<button[^>]*data-wlmtgcancel/);
+  assert.match(html, /data-wf="start"[^>]*value="10:30"/);
+  assert.match(html, /data-wf="end"[^>]*value="11:30"/);
+  assert.ok(!/data-wf="date"/.test(html), "日付の入力欄はない（会議の日で固定）");
+  assert.equal((html.match(/data-wlmtgsave=/g) ?? []).length, 1, "入力欄は 1 つだけ");
+  assert.ok(!/data-af=|data-mtgfixsave|data-mtgclear|data-actfix/.test(html), "スケジュールの属性は使わない");
+  assert.ok(!mtgTbl(wl(mk())).includes("data-wlmtgsave"), "編集の状態でなければ入力欄は出ない");
+});
+
+test("renderWorkload: 実績のある会議の入力欄には、実績の時間が入る", () => {
+  const html = mtgTbl(wl(mtgData(), { wl: wlst({ mtg: { id: "m4" } }) }));
+  assert.match(html, /data-wf="start"[^>]*value="08:15"/);
+  assert.match(html, /data-wf="end"[^>]*value="08:45"/);
+});
+
+test("会議の実績の保存・消すのあと、集計の合計と「会議」の表が同じ描画で更新される", () => {
+  const d = mk();
+  const saved = setMeetingActual(d, "m1", { start: "10:30", end: "12:30" }, NOW); // 1.0h → 2.0h
+  const html = wl(saved);
+  assert.match(html, /<tfoot><tr><td>合計<\/td><td class="num mono">2\.5h<\/td><td class="num mono">2\.5h<\/td><td class="num mono">5\.0h<\/td>/);
+  assert.match(mtgTbl(html), /<td class="mono">10:30〜12:30<\/td><td class="num mono">120 分<\/td>/);
+  const cleared = clearMeetingActual(saved, "m1"); // 確認済みでなくなり、表と合計から外れる
+  const html2 = wl(cleared);
+  assert.ok(!mtgTbl(html2).includes('data-wlmtg="m1"'));
+  assert.match(html2, /<tfoot><tr><td>合計<\/td><td class="num mono">2\.5h<\/td><td class="num mono">0\.5h<\/td>/);
+});
+
+test("openWlMtg: 会議の編集を開くと、edit・fix・add・other を捨てて mtg だけにする（open は残す）。同じ会議をもう一度で閉じる", () => {
+  const w = wlst({ open: ["AA-0001"], edit: EDIT, fix: "S1", add: { taskId: "AA-0001", date: D }, other: { projectId: "AA", taskId: "", date: D } });
+  const a = openWlMtg(w, "m1");
+  assert.deepEqual([a.open, a.edit, a.fix, a.add, a.other, a.mtg], [["AA-0001"], null, null, null, null, { id: "m1" }]);
+  assert.equal(openWlMtg(a, "m1").mtg, null);
+  assert.deepEqual(openWlMtg(a, "m2").mtg, { id: "m2" }, "別の会議なら切り替える");
+});
+
+test("reconcileWl: 会議の入力欄は、会議が消えた・期間から外れた・確認済みでなくなった・参加しなくなったとき null にして dropped: true（own なら知らせない）。表に出るうちはそのまま", () => {
+  const range = periodRange("week", D), m = { id: "m1" };
+  const keep = reconcileWl(mk(), wlst({ mtg: m }), range, { today: D });
+  assert.deepEqual([keep.wl.mtg, keep.dropped], [m, false]);
+  const cases = {
+    消えた: (d) => { d.events = d.events.filter((e) => e.id !== "m1"); },
+    期間外: (d) => { d.events.find((e) => e.id === "m1").date = "2026-12-01"; },
+    未確認: (d) => { d.events.find((e) => e.id === "m1").confirmed = false; },
+    参加しない: (d) => { d.events.find((e) => e.id === "m1").skip = true; },
+  };
+  for (const [name, f] of Object.entries(cases)) {
+    const d = mk(); f(d);
+    const r = reconcileWl(d, wlst({ mtg: m }), range, { today: D }), own = reconcileWl(d, wlst({ mtg: m }), range, { own: true, today: D });
+    assert.deepEqual([r.wl.mtg, r.dropped, own.wl.mtg, own.dropped], [null, true, null, false], name);
+  }
 });
