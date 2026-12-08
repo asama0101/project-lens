@@ -9,7 +9,7 @@ import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
 import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checklist.js";
-import { renderTaskPop, predEditHtml } from "../plugins/project-lens/src/ui/views/taskpop.js";
+import { renderTaskPop, predEditHtml, predOptionsHtml, predPick } from "../plugins/project-lens/src/ui/views/taskpop.js";
 import { renderInboxBar, ibExamples } from "../plugins/project-lens/src/ui/views/inboxpanel.js";
 import { ruleMeetingCounts } from "../plugins/project-lens/src/core/rules.js";
 import { renderSchedule, bulkActTargets, renderCalendar, snapStart, calendarGeometry, urgentInput } from "../plugins/project-lens/src/ui/views/schedule.js";
@@ -5305,5 +5305,34 @@ test("週表示の「選んだ日の予定」: 見出し（summary）を押し�
   assert.ok(shut.startsWith('<details class="panel wkplan fold" data-wkfold aria-labelledby="h-wp"><summary>') && !/ open>/.test(shut.slice(0, 120)), "畳んだら open が無い");
   assert.ok(shut.includes("<h2 id=\"h-wp\">選んだ日の予定（10/20）</h2>"), "見出しは残る");
   assert.ok(!sched(plData()).includes("data-wkfold"), "日表示には出さない");
+});
+
+test("predEditHtml: 「＋前のタスク」の候補は欄に入れない（行ごとに全タスクを描くと、数百件でリストが重くなる）。欄を開いたとき predOptionsHtml で入れる", () => {
+  const tasks = Array.from({ length: 300 }, (_, i) => ({ id: `AA-${String(i + 1).padStart(4, "0")}`, title: `タスク${i + 1}`, projectId: "AA", status: "To Do", due: "2026-12-03", predecessors: [] }));
+  const data = { projects: [{ id: "AA", name: "A" }], tasks };
+  const h = predEditHtml(data, tasks[5]);
+  assert.ok(!h.includes("<option") && !h.includes("<select"), "候補（option）を欄に持たない");
+  assert.ok(h.includes('data-addpre="AA-0006"') && h.includes('list="predlist"') && h.includes("＋前のタスク"), "入力欄が、共有の datalist を指す");
+  assert.ok(h.length < 600, `1 行ぶんの HTML が小さい（${h.length}）`);
+  assert.ok(predEditHtml(data, tasks[5], { ids: false }).includes('data-predids="0"'), "ID を出さない欄は、そのしるしを持つ");
+  assert.ok(!predEditHtml(data, tasks[5]).includes("data-predids"), "ID を出す欄には、しるしを付けない");
+});
+
+test("predOptionsHtml・predPick: 候補は「ID 件名」（ids=false なら件名だけ）。自分・次のタスク・足した前のタスクは出さない。ID そのものでも選べる。同じ件名が複数なら、ひとつに決めない", () => {
+  const data = { projects: [{ id: "AA", name: "A" }], tasks: [
+    { id: "AA-0001", title: "一", projectId: "AA", status: "To Do", due: "2026-12-01", predecessors: [] },
+    { id: "AA-0002", title: "二", projectId: "AA", status: "To Do", due: "2026-12-02", predecessors: ["AA-0001"] },
+    { id: "AA-0003", title: "三", projectId: "AA", status: "To Do", due: "2026-12-03", predecessors: ["AA-0002"] },
+    { id: "AA-0004", title: "四", projectId: "AA", status: "To Do", due: "2026-12-04", predecessors: [] },
+    { id: "AA-0005", title: "四", projectId: "AA", status: "To Do", due: "2026-12-05", predecessors: [] },
+  ] };
+  const opts = predOptionsHtml(data, "AA-0002");
+  assert.equal(opts, '<option value="AA-0004 四"><option value="AA-0005 四">', "AA-0001（足し済み）・AA-0003（次）・自分を出さない");
+  assert.equal(predOptionsHtml(data, "AA-0002", false), '<option value="四"><option value="四">');
+  assert.deepEqual(predPick(data, "AA-0002", "AA-0004 四"), ["AA-0004"]);
+  assert.deepEqual(predPick(data, "AA-0002", " AA-0005 "), ["AA-0005"], "ID だけでも選べる（前後の空白は無視）");
+  assert.deepEqual(predPick(data, "AA-0002", "四", false), ["AA-0004", "AA-0005"], "件名だけの欄で同じ件名が複数なら、複数返す");
+  assert.deepEqual(predPick(data, "AA-0002", "AA-0003 三"), [], "次のタスクは選べない");
+  assert.deepEqual(predPick(data, "AA-0002", ""), []);
 });
 

@@ -13,9 +13,23 @@ export function predEditHtml(data, t, { ids = true } = {}) {
   const lock = editLockReason(data, t);
   const label = (id) => (ids ? id : data.tasks.find((u) => u.id === id)?.title ?? id);
   const chips = (t.predecessors ?? []).map((id) => `<span class="chip">${esc(label(id))}${lock ? "" : `<button data-rmpre="${esc(t.id)}|${esc(id)}" aria-label="${esc(id)} を前のタスクから外す">×</button>`}</span>`).join("");
-  const cand = predecessorCandidates(data, t.id).map((id) => data.tasks.find((u) => u.id === id));
-  const add = cand.length ? `<select class="in sm" data-addpre="${esc(t.id)}" aria-label="前のタスクを追加"${lockAttr(lock)}><option value="">＋前のタスク</option>${cand.map((u) => `<option value="${esc(u.id)}">${ids ? `${esc(u.id)} ` : ""}${esc(u.title)}</option>`).join("")}</select>` : "";
+  const add = predecessorCandidates(data, t.id).length ? `<input class="in sm" data-addpre="${esc(t.id)}"${ids ? "" : ' data-predids="0"'} list="predlist" autocomplete="off" placeholder="＋前のタスク" aria-label="前のタスクを追加"${lockAttr(lock)}>` : ""; // 候補は、欄を開いたとき（focusin）に predOptionsHtml で入れる（行ごとに全タスクを描かない）
   return `<div class="chips pred">${add}${chips ? `<div class="chips">${chips}</div>` : ""}</div>`; // 選ぶ欄が上、選んだ前のタスクの札は、その下
+}
+
+/** 「＋前のタスク」の候補の文字。ids が false なら、ID を付けず件名だけ */
+const predLabel = (u, ids) => (ids ? `${u.id} ` : "") + u.title;
+
+/** 「＋前のタスク」の欄を開いたときに入れる、候補の <option>（共有の <datalist id="predlist"> の中身） */
+export function predOptionsHtml(data, taskId, ids = true) {
+  const byId = new Map(data.tasks.map((u) => [u.id, u]));
+  return predecessorCandidates(data, taskId).map((id) => `<option value="${esc(predLabel(byId.get(id), ids))}">`).join("");
+}
+
+/** 欄に入った文字から、前のタスクの候補の ID を探す（候補の文字、または ID そのものに一致）。同じ件名が複数あれば、複数返す */
+export function predPick(data, taskId, text, ids = true) {
+  const q = text.trim(), byId = new Map(data.tasks.map((u) => [u.id, u]));
+  return q ? predecessorCandidates(data, taskId).filter((id) => id === q || predLabel(byId.get(id), ids) === q) : [];
 }
 
 /** 開始日の入力。指定がなく前のタスクがあるときは、前のタスクの期限から決まる日を入れて「前のタスクから」と添える（空にすると指定を外す）。

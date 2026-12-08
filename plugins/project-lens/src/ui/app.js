@@ -1400,6 +1400,14 @@ for (const root of [view, addpop]) {
   root.addEventListener("click", datePickCapture, true);
   root.addEventListener("change", onChangeSoon);
 }
+// 「＋前のタスク」の候補は、欄を開いたときに、共有の datalist へ入れる（行ごとに全タスクを描くと、タスクが数百件でリストが重くなる）
+view.addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (el.dataset?.addpre === undefined) return;
+  let dl = document.getElementById("predlist");
+  if (!dl) { dl = document.createElement("datalist"); dl.id = "predlist"; document.body.appendChild(dl); }
+  dl.innerHTML = predOptionsHtml(S.data, el.dataset.addpre, el.dataset.predids !== "0");
+});
 // 設定タブの節の開閉は、描き直さずに記録して保存する（toggle はバブリングしないので、キャプチャで受ける）。描き直しでは S.settingsClosed から開閉を復元する
 view.addEventListener("toggle", (e) => {
   const el = e.target;
@@ -1527,9 +1535,10 @@ function onChange(el) {
     return;
   }
   if (el.dataset.addpre !== undefined) {
-    if (el.value) {
-      const id = el.dataset.addpre, pre = el.value;
-      apply((d) => addPredecessor(d, id, pre, today), "前のタスクを追加しました");
+    if (el.value.trim()) {
+      const id = el.dataset.addpre, hit = predPick(S.data, id, el.value, el.dataset.predids !== "0");
+      if (hit.length === 1) apply((d) => addPredecessor(d, id, hit[0], today), "前のタスクを追加しました");
+      else { el.value = ""; toast(hit.length ? "同じ件名のタスクが複数あります。候補から選んでください" : "前のタスクの候補にありません。候補から選んでください"); }
     }
     return;
   }
