@@ -5,10 +5,10 @@
 |---|---|
 | spec/external-command-timeout.md | 外部コマンド（Python・pip）のタイムアウト |
 | spec/actual-checklist-done.md | 実績の入力とチェックリスト・Done の連動 |
-| spec/todo-tab-merge.md | スケジュール画面への集約・タスク追加・プロジェクト候補の自動提案・一括操作 |
+| spec/todo-tab-merge.md | スケジュール画面への集約・タスク追加（入力欄は窓に変わった。`add-popup-workload-actuals.md`）・プロジェクト候補の自動提案・一括操作 |
 | spec/gantt-project-improvements.md | ガント・リストの改善 11 項目（完了・Done の確認、待ちの超過日数、見出しの並び替え、プロジェクト種別の廃止、状態の色など） |
-| spec/closed-projects-readonly.md | 完了・中止したプロジェクトの読み取り専用化（「すべて」から外す・タスクの編集禁止・今日と週の候補から外す） |
-| spec/done-lock.md | Done のタスクの読み取り専用化（メモ・状態・削除は使える。作業中の欄・帯のチェックだけ例外） |
+| spec/closed-projects-readonly.md | 完了・中止したプロジェクトの読み取り専用化（「すべて」から外す・タスクの編集禁止・今日と週の候補から外す。稼働タブの実績の操作だけ例外） |
+| spec/done-lock.md | Done のタスクの読み取り専用化（メモ・状態・削除は使える。作業中の欄・帯のチェックと、稼働タブの実績の操作だけ例外） |
 | spec/remove-cancelled.md | プロジェクトの「中止」とタスクの「Cancelled」の廃止（旧い値は読み込み時に「完了」「Done」として扱う） |
 | spec/daily-tab.md | スケジュールタブの日表示の作り替え（1 日の列＋右の領域）・会議を手で足す入口の廃止・日表示を既定にする |
 | spec/input-forms.md | スケジュールの入力欄の作り替え（開始・長さ・終了が連動する時刻の部品・削除の置き場と確認・行の「外す」・「今日の分を完了」の廃止と完了の 1 本化） |
@@ -27,7 +27,7 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
-| plans/add-popup-workload-actuals.md | 「＋ 追加」の窓と、稼働タブの実績の編集・進捗の言葉の実装（9 タスク） |
+| （進行中の計画はありません） | |
 
 完了した計画は `plans/archive/` にある（台帳には載せない）。
 
