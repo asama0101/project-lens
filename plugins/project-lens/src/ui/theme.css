@@ -614,6 +614,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #addpop [data-ap-status]{color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:6px 10px;margin:8px 0}
 #addpop [hidden]{display:none}
 #addpop .ap-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#addpop label{display:block;margin:8px 0 0;font-size:13px}
+#addpop label .in:not(.din){display:block;width:100%;box-sizing:border-box;margin-top:2px}
+#addpop .note{margin:8px 0 0}
 .toast .toast-act{margin-left:10px;font:inherit;font-size:13px;color:var(--bg);background:transparent;border:1px solid var(--bg);border-radius:6px;padding:1px 10px;cursor:pointer}
 
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
