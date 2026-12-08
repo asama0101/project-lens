@@ -690,13 +690,15 @@ export function addProject(data, { name }, today = nowLocal().date) {
   return { ...data, projects: [...data.projects, p] };
 }
 
-/** 窓のプロジェクト追加。名前（前後の空白を除く）・開始・終了を入れて、進行中で足す。空・同名（完了したプロジェクトも対象）・日付の形・開始が終了より後は Error（addProject は同名でも足せる） */
+/** 窓のプロジェクト追加。名前（前後の空白を除く）・開始・終了を入れて、進行中で足す。空・同名（完了したプロジェクトも対象）・日付の形・開始が終了より後は、欄名（field）つきの Error（addProject は同名でも足せる） */
 export function addProjectFull(data, { name, start, due }) {
+  const fail = (field, msg) => { throw Object.assign(new Error(msg), { field }); }; // field: 窓で赤くする欄（"name" | "start" | "due"）
   const n = String(name ?? "").trim();
-  if (!n) throw new Error("プロジェクト名を入力してください");
-  if (data.projects.some((p) => p.name === n)) throw new Error("同じ名前のプロジェクトがあります");
-  if (!isDate(start) || !isDate(due)) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
-  if (start > due) throw new Error("開始日は期限以前にしてください");
+  if (!n) fail("name", "プロジェクト名を入力してください");
+  if (data.projects.some((p) => p.name === n)) fail("name", "同じ名前のプロジェクトがあります");
+  if (!isDate(start)) fail("start", "日付は YYYY-MM-DD の形式で入力してください");
+  if (!isDate(due)) fail("due", "日付は YYYY-MM-DD の形式で入力してください");
+  if (start > due) fail("due", "開始日は期限以前にしてください");
   const p = { id: nextProjectId(data), name: n, status: "進行中", start, due, milestones: [] };
   return { ...data, projects: [...data.projects, p] };
 }

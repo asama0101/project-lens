@@ -4118,13 +4118,15 @@ function addProject(data, { name }, today = nowLocal().date) {
   return { ...data, projects: [...data.projects, p] };
 }
 
-/** 窓のプロジェクト追加。名前（前後の空白を除く）・開始・終了を入れて、進行中で足す。空・同名（完了したプロジェクトも対象）・日付の形・開始が終了より後は Error（addProject は同名でも足せる） */
+/** 窓のプロジェクト追加。名前（前後の空白を除く）・開始・終了を入れて、進行中で足す。空・同名（完了したプロジェクトも対象）・日付の形・開始が終了より後は、欄名（field）つきの Error（addProject は同名でも足せる） */
 function addProjectFull(data, { name, start, due }) {
+  const fail = (field, msg) => { throw Object.assign(new Error(msg), { field }); }; // field: 窓で赤くする欄（"name" | "start" | "due"）
   const n = String(name ?? "").trim();
-  if (!n) throw new Error("プロジェクト名を入力してください");
-  if (data.projects.some((p) => p.name === n)) throw new Error("同じ名前のプロジェクトがあります");
-  if (!isDate(start) || !isDate(due)) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
-  if (start > due) throw new Error("開始日は期限以前にしてください");
+  if (!n) fail("name", "プロジェクト名を入力してください");
+  if (data.projects.some((p) => p.name === n)) fail("name", "同じ名前のプロジェクトがあります");
+  if (!isDate(start)) fail("start", "日付は YYYY-MM-DD の形式で入力してください");
+  if (!isDate(due)) fail("due", "日付は YYYY-MM-DD の形式で入力してください");
+  if (start > due) fail("due", "開始日は期限以前にしてください");
   const p = { id: nextProjectId(data), name: n, status: "進行中", start, due, milestones: [] };
   return { ...data, projects: [...data.projects, p] };
 }
@@ -7809,6 +7811,7 @@ function submitProjectAdd() {
   const fail = (field, msg) => {
     alertEl.textContent = msg; alertEl.hidden = false;
     const f = el(field);
+    if (!f) return; // 欄名の無い誤り（プロジェクトが 675 個の上限）
     f.classList.add("bad"); f.setAttribute("aria-invalid", "true");
     const clear = () => { f.classList.remove("bad"); f.removeAttribute("aria-invalid"); };
     f.addEventListener("input", clear, { once: true }); f.addEventListener("change", clear, { once: true });
@@ -7817,7 +7820,7 @@ function submitProjectAdd() {
   const name = el("name").value.trim(), start = el("start").value.trim(), due = el("due").value.trim();
   let id = null; // 追加したプロジェクトの ID（保存の競合で当て直すと、取り直される）
   const edit = (d) => { const r = addProjectFull(d, { name, start, due }); id = nextProjectId(d); return r; };
-  try { edit(S.data); } catch (e) { fail(!name || /同じ名前/.test(e.message) ? "name" : /開始日/.test(e.message) ? "start" : "due", e.message); return; }
+  try { edit(S.data); } catch (e) { fail(e.field, e.message); return; }
   if (!apply(edit, null, { quiet: true })) return;
   render();
   closeAddPop();

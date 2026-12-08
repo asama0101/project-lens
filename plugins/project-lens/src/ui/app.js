@@ -1023,6 +1023,7 @@ function submitProjectAdd() {
   const fail = (field, msg) => {
     alertEl.textContent = msg; alertEl.hidden = false;
     const f = el(field);
+    if (!f) return; // 欄名の無い誤り（プロジェクトが 675 個の上限）
     f.classList.add("bad"); f.setAttribute("aria-invalid", "true");
     const clear = () => { f.classList.remove("bad"); f.removeAttribute("aria-invalid"); };
     f.addEventListener("input", clear, { once: true }); f.addEventListener("change", clear, { once: true });
@@ -1031,7 +1032,7 @@ function submitProjectAdd() {
   const name = el("name").value.trim(), start = el("start").value.trim(), due = el("due").value.trim();
   let id = null; // 追加したプロジェクトの ID（保存の競合で当て直すと、取り直される）
   const edit = (d) => { const r = addProjectFull(d, { name, start, due }); id = nextProjectId(d); return r; };
-  try { edit(S.data); } catch (e) { fail(!name || /同じ名前/.test(e.message) ? "name" : /開始日/.test(e.message) ? "start" : "due", e.message); return; }
+  try { edit(S.data); } catch (e) { fail(e.field, e.message); return; }
   if (!apply(edit, null, { quiet: true })) return;
   render();
   closeAddPop();

@@ -256,6 +256,17 @@ test("addProjectFull: 同名（前後の空白だけ違う）・完了したプ�
   assert.equal(addProjectFull(d, { ...base, start: "2026-12-20" }).projects.length, d.projects.length + 1, "同じ日は通る");
 });
 
+test("addProjectFull: throw した Error は、赤くする欄の名前（field）を持つ。開始日だけが不正なら start", () => {
+  const d = load();
+  const base = { name: "新規", start: "2026-11-01", due: "2026-12-20" };
+  const fieldOf = (input) => { try { addProjectFull(d, input); } catch (e) { return { field: e.field, message: e.message }; } return null; };
+  assert.deepEqual(fieldOf({ ...base, name: "  " }), { field: "name", message: "プロジェクト名を入力してください" });
+  assert.deepEqual(fieldOf({ ...base, name: d.projects[0].name }), { field: "name", message: "同じ名前のプロジェクトがあります" });
+  assert.deepEqual(fieldOf({ ...base, start: "2026/11/01" }), { field: "start", message: "日付は YYYY-MM-DD の形式で入力してください" });
+  assert.deepEqual(fieldOf({ ...base, due: "" }), { field: "due", message: "日付は YYYY-MM-DD の形式で入力してください" });
+  assert.deepEqual(fieldOf({ ...base, start: "2026-12-21" }), { field: "due", message: "開始日は期限以前にしてください" });
+});
+
 test("addProject は、同名でも足せる（「新しいプロジェクト」を続けて作れる）", () => {
   const a = addProject(addProject(load(), { name: "新しいプロジェクト" }, TODAY), { name: "新しいプロジェクト" }, TODAY);
   assert.equal(a.projects.filter((p) => p.name === "新しいプロジェクト").length, 2);

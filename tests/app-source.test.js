@@ -2216,6 +2216,8 @@ test("プロジェクト追加の窓: submitProjectAdd は、先に edit(S.data)
   assert.match(s, /\[data-ap-alert\]/);
   assert.match(s, /aria-invalid/);
   assert.match(s, /addProjectFull\(d, /);
+  assert.match(s, /fail\(e\.field, e\.message\)/, "欄の名前は e.field を読む");
+  assert.ok(!/\/開始日\/|\/同じ名前\/|\.test\(e\.message\)/.test(s), "文言で振り分けない");
   assert.match(s, /apply\(edit, null, \{ quiet: true \}\)/);
   assert.ok(!s.includes("badField"));
   assert.ok(s.indexOf("try { edit(S.data); }") < s.indexOf("apply(edit"), "先に試す");
