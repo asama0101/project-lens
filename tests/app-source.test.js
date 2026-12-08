@@ -1205,18 +1205,18 @@ test("app.js: ヘッダーに「＋ 追加」のメニュー（タスク追加�
   const h = src.slice(src.indexOf('$("filebar").innerHTML ='), src.indexOf("\n", src.indexOf('$("filebar").innerHTML =')));
   assert.match(h, /<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false"[^>]*>＋ 追加 ▾<\/button><div class="pop" role="menu">/);
   assert.ok(h.indexOf('data-addpop="task"') > 0 && h.indexOf(">タスク追加</button>") > h.indexOf('data-addpop="task"'), "タスク追加");
-  assert.match(h, /data-addproject-open[^>]*>プロジェクトを追加<\/button>/);
+  assert.match(h, /data-addpop="project"[^>]*>プロジェクトを追加<\/button>/);
   assert.ok(h.includes("data-refresh") && h.includes("data-download"), "更新・JSON を書き出すは、そのまま");
   assert.ok(!h.includes("突発"), "ヘッダーに「突発」の文字がない");
   assert.ok(!/title="[^"]*突発|aria-label="[^"]*突発/.test(src), "属性の文言にも「突発」がない");
 });
 
-test("app.js: 「＋ 追加」のメニューは、ボタンで開閉し、外のクリック・Escape・項目の選択で閉じる。プロジェクトの追加は、画面の中のボタンと同じ処理（addProjectNow）", () => {
+test("app.js: 「＋ 追加」のメニューは、ボタンで開閉し、外のクリック・Escape・項目の選択で閉じる。プロジェクトの追加は、窓（data-addpop）で開く", () => {
   assert.ok(src.includes('$("filebar").addEventListener("click"'));
   const fb = src.slice(src.indexOf('$("filebar").addEventListener("click"'), src.indexOf('$("banner").addEventListener("click"'));
   assert.match(fb, /\[data-addmenu\]/);
   assert.match(fb, /closeAddMenu\(\)/);
-  assert.match(fb, /data-addproject-open[\s\S]*addProjectNow\(\)/);
+  assert.doesNotMatch(fb, /data-addproject-open/);
   assert.match(src, /if \(q\("\[data-addproject\]"\)\) \{ addProjectNow\(\); return; \}/);
   const cap = src.slice(src.indexOf('document.addEventListener("click", (e) => {'), src.indexOf("}, true);", src.indexOf('document.addEventListener("click", (e) => {')));
   assert.ok(cap.includes('#addmenu') && cap.includes("closeAddMenu()"), "外のクリックで閉じる。メニューの項目を押しても、枠の選択・下書きを外さない");
@@ -1505,7 +1505,7 @@ test("app.js: プロジェクトの並べ替えの窓の「⠿」（data-projmvh
 
 test("app.js: 会議を手で足す入口と下書きが無い。メニューはタスク追加・プロジェクトを追加の 2 項目", () => {
   assert.doesNotMatch(src, /mtgDraft|openMeetingDraft|data-mtgadd|data-mtgsave|data-mtgcancel/);
-  assert.match(src, /<div class="pop" role="menu"><button role="menuitem" data-addpop="task">タスク追加<\/button><button role="menuitem" data-addproject-open>プロジェクトを追加<\/button><\/div>/);
+  assert.match(src, /<div class="pop" role="menu"><button role="menuitem" data-addpop="task">タスク追加<\/button><button role="menuitem" data-addpop="project">プロジェクトを追加<\/button><\/div>/);
   for (const f of ["views/schedule.js", "theme.css"]) assert.doesNotMatch(readFileSync(new URL(`../plugins/project-lens/src/ui/${f}`, import.meta.url), "utf8"), /会議を追加|mtgadd|mtgDraft/, f);
 });
 
@@ -2203,4 +2203,27 @@ test("タスク追加の窓: 追加ボタン（data-ap-submit）と件名の Ent
   assert.match(src, /aptask: \(\) => submitTaskAdd\(\{ keepOpen: false \}\)/);
   const onChange = src.slice(src.indexOf("function onChange(el)"));
   assert.match(onChange, /el\.dataset\.ap === "start"[\s\S]*el\.closest\("#addpop"\)[\s\S]*followEndDate/);
+});
+
+test("プロジェクト追加の窓: filebar の「プロジェクトを追加」は data-addpop=project。data-addproject-open は残らない。data-addproject（画面の中のボタン）は addProjectNow のまま", () => {
+  assert.match(src, /<button role="menuitem" data-addpop="project">プロジェクトを追加<\/button>/);
+  assert.ok(!src.includes("data-addproject" + "-open"));
+  assert.match(src, /if \(q\("\[data-addproject\]"\)\) \{ addProjectNow\(\); return; \}/);
+});
+test("プロジェクト追加の窓: submitProjectAdd は、先に edit(S.data) を試して、検査の誤りを窓の中（data-ap-alert）に出し、窓を残す。toast・badField は失敗の経路で使わない。Enter は approject", () => {
+  const s = fnSource("submitProjectAdd");
+  assert.match(s, /try \{ edit\(S\.data\); \} catch/);
+  assert.match(s, /\[data-ap-alert\]/);
+  assert.match(s, /aria-invalid/);
+  assert.match(s, /addProjectFull\(d, /);
+  assert.match(s, /apply\(edit, null, \{ quiet: true \}\)/);
+  assert.ok(!s.includes("badField"));
+  assert.ok(s.indexOf("try { edit(S.data); }") < s.indexOf("apply(edit"), "先に試す");
+  assert.ok(s.indexOf("closeAddPop()") > s.indexOf("apply(edit"), "保存できてから閉じる");
+  assert.match(s, /toast\(`「\$\{name\}」を追加しました`, 8000, \{ label: "見る"/);
+  assert.match(s, /S\.tpop = null; clearSel\(\)/);
+  assert.match(s, /S\.screen = "list"/);
+  assert.match(s, /S\.focusSel = `\[data-pf="name"\]\[data-pid="\$\{id\}"\]`/);
+  assert.match(src, /approject: \(\) => submitProjectAdd\(\)/);
+  assert.match(src, /addpop\.dataset\.kind === "project"\) submitProjectAdd\(\)/);
 });

@@ -3237,6 +3237,7 @@ test("Enter で確定する欄は、共通の属性 data-enter を持つ（タ�
   const has = (html, field, action) => assert.match(html, new RegExp(`<input[^>]*${field}[^>]*data-enter="${action}"|<input[^>]*data-enter="${action}"[^>]*${field}`), `${field} → ${action}`);
   has(gantt(d, ["AA"], { addAt: { pid: "AA", group: "", subgroup: "" } }), 'data-gadd=', "gadd");
   has(taskDialogHtml(d, {}, TODAY), 'data-ap="title"', "aptask");
+  has(projectDialogHtml({}, TODAY), 'data-ap="name"', "approject");
   has(listAA(d, { pendingWait: "AA-0001" }), "data-waitparty=", "wait");
   has(checklistEditorHtml(d.tasks[0]), "data-ckadd=", "ckadd");
   const st = setv(d);
@@ -5248,6 +5249,15 @@ test("projectDialogHtml: 見出し『プロジェクトを追加』、ボタン�
   assert.match(h, /role="status"/);
 });
 
+test("projectDialogHtml: 項目は名前・開始・終了。開始は今日、終了は 30 日後。名前で Enter。下書きがあればそれを使う", () => {
+  const h = projectDialogHtml({}, TODAY);
+  for (const k of ["name", "start", "due"]) assert.ok(h.includes(`data-ap="${k}"`), k);
+  assert.match(h, /data-ap="name" data-enter="approject"/);
+  assert.match(h, new RegExp(`data-date="1" data-ap="start" value="${TODAY}"`));
+  assert.match(h, new RegExp(`data-date="1" data-ap="due" value="${addDays(TODAY, 30)}"`));
+  const d = projectDialogHtml({ name: "<b>x</b>", start: "2026-11-01", due: "2026-12-01" }, TODAY);
+  assert.ok(d.includes("&lt;b&gt;x&lt;/b&gt;") && d.includes('value="2026-11-01"') && d.includes('value="2026-12-01"'));
+});
 test("taskDialogHtml: 項目は件名・プロジェクト・開始日・期限で、状態の欄がない。開始日の初期値は渡した今日", () => {
   const h = taskDialogHtml(load(), {}, TODAY);
   for (const k of ["title", "projectId", "start", "due"]) assert.ok(h.includes(`data-ap="${k}"`), k);

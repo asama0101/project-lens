@@ -7,7 +7,7 @@ import { addDays } from "../plugins/project-lens/src/core/dates.js";
 import { groupSections } from "../plugins/project-lens/src/core/groups.js";
 import {
   updateTask, updateProject, addMilestone, updateMilestone, deleteMilestone, moveTaskDates, moveProjectDates, moveMilestone,
-  addTaskQuick, predecessorCandidates, addTask, deleteTask, addProject, deleteProject,
+  addTaskQuick, predecessorCandidates, addTask, deleteTask, addProject, addProjectFull, deleteProject,
   addHoliday, addHolidayRange, holidayRangeDays, removeHoliday, addWorkday, removeWorkday, addPredecessor, moveTask, moveSection,
   nextTaskId, nextProjectId, addTaskFull, moveToProject, markChased, moveProjectOrder, moveProjectTo,
 } from "../plugins/project-lens/src/ui/edit.js";
@@ -231,6 +231,34 @@ test("addProject / deleteProject", () => {
   const del = deleteProject(d, "AC");
   assert.ok(!del.projects.some((x) => x.id === "AC") && !del.tasks.some((t) => t.projectId === "AC"));
   ok(del);
+});
+
+test("addProjectFull: 名前・開始・終了を入れて、進行中のプロジェクトを 1 件足す。名前の前後の空白は除く", () => {
+  const d = load(), n = d.projects.length;
+  const a = addProjectFull(d, { name: "  新規案件  ", start: "2026-11-01", due: "2026-12-20" });
+  assert.equal(a.projects.length, n + 1);
+  assert.deepEqual(a.projects.at(-1), { id: "AD", name: "新規案件", status: "進行中", start: "2026-11-01", due: "2026-12-20", milestones: [] });
+  ok(a);
+  assert.equal(d.projects.length, n, "元のデータは変えない");
+});
+
+test("addProjectFull: 同名（前後の空白だけ違う）・完了したプロジェクトと同名・空・日付の形が違う・開始が終了より後は throw", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AB").status = "完了";
+  const base = { name: "新規", start: "2026-11-01", due: "2026-12-20" };
+  const same = d.projects[0].name, closed = d.projects.find((p) => p.id === "AB").name;
+  assert.throws(() => addProjectFull(d, { ...base, name: ` ${same} ` }), /同じ名前のプロジェクトがあります/);
+  assert.throws(() => addProjectFull(d, { ...base, name: closed }), /同じ名前のプロジェクトがあります/);
+  assert.throws(() => addProjectFull(d, { ...base, name: "   " }), /プロジェクト名を入力してください/);
+  assert.throws(() => addProjectFull(d, { ...base, start: "2026/11/01" }), /日付は YYYY-MM-DD の形式で入力してください/);
+  assert.throws(() => addProjectFull(d, { ...base, due: "" }), /日付は YYYY-MM-DD の形式で入力してください/);
+  assert.throws(() => addProjectFull(d, { ...base, start: "2026-12-21" }), /開始日は期限以前にしてください/);
+  assert.equal(addProjectFull(d, { ...base, start: "2026-12-20" }).projects.length, d.projects.length + 1, "同じ日は通る");
+});
+
+test("addProject は、同名でも足せる（「新しいプロジェクト」を続けて作れる）", () => {
+  const a = addProject(addProject(load(), { name: "新しいプロジェクト" }, TODAY), { name: "新しいプロジェクト" }, TODAY);
+  assert.equal(a.projects.filter((p) => p.name === "新しいプロジェクト").length, 2);
 });
 
 test("updateTask: group/subgroup は trim され、空は null", () => {

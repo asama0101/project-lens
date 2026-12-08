@@ -126,7 +126,7 @@ function render() {
   const c = clock();
   $("todaylabel").textContent = `${c.date.replace(/-/g, "/")}(${wdJa(c.date)})`;
   document.querySelectorAll("nav [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.id === "tab-" + S.screen)));
-  $("filebar").innerHTML = S.data ? `<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false" title="タスク・プロジェクトを追加します">＋ 追加 ▾</button><div class="pop" role="menu"><button role="menuitem" data-addpop="task">タスク追加</button><button role="menuitem" data-addproject-open>プロジェクトを追加</button></div></div><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
+  $("filebar").innerHTML = S.data ? `<div class="menu" id="addmenu"><button class="btn primary" data-addmenu aria-haspopup="menu" aria-expanded="false" title="タスク・プロジェクトを追加します">＋ 追加 ▾</button><div class="pop" role="menu"><button role="menuitem" data-addpop="task">タスク追加</button><button role="menuitem" data-addpop="project">プロジェクトを追加</button></div></div><button class="btn" data-refresh title="ファイルを読み直します(Claude Code などが更新した内容を反映)">更新</button>${renderFileChips(S.data, fileInfo(), S.fileInfo)}<button class="btn" data-download title="いまの内容を、data.json・personal.json として保存します（編集の前に取る控え。あとから押しても、誤操作のあとの内容になります）">JSON を書き出す</button>` : "";
   placeFileInfo();
   renderBar();
   // ガントの横スクロール位置(全プロジェクトで同じ)とページの縦の位置は、編集で描き直しても保つ(表示期間・絞り込みなどを変えたときだけ今日の位置へ戻す)。
@@ -567,7 +567,7 @@ function openAddPop(kind) {
   clearSel(); S.tpop = null; S.projSort = false; S.pendingDone = null; S.ruleError = "";
   addpop.dataset.kind = kind;
   const { date: today } = clock();
-  addpop.innerHTML = kind === "task" ? taskDialogHtml(S.data, S.apDraft ?? {}, today) : projectDialogHtml(S.apDraft ?? {}, today);
+  addpop.innerHTML = kind === "task" ? taskDialogHtml(S.data, {}, today) : projectDialogHtml({}, today);
   render();
   if (!addpop.open) addpop.showModal();
   addpop.querySelector("input,select,textarea")?.focus();
@@ -582,6 +582,7 @@ addpop.addEventListener("click", (e) => {
   if (e.target.closest("[data-ap-cancel]")) { closeAddPop(); return; }
   const sb = e.target.closest("[data-ap-submit]");
   if (sb && addpop.dataset.kind === "task") submitTaskAdd({ keepOpen: sb.dataset.apSubmit === "more" });
+  else if (sb && addpop.dataset.kind === "project") submitProjectAdd();
 });
 
 /** 「＋ 追加」のメニューを閉じる（描き直しで filebar が作り直されたときも閉じた状態に戻る） */
@@ -607,7 +608,6 @@ $("filebar").addEventListener("click", async (e) => {
   if (e.target.closest("[data-addmenu]")) { const m = $("addmenu"), open = !m.classList.contains("open"); m.classList.toggle("open", open); m.querySelector("[data-addmenu]").setAttribute("aria-expanded", String(open)); return; }
   const ap = e.target.closest("[data-addpop]");
   if (ap) { closeAddMenu(); openAddPop(ap.dataset.addpop); return; }
-  if (e.target.closest("[data-addproject-open]")) { closeAddMenu(); addProjectNow(); return; }
   if (e.target.closest("[data-refresh]")) {
     await sync.whenIdle();
     if (sync.failed && !S.confirmRefresh) { S.confirmRefresh = true; toast("保存できていない変更があります。もう一度「更新」を押すと破棄して読み直します"); return; }
@@ -1011,6 +1011,34 @@ function submitTaskAdd({ keepOpen }) {
     if (!t) return;
     S.tpop = null; clearSel(); S.tq = ""; S.tstatus = "";
     S.filter = t.projectId ?? "none"; S.screen = "list"; S.hlId = t.id; S.focusSel = `#f-${t.id}-t`; S.resetScroll = true; render();
+  } });
+}
+
+/** 窓のプロジェクト追加の確定。submitTaskAdd と同じ順（先に edit(S.data) を試す → 窓の中に出す → apply）。成功したら窓を閉じ、「見る」でそのプロジェクトのリストへ */
+function submitProjectAdd() {
+  const el = (k) => addpop.querySelector(`[data-ap="${k}"]`);
+  const alertEl = addpop.querySelector("[data-ap-alert]");
+  for (const f of addpop.querySelectorAll("[aria-invalid]")) { f.removeAttribute("aria-invalid"); f.classList.remove("bad"); }
+  alertEl.hidden = true;
+  const fail = (field, msg) => {
+    alertEl.textContent = msg; alertEl.hidden = false;
+    const f = el(field);
+    f.classList.add("bad"); f.setAttribute("aria-invalid", "true");
+    const clear = () => { f.classList.remove("bad"); f.removeAttribute("aria-invalid"); };
+    f.addEventListener("input", clear, { once: true }); f.addEventListener("change", clear, { once: true });
+    f.focus();
+  };
+  const name = el("name").value.trim(), start = el("start").value.trim(), due = el("due").value.trim();
+  let id = null; // 追加したプロジェクトの ID（保存の競合で当て直すと、取り直される）
+  const edit = (d) => { const r = addProjectFull(d, { name, start, due }); id = nextProjectId(d); return r; };
+  try { edit(S.data); } catch (e) { fail(!name || /同じ名前/.test(e.message) ? "name" : /開始日/.test(e.message) ? "start" : "due", e.message); return; }
+  if (!apply(edit, null, { quiet: true })) return;
+  render();
+  closeAddPop();
+  toast(`「${name}」を追加しました`, 8000, { label: "見る", run: () => { // 追加したプロジェクトのリストの行へ（addProjectNow と同じ）。検索・状態の絞り込みで隠れないよう解除する
+    if (!S.data.projects.some((p) => p.id === id)) return;
+    S.tpop = null; clearSel(); S.tq = ""; S.tstatus = "";
+    S.filter = id; S.screen = "list"; S.resetScroll = true; S.focusSel = `[data-pf="name"][data-pid="${id}"]`; render();
   } });
 }
 
@@ -1756,6 +1784,7 @@ const ENTER = {
   gadd: (el) => submitGAdd(el),
   msadd: (el) => submitMsAdd(el),
   aptask: () => submitTaskAdd({ keepOpen: false }),
+  approject: () => submitProjectAdd(),
   rule: () => addRule(),
   holiday: () => addHolidayFromInput(),
   extraday: () => addWorkdayFromInput(),

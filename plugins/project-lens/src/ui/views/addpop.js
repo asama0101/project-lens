@@ -1,7 +1,7 @@
 // 「＋ 追加」の窓（<dialog id="addpop">）の中身。<dialog> 自身は index.html にあり、ここは中身だけを返す。
 // 窓の中の知らせ（失敗: data-ap-alert、成功: data-ap-status）は、窓の中に出す（窓が開いている間、トーストは窓の下に隠れる）。
 import { esc, dateInputHtml, projectChoices, openProjects } from "../common.js";
-import { isDate } from "../../core/dates.js";
+import { isDate, addDays } from "../../core/dates.js";
 
 const notes = `<p role="alert" data-ap-alert hidden></p><p role="status" data-ap-status hidden></p>`;
 
@@ -31,8 +31,11 @@ export function taskAddError(data, f) {
   return null;
 }
 
-/** プロジェクト追加の窓 */
+/** プロジェクト追加の窓。draft: 打ちかけの入力（無ければ空）、today: 今日（YYYY-MM-DD）。開始の初期値は今日、終了は 30 日後 */
 export function projectDialogHtml(draft, today) {
   return `<h2 id="addpop-title">プロジェクトを追加</h2>${notes}
+<label>プロジェクト名<input class="in" data-ap="name" data-enter="approject" value="${esc(draft.name ?? "")}" placeholder="例: 基幹システム更改"></label>
+<label>開始日${dateInputHtml({ value: draft.start ?? today, attrs: 'data-ap="start"', label: "開始日" })}</label>
+<label>終了日${dateInputHtml({ value: draft.due ?? addDays(today, 30), attrs: 'data-ap="due"', label: "終了日" })}</label>
 <div class="ap-btns"><button class="btn primary" data-ap-submit="close">追加</button><button class="btn" data-ap-cancel>キャンセル</button></div>`;
 }
