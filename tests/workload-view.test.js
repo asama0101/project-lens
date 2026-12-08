@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
+import { renderWorkload, periodLabel } from "../plugins/project-lens/src/ui/views/workload.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt } from "../plugins/project-lens/src/ui/views/gantt.js";
+import { periodRange } from "../plugins/project-lens/src/core/workload.js";
 import { projectHours } from "../plugins/project-lens/src/core/workload.js";
 
 const D = "2026-10-20";
@@ -112,7 +113,7 @@ test("renderWorkload: 末尾はタスクの表。期間を渡さないとき（�
 
 test("renderWorkload: 時間の数字（タスク・会議・合計）は、完了・進捗の列を足しても変わらない", () => {
   const html = wl(mk());
-  assert.match(html, /<th>プロジェクト<\/th><th class="num">タスク<\/th><th class="num">会議<\/th><th class="num">合計<\/th><th>内訳<\/th><th class="num">完了<\/th><th>進捗<\/th>/);
+  assert.match(html, /<th>プロジェクト<\/th><th class="num">タスク<\/th><th class="num">会議<\/th><th class="num">合計<\/th><th>内訳<\/th><th class="num">完了<\/th><th title="下の「タスク」の表のタスクだけで数えます">10\/19〜10\/25の消化率<\/th>/);
   assert.match(html, /拠点A<\/td><td class="num mono">1\.5h<\/td><td class="num mono">1\.0h<\/td><td class="num mono"><b>2\.5h<\/b>/);
 });
 
@@ -121,4 +122,36 @@ test("renderWorkload: 期間を渡さないときは日（今日）。app.js の
   assert.ok(html.includes('data-wperiod="day" aria-pressed="true"') && html.includes("2026/10/20(火)"));
   const app = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
   assert.match(app, /wperiod: "day", wdate: clock\(\)\.date/);
+});
+
+test("periodLabel: 日は 12/9、週は 12/7〜12/13（年をまたぐ週は 12/28〜1/3）、月は 12月。列名は「〜の消化率」", () => {
+  const lab = (period, date) => periodLabel(period, periodRange(period, date));
+  assert.equal(lab("day", "2026-12-09"), "12/9");
+  assert.equal(lab("week", "2026-12-09"), "12/7〜12/13");
+  assert.equal(lab("week", "2026-12-29"), "12/28〜1/3");
+  assert.equal(lab("month", "2026-12-09"), "12月");
+  for (const [period, date, s] of [["day", "2026-12-09", "12/9"], ["week", "2026-12-09", "12/7〜12/13"], ["week", "2026-12-29", "12/28〜1/3"], ["month", "2026-12-09", "12月"]]) {
+    const html = wl(mk(), { period, date });
+    assert.ok(html.includes(`<th title="下の「タスク」の表のタスクだけで数えます">${s}の消化率</th>`), s);
+  }
+  assert.ok(!wl(mk()).includes("期間の消化率"));
+});
+
+test("renderWorkload: 消化率の列に棒と％の数字。「タスク」の表にチェックと進捗率（進捗の列名はない）。合計・未設定の行も同じ数え方", () => {
+  const d = mk();
+  const t = (id, status, checklist, pid = "AA") => ({ ...task(id, pid, [sess("S" + id, D, "09:00", "09:30")]), status, ...(checklist ? { checklist } : {}) });
+  const ck = (...v) => v.map((done, i) => ({ id: "c" + i, text: "x" + i, done }));
+  d.tasks = [t("AA-0001", "To Do", ck(true, true, false, false)), t("AA-0002", "Done"), t("AA-0003", "To Do"), t("AA-0004", "To Do", null, null)];
+  const html = wl(d);
+  const tr = (s) => html.split("<tr").find((x) => x.includes(s)) ?? "";
+  assert.ok(tr("拠点A").includes("1 / 3 件") && tr("拠点A").includes("33%") && tr("拠点A").includes('class="wl-prog"'), tr("拠点A"));
+  assert.ok(tr("プロジェクト未設定").includes("0 / 1 件") && tr("プロジェクト未設定").includes("0%"));
+  const foot = html.slice(html.indexOf("<tfoot>"));
+  assert.ok(foot.includes("1 / 4 件") && foot.includes("25%"), foot);
+  const tbl = html.slice(html.indexOf("<h2>タスク</h2>"));
+  assert.ok(tbl.includes('<th class="num">チェック</th><th class="num">進捗率</th>') && !tbl.includes("<th class=\"num\">進捗</th>"));
+  const r1 = tbl.split("<tr").find((x) => x.includes("AA-0001")), r2 = tbl.split("<tr").find((x) => x.includes("AA-0002")), r3 = tbl.split("<tr").find((x) => x.includes("AA-0003"));
+  assert.ok(r1.includes("2 / 4") && r1.includes("50%"), r1);
+  assert.ok(r2.includes("—") && r2.includes("100%"), r2);
+  assert.ok(r3.includes("—") && r3.includes("0%"), r3);
 });

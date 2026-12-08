@@ -1,10 +1,18 @@
-// 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と進捗（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
+// 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と消化率（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
 import { addDays } from "../../core/dates.js";
 import { workload, periodRange } from "../../core/workload.js";
+import { taskRate } from "../../core/metrics.js";
 import { rangeTasks, progressByProject } from "../../core/week.js";
 import { esc, fmtMD, wdJa } from "../common.js";
 
 const h = (v) => `${v.toFixed(1)}h`;
+
+/** 期間の呼び名。日は 12/9、週は 12/7〜12/13、月は 12月 */
+export function periodLabel(period, range) {
+  if (period === "day") return fmtMD(range.start);
+  if (period === "week") return `${fmtMD(range.start)}〜${fmtMD(range.end)}`;
+  return `${+range.start.split("-")[1]}月`;
+}
 
 /**
  * @param opts.period "day" | "week" | "month"
@@ -33,11 +41,11 @@ export function renderWorkload(data, today, opts = {}) {
   for (const [id, p] of prog) if (!ids.has(id)) { unProg.done += p.done; unProg.total += p.total; }
   const sumProg = { done: taskRows.filter((r) => r.task.status === "Done").length, total: taskRows.length };
   const progCells = ({ done, total }) => total
-    ? `<td class="num mono">${done} / ${total} 件</td><td><div class="wl-prog"><i style="width:${((done / total) * 100).toFixed(1)}%"></i></div></td>`
+    ? `<td class="num mono">${done} / ${total} 件</td><td><div class="wl-prog"><i style="width:${((done / total) * 100).toFixed(1)}%"></i></div> <span class="mono">${Math.round((done / total) * 100)}%</span></td>`
     : `<td class="num mono">—</td><td></td>`;
   const projName = (id) => data.projects.find((p) => p.id === id)?.name ?? "プロジェクトなし";
   const tasksTbl = taskRows.length
-    ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>タスク</th><th class="num">進捗</th><th class="num">予定</th><th class="num">実績</th></tr></thead><tbody>${taskRows.map((r) => `<tr><td>${esc(projName(r.task.projectId))}</td><td>${esc(r.task.title)}</td><td class="num mono">${r.checked ? `${r.checked.done}/${r.checked.total}` : "—"}</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>タスク</th><th class="num">チェック</th><th class="num">進捗率</th><th class="num">予定</th><th class="num">実績</th></tr></thead><tbody>${taskRows.map((r) => `<tr><td>${esc(projName(r.task.projectId))}</td><td>${esc(r.task.title)}</td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>`).join("")}</tbody></table></div>`
     : `<p class="muted">この期間のタスクはありません。</p>`;
   const rows = w.rows.map((r) => `<tr><td>${esc(data.projects.find((p) => p.id === r.projectId)?.name ?? r.projectId)}</td><td class="num mono">${h(r.task)}</td><td class="num mono">${h(r.meeting)}</td><td class="num mono"><b>${h(r.total)}</b></td><td>${bar(r.task, r.meeting)}</td>${progCells(prog.get(r.projectId) ?? { done: 0, total: 0 })}</tr>`).join("");
   const un = unTotal > 0 || unProg.total > 0
@@ -54,7 +62,7 @@ export function renderWorkload(data, today, opts = {}) {
       <div class="seg" role="group" aria-label="期間"><button data-wperiod="day" aria-pressed="${period === "day"}">日</button><button data-wperiod="week" aria-pressed="${period === "week"}">週</button><button data-wperiod="month" aria-pressed="${period === "month"}">月</button></div></div>
     <div class="legend"><span><i class="sw wl-t"></i>タスク（実績の作業枠）</span><span><i class="sw wl-m"></i>会議（確認済み・参加するもの）</span></div>
     ${none}
-    <div class="tscroll"><table class="tbl wl-tbl"><thead><tr><th>プロジェクト</th><th class="num">タスク</th><th class="num">会議</th><th class="num">合計</th><th>内訳</th><th class="num">完了</th><th>進捗</th></tr></thead><tbody>${rows}${un}</tbody>
+    <div class="tscroll"><table class="tbl wl-tbl"><thead><tr><th>プロジェクト</th><th class="num">タスク</th><th class="num">会議</th><th class="num">合計</th><th>内訳</th><th class="num">完了</th><th title="下の「タスク」の表のタスクだけで数えます">${periodLabel(period, range)}の消化率</th></tr></thead><tbody>${rows}${un}</tbody>
       <tfoot><tr><td>合計</td><td class="num mono">${h(sumTask)}</td><td class="num mono">${h(sumMtg)}</td><td class="num mono">${h(w.total)}</td><td></td>${progCells(sumProg)}</tr></tfoot></table></div>
     ${note}
     <h2>タスク</h2>

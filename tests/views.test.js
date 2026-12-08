@@ -64,6 +64,14 @@ test("renderProjects: 進捗率の値（Done の割合）", () => {
   assert.ok(html.includes("2/7 Done (29%)"));
 });
 
+test("renderProjects: リストの見出しは「全体の消化率 N/M (％)」、ガントの％に「全体の消化率」の title・aria-label が付く", () => {
+  const list = renderProjects(load(), TODAY, { filter: "AA", view: "list", window: "m6" });
+  assert.ok(list.includes("全体の消化率 <b class=\"mono\">2/7</b> (29%)"), "リスト");
+  assert.ok(!list.includes("進捗"), "「進捗」の語を使わない");
+  const g = gantt(load(), ["AA"]);
+  assert.match(g, /title="全体の消化率"[^>]*aria-label="全体の消化率[^"]*"[^>]*>2\/7 Done \(29%\)/);
+});
+
 test("レーン幅の式に ganttLayout の ratio が使われる", () => {
   const html = gantt(load(), ["AA", "AB", "AC"]);
   const m = /--lanew:calc\(\(100cqw - var\(--lw\) - 12px\) \* ([\d.]+)\)/.exec(html);
@@ -2461,12 +2469,13 @@ test("renderWorkload: 見返しの見出し・完了の文・気づきの欄は�
   assert.ok(!/完了 \d+ \/ \d+ 件/.test(html));
 });
 
-test("renderWorkload: プロジェクト別の表に「完了」「進捗」の列。n / m 件、合計の行に合計、0 件は —", () => {
+test("renderWorkload: プロジェクト別の表に「完了」「消化率」の列。n / m 件、合計の行に合計、0 件は —", () => {
   const html = wlHtml(tdData());
-  assert.match(html, /<th class="num">完了<\/th><th>進捗<\/th>/);
+  assert.match(html, /<th class="num">完了<\/th><th title="下の「タスク」の表のタスクだけで数えます">10\/19〜10\/25の消化率<\/th>/);
+  assert.ok(!html.includes("<th>進捗</th>"));
   const px = trOf(html, "案件X");
   assert.ok(px.includes("1 / 4 件"), px); // 週: 超過・予定・期限・完了の 4 件のうち 1 件
-  assert.ok(px.includes('class="wl-prog"') && px.includes("25.0%"), px);
+  assert.ok(px.includes('class="wl-prog"') && px.includes("25.0%") && px.includes("25%"), px);
   const foot = html.slice(html.indexOf("<tfoot>"));
   assert.ok(foot.includes("1 / 4 件"), foot);
   const d = tdData(); d.projects.push({ id: "PY", name: "案件Y", status: "進行中" });
@@ -2484,12 +2493,12 @@ test("renderWorkload: プロジェクト未設定の行にも完了・進捗が�
   assert.ok(!html.includes("ZZ"), "ID は出ない");
 });
 
-test("renderWorkload: 「タスク」の表（プロジェクト・タスク・進捗・予定・実績）。期間（日・週・月）で範囲が変わる", () => {
+test("renderWorkload: 「タスク」の表（プロジェクト・タスク・チェック・進捗率・予定・実績）。期間（日・週・月）で範囲が変わる", () => {
   const html = tasksPart(wlHtml(tdData()));
-  assert.match(html, /<th>プロジェクト<\/th><th>タスク<\/th><th class="num">進捗<\/th><th class="num">予定<\/th><th class="num">実績<\/th>/);
+  assert.match(html, /<th>プロジェクト<\/th><th>タスク<\/th><th class="num">チェック<\/th><th class="num">進捗率<\/th><th class="num">予定<\/th><th class="num">実績<\/th>/);
   const t1 = trOf(html, "超過のタスク"), t2 = trOf(html, "予定のタスク");
-  assert.ok(t1.includes("案件X") && t1.includes("1/2") && t1.includes("0 分"), t1);
-  assert.ok(t2.includes("—") && t2.includes("120 分") && t2.includes("30 分"), t2);
+  assert.ok(t1.includes("案件X") && t1.includes("1 / 2") && t1.includes("50%") && t1.includes("0 分"), t1);
+  assert.ok(t2.includes("—") && t2.includes("0%") && t2.includes("120 分") && t2.includes("30 分"), t2);
   assert.ok(!html.includes("中止のタスク"));
   const names = (o) => ["超過のタスク", "予定のタスク", "期限のタスク", "済みのタスク"].filter((n) => tasksPart(wlHtml(tdData(), o)).includes(n));
   assert.deepEqual(names({ period: "day" }), ["超過のタスク", "予定のタスク"]);
@@ -2673,7 +2682,7 @@ test("renderProjects: 絞り込み（q・status）中は、リストもガント
     assert.ok(!byId.includes(rowId[view]("AA-0003")) && byId.includes("該当なし"), `${view}: ID は対象外。0 件のプロジェクトは見出しだけ残して「該当なし」`);
     assert.ok(byId.includes('aria-label="' + d.projects[0].name + '"'), `${view}: プロジェクトの見出しは残る`);
   }
-  const prog = (h) => /進捗 <b class="mono">([^<]*)<\/b>/.exec(h)?.[1];
+  const prog = (h) => /全体の消化率 <b class="mono">([^<]*)<\/b>/.exec(h)?.[1];
   const l = (o) => renderProjects(d, TODAY, { filter: "AA", view: "list", ...o });
   assert.equal(prog(l({ q: "ベンダー" })), prog(l()), "進捗は全タスクで数える");
   assert.ok(l({ q: "ベンダー" }).includes("配下のタスク") === false && l({ q: "ベンダー", askDelProject: "AA" }).includes(`配下のタスク ${d.tasks.filter((t) => t.projectId === "AA").length} 件`), "プロジェクトの削除の件数は、絞り込みによらず全タスク");
