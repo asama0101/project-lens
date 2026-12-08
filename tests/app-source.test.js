@@ -1830,15 +1830,15 @@ test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（�
   assert.match(box, /min-width:\s*11em/);
 });
 
-test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認は背景と点線の枠が琥珀で、左の帯だけタスク（青緑）と会議（緑）で分ける。未確認の会議の見本（.sw.mtgun）は持たない", () => {
+test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認は点線の枠で示し、背景と枠の色はタスク（淡い青緑・青緑）と会議（淡い緑・緑）で分ける（琥珀にしない）。未確認の会議の見本（.sw.mtgun）は持たない", () => {
   const block = (re) => css.match(re)[1];
   const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
   for (const v of ["--meeting:#D6E9C0;", "--meeting-line:#739E50;", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
   for (const d of darks) for (const v of ["--meeting:#283F1E;", "--meeting-line:#5E8E42;", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
   assert.ok(!/--meeting[a-z-]*:\s*[a-z-]*gradient/.test(css), "会議は単色（斜線を使わない）");
-  assert.ok(css.includes(".blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}"));
-  assert.ok(css.includes(".blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}"));
-  assert.ok(css.includes(".sw.unconf.t{border-left-color:var(--accent)}") && css.includes(".sw.unconf.m{border-left-color:var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.mtg.unconf{background:var(--meeting);color:var(--ink);border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.task.unconf{background:var(--plan-bg);border:1px dashed var(--accent);border-left:4px dashed var(--accent)}"));
+  assert.ok(css.includes(".sw.unconf.t{background:var(--plan-bg);border:1px dashed var(--accent);border-left:4px dashed var(--accent)}") && css.includes(".sw.unconf.m{background:var(--meeting);border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}"));
   assert.ok(!css.includes(".sw.mtgun"));
 });
 

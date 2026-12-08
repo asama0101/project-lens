@@ -280,7 +280,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .blk.task{padding-bottom:6px}
 .blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}
-.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}
+.blk.task.unconf{background:var(--plan-bg);border:1px dashed var(--accent);border-left:4px dashed var(--accent)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
 .blk .rz::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--ink);opacity:.35}
 .nowline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--bad);z-index:6;pointer-events:none}
@@ -326,12 +326,11 @@ tr.hl td{transition:background .3s}
 .slegend span{display:inline-flex;align-items:center}
 .sw{display:inline-block;width:20px;height:12px;border-radius:3px;margin-right:6px}
 .sw.mtg{background:var(--meeting)}
-.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}
+.blk.mtg.unconf{background:var(--meeting);color:var(--ink);border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}
 .sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
-.sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
-.sw.unconf.t{border-left-color:var(--accent)}
-.sw.unconf.m{border-left-color:var(--meeting-edge)}
+.sw.unconf.t{background:var(--plan-bg);border:1px dashed var(--accent);border-left:4px dashed var(--accent)}
+.sw.unconf.m{background:var(--meeting);border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
 
