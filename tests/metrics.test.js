@@ -160,3 +160,14 @@ test("lateInfoOf: 完了したプロジェクトのタスクは、回答予定�
   const open = mk([w]);
   assert.ok(lateInfoOf(open, open.tasks[0], TODAY).lapsed > 0);
 });
+
+import { taskRate } from "../plugins/project-lens/src/core/metrics.js";
+
+test("taskRate: Done は 1（チェックが残っていても）、2 / 4 は 0.5、チェックリストなしで Done でなければ 0", () => {
+  const c = (...done) => done.map((x, i) => ({ id: `c${i}`, text: "x", done: x }));
+  assert.equal(taskRate({ status: "Done", checklist: c(false, false) }), 1);
+  assert.equal(taskRate({ status: "Done" }), 1);
+  assert.equal(taskRate({ status: "In Progress", checklist: c(true, true, false, false) }), 0.5);
+  assert.equal(taskRate({ status: "In Progress" }), 0);
+  assert.equal(taskRate({ status: "To Do", checklist: [] }), 0);
+});

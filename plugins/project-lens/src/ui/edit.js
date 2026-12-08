@@ -481,6 +481,9 @@ export function addTaskFull(data, { title, projectId, start, due }) {
   return { data: { ...data, tasks: [...data.tasks, t] }, id: t.id };
 }
 
+/** allowLocked で、完了したプロジェクトのタスクに実績を書くとき（状態は変えない。updateTask が断るため） */
+const lockedByProject = (data, taskId, opts) => opts?.allowLocked === true && isTaskLocked(data, data.tasks.find((x) => x.id === taskId));
+
 /**
  * 実績の枠を保存する（addActual。ほかの実績の枠と重なる・開始が今より後・タスクが無いは Error）。
  * タスクが To Do・Waiting なら In Progress にする（updateTask の規則で、Waiting の待ち先は外れる。Done は変えない）。statusChanged・from（元の状態）を返す。
@@ -489,8 +492,8 @@ export function recordActual(data, taskId, slot, now, opts) {
   const r = addActual(data, taskId, slot, now, opts);
   if (r.error) throw new Error(r.error);
   const from = data.tasks.find((x) => x.id === taskId).status;
-  const statusChanged = from === "To Do" || from === "Waiting";
-  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from };
+  const statusChanged = (from === "To Do" || from === "Waiting") && !lockedByProject(data, taskId, opts);
+  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from, ...(r.warning && { warning: r.warning }) };
 }
 
 /** 予定の枠の実績（actual）を書く（setActual。あれば上書き。失敗は Error）。状態の規則は recordActual と同じ。taskId は枠の持ち主のタスク */
@@ -498,8 +501,8 @@ export function recordSlotActual(data, sessionId, slot, now, opts) {
   const r = setActual(data, sessionId, slot, now, opts);
   if (r.error) throw new Error(r.error);
   const taskId = allSessions(data).find((s) => s.id === sessionId).taskId, from = data.tasks.find((x) => x.id === taskId).status;
-  const statusChanged = from === "To Do" || from === "Waiting";
-  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from };
+  const statusChanged = (from === "To Do" || from === "Waiting") && !lockedByProject(data, taskId, opts);
+  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from, ...(r.warning && { warning: r.warning }) };
 }
 
 /**

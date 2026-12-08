@@ -497,3 +497,87 @@ test("addSession: 新しい枠の ID は、行き場のない枠（orphanSession
   assert.equal(new Set(ids).size, ids.length, ids.join());
   assert.ok(out.tasks.flatMap((t) => t.sessions).some((x) => x.id === "S901"), "最大 + 1");
 });
+
+// ---- allowLocked（稼働タブの実績の操作だけが、Done・完了したプロジェクトのロックを越える） ----
+import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
+import { validate } from "../plugins/project-lens/src/core/schema.js";
+import { workload } from "../plugins/project-lens/src/core/workload.js";
+
+const ALLOW_LOCKED = { allowLocked: true };
+const doneTask = () => { const d = load(); const t = task(d, "AA-0004"); t.status = "Done"; t.doneAt = "2026-10-19"; return d; };
+const closedProject = (d = load()) => { d.projects.find((p) => p.id === "AA").status = "完了"; return d; };
+const SLOT = { date: "2026-10-20", start: "09:00", end: "10:00" };
+
+test("allowLocked: Done のタスクの実績を足せる。status・doneAt・予定の枠は変わらない", () => {
+  const d = doneTask();
+  task(d, "AA-0004").sessions = [{ id: "S90", date: "2026-10-22", start: "10:00", end: "11:00", kind: "planned" }];
+  assert.ok(addActual(d, "AA-0004", SLOT, NOW).error);
+  const r = addActual(d, "AA-0004", SLOT, NOW, ALLOW_LOCKED);
+  assert.equal(r.error, undefined);
+  const t = task(r.data, "AA-0004");
+  assert.deepEqual([t.status, t.doneAt], ["Done", "2026-10-19"]);
+  assert.deepEqual(t.sessions.filter((s) => s.kind === "planned"), [{ id: "S90", date: "2026-10-22", start: "10:00", end: "11:00", kind: "planned" }]);
+  assert.equal(t.sessions.filter((s) => s.kind === "actual").length, 1);
+});
+
+test("allowLocked: 完了したプロジェクトのタスクで、addActual・setActual・clearActual・removeSession・retimeSession が通り、既定では断る", () => {
+  const d = closedProject();
+  task(d, "AA-0004").sessions = [
+    { id: "S91", date: "2026-10-17", start: "10:00", end: "11:00", kind: "planned", actual: { date: "2026-10-17", start: "10:00", end: "11:00" } },
+    { id: "S92", date: "2026-10-17", start: "13:00", end: "14:00", kind: "planned" },
+    { id: "S93", date: "2026-10-17", start: "15:00", end: "16:00", kind: "actual" },
+  ];
+  assert.ok(addActual(d, "AA-0004", SLOT, NOW).error);
+  assert.equal(addActual(d, "AA-0004", SLOT, NOW, ALLOW_LOCKED).error, undefined);
+  assert.ok(setActual(d, "S92", { date: "2026-10-17", start: "13:00", end: "14:00" }, NOW).error);
+  assert.equal(setActual(d, "S92", { date: "2026-10-17", start: "13:00", end: "14:00" }, NOW, ALLOW_LOCKED).error, undefined);
+  assert.ok(clearActual(d, "S91").error);
+  assert.equal(clearActual(d, "S91", ALLOW_LOCKED).error, undefined);
+  assert.throws(() => removeSession(d, "S93"));
+  assert.equal(sess(removeSession(d, "S93", ALLOW_LOCKED), "S93"), undefined);
+  assert.throws(() => retimeSession(d, "S93", { date: "2026-10-17", start: "15:00", end: "16:30" }, NOW));
+  assert.equal(sess(retimeSession(d, "S93", { date: "2026-10-17", start: "15:00", end: "16:30" }, NOW, ALLOW_LOCKED).data, "S93").end, "16:30");
+});
+
+test("allowLocked: addSession・moveSession・resizeSession は、渡しても断る（引数にない）", () => {
+  const d = closedProject();
+  task(d, "AA-0004").sessions = [{ id: "S94", date: "2026-10-22", start: "10:00", end: "11:00", kind: "planned" }];
+  assert.ok(addSession(d, "AA-0004", { date: "2026-10-23", start: "10:00", end: "11:00" }, ALLOW_LOCKED).error);
+  assert.ok(moveSession(d, "S94", { date: "2026-10-23", start: "10:00" }, NOW, ALLOW_LOCKED).error);
+  assert.ok(resizeSession(d, "S94", "12:00", NOW, ALLOW_LOCKED).error);
+});
+
+test("allowLocked: allowDone: false と allowLocked: true を両方渡すと通る（allowLocked が勝つ）", () => {
+  const r = addActual(doneTask(), "AA-0004", SLOT, NOW, { allowDone: false, allowLocked: true });
+  assert.equal(r.error, undefined);
+  const c = addActual(closedProject(), "AA-0004", SLOT, NOW, { allowDone: true });
+  assert.ok(c.error, "allowDone は、完了したプロジェクトのロックを越えない");
+});
+
+test("allowLocked: Done のタスクの実績で、優先順位の点数・doneAt が変わらず、稼働の集計は実績の分だけ増える", () => {
+  const d = doneTask();
+  const range = { start: "2026-10-20", end: "2026-10-20" };
+  const before = workload(d, range, NOW), scoreBefore = rankTasks(d, NOW.date);
+  const a = addActual(d, "AA-0004", SLOT, NOW, ALLOW_LOCKED).data;
+  assert.deepEqual(rankTasks(a, NOW.date), scoreBefore, "Done のタスクは優先順位に出ない");
+  assert.equal(task(a, "AA-0004").doneAt, "2026-10-19");
+  assert.equal(workload(a, range, NOW).total, before.total + 1);
+  assert.equal(validate(a, { date: NOW.date, time: NOW.time }).errors.length, 0);
+});
+
+test("allowLocked: Done のタスクの未来の予定の枠の実績を外すと validate が警告するので、clearActual は断る。過ぎた枠・Done でないタスクは外せる", () => {
+  const d = doneTask();
+  const actual = { date: "2026-10-19", start: "10:00", end: "11:00" };
+  task(d, "AA-0004").sessions = [
+    { id: "S95", date: "2026-10-22", start: "10:00", end: "11:00", kind: "planned", actual },
+    { id: "S96", date: "2026-10-19", start: "13:00", end: "14:00", kind: "planned", actual: { date: "2026-10-19", start: "13:00", end: "14:00" } },
+  ];
+  // 外すと警告が出ることの確認（clearActual の規則の根拠）
+  const raw = JSON.parse(JSON.stringify(d)); delete task(raw, "AA-0004").sessions[0].actual;
+  assert.ok(validate(raw, { date: NOW.date, time: NOW.time }).warnings.some((w) => w.includes("未来の予定枠")));
+  const r = clearActual(d, "S95", { ...ALLOW_LOCKED, now: NOW });
+  assert.equal(r.error, "未来の予定の枠は外せません");
+  assert.equal(clearActual(d, "S96", { ...ALLOW_LOCKED, now: NOW }).error, undefined);
+  const open = load(); task(open, "AA-0004").sessions = [{ id: "S95", date: "2026-10-22", start: "10:00", end: "11:00", kind: "planned", actual }];
+  assert.equal(clearActual(open, "S95", { ...ALLOW_LOCKED, now: NOW }).error, undefined);
+});

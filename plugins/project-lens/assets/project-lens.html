@@ -1415,7 +1415,7 @@ return { checklistOf, checklistCount, allChecked, nextChecklistId };
 })();
 
 /* src/core/metrics.js */
-const { taskStart, lateInfo, lateInfoOf, ganttRows, ganttLayout, timeTicks, projectProgress, taskFlags, projectFlags } = (() => {
+const { taskStart, lateInfo, lateInfoOf, ganttRows, ganttLayout, timeTicks, projectProgress, taskRate, taskFlags, projectFlags } = (() => {
 // 進捗率・遅延判定・ガント用の算出（純関数）
 
 
@@ -1521,6 +1521,13 @@ function projectProgress(data, projectId) {
   return { done, total: ts.length, rate: ts.length ? done / ts.length : 0 };
 }
 
+/** タスクの進捗率（0〜1）。Done は 1、チェックリストがあれば済み ÷ 全項目、それ以外は 0 */
+function taskRate(task) {
+  if (task.status === "Done") return 1;
+  const c = task.checklist ?? [];
+  return c.length ? c.filter((x) => x.done).length / c.length : 0;
+}
+
 function taskFlags(task, today, settings) {
   const flags = [];
   const open = task.status !== "Done";
@@ -1540,7 +1547,7 @@ function projectFlags(data, projectId, today) {
   return flags;
 }
 
-return { taskStart, lateInfo, lateInfoOf, ganttRows, ganttLayout, timeTicks, projectProgress, taskFlags, projectFlags };
+return { taskStart, lateInfo, lateInfoOf, ganttRows, ganttLayout, timeTicks, projectProgress, taskRate, taskFlags, projectFlags };
 })();
 
 /* src/core/sessions.js */
@@ -1564,8 +1571,9 @@ function ownerOf(data, id) {
 /** タスクの全枠に taskId（持ち主の ID）・title・projectId を付けて平らに */
 const allSessions = (data) => data.tasks.flatMap((t) => (t.sessions ?? []).map((s) => ({ ...s, taskId: t.id, title: t.title, projectId: t.projectId })));
 const findSession = (data, id) => allSessions(data).find((s) => s.id === id);
-/** 枠・タスクの編集を断る理由（閉じたプロジェクト、または Done のタスク）。枠は持ち主のタスクで見る。allowDone: 作業中の終了が実績を書くときだけ、Done のタスクも通す */
-const lockOf = (data, x, allowDone = false) => {
+/** 枠・タスクの編集を断る理由（閉じたプロジェクト、または Done のタスク）。枠は持ち主のタスクで見る。allowDone: 作業中の終了が実績を書くときだけ、Done のタスクも通す。allowLocked: 稼働タブの実績の操作だけ、Done・完了したプロジェクトの両方を通す（allowDone を含む） */
+const lockOf = (data, x, allowDone = false, allowLocked = false) => {
+  if (allowLocked) return null;
   const t = x.status !== undefined ? x : data.tasks.find((o) => o.id === x.taskId) ?? x;
   const why = editLockReason(data, t);
   return allowDone && why && !editLockReason(data, { ...t, status: "To Do" }) ? null : why;
@@ -1629,9 +1637,9 @@ function addSession(data, taskId, slot) {
 }
 
 /** 実績の枠を足す。予定と重なってよい（実績どうしは不可）。休みの日にも置ける。開始が今より後は error */
-function addActual(data, taskId, slot, now, { allowDone = false } = {}) {
+function addActual(data, taskId, slot, now, { allowDone = false, allowLocked = false } = {}) {
   if (!ownerOf(data, taskId)) return { data, error: `タスク ${taskId} がありません` };
-  if (lockOf(data, ownerOf(data, taskId).item, allowDone)) return { data, error: lockOf(data, ownerOf(data, taskId).item, allowDone) };
+  if (lockOf(data, ownerOf(data, taskId).item, allowDone, allowLocked)) return { data, error: lockOf(data, ownerOf(data, taskId).item, allowDone, allowLocked) };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, undefined, "actual");
   if (r.error) return { data, error: r.error };
@@ -1640,10 +1648,10 @@ function addActual(data, taskId, slot, now, { allowDone = false } = {}) {
 }
 
 /** 予定の枠の実績（actual）を書く（あれば上書き）。ほかの実績の区間とは重ねられない。休みの日にも書ける。開始が今より後は error */
-function setActual(data, sessionId, slot, now, { allowDone = false } = {}) {
+function setActual(data, sessionId, slot, now, { allowDone = false, allowLocked = false } = {}) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
-  if (lockOf(data, cur, allowDone)) return { data, error: lockOf(data, cur, allowDone) };
+  if (lockOf(data, cur, allowDone, allowLocked)) return { data, error: lockOf(data, cur, allowDone, allowLocked) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, sessionId, "actual", "実績");
@@ -1652,13 +1660,14 @@ function setActual(data, sessionId, slot, now, { allowDone = false } = {}) {
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, actual })), ...(r.warning && { warning: r.warning }) };
 }
 
-/** 予定の枠の actual だけを外す（予定の枠は残る） */
-function clearActual(data, sessionId) {
+/** 予定の枠の actual だけを外す（予定の枠は残る）。allowLocked でも、Done のタスクのまだ始まっていない予定の枠は外せない（外すと「未来の予定枠が残っている」の警告が出る）。now は、その判定に使う */
+function clearActual(data, sessionId, { allowLocked = false, now = nowLocal() } = {}) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
-  if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (lockOf(data, cur, false, allowLocked)) return { data, error: lockOf(data, cur, false, allowLocked) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (!cur.actual) return { data, error: "この枠には実績がありません" };
+  if (allowLocked && isClosed(data.tasks.find((t) => t.id === cur.taskId)) && startsLater(cur, now)) return { data, error: "未来の予定の枠は外せません" };
   return { data: mapSessions(data, sessionId, ({ actual, ...s }) => s) };
 }
 
@@ -1694,10 +1703,10 @@ function resizeSession(data, sessionId, end, now) {
  * 戻り値は { data, warning? }（会議と重なるときの warning は moveSession と同じ。保存はする）。
  * 失敗は例外（メッセージに欄の名前「日付」「開始」「終了」を入れる）。時刻の形（HH:MM）の検査は呼び出し側で行う。
  */
-function retimeSession(data, sessionId, { date, start, end }, now) {
+function retimeSession(data, sessionId, { date, start, end }, now, { allowLocked = false } = {}) {
   const cur = findSession(data, sessionId);
   if (!cur) throw new Error(`枠 ${sessionId} がありません`);
-  if (lockOf(data, cur)) throw new Error(lockOf(data, cur));
+  if (lockOf(data, cur, false, allowLocked)) throw new Error(lockOf(data, cur, false, allowLocked));
   if (cur.actual) throw new Error(ACTUAL_PLAN_FIXED);
   const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
   const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
@@ -1707,9 +1716,9 @@ function retimeSession(data, sessionId, { date, start, end }, now) {
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, ...next })), ...(r.warning && { warning: r.warning }) };
 }
 
-function removeSession(data, sessionId) {
+function removeSession(data, sessionId, { allowLocked = false } = {}) {
   const cur = findSession(data, sessionId);
-  if (cur && lockOf(data, cur)) throw new Error(lockOf(data, cur));
+  if (cur && lockOf(data, cur, false, allowLocked)) throw new Error(lockOf(data, cur, false, allowLocked));
   return mapOwners(data, (t) => ((t.sessions ?? []).some((s) => s.id === sessionId) ? { ...t, sessions: t.sessions.filter((s) => s.id !== sessionId) } : t));
 }
 
@@ -2304,7 +2313,7 @@ return { rankTasks, addMeeting, updateMeeting, meetingPast, meetingKind, meeting
 })();
 
 /* src/core/workload.js */
-const { hours, projectHours, workload, periodRange } = (() => {
+const { hours, periodMeetings, periodActuals, projectHours, workload, periodRange } = (() => {
 // 稼働の集計（純関数）: 実績の作業枠（タスク）と、確認済みで参加する会議の時間をプロジェクト別に集める。
 
 
@@ -2317,13 +2326,24 @@ const sumBy = (list, f) => list.reduce((a, x) => a + f(x), 0);
 /** 実績の区間（タスク）。範囲は区間の日付で絞る */
 const actualSessions = (data, range) => actualSpans(data).filter((s) => inRange(s.date, range));
 const meetingHours = (m) => hours(meetingActualSpan(m));
-const countedMeetings = (data, range) => data.events.filter((m) => m.confirmed === true && !m.skip && inRange(m.date, range));
+/** 稼働の集計に数える会議（確認済みで、「参加しない」でない）。実績の日付・開始（meetingActualSpan）の昇順 */
+const periodMeetings = (data, range) => data.events.filter((m) => m.confirmed === true && !m.skip && inRange(m.date, range))
+  .sort((a, b) => a.date.localeCompare(b.date) || meetingActualSpan(a).start.localeCompare(meetingActualSpan(b).start));
+
+/** タスクの、範囲内の実績の区間（実績だけの枠は kind: "actual"、予定の枠の actual は kind: "planned"）。日付・開始の昇順 */
+function periodActuals(data, taskId, range) {
+  const t = data.tasks.find((x) => x.id === taskId);
+  return (t?.sessions ?? []).flatMap((s) => {
+    const a = s.kind === "actual" ? s : s.kind === "planned" ? s.actual : undefined;
+    return a && inRange(a.date, range) ? [{ sessionId: s.id, date: a.date, start: a.start, end: a.end, kind: s.kind }] : [];
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+}
 
 /** 全期間の、プロジェクトの稼働時間（h）: タスク（実績の作業枠）と会議（確認済み・参加するもの） */
 function projectHours(data, projectId) {
   return {
     task: sumBy(actualSessions(data).filter((s) => s.projectId === projectId), hours),
-    meeting: sumBy(countedMeetings(data).filter((m) => m.projectId === projectId), meetingHours),
+    meeting: sumBy(periodMeetings(data).filter((m) => m.projectId === projectId), meetingHours),
   };
 }
 
@@ -2334,7 +2354,7 @@ function projectHours(data, projectId) {
 function workload(data, range, now) {
   const ids = new Set(data.projects.map((p) => p.id));
   const sessions = actualSessions(data, range);
-  const meetings = countedMeetings(data, range);
+  const meetings = periodMeetings(data, range);
   const rows = data.projects.map((p) => {
     const task = sumBy(sessions.filter((s) => s.projectId === p.id), hours);
     const meeting = sumBy(meetings.filter((m) => m.projectId === p.id), meetingHours);
@@ -2363,7 +2383,7 @@ function periodRange(period, date) {
   return { start, end: addDays(next, -1) };
 }
 
-return { hours, projectHours, workload, periodRange };
+return { hours, periodMeetings, periodActuals, projectHours, workload, periodRange };
 })();
 
 /* src/core/groups.js */
@@ -3875,6 +3895,9 @@ function addTaskFull(data, { title, projectId, start, due }) {
   return { data: { ...data, tasks: [...data.tasks, t] }, id: t.id };
 }
 
+/** allowLocked で、完了したプロジェクトのタスクに実績を書くとき（状態は変えない。updateTask が断るため） */
+const lockedByProject = (data, taskId, opts) => opts?.allowLocked === true && isTaskLocked(data, data.tasks.find((x) => x.id === taskId));
+
 /**
  * 実績の枠を保存する（addActual。ほかの実績の枠と重なる・開始が今より後・タスクが無いは Error）。
  * タスクが To Do・Waiting なら In Progress にする（updateTask の規則で、Waiting の待ち先は外れる。Done は変えない）。statusChanged・from（元の状態）を返す。
@@ -3883,8 +3906,8 @@ function recordActual(data, taskId, slot, now, opts) {
   const r = addActual(data, taskId, slot, now, opts);
   if (r.error) throw new Error(r.error);
   const from = data.tasks.find((x) => x.id === taskId).status;
-  const statusChanged = from === "To Do" || from === "Waiting";
-  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from };
+  const statusChanged = (from === "To Do" || from === "Waiting") && !lockedByProject(data, taskId, opts);
+  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from, ...(r.warning && { warning: r.warning }) };
 }
 
 /** 予定の枠の実績（actual）を書く（setActual。あれば上書き。失敗は Error）。状態の規則は recordActual と同じ。taskId は枠の持ち主のタスク */
@@ -3892,8 +3915,8 @@ function recordSlotActual(data, sessionId, slot, now, opts) {
   const r = setActual(data, sessionId, slot, now, opts);
   if (r.error) throw new Error(r.error);
   const taskId = allSessions(data).find((s) => s.id === sessionId).taskId, from = data.tasks.find((x) => x.id === taskId).status;
-  const statusChanged = from === "To Do" || from === "Waiting";
-  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from };
+  const statusChanged = (from === "To Do" || from === "Waiting") && !lockedByProject(data, taskId, opts);
+  return { data: statusChanged ? updateTask(r.data, taskId, { status: "In Progress" }, now.date) : r.data, taskId, statusChanged, from, ...(r.warning && { warning: r.warning }) };
 }
 
 /**

@@ -1193,3 +1193,41 @@ test("マイルストーン: 押した時点の { name, date } を渡すと、�
   assert.equal(proj(updateMilestone(fresh, "AA", 1, { name: "新" }, target), "AA").milestones.some((m) => m.name === "新"), true);
   assert.throws(() => deleteMilestone(d, "AA", 1, { name: "本番切替", date: "1999-01-01" }), /見つかりません/);
 });
+
+// ---- allowLocked・warning・失敗（稼働タブの実績の操作） ----
+const closedAA = (d) => { proj(d, "AA").status = "完了"; return d; };
+
+test("recordActual: allowLocked で、完了したプロジェクトの To Do のタスクに足しても、throw せず、状態は To Do のまま（statusChanged: false）", () => {
+  const d = closedAA(load());
+  assert.throws(() => recordActual(d, "AA-0004", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15")));
+  const r = recordActual(d, "AA-0004", { date: TODAY, start: "11:00", end: "12:00" }, at("12:15"), { allowLocked: true });
+  assert.deepEqual([r.statusChanged, r.from, task(r.data, "AA-0004").status], [false, "To Do", "To Do"]);
+  assert.equal(task(r.data, "AA-0004").sessions.length, 1);
+  const s = recordSlotActual(closedAA((() => { const x = load(); task(x, "AA-0004").sessions = [{ id: "S97", date: TODAY, start: "09:00", end: "10:00", kind: "planned" }]; return x; })()), "S97", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"), { allowLocked: true });
+  assert.deepEqual([s.statusChanged, task(s.data, "AA-0004").status], [false, "To Do"]);
+});
+
+test("recordActual: 完了していないプロジェクトの To Do のタスクでは、allowLocked: true でも In Progress になる", () => {
+  const r = recordActual(load(), "AA-0004", { date: TODAY, start: "09:00", end: "10:00" }, at("10:15"), { allowLocked: true });
+  assert.deepEqual([r.statusChanged, task(r.data, "AA-0004").status], [true, "In Progress"]);
+});
+
+test("recordActual・recordSlotActual: 会議と重なる実績は、戻り値の warning に文字列を入れる（重ならなければ無い）", () => {
+  const d = load(); // m1: 10/20 09:30〜10:30（確認済み）
+  const r = recordActual(d, "AA-0004", { date: TODAY, start: "10:00", end: "11:00" }, at("11:15"));
+  assert.equal(typeof r.warning, "string");
+  assert.equal("warning" in recordActual(d, "AA-0004", { date: TODAY, start: "11:00", end: "12:00" }, at("12:15")), false);
+  task(d, "AA-0004").sessions = [{ id: "S98", date: TODAY, start: "10:00", end: "11:00", kind: "planned" }];
+  assert.equal(typeof recordSlotActual(d, "S98", { date: TODAY, start: "10:00", end: "11:00" }, at("11:15")).warning, "string");
+});
+
+test("recordActual: 実績どうしが重なる・開始が今より後・終了が開始以前・23:59 を超える、のそれぞれで throw し、データは変わらない", () => {
+  const d = load(), json = JSON.stringify(d);
+  for (const [slot, now] of [
+    [{ date: "2026-10-19", start: "10:30", end: "11:30" }, at("12:00")], // AA-0005 の実績 S2（10:00〜11:30）と重なる
+    [{ date: TODAY, start: "14:00", end: "15:00" }, at("12:00")],
+    [{ date: TODAY, start: "10:00", end: "10:00" }, at("12:00")],
+    [{ date: TODAY, start: "23:00", end: "24:30" }, at("23:30")],
+  ]) assert.throws(() => recordActual(d, "AA-0004", slot, now, { allowLocked: true }));
+  assert.equal(JSON.stringify(d), json);
+});
