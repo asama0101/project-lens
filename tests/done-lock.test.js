@@ -6,7 +6,7 @@ import { DONE_LOCK_REASON, editLockReason, validate } from "../plugins/project-l
 import { addSession, addActual, setActual, clearActual, moveSession, resizeSession, retimeSession, removeSession } from "../plugins/project-lens/src/core/sessions.js";
 import {
   updateTask, moveTaskDates, markChased, addPredecessor, moveTask, moveToProject, deleteTask, applyStatus, bulkUpdate, spawnNextRepeat,
-  addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, recordActual, recordSlotActual, recordDayActual, confirmSlotsAsPlanned,
+  addChecklistItem, updateChecklistItem, removeChecklistItem, moveChecklistItem, checkAllChecklist, recordActual, recordSlotActual, recordDayActual, confirmSlotsAsPlanned, saveWlActual, addWlActual, removeWlActual,
 } from "../plugins/project-lens/src/ui/edit.js";
 import { finishRunning, cancelRunning, runningInfo } from "../plugins/project-lens/src/ui/running.js";
 import { planWbsImport } from "../plugins/project-lens/src/import/wbs.js";
@@ -200,4 +200,19 @@ test("依頼（inbox）: Done のタスクの期限を動かす・プロジェ�
   const none = load();
   Object.assign(task(none, "ZZ-0001"), { status: "Done", doneAt: TODAY });
   assert.throws(() => planOps(none, [{ op: "setProject", taskId: "ZZ-0001", projectId: "AA", reason: "x" }], { today: TODAY }), /ZZ-0001 は完了しているので、プロジェクトを付けられません/);
+});
+
+test("Done: 稼働タブの実績の操作（saveWlActual・addWlActual・removeWlActual）は通り、status・doneAt・予定の枠は変わらない。予定の枠そのものの変更は断る", () => {
+  const d = doneData(), t0 = task(d, ID);
+  const planned = (x) => JSON.stringify(task(x, ID).sessions.filter((s) => s.kind === "planned").map(({ actual, ...s }) => s));
+  const actual = task(d, ID).sessions.find((s) => s.kind === "actual");
+  const a = addWlActual(d, ID, { date: TODAY, start: "05:00", end: "05:30" }, NOW);
+  const b = saveWlActual(a.data, actual.id, { date: actual.date, start: actual.start, end: "16:15" }, NOW);
+  const c = removeWlActual(b.data, actual.id, NOW);
+  for (const x of [a.data, b.data, c]) {
+    assert.deepEqual([task(x, ID).status, task(x, ID).doneAt], [t0.status, t0.doneAt]);
+    assert.equal(planned(x), planned(d));
+  }
+  assert.equal(task(c, ID).sessions.some((s) => s.id === actual.id), false);
+  refusedR(d, moveSession(d, task(d, ID).sessions.find((s) => s.kind === "planned").id, { date: TODAY, start: "11:00" }, NOW));
 });

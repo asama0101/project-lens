@@ -19,7 +19,7 @@ import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { todayTasks } from "../plugins/project-lens/src/core/week.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
-import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart, urgentForm } from "../plugins/project-lens/src/ui/views/todo.js";
+import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart } from "../plugins/project-lens/src/ui/views/todo.js";
 import { checkAllChecklist } from "../plugins/project-lens/src/ui/edit.js";
 
 
@@ -62,6 +62,14 @@ test("renderProjects(gantt/all): 全プロジェクト名・進捗率・遅延�
 test("renderProjects: 進捗率の値（Done の割合）", () => {
   const html = renderProjects(load(), TODAY, { filter: "AA", view: "gantt", window: "m6" });
   assert.ok(html.includes("2/7 Done (29%)"));
+});
+
+test("renderProjects: リストの見出しは「全体の消化率 N/M (％)」、ガントの％に「全体の消化率」の title・aria-label が付く", () => {
+  const list = renderProjects(load(), TODAY, { filter: "AA", view: "list", window: "m6" });
+  assert.ok(list.includes("全体の消化率 <b class=\"mono\">2/7</b> (29%)"), "リスト");
+  assert.ok(!list.includes("進捗"), "「進捗」の語を使わない");
+  const g = gantt(load(), ["AA"]);
+  assert.match(g, /title="全体の消化率"[^>]*aria-label="全体の消化率[^"]*"[^>]*>2\/7 Done \(29%\)/);
 });
 
 test("レーン幅の式に ganttLayout の ratio が使われる", () => {
@@ -1835,28 +1843,20 @@ test("受信箱: 提案の形が壊れていても、例外にせず、帯だけ
   assert.match(ib(withInbox([]), { open: true }), /これまでの依頼|依頼を送る/, "正常なデータは、これまでどおり出る");
 });
 
-test("renderSchedule: urgentDraft があるとタスク追加の入力欄を出す（プロジェクトなしが選択済み・期限は空・状態は To Do 固定）。null なら出さない", () => {
+test("renderSchedule: スケジュール画面の上の欄（#mtgslot）に、タスク追加の入力欄は出ない（窓にした）", () => {
   const d = load();
-  const draft = { start: TODAY, due: "", title: "", projectId: "" };
-  const html = sched(d, { urgentDraft: draft });
-  for (const a of ["data-urgsave", "data-urgcancel", "data-ug=\"title\"", "data-ug=\"projectId\"", "data-ug=\"start\"", "data-ug=\"due\""]) assert.ok(html.includes(a), a);
-  assert.ok(!html.includes("data-ug=\"minutes\"") && !html.includes("data-ug=\"date\""), "長さ・時刻の欄は無い");
-  assert.match(html, /<option value="" selected>プロジェクトなし<\/option>/);
-  for (const p of d.projects) assert.ok(html.includes(`<option value="${p.id}">`), p.id);
-  assert.match(html, /data-ug="due" value=""/, "期限は空");
-  assert.match(html, /<input[^>]*value="To Do"[^>]*disabled|<input[^>]*disabled[^>]*value="To Do"/, "状態は To Do で固定");
-  assert.ok(!html.includes("突発"), "「突発」の文字を画面に出さない");
-  assert.ok(!sched(d, { urgentDraft: null }).includes("data-urgsave"));
-  assert.ok(!sched(d, {}).includes("data-urgcancel"));
+  const html = sched(d);
+  assert.ok(!html.includes("data-ug=") && !html.includes("urgform") && !html.includes("data-urgsave"));
 });
 
-test("renderSchedule: タスク追加の入力欄は、下書きの件名・プロジェクト・開始日・期限を反映し、件名をエスケープする", () => {
+test("taskDialogHtml: 下書きの件名・プロジェクト・開始日・期限を反映し、件名をエスケープする。プロジェクトは「プロジェクトなし」が既定", () => {
   const d = load();
-  const html = sched(d, { urgentDraft: { start: "2026-10-22", due: "2026-10-30", title: "<b>x</b>", projectId: d.projects[0].id } });
+  const html = taskDialogHtml(d, { start: "2026-10-22", due: "2026-10-30", title: "<b>x</b>", projectId: d.projects[0].id }, TODAY);
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;") && !html.includes("<b>x</b>"));
   assert.ok(html.includes(`<option value="${d.projects[0].id}" selected>`));
-  assert.match(html, /data-date="1" data-ug="start" value="2026-10-22"/);
-  assert.match(html, /data-date="1" data-ug="due" value="2026-10-30"/);
+  assert.match(html, /data-date="1" data-ap="start" value="2026-10-22"/);
+  assert.match(html, /data-date="1" data-ap="due" value="2026-10-30"/);
+  assert.match(taskDialogHtml(d, {}, TODAY), /<option value="" selected>プロジェクトなし<\/option>/);
 });
 
 test("urgentDefaultStart: 「今日へ」の開始の初期値。現在時刻を 15 分刻みに切り上げ（23:45 まで）", () => {
@@ -2121,10 +2121,10 @@ test("日付の欄は、すべて文字の欄（data-date）と「📅」。見�
     list: renderProjects(d, TODAY, { filter: "AA", view: "list" }),
     pop: renderProjects(d, TODAY, { filter: "AA", view: "gantt", tpop: { id: "AA-0005", x: 0, y: 0 } }),
     panel: renderSchedule(d, TODAY, { view: "week", date: TODAY, now: NOW, tpop: { id: "AA-0005", x: 0, y: 0 } }),
-    urgent: sched(d, { urgentDraft: { start: TODAY, due: "", title: "", projectId: "" } }),
+    addpop: taskDialogHtml(d, {}, TODAY),
     settings: setv(d),
   };
-  const want = { list: ['data-f="due"', 'data-f="start"', 'data-f="expected"', 'data-pf="start"', 'data-pf="due"', 'data-mf="date"'], pop: ['data-f="due"', 'data-f="start"'], panel: ['data-f="due"', 'data-f="start"'], urgent: ['data-ug="start"', 'data-ug="due"'], settings: ["data-hnew", "data-hto", "data-wnew"] };
+  const want = { list: ['data-f="due"', 'data-f="start"', 'data-f="expected"', 'data-pf="start"', 'data-pf="due"', 'data-mf="date"'], pop: ['data-f="due"', 'data-f="start"'], panel: ['data-f="due"', 'data-f="start"'], addpop: ['data-ap="start"', 'data-ap="due"'], settings: ["data-hnew", "data-hto", "data-wnew"] };
   for (const [k, html] of Object.entries(pages)) {
     const typeDate = html.match(/<input[^>]*type="date"[^>]*>/g) ?? [];
     assert.ok(typeDate.every((x) => x.includes('class="dpick-in"')), `${k}: ${typeDate.join(" ")}`);
@@ -2469,12 +2469,13 @@ test("renderWorkload: 見返しの見出し・完了の文・気づきの欄は�
   assert.ok(!/完了 \d+ \/ \d+ 件/.test(html));
 });
 
-test("renderWorkload: プロジェクト別の表に「完了」「進捗」の列。n / m 件、合計の行に合計、0 件は —", () => {
+test("renderWorkload: プロジェクト別の表に「完了」「消化率」の列。n / m 件、合計の行に合計、0 件は —", () => {
   const html = wlHtml(tdData());
-  assert.match(html, /<th class="num">完了<\/th><th>進捗<\/th>/);
+  assert.match(html, /<th class="num">完了<\/th><th title="下の「タスク」の表のタスクだけで数えます">10\/19〜10\/25の消化率<\/th>/);
+  assert.ok(!html.includes("<th>進捗</th>"));
   const px = trOf(html, "案件X");
   assert.ok(px.includes("1 / 4 件"), px); // 週: 超過・予定・期限・完了の 4 件のうち 1 件
-  assert.ok(px.includes('class="wl-prog"') && px.includes("25.0%"), px);
+  assert.ok(px.includes('class="wl-prog"') && px.includes("25.0%") && px.includes("25%"), px);
   const foot = html.slice(html.indexOf("<tfoot>"));
   assert.ok(foot.includes("1 / 4 件"), foot);
   const d = tdData(); d.projects.push({ id: "PY", name: "案件Y", status: "進行中" });
@@ -2492,12 +2493,12 @@ test("renderWorkload: プロジェクト未設定の行にも完了・進捗が�
   assert.ok(!html.includes("ZZ"), "ID は出ない");
 });
 
-test("renderWorkload: 「タスク」の表（プロジェクト・タスク・進捗・予定・実績）。期間（日・週・月）で範囲が変わる", () => {
+test("renderWorkload: 「タスク」の表（プロジェクト・タスク・チェック・進捗率・予定・実績）。期間（日・週・月）で範囲が変わる", () => {
   const html = tasksPart(wlHtml(tdData()));
-  assert.match(html, /<th>プロジェクト<\/th><th>タスク<\/th><th class="num">進捗<\/th><th class="num">予定<\/th><th class="num">実績<\/th>/);
+  assert.match(html, /<th>プロジェクト<\/th><th>タスク<\/th><th class="num">チェック<\/th><th class="num">進捗率<\/th><th class="num">予定<\/th><th class="num">実績<\/th>/);
   const t1 = trOf(html, "超過のタスク"), t2 = trOf(html, "予定のタスク");
-  assert.ok(t1.includes("案件X") && t1.includes("1/2") && t1.includes("0 分"), t1);
-  assert.ok(t2.includes("—") && t2.includes("120 分") && t2.includes("30 分"), t2);
+  assert.ok(t1.includes("案件X") && t1.includes("1 / 2") && t1.includes("50%") && t1.includes("0 分"), t1);
+  assert.ok(t2.includes("—") && t2.includes("0%") && t2.includes("120 分") && t2.includes("30 分"), t2);
   assert.ok(!html.includes("中止のタスク"));
   const names = (o) => ["超過のタスク", "予定のタスク", "期限のタスク", "済みのタスク"].filter((n) => tasksPart(wlHtml(tdData(), o)).includes(n));
   assert.deepEqual(names({ period: "day" }), ["超過のタスク", "予定のタスク"]);
@@ -2532,7 +2533,7 @@ test("renderWorkload: タスクの表の件名・プロジェクト名は esc() 
   d.projects[0].name = "<i>&";
   const rv = tasksPart(wlHtml(d));
   assert.ok(!rv.includes("<b>&") && !rv.includes("<i>&"), "生のタグが無い");
-  assert.ok(rv.includes("<td>&lt;b&gt;&amp;</td>") && rv.includes("<td>&lt;i&gt;&amp;</td>"), rv);
+  assert.ok(rv.includes("</button> &lt;b&gt;&amp; <button") && rv.includes("<td>&lt;i&gt;&amp;</td>"), rv);
 });
 
 test("右の列: 週にタスクが無ければ、一覧は案内だけ。稼働タブのタスクの表は 0 件で、例外にならない", () => {
@@ -2605,7 +2606,7 @@ test("右の列: 表示中の週が今日の週でなくても、候補は表示
 test("撤去: prio.js は renderTodayTodos を export しない。右の列（スケジュールの完全版）に「今日の ToDo」「ToDo」が出ない", () => {
   assert.equal(prioModule.renderTodayTodos, undefined);
   const d = load();
-  for (const html of [sched(d, { now: NOW }), renderSideFull(tdData(), TODAY, { week: TD_WEEK, now: TD_NOW, urgentDraft: { date: TODAY, start: "10:30", title: "", projectId: "", minutes: 30 } })]) {
+  for (const html of [sched(d, { now: NOW }), renderSideFull(tdData(), TODAY, { week: TD_WEEK, now: TD_NOW })]) {
     assert.ok(!html.includes("ToDo") && !html.includes("todaytodos"));
   }
 });
@@ -2681,7 +2682,7 @@ test("renderProjects: 絞り込み（q・status）中は、リストもガント
     assert.ok(!byId.includes(rowId[view]("AA-0003")) && byId.includes("該当なし"), `${view}: ID は対象外。0 件のプロジェクトは見出しだけ残して「該当なし」`);
     assert.ok(byId.includes('aria-label="' + d.projects[0].name + '"'), `${view}: プロジェクトの見出しは残る`);
   }
-  const prog = (h) => /進捗 <b class="mono">([^<]*)<\/b>/.exec(h)?.[1];
+  const prog = (h) => /全体の消化率 <b class="mono">([^<]*)<\/b>/.exec(h)?.[1];
   const l = (o) => renderProjects(d, TODAY, { filter: "AA", view: "list", ...o });
   assert.equal(prog(l({ q: "ベンダー" })), prog(l()), "進捗は全タスクで数える");
   assert.ok(l({ q: "ベンダー" }).includes("配下のタスク") === false && l({ q: "ベンダー", askDelProject: "AA" }).includes(`配下のタスク ${d.tasks.filter((t) => t.projectId === "AA").length} 件`), "プロジェクトの削除の件数は、絞り込みによらず全タスク");
@@ -2812,16 +2813,11 @@ test("今日の強調: 週表示は今日の見出しだけ .dh.t・今日の列
   assert.ok(!wk(noSessions(), nowD("10:15"), { date: "2026-10-27" }).includes('class="dh t"'));
 });
 
-test("突発タスクの入力欄: urgentDraft を渡すと、スケジュール画面の上の欄（#mtgslot）に出る。右の列には出ず、右の列に「＋ 突発タスク」のボタンも無い（ヘッダーだけ）", () => {
+test("タスク追加の入口: 右の列にも、スケジュール画面の中にも、入力欄とボタンが無い（ヘッダーの「＋ 追加」の窓だけ）", () => {
   const d = load();
-  const draft = { start: TODAY, due: "", title: "", projectId: "" };
-  const html = sched(d, { urgentDraft: draft });
-  const top = html.slice(html.indexOf('<div id="mtgslot">'), html.indexOf('<div id="calslot">'));
-  assert.ok(top.includes('data-ug="title"') && top.includes("data-urgsave") && top.includes("data-urgcancel"));
-  assert.ok(!sched(d, { urgentDraft: null }).includes("data-ug=") && !sched(d).includes("data-ug="));
-  const side = tdHtml(d, { urgentDraft: draft });
-  assert.ok(!side.includes("data-ug=") && !side.includes("data-urgent-open") && !side.includes("＋ 突発タスク"), "右の列には出ない");
-  assert.ok(!sched(d).includes("data-urgent-open"), "画面の中にボタンは無い");
+  const side = tdHtml(d);
+  assert.ok(!side.includes("data-ug=") && !side.includes("data-addpop") && !side.includes("＋ 突発タスク"), "右の列には出ない");
+  assert.ok(!sched(d).includes("data-addpop"), "画面の中にボタンは無い");
 });
 
 test("右の列: 未完了の候補の行に「今日へ」（data-tdplan）。Done の行（完了の組）には出ない", () => {
@@ -3249,7 +3245,8 @@ test("Enter で確定する欄は、共通の属性 data-enter を持つ（タ�
   const d = load();
   const has = (html, field, action) => assert.match(html, new RegExp(`<input[^>]*${field}[^>]*data-enter="${action}"|<input[^>]*data-enter="${action}"[^>]*${field}`), `${field} → ${action}`);
   has(gantt(d, ["AA"], { addAt: { pid: "AA", group: "", subgroup: "" } }), 'data-gadd=', "gadd");
-  has(sched(d, { urgentDraft: { start: TODAY, due: "", title: "", projectId: "" } }), 'data-ug="title"', "urgent");
+  has(taskDialogHtml(d, {}, TODAY), 'data-ap="title"', "aptask");
+  has(projectDialogHtml({}, TODAY), 'data-ap="name"', "approject");
   has(listAA(d, { pendingWait: "AA-0001" }), "data-waitparty=", "wait");
   has(checklistEditorHtml(d.tasks[0]), "data-ckadd=", "ckadd");
   const st = setv(d);
@@ -3537,16 +3534,6 @@ test("renderCalendar: 完了したプロジェクトのタスクの枠は、薄�
     assert.ok(wk.includes('data-dragsess="S5"') && wk.includes('data-rz="S5"'), "AB の枠は動かせる");
     assert.ok(!blkOf(wk, 'data-dragsess="S5"').includes("locked"));
   }
-});
-
-test("urgentForm: タスク追加のプロジェクトの選択肢に、完了したプロジェクトを出さない。下書きのプロジェクトが閉じていれば、既定は「プロジェクトなし」", () => {
-  const d = load();
-  d.projects.find((p) => p.id === "AB").status = "完了";
-  d.projects.find((p) => p.id === "AC").status = "完了";
-  const html = urgentForm(d, { start: TODAY, due: "", title: "", projectId: "AB" });
-  assert.deepEqual(optValues(html, 'data-ug="projectId"'), ["", "AA"]);
-  assert.equal(selectedOf(html, 'data-ug="projectId"'), "", "閉じたプロジェクトの代わりに、プロジェクトなし");
-  assert.equal(selectedOf(urgentForm(d, { start: TODAY, due: "", title: "", projectId: "AA" }), 'data-ug="projectId"'), "AA");
 });
 
 test("付け替えの選択肢（リストの行・窓・編集欄・一括操作）: 完了したプロジェクトを出さない。現在のプロジェクトが閉じているタスクは、現在の値だけ（disabled）", () => {
@@ -5251,4 +5238,63 @@ test("renderWeekSide: 週表示の右の列は、変更前と同じ（候補の�
   for (const s of ["cg-h", "data-cgtoggle", "data-cg=", "aria-expanded=\"true\">期限超過"]) assert.ok(!html.includes(s), s);
   assert.ok(prioModule.lateBadgesHtml({ overdue: 3, lapsed: 0 }).includes("期限超過 3日"), "既定は期限超過を含む");
   assert.ok(!prioModule.lateBadgesHtml({ overdue: 3, lapsed: 2 }, { overdue: false }).includes("期限超過") && prioModule.lateBadgesHtml({ overdue: 3, lapsed: 2 }, { overdue: false }).includes("回答予定"), "overdue:false は期限超過だけ消す");
+});
+
+// 「＋ 追加」の窓（dialog）の中身。項目は、このあと足す（ここは、見出し・ボタン・知らせの段落）
+import { taskDialogHtml, projectDialogHtml, taskAddError } from "../plugins/project-lens/src/ui/views/addpop.js";
+test("taskDialogHtml: 見出し『タスク追加』、ボタン『追加』『追加して続ける』『キャンセル』、失敗と成功の知らせの段落", () => {
+  const h = taskDialogHtml({ projects: [], tasks: [] }, {}, "2026-10-20");
+  assert.match(h, /<h2 id="addpop-title">タスク追加<\/h2>/);
+  for (const b of ["追加", "追加して続ける", "キャンセル"]) assert.match(h, new RegExp(`<button[^>]*>${b}</button>`), b);
+  assert.match(h, /<p role="alert" data-ap-alert hidden>/);
+  assert.match(h, /<p role="status" data-ap-status hidden>/);
+});
+test("projectDialogHtml: 見出し『プロジェクトを追加』、ボタン『追加』『キャンセル』（『追加して続ける』は無い）、知らせの段落", () => {
+  const h = projectDialogHtml({}, "2026-10-20");
+  assert.match(h, /<h2 id="addpop-title">プロジェクトを追加<\/h2>/);
+  for (const b of ["追加", "キャンセル"]) assert.match(h, new RegExp(`<button[^>]*>${b}</button>`), b);
+  assert.doesNotMatch(h, /追加して続ける/);
+  assert.match(h, /role="alert"/);
+  assert.match(h, /role="status"/);
+});
+
+test("projectDialogHtml: 項目は名前・開始・終了。開始は今日、終了は 30 日後。名前で Enter。下書きがあればそれを使う", () => {
+  const h = projectDialogHtml({}, TODAY);
+  for (const k of ["name", "start", "due"]) assert.ok(h.includes(`data-ap="${k}"`), k);
+  assert.match(h, /data-ap="name" data-enter="approject"/);
+  assert.match(h, new RegExp(`data-date="1" data-ap="start" value="${TODAY}"`));
+  assert.match(h, new RegExp(`data-date="1" data-ap="due" value="${addDays(TODAY, 30)}"`));
+  const d = projectDialogHtml({ name: "<b>x</b>", start: "2026-11-01", due: "2026-12-01" }, TODAY);
+  assert.ok(d.includes("&lt;b&gt;x&lt;/b&gt;") && d.includes('value="2026-11-01"') && d.includes('value="2026-12-01"'));
+});
+test("taskDialogHtml: 項目は件名・プロジェクト・開始日・期限で、状態の欄がない。開始日の初期値は渡した今日", () => {
+  const h = taskDialogHtml(load(), {}, TODAY);
+  for (const k of ["title", "projectId", "start", "due"]) assert.ok(h.includes(`data-ap="${k}"`), k);
+  assert.ok(!h.includes('data-ap="status"') && !h.includes("To Do"), "状態の欄は無い");
+  assert.match(h, /data-date="1" data-ap="start" value="2026-10-20"/);
+  assert.match(h, /data-date="1" data-ap="due" value=""/);
+  assert.match(h, /data-ap="title" data-enter="aptask"/, "件名で Enter");
+});
+test("taskDialogHtml: プロジェクトの選択肢は、『プロジェクトなし』と、完了していないプロジェクトだけ", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AB").status = "完了";
+  d.projects.find((p) => p.id === "AC").status = "完了";
+  assert.deepEqual(optValues(taskDialogHtml(d, {}, TODAY), 'data-ap="projectId"'), ["", "AA"]);
+  assert.equal(selectedOf(taskDialogHtml(d, { projectId: "AB" }, TODAY), 'data-ap="projectId"'), "", "閉じたプロジェクトの代わりに、プロジェクトなし");
+});
+test("taskAddError: 空の件名・日付の形・期限が開始より前・使えないプロジェクトを、欄の名前つきの文言で返す。問題なければ null", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AB").status = "完了";
+  const f = { title: "見積書", projectId: "AA", start: "2026-10-22", due: "2026-10-30" };
+  assert.equal(taskAddError(d, f), null);
+  assert.equal(taskAddError(d, { ...f, projectId: "" }), null);
+  assert.deepEqual(taskAddError(d, { ...f, title: "  " }), { field: "title", error: "件名が空です" });
+  assert.deepEqual(taskAddError(d, { ...f, start: "" }), { field: "start", error: "開始日が空です" });
+  assert.deepEqual(taskAddError(d, { ...f, due: "" }), { field: "due", error: "期限が空です" });
+  assert.equal(taskAddError(d, { ...f, due: "2026/12/20" }).field, "due");
+  assert.match(taskAddError(d, { ...f, due: "2026/12/20" }).error, /期限の形が正しくありません/);
+  assert.equal(taskAddError(d, { ...f, start: "2026/12/20" }).field, "start");
+  assert.deepEqual(taskAddError(d, { ...f, due: "2026-10-01" }), { field: "due", error: "期限が開始日より前です" });
+  assert.deepEqual(taskAddError(d, { ...f, projectId: "AB" }), { field: "projectId", error: "このプロジェクトは使えません。選び直してください" });
+  assert.deepEqual(taskAddError(d, { ...f, projectId: "ZZ" }), { field: "projectId", error: "このプロジェクトは使えません。選び直してください" });
 });

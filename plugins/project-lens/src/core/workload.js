@@ -10,13 +10,24 @@ const sumBy = (list, f) => list.reduce((a, x) => a + f(x), 0);
 /** 実績の区間（タスク）。範囲は区間の日付で絞る */
 const actualSessions = (data, range) => actualSpans(data).filter((s) => inRange(s.date, range));
 const meetingHours = (m) => hours(meetingActualSpan(m));
-const countedMeetings = (data, range) => data.events.filter((m) => m.confirmed === true && !m.skip && inRange(m.date, range));
+/** 稼働の集計に数える会議（確認済みで、「参加しない」でない）。実績の日付・開始（meetingActualSpan）の昇順 */
+export const periodMeetings = (data, range) => data.events.filter((m) => m.confirmed === true && !m.skip && inRange(m.date, range))
+  .sort((a, b) => a.date.localeCompare(b.date) || meetingActualSpan(a).start.localeCompare(meetingActualSpan(b).start));
+
+/** タスクの、範囲内の実績の区間（実績だけの枠は kind: "actual"、予定の枠の actual は kind: "planned"）。日付・開始の昇順 */
+export function periodActuals(data, taskId, range) {
+  const t = data.tasks.find((x) => x.id === taskId);
+  return (t?.sessions ?? []).flatMap((s) => {
+    const a = s.kind === "actual" ? s : s.kind === "planned" ? s.actual : undefined;
+    return a && inRange(a.date, range) ? [{ sessionId: s.id, date: a.date, start: a.start, end: a.end, kind: s.kind }] : [];
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+}
 
 /** 全期間の、プロジェクトの稼働時間（h）: タスク（実績の作業枠）と会議（確認済み・参加するもの） */
 export function projectHours(data, projectId) {
   return {
     task: sumBy(actualSessions(data).filter((s) => s.projectId === projectId), hours),
-    meeting: sumBy(countedMeetings(data).filter((m) => m.projectId === projectId), meetingHours),
+    meeting: sumBy(periodMeetings(data).filter((m) => m.projectId === projectId), meetingHours),
   };
 }
 
@@ -27,7 +38,7 @@ export function projectHours(data, projectId) {
 export function workload(data, range, now) {
   const ids = new Set(data.projects.map((p) => p.id));
   const sessions = actualSessions(data, range);
-  const meetings = countedMeetings(data, range);
+  const meetings = periodMeetings(data, range);
   const rows = data.projects.map((p) => {
     const task = sumBy(sessions.filter((s) => s.projectId === p.id), hours);
     const meeting = sumBy(meetings.filter((m) => m.projectId === p.id), meetingHours);

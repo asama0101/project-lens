@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 330" font-family="'Yu Gothic','Meiryo','Hiragino Sans',sans-serif" role="img" aria-labelledby="t d">
   <title id="t">タスクを追加する流れ</title>
-  <desc id="d">画面上部の「＋ 追加」から「タスク追加」を選ぶ。スケジュール画面に入力欄が開き、開始日が入る。件名・プロジェクト（プロジェクトなしも選べる）・開始日・期限を入れて Enter か追加を押すと、To Do のタスクが作られる（作業枠は作らない）。プロジェクトなしで追加したときは、見張り中の Claude Code がプロジェクトの候補を提案し、承認すると付く。Esc・欄の外のクリック・キャンセルでは、何も作らずに閉じる。</desc>
+  <desc id="d">画面上部の「＋ 追加」から「タスク追加」を選ぶ。今いる画面の上に窓が開き（画面は移らない）、開始日が入る。件名・プロジェクト（プロジェクトなしも選べる）・開始日・期限を入れて Enter か追加を押すと、To Do のタスクが作られる（作業枠は作らない）。追加して続けるを押すと、窓を開いたまま続けて追加できる。プロジェクトなしで追加したときは、見張り中の Claude Code がプロジェクトの候補を提案し、承認すると付く。Esc・キャンセルでは、何も作らずに閉じる（窓の外のクリックでは閉じない）。</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
@@ -15,13 +15,13 @@
   <text x="104" y="116" text-anchor="middle" font-size="14" fill="#1e293b">（どの画面でも）</text>
 
   <rect x="228" y="14" width="164" height="150" rx="10" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
-  <text x="310" y="42" text-anchor="middle" font-size="16" font-weight="bold" fill="#0c4a6e">2. 入力欄が開く</text>
-  <text x="310" y="76" text-anchor="middle" font-size="14" fill="#1e293b">スケジュールに開く</text>
-  <text x="310" y="96" text-anchor="middle" font-size="14" fill="#1e293b">開始日が入る</text>
+  <text x="310" y="42" text-anchor="middle" font-size="16" font-weight="bold" fill="#0c4a6e">2. 窓が開く</text>
+  <text x="310" y="76" text-anchor="middle" font-size="14" fill="#1e293b">今いる画面の上に開く</text>
+  <text x="310" y="96" text-anchor="middle" font-size="14" fill="#1e293b">開始日は今日で入る</text>
   <text x="310" y="116" text-anchor="middle" font-size="14" fill="#1e293b">（期限は空で開く）</text>
 
   <rect x="418" y="14" width="376" height="150" rx="10" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
-  <text x="606" y="42" text-anchor="middle" font-size="16" font-weight="bold" fill="#0c4a6e">3. 入力欄に入れる</text>
+  <text x="606" y="42" text-anchor="middle" font-size="16" font-weight="bold" fill="#0c4a6e">3. 窓に入れる</text>
   <rect x="436" y="54" width="104" height="28" rx="4" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
   <text x="488" y="73" text-anchor="middle" font-size="14" fill="#1e293b">件名</text>
   <rect x="548" y="54" width="124" height="28" rx="4" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
@@ -33,7 +33,7 @@
   <rect x="612" y="88" width="100" height="28" rx="4" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
   <text x="662" y="107" text-anchor="middle" font-size="14" fill="#1e293b">状態 To Do</text>
   <text x="606" y="136" text-anchor="middle" font-size="14" fill="#1e293b">プロジェクトは「なし」も選べる</text>
-  <text x="606" y="155" text-anchor="middle" font-size="14" fill="#1e293b">入れたら Enter か「追加」</text>
+  <text x="606" y="155" text-anchor="middle" font-size="14" fill="#1e293b">Enter か「追加」（続けるなら「追加して続ける」）</text>
 
   <line x1="204" y1="89" x2="224" y2="89" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
   <line x1="394" y1="89" x2="414" y2="89" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
@@ -47,8 +47,8 @@
 
   <rect x="6" y="220" width="300" height="100" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="2" stroke-dasharray="7 5"/>
   <text x="156" y="246" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">何も作らずに閉じる</text>
-  <text x="156" y="274" text-anchor="middle" font-size="14" fill="#1e293b">Esc・欄の外のクリック・</text>
-  <text x="156" y="296" text-anchor="middle" font-size="14" fill="#1e293b">「キャンセル」</text>
+  <text x="156" y="274" text-anchor="middle" font-size="14" fill="#1e293b">Esc か「キャンセル」</text>
+  <text x="156" y="296" text-anchor="middle" font-size="14" fill="#1e293b">（窓の外のクリックでは閉じない）</text>
   <path d="M470,168 C470,205 330,190 250,216" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a)"/>
   <text x="350" y="186" font-size="14" fill="#1e293b">やめる</text>
 </svg>

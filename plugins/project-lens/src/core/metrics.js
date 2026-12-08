@@ -103,6 +103,13 @@ export function projectProgress(data, projectId) {
   return { done, total: ts.length, rate: ts.length ? done / ts.length : 0 };
 }
 
+/** タスクの進捗率（0〜1）。Done は 1、チェックリストがあれば済み ÷ 全項目、それ以外は 0 */
+export function taskRate(task) {
+  if (task.status === "Done") return 1;
+  const c = task.checklist ?? [];
+  return c.length ? c.filter((x) => x.done).length / c.length : 0;
+}
+
 export function taskFlags(task, today, settings) {
   const flags = [];
   const open = task.status !== "Done";

@@ -101,3 +101,36 @@ test("workload: 今の形のデータの数字は変わらない（サンプル�
   const w = workload(d, periodRange("day", "2026-10-15"));
   assert.equal(w.rows.find((r) => r.projectId === "AC").task, 1);
 });
+
+// ---- periodActuals・periodMeetings・Done のタスクの実績 ----
+import { periodActuals, periodMeetings } from "../plugins/project-lens/src/core/workload.js";
+
+test("workload: 合計は、Done のタスクに足した実績の時間だけ増える", () => {
+  const t = task("AA-0001", "AA", []); t.status = "Done";
+  const d = data([t], []), r = { start: D, end: D };
+  const before = workload(d, r).total;
+  t.sessions.push(sess("S1", D, "09:00", "10:30"));
+  assert.equal(workload(d, r).total, before + 1.5);
+});
+
+test("periodActuals: 期間外を含めず、日付・開始の昇順で返す（予定の枠の actual は kind が planned）", () => {
+  const t = task("AA-0001", "AA", [
+    sess("S1", "2026-10-21", "09:00", "10:00"), sess("S2", D, "13:00", "14:00"), sess("S3", "2026-10-30", "09:00", "10:00"),
+    sess("S4", D, "09:00", "10:00", "planned"), { ...sess("S5", D, "10:00", "11:00", "planned"), actual: { date: D, start: "10:00", end: "11:00" } },
+  ]);
+  const other = task("AB-0001", "AB", [sess("S6", D, "08:00", "09:00")]);
+  const r = periodActuals(data([t, other], []), "AA-0001", { start: D, end: "2026-10-21" });
+  assert.deepEqual(r, [
+    { sessionId: "S5", date: D, start: "10:00", end: "11:00", kind: "planned" },
+    { sessionId: "S2", date: D, start: "13:00", end: "14:00", kind: "actual" },
+    { sessionId: "S1", date: "2026-10-21", start: "09:00", end: "10:00", kind: "actual" },
+  ]);
+});
+
+test("periodMeetings: 未確認・参加しない会議・期間外を含めず、実績の開始（meetingActualSpan）の昇順で返す", () => {
+  const d = data([], [
+    mtg("m1", D, "09:00", "10:00", { confirmed: true, actual: { start: "11:00", end: "11:30" } }), mtg("m2", D, "10:00", "10:30", { confirmed: true }),
+    mtg("m3", D, "12:00", "13:00"), mtg("m4", D, "13:00", "14:00", { confirmed: true, skip: true }), mtg("m5", "2026-11-01", "09:00", "10:00", { confirmed: true }),
+  ]);
+  assert.deepEqual(periodMeetings(d, { start: D, end: D }).map((m) => m.id), ["m2", "m1"]);
+});

@@ -1,7 +1,7 @@
 // 作業枠（予定／実績）の規則。枠は「作業した時間の記録」で、タスクの状態は変えない。すべて不変更新。
-import { toMin, toHHMM, isTime, isWeekend, followEndTime } from "./dates.js";
+import { toMin, toHHMM, isTime, isWeekend, followEndTime, nowLocal } from "./dates.js";
 import { offDayChecker } from "./holidays.js";
-import { editLockReason } from "./schema.js";
+import { editLockReason, isClosed } from "./schema.js";
 
 export const MIN_LEN = 15;
 /** 実績（actual）を持つ予定の枠の、予定の日付・時刻を変えようとしたときの拒否の理由（実績を外すと変えられる） */
@@ -17,8 +17,9 @@ export function ownerOf(data, id) {
 /** タスクの全枠に taskId（持ち主の ID）・title・projectId を付けて平らに */
 export const allSessions = (data) => data.tasks.flatMap((t) => (t.sessions ?? []).map((s) => ({ ...s, taskId: t.id, title: t.title, projectId: t.projectId })));
 const findSession = (data, id) => allSessions(data).find((s) => s.id === id);
-/** 枠・タスクの編集を断る理由（閉じたプロジェクト、または Done のタスク）。枠は持ち主のタスクで見る。allowDone: 作業中の終了が実績を書くときだけ、Done のタスクも通す */
-const lockOf = (data, x, allowDone = false) => {
+/** 枠・タスクの編集を断る理由（閉じたプロジェクト、または Done のタスク）。枠は持ち主のタスクで見る。allowDone: 作業中の終了が実績を書くときだけ、Done のタスクも通す。allowLocked: 稼働タブの実績の操作だけ、Done・完了したプロジェクトの両方を通す（allowDone を含む） */
+const lockOf = (data, x, allowDone = false, allowLocked = false) => {
+  if (allowLocked) return null;
   const t = x.status !== undefined ? x : data.tasks.find((o) => o.id === x.taskId) ?? x;
   const why = editLockReason(data, t);
   return allowDone && why && !editLockReason(data, { ...t, status: "To Do" }) ? null : why;
@@ -82,9 +83,9 @@ export function addSession(data, taskId, slot) {
 }
 
 /** 実績の枠を足す。予定と重なってよい（実績どうしは不可）。休みの日にも置ける。開始が今より後は error */
-export function addActual(data, taskId, slot, now, { allowDone = false } = {}) {
+export function addActual(data, taskId, slot, now, { allowDone = false, allowLocked = false } = {}) {
   if (!ownerOf(data, taskId)) return { data, error: `タスク ${taskId} がありません` };
-  if (lockOf(data, ownerOf(data, taskId).item, allowDone)) return { data, error: lockOf(data, ownerOf(data, taskId).item, allowDone) };
+  if (lockOf(data, ownerOf(data, taskId).item, allowDone, allowLocked)) return { data, error: lockOf(data, ownerOf(data, taskId).item, allowDone, allowLocked) };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, undefined, "actual");
   if (r.error) return { data, error: r.error };
@@ -93,10 +94,10 @@ export function addActual(data, taskId, slot, now, { allowDone = false } = {}) {
 }
 
 /** 予定の枠の実績（actual）を書く（あれば上書き）。ほかの実績の区間とは重ねられない。休みの日にも書ける。開始が今より後は error */
-export function setActual(data, sessionId, slot, now, { allowDone = false } = {}) {
+export function setActual(data, sessionId, slot, now, { allowDone = false, allowLocked = false } = {}) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
-  if (lockOf(data, cur, allowDone)) return { data, error: lockOf(data, cur, allowDone) };
+  if (lockOf(data, cur, allowDone, allowLocked)) return { data, error: lockOf(data, cur, allowDone, allowLocked) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (startsLater(slot, now)) return { data, error: "まだ始まっていない時間には実績を入れられません" };
   const r = check(data, slot, sessionId, "actual", "実績");
@@ -105,13 +106,14 @@ export function setActual(data, sessionId, slot, now, { allowDone = false } = {}
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, actual })), ...(r.warning && { warning: r.warning }) };
 }
 
-/** 予定の枠の actual だけを外す（予定の枠は残る） */
-export function clearActual(data, sessionId) {
+/** 予定の枠の actual だけを外す（予定の枠は残る）。allowLocked でも、Done のタスクのまだ始まっていない予定の枠は外せない（外すと「未来の予定枠が残っている」の警告が出る）。now は、その判定に使う */
+export function clearActual(data, sessionId, { allowLocked = false, now = nowLocal() } = {}) {
   const cur = findSession(data, sessionId);
   if (!cur) return { data, error: `枠 ${sessionId} がありません` };
-  if (lockOf(data, cur)) return { data, error: lockOf(data, cur) };
+  if (lockOf(data, cur, false, allowLocked)) return { data, error: lockOf(data, cur, false, allowLocked) };
   if (cur.kind === "actual") return { data, error: "この枠は実績だけの枠です" };
   if (!cur.actual) return { data, error: "この枠には実績がありません" };
+  if (allowLocked && isClosed(data.tasks.find((t) => t.id === cur.taskId)) && startsLater(cur, now)) return { data, error: "未来の予定の枠は外せません" };
   return { data: mapSessions(data, sessionId, ({ actual, ...s }) => s) };
 }
 
@@ -147,10 +149,10 @@ export function resizeSession(data, sessionId, end, now) {
  * 戻り値は { data, warning? }（会議と重なるときの warning は moveSession と同じ。保存はする）。
  * 失敗は例外（メッセージに欄の名前「日付」「開始」「終了」を入れる）。時刻の形（HH:MM）の検査は呼び出し側で行う。
  */
-export function retimeSession(data, sessionId, { date, start, end }, now) {
+export function retimeSession(data, sessionId, { date, start, end }, now, { allowLocked = false } = {}) {
   const cur = findSession(data, sessionId);
   if (!cur) throw new Error(`枠 ${sessionId} がありません`);
-  if (lockOf(data, cur)) throw new Error(lockOf(data, cur));
+  if (lockOf(data, cur, false, allowLocked)) throw new Error(lockOf(data, cur, false, allowLocked));
   if (cur.actual) throw new Error(ACTUAL_PLAN_FIXED);
   const next = { date, start, end: start !== cur.start && end === cur.end ? followEndTime(cur.start, cur.end, start) : end };
   const fail = (m) => { throw new Error(/日付|開始|終了/.test(m) ? m : `${date !== cur.date && /置けません/.test(m) ? "日付" : "開始・終了"}: ${m}`); };
@@ -160,9 +162,9 @@ export function retimeSession(data, sessionId, { date, start, end }, now) {
   return { data: mapSessions(data, sessionId, (s) => ({ ...s, ...next })), ...(r.warning && { warning: r.warning }) };
 }
 
-export function removeSession(data, sessionId) {
+export function removeSession(data, sessionId, { allowLocked = false } = {}) {
   const cur = findSession(data, sessionId);
-  if (cur && lockOf(data, cur)) throw new Error(lockOf(data, cur));
+  if (cur && lockOf(data, cur, false, allowLocked)) throw new Error(lockOf(data, cur, false, allowLocked));
   return mapOwners(data, (t) => ((t.sessions ?? []).some((s) => s.id === sessionId) ? { ...t, sessions: t.sessions.filter((s) => s.id !== sessionId) } : t));
 }
 
