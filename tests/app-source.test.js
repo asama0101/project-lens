@@ -541,11 +541,12 @@ test("app.js: リストの確認の行（askrow）の中のクリックで、待
 test("app.js: 日付の欄（data-date）は、キャプチャ段階の change で parseDateInput により YYYY-MM-DD に直し、読めないときは元の値に戻して通知し、ほかの処理に渡さない。Enter の確定も先に直す。「📅」は showPicker（使えないときは focus・click）", () => {
   const fn = src.slice(src.indexOf("function normalizeDateField(el)"), src.indexOf("function normalizeDateField(el)") + 600);
   assert.ok(fn.includes("parseDateInput(v)") && fn.includes("el.value = iso") && fn.includes("el.value = el.defaultValue") && fn.includes("日付は 2026/10/20 の形で入力してください"), fn);
-  assert.match(src, /if \(el\.matches\?\.\("\[data-date\]"\) && !normalizeDateField\(el\)\) e\.stopImmediatePropagation\(\);\r?\n\}, true\);/);
-  assert.match(src, /if \(!normalizeDateField\(e\.target\)\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); \}\r?\n\}, true\);/);
+  assert.match(src, /if \(el\.matches\?\.\("\[data-date\]"\) && !normalizeDateField\(el\)\) e\.stopImmediatePropagation\(\);\r?\n\};/);
+  assert.match(src, /if \(!normalizeDateField\(e\.target\)\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); \}\r?\n\};/);
+  for (const ev of ["change", "keydown", "click"]) assert.match(src, new RegExp(`root\\.addEventListener\\("${ev}", date\\w+Capture, true\\)`), `view と #addpop の両方に、キャプチャで付ける: ${ev}`);
   assert.ok(src.includes("try { pick.showPicker(); } catch { pick.focus(); pick.click(); }"));
   assert.ok(src.includes('field.dispatchEvent(new Event("change", { bubbles: true }))'), "選んだ日は、文字の欄の change として流す");
-  assert.ok(src.indexOf("function normalizeDateField") < src.indexOf('view.addEventListener("change", (e) => { const el = e.target; setTimeout(() => onChange(el), 0); });'), "ほかの change の処理より前に登録する");
+  assert.ok(src.indexOf("function normalizeDateField") < src.indexOf('root.addEventListener("change", onChangeSoon);'),"ほかの change の処理より前に登録する");
   assert.ok(!src.includes("validity.badInput"), "日付の欄の部分入力の判定は持たない（文字の欄のため）");
 });
 
@@ -670,7 +671,7 @@ test("app.js: 読み直しの描き直しを、打ちかけの入力の間は待
   assert.match(src, /const flushSoon = \(\) => setTimeout\(\(\) => \{ if \(!pressing\) sync\.flush\(\); \}, 0\);/, "setTimeout で、change の処理・フォーカスの移動のあとに flush。押している間はしない");
   assert.match(src, /view\.addEventListener\("focusout", flushSoon\)/, "フォーカスが移り終わってから flush");
   assert.match(src, /view\.addEventListener\("change", flushSoon\)/, "change の処理（setTimeout）のあとで flush");
-  assert.ok(src.indexOf('view.addEventListener("change", (e) => { const el = e.target; setTimeout(() => onChange(el), 0); });') < src.indexOf('view.addEventListener("change", flushSoon)'), "onChange の登録が先（同じ change で onChange のあとに flush が走る）");
+  assert.ok(src.indexOf('root.addEventListener("change", onChangeSoon);') < src.indexOf('view.addEventListener("change", flushSoon)'), "onChange の登録が先（同じ change で onChange のあとに flush が走る）");
   // マウスで押したボタンを、描き直しで消さない（押す → change・focusout → 描き直し → 離す、だとクリックが届かない）。離したあと（click の処理のあと）に flush
   assert.match(src, /document\.addEventListener\("pointerdown", [^\n]*pressing = true[^\n]*, true\)/);
   assert.match(src, /document\.addEventListener\("pointerup", release, true\)/);
@@ -1254,7 +1255,8 @@ test("app.js: 「タスク追加」を開いたまま、メニューからもう
 
 test("app.js: Enter で確定する欄は data-enter に一本化する。変換中（isComposing・keyCode 229）は確定しない。欄ごとのセレクタの列挙は持たない", () => {
   assert.ok(src.includes("const imeActive = (e) => e.isComposing || e.keyCode === 229;"), "変換中の判定は 1 か所");
-  assert.match(src, /view\.addEventListener\("keydown", \(e\) => \{\s*const en = e\.target\.closest\?\.\("\[data-enter\]"\);\s*if \(en && e\.key === "Enter" && !imeActive\(e\)\) \{ e\.preventDefault\(\); ENTER\[en\.dataset\.enter\]\?\.\(en\); return; \}/);
+  assert.match(src, /function enterConfirm\(e\) \{\s*const en = e\.target\.closest\?\.\("\[data-enter\]"\);\s*if \(!en \|\| e\.key !== "Enter" \|\| imeActive\(e\)\) return false;\s*e\.preventDefault\(\); ENTER\[en\.dataset\.enter\]\?\.\(en\);\s*return true;/);
+  assert.match(src, /view\.addEventListener\("keydown", \(e\) => \{\s*if \(enterConfirm\(e\)\) return;/, "view の Enter");
   const map = src.slice(src.indexOf("const ENTER = "), src.indexOf("const ENTER = ") + 1500);
   for (const a of ["gadd", "urgent", "rule", "holiday", "extraday", "wait", "ckadd"]) assert.ok(new RegExp(`\\b${a}: `).test(map), a);
   for (const old of ['matches("[data-rnew]")', 'matches("[data-hnew],[data-hto],[data-hnote]")', 'matches("[data-wnew],[data-wnote]")', 'matches("[data-waitparty]")', 'matches("[data-ug=\\"title\\"]")']) assert.ok(!src.includes(old), old);
@@ -1299,7 +1301,7 @@ test("theme.css: 赤い欄（.in.bad）の規則は、#view の外にある依�
 });
 
 test("app.js: 一括操作の除外の報告は、文字数に比例した表示時間で出す（3.2 秒では読み切れない）", () => {
-  assert.match(src, /function toast\(msg, ms = 3200\)/);
+  assert.match(src, /function toast\(msg, ms = 3200, action = null\)/);
   assert.match(src, /setTimeout\(\(\) => \{ t\.hidden = true; \}, ms\)/);
   const fn = src.slice(src.indexOf("function bulkRun("), src.indexOf("function submitWait("));
   assert.match(fn, /Math\.min\(20000, 3200 \+ skip\.length \* 120\)/);
@@ -1717,7 +1719,7 @@ test("会議の設定: プロジェクトの select（data-mt=projectId・data-m
 
 test("欄外のクリックで、タスク追加の下書きを外さない対象は、欄（.mtgform・.actform）・その場入力（.inl）とカレンダーのブロック", () => {
   assert.ok(src.includes('if (S.urgentDraft && !q(".blk,.runask,.mtgform,.actform,.inl")) { clearSel(); cleared = true; }'));
-  assert.ok(src.includes("if (view.contains(e.target) || !S.urgentDraft) return;"));
+  assert.ok(src.includes('if (view.contains(e.target) || e.target.closest("#addpop") || !S.urgentDraft) return;'), "「＋ 追加」の窓の中のクリックは、下書きを外さない");
 });
 
 test("focusSelector は、実績修正の欄（data-af）も扱う", () => {
@@ -2187,4 +2189,31 @@ test("app.js: moveNowLine は .nowline の top を calendarGeometry().tp(...) �
   const m = src.match(/function moveNowLine\(\) \{[\s\S]*?\n\}/)?.[0] ?? "";
   assert.match(m, /querySelectorAll\("\.nowline"\)/);
   assert.match(m, /calendarGeometry\(\)\.tp\(toMin\(clock\(\)\.time\)\)/);
+});
+
+test("「＋ 追加」の窓: index.html の <dialog id=addpop> は 1 つで、#toast より前、<main の外。app.js は showModal で開く", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.equal(html.match(/<dialog id="addpop"/g)?.length, 1);
+  const at = html.indexOf('<dialog id="addpop"');
+  assert.ok(at < html.indexOf('<div id="toast"'), "#toast より前");
+  assert.ok(at > html.indexOf("</main>"), "<main> の外（</main> のあと）");
+  assert.match(html, /<dialog id="addpop" aria-labelledby="addpop-title">/);
+  assert.ok(src.includes("showModal("));
+});
+
+test("「＋ 追加」の窓: #addpop に keydown・click・change のリスナーを付け、Enter は imeActive で止め、Esc は早期 return する", () => {
+  assert.match(src, /addpop\.addEventListener\("keydown"/);
+  assert.match(src, /addpop\.addEventListener\("click"/);
+  assert.match(src, /for \(const root of \[view, addpop\]\) \{[^}]*root\.addEventListener\("change"/, "change は view と #addpop の両方");
+  assert.match(src, /addpop\.addEventListener\("cancel"/, "Esc（cancel）で閉じる");
+  assert.match(fnSource("enterConfirm"), /imeActive\(e\)/);
+  assert.match(src, /document\.addEventListener\("keydown", \(e\) => \{\s*if \(\$\("addpop"\)\?\.open\) return;/,"document の Esc は、窓が開いている間は早期 return");
+});
+
+test("toast: action を取り、action が無い呼び出しでは前のボタンを消す", () => {
+  const f = fnSource("toast");
+  assert.match(f, /action = null/);
+  assert.match(f, /querySelector\("\.toast-act"\)\?\.remove\(\)/, "前のボタンを消す");
+  assert.ok(f.indexOf('querySelector(".toast-act")?.remove()') < f.indexOf("if (action)"), "消すのは action の判定より前（action が無いときも消える）");
+  assert.match(f, /action\.run\(\)/);
 });

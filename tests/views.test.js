@@ -5252,3 +5252,21 @@ test("renderWeekSide: 週表示の右の列は、変更前と同じ（候補の�
   assert.ok(prioModule.lateBadgesHtml({ overdue: 3, lapsed: 0 }).includes("期限超過 3日"), "既定は期限超過を含む");
   assert.ok(!prioModule.lateBadgesHtml({ overdue: 3, lapsed: 2 }, { overdue: false }).includes("期限超過") && prioModule.lateBadgesHtml({ overdue: 3, lapsed: 2 }, { overdue: false }).includes("回答予定"), "overdue:false は期限超過だけ消す");
 });
+
+// 「＋ 追加」の窓（dialog）の中身。項目は、このあと足す（ここは、見出し・ボタン・知らせの段落）
+import { taskDialogHtml, projectDialogHtml } from "../plugins/project-lens/src/ui/views/addpop.js";
+test("taskDialogHtml: 見出し『タスク追加』、ボタン『追加』『追加して続ける』『キャンセル』、失敗と成功の知らせの段落", () => {
+  const h = taskDialogHtml({ projects: [], tasks: [] }, {}, "2026-10-20");
+  assert.match(h, /<h2 id="addpop-title">タスク追加<\/h2>/);
+  for (const b of ["追加", "追加して続ける", "キャンセル"]) assert.match(h, new RegExp(`<button[^>]*>${b}</button>`), b);
+  assert.match(h, /<p role="alert" data-ap-alert hidden>/);
+  assert.match(h, /<p role="status" data-ap-status hidden>/);
+});
+test("projectDialogHtml: 見出し『プロジェクトを追加』、ボタン『追加』『キャンセル』（『追加して続ける』は無い）、知らせの段落", () => {
+  const h = projectDialogHtml({}, "2026-10-20");
+  assert.match(h, /<h2 id="addpop-title">プロジェクトを追加<\/h2>/);
+  for (const b of ["追加", "キャンセル"]) assert.match(h, new RegExp(`<button[^>]*>${b}</button>`), b);
+  assert.doesNotMatch(h, /追加して続ける/);
+  assert.match(h, /role="alert"/);
+  assert.match(h, /role="status"/);
+});

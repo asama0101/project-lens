@@ -18,6 +18,7 @@ const S = {
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
+const addpop = $("addpop"); // 「＋ 追加」の窓。#view の外にあるので、view にだけ付けた入力の処理は、同じ関数を addpop にも付ける
 
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
 const taskTitle = (id) => S.data.tasks.find((t) => t.id === id)?.title ?? id;
@@ -27,9 +28,16 @@ const CLOSED_MS = 8000; // closedMsg は長いので、既定（3.2 秒）より
 const closedMsg = (name, to) => `「${name}」を${to}にしました。見るには「完了を表示」を押すか、プロジェクトの選択で ${name} を選んでください`;
 
 /** ms: 表示時間（省略は 3.2 秒）。長い通知（一括操作の除外の報告）は、読み切れる長さを渡す */
-function toast(msg, ms = 3200) {
+function toast(msg, ms = 3200, action = null) {
   const t = $("toast");
   t.textContent = msg;
+  t.querySelector(".toast-act")?.remove(); // 前のボタンは残さない
+  if (action) {
+    const b = document.createElement("button");
+    b.className = "toast-act"; b.textContent = action.label;
+    b.addEventListener("click", () => { t.hidden = true; clearTimeout(toast.h); action.run(); });
+    t.append(b);
+  }
   t.hidden = false;
   clearTimeout(toast.h);
   toast.h = setTimeout(() => { t.hidden = true; }, ms);
@@ -565,6 +573,24 @@ function openUrgent() {
   render(); view.querySelector('[data-ug="title"]')?.focus();
 }
 
+/** 「＋ 追加」の窓（dialog）を開く。タブは移さない。開く前に、openUrgent と同じ後始末をする */
+function openAddPop(kind) {
+  clearSel(); S.tpop = null; S.projSort = false; S.pendingDone = null; S.ruleError = "";
+  addpop.dataset.kind = kind;
+  const { date: today } = clock();
+  addpop.innerHTML = kind === "task" ? taskDialogHtml(S.data, S.apDraft ?? {}, today) : projectDialogHtml(S.apDraft ?? {}, today);
+  render();
+  if (!addpop.open) addpop.showModal();
+  addpop.querySelector("input,select,textarea")?.focus();
+}
+/** 窓を閉じて、「＋ 追加」のボタンへフォーカスを戻す */
+function closeAddPop() {
+  if (addpop.open) addpop.close();
+  $("filebar").querySelector("[data-addmenu]")?.focus();
+}
+addpop.addEventListener("cancel", (e) => { e.preventDefault(); if (!imeActive(e)) closeAddPop(); }); // Esc。背景を押しても閉じない（click は何もしない）
+addpop.addEventListener("click", (e) => { if (e.target.closest("[data-ap-cancel]")) closeAddPop(); });
+
 /** 「＋ 追加」のメニューを閉じる（描き直しで filebar が作り直されたときも閉じた状態に戻る） */
 function closeAddMenu() {
   const m = $("addmenu");
@@ -620,7 +646,7 @@ document.addEventListener("click", (e) => {
   if (S.fileInfo && !e.target.closest(".fileinfo,[data-fileinfo]")) closeFileInfo(); // 札の詳細は、外のクリックで閉じる（以降の処理は、そのまま続ける）
   if (S.projSort && !e.target.closest(".psort,[data-projsort]")) { S.projSort = false; render(); return; } // 並べ替えの窓は、窓と「並べ替え」の外のクリックで閉じる（↑↓で描き直しても、キャプチャ段階なので中の判定を誤らない）
   if (S.tpop && !view.contains(e.target)) { S.tpop = null; render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
-  if (view.contains(e.target) || !S.urgentDraft) return;
+  if (view.contains(e.target) || e.target.closest("#addpop") || !S.urgentDraft) return; // 「＋ 追加」の窓の中のクリックは、下書き・選択を外さない
   if (e.target.closest("[data-urgent-open],#addmenu,.fileinfo,[data-fileinfo]")) return; // 「＋ 追加」のメニューの項目は、それぞれの開く処理（openUrgent など）が外す（スケジュール画面で開いていれば、打った入力を残す）
   clearSel();
   render();
@@ -1211,7 +1237,7 @@ function normalizeDateField(el) {
 }
 // 日付の欄の確定は、ほかの change の処理より先に（キャプチャ段階で）直す。読めない値は、ほかの処理に渡さない。
 // 「📅」で選んだ日（隠れた日付の欄 .dpick-in の change）は、文字の欄に写して、文字の欄の change として流す
-view.addEventListener("change", (e) => {
+const dateChangeCapture = (e) => {
   const el = e.target;
   if (el.matches?.(".dpick-in")) {
     e.stopImmediatePropagation();
@@ -1220,22 +1246,29 @@ view.addEventListener("change", (e) => {
     return;
   }
   if (el.matches?.("[data-date]") && !normalizeDateField(el)) e.stopImmediatePropagation();
-}, true);
+};
 // Enter で確定する欄（休み・営業日の追加）も、先に日付を直す
-view.addEventListener("keydown", (e) => {
+const dateEnterCapture = (e) => {
   if (e.key !== "Enter" || imeActive(e) || !e.target.matches?.("[data-date]")) return;
   if (!normalizeDateField(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
-}, true);
+};
 // 「📅」: 隠れた日付の欄に今の値を入れて、ブラウザの日付の選択を開く（showPicker が使えないときは、その欄を押す）
-view.addEventListener("click", (e) => {
+const datePickCapture = (e) => {
   const b = e.target.closest?.("[data-datepick]");
   if (!b) return;
   e.stopImmediatePropagation();
   const box = b.closest(".dfield"), pick = box.querySelector(".dpick-in"), field = box.querySelector("[data-date]");
   pick.value = parseDateInput(field.value) ?? "";
   try { pick.showPicker(); } catch { pick.focus(); pick.click(); }
-}, true);
-view.addEventListener("change", (e) => { const el = e.target; setTimeout(() => onChange(el), 0); });
+};
+const onChangeSoon = (e) => { const el = e.target; setTimeout(() => onChange(el), 0); };
+// view と #addpop（#view の外の dialog）で、同じ入力の処理を共有する
+for (const root of [view, addpop]) {
+  root.addEventListener("change", dateChangeCapture, true);
+  root.addEventListener("keydown", dateEnterCapture, true);
+  root.addEventListener("click", datePickCapture, true);
+  root.addEventListener("change", onChangeSoon);
+}
 // 設定タブの節の開閉は、描き直さずに記録して保存する（toggle はバブリングしないので、キャプチャで受ける）。描き直しでは S.settingsClosed から開閉を復元する
 view.addEventListener("toggle", (e) => {
   const el = e.target;
@@ -1701,6 +1734,7 @@ view.addEventListener("keydown", (e) => {
   S.sview = "day"; moveSdate(dh.dataset.day);
 });
 document.addEventListener("keydown", (e) => {
+  if ($("addpop")?.open) return; // 窓が開いている間の Esc は、窓の cancel が受ける（下の画面の窓・入力欄は閉じない）
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
@@ -1725,9 +1759,16 @@ const ENTER = {
   bkdays: () => bulkRun("shift"),
   bkdate: () => bulkRun("date"),
 };
-view.addEventListener("keydown", (e) => {
+/** Enter で確定する欄（data-enter）なら、確定して true（変換中の Enter は、確定しない）。view と #addpop で共有 */
+function enterConfirm(e) {
   const en = e.target.closest?.("[data-enter]");
-  if (en && e.key === "Enter" && !imeActive(e)) { e.preventDefault(); ENTER[en.dataset.enter]?.(en); return; }
+  if (!en || e.key !== "Enter" || imeActive(e)) return false;
+  e.preventDefault(); ENTER[en.dataset.enter]?.(en);
+  return true;
+}
+addpop.addEventListener("keydown", (e) => { enterConfirm(e); });
+view.addEventListener("keydown", (e) => {
+  if (enterConfirm(e)) return;
   if (e.key === "Escape" && e.target.matches("[data-gadd]")) { S.addAt = null; render(); return; }
   if (e.key === "Escape" && e.target.matches("[data-msadd-name],[data-msadd-date]")) { S.msAdd = null; render(); return; }
 });

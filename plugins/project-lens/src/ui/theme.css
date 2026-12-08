@@ -606,6 +606,16 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .tfield .tf-err:empty{display:none}
 .tfield input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-soft)}
 
+/* 「＋ 追加」の窓（タブを移さずに開く dialog） */
+#addpop{width:min(480px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
+#addpop::backdrop{background:rgba(20,30,50,.45)}
+#addpop h2{margin:0 0 10px;font-size:16px}
+#addpop [data-ap-alert]{color:var(--bad-ink);background:var(--bad-soft);border-radius:6px;padding:6px 10px;margin:8px 0}
+#addpop [data-ap-status]{color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:6px 10px;margin:8px 0}
+#addpop [hidden]{display:none}
+#addpop .ap-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.toast .toast-act{margin-left:10px;font:inherit;font-size:13px;color:var(--bg);background:transparent;border:1px solid var(--bg);border-radius:6px;padding:1px 10px;cursor:pointer}
+
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
 #banner:not(:empty){margin-block:8px}
