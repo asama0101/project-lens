@@ -380,6 +380,7 @@ export function switchAskHtml(data, askSwitch) {
  * @param opts.showSkipped  true なら「参加しない」の会議も出す（既定は出さない）
  * @param opts.showDue   false なら週表示の期限の行を閉じる（既定は開く）
  * @param opts.askSwitch 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。switchAskHtml）
+ * @param opts.wkPlanOff 週表示の「選んだ日の予定」を畳んでいるか（既定は開く）
  * @param opts.wkDay     週表示で選んだ日（カレンダーの下の「選んだ日の予定」に出す）。無い・週の外なら、今日（週に今日が無ければ月曜）
  */
 export function renderSchedule(data, today, opts) {
@@ -415,7 +416,7 @@ export function renderSchedule(data, today, opts) {
     return `<div class="sday"><section class="panel">${head}${band}<div class="dgrid">${cal}${side}</div></section></div>${pop}`;
   }
   const wkDay = days.includes(opts.wkDay) ? opts.wkDay : days.includes(today) ? today : days[0]; // 週表示のカレンダーの下の「選んだ日の予定」（dayPlanHtml の行と、行の下のその場入力）
-  const plan = `<section class="panel wkplan" aria-labelledby="h-wp"><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2>${dayPlanHtml(data, today, wkDay, sideOpts)}</section>`;
+  const plan = `<details class="panel wkplan fold" data-wkfold aria-labelledby="h-wp"${opts.wkPlanOff ? "" : " open"}><summary><h2 id="h-wp">選んだ日の予定（${fmtMD(wkDay)}）</h2></summary>${dayPlanHtml(data, today, wkDay, sideOpts)}</details>`; // 見出しを押して開閉する（畳むと、カレンダーの枠が高くなる。theme.css）
   return `<div class="cols"><section class="panel">${head}${cal}${plan}</section>${side}</div>${pop}`;
 }
 

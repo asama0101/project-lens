@@ -273,7 +273,7 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .blk.task{padding-bottom:6px}
 .blk.task.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .blk.task.act{background:var(--line-soft);color:var(--muted);border:1px solid var(--line);border-left:6px solid var(--accent)}
-.blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}
+.blk.task.unconf{background:color-mix(in srgb,var(--plan-bg) 50%,var(--surface));border:1px dashed var(--accent);border-left:4px dashed var(--accent)}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
 .blk .rz::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--ink);opacity:.35}
 .nowline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--bad);z-index:6;pointer-events:none}
@@ -319,12 +319,11 @@ tr.hl td{transition:background .3s}
 .slegend span{display:inline-flex;align-items:center}
 .sw{display:inline-block;width:20px;height:12px;border-radius:3px;margin-right:6px}
 .sw.mtg{background:var(--meeting)}
-.blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}
+.blk.mtg.unconf{background:color-mix(in srgb,var(--meeting) 50%,var(--surface));color:var(--ink);border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}
 .sw.plan{background:var(--plan-bg);border:1px solid var(--accent);border-left-width:4px}
 .sw.act{background:var(--line-soft);border:1px solid var(--line);border-left:6px solid var(--accent)}
-.sw.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--warn)}
-.sw.unconf.t{border-left-color:var(--accent)}
-.sw.unconf.m{border-left-color:var(--meeting-edge)}
+.sw.unconf.t{background:color-mix(in srgb,var(--plan-bg) 50%,var(--surface));border:1px dashed var(--accent);border-left:4px dashed var(--accent)}
+.sw.unconf.m{background:color-mix(in srgb,var(--meeting) 50%,var(--surface));border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}
 .sw.now{height:0;border-radius:0;border-top:2px solid var(--bad)}
 .btn:disabled{opacity:.5;cursor:default;border-color:var(--line);color:var(--muted)}
 
@@ -701,8 +700,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 週表示のカレンダーの枠は、下に「選んだ日の予定」を出すので縮める: 高さの上限は、画面の高さから固定の段（ヘッダー・操作の行・入力欄）を引いた値の約半分（下限 240px）で、中で縦にスクロールする */
 #view .cal.wk{max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2));overflow-y:auto}
 /* 週表示の「選んだ日の予定」も、高さの上限をカレンダーの枠と同じ式にし、枠と欄を合わせて約 1 画面にする。見出しは欄の上に残し、行の一覧だけを中で縦にスクロールする（padding は、強調の outline を切らないため） */
-#view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}
-#view .wkplan>.tdlist{min-height:0;overflow-y:auto;padding:3px}
+#view .wkplan{margin-top:12px} /* 行は全部出す（欄の中でスクロールさせない）。見出しを押して畳める */
+#view:has(.wkplan:not([open])) .cal.wk{max-height:max(240px,calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 170px))} /* 畳んだら、カレンダーの枠を、ほぼ 1 画面の高さまで広げる */
 #view .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + 8px);scroll-margin-bottom:64px} /* 行へ移るとき、ページの固定の段と、下端の「Claude Code に依頼する」の帯に隠れない */
 #view .sday .cal-body .blk{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px);scroll-margin-bottom:96px} /* 開始の直後に作業中の枠へ動かすとき（showRunningRow）と「これより後に N 件」を押したとき、ページの固定の段と下端の帯（.ib 52px + .tl-more 36px + 余白 8px）に隠れない */
 #view .sday .dayright .tdlist>li{scroll-margin-top:calc(var(--hh,0px) + var(--stop-h,0px) + var(--slot-h,0px) + var(--band-h,0px) + 8px)} /* 日表示の右の列の行（900px 以下で積むとき）は、作業中の帯の下にも隠れない */

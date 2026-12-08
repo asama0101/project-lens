@@ -299,7 +299,7 @@ test("app.js: 設定タブの節の開閉は、toggle イベント（バブリ�
   assert.match(src, /renderSettings\(S\.data, today, \{ ruleError: S\.ruleError, closed: S\.settingsClosed, startup: S\.startup \}\)/);
   const i = src.indexOf('view.addEventListener("toggle"');
   assert.ok(i > 0);
-  const fn = src.slice(i, i + 450);
+  const fn = src.slice(i, i + 700);
   assert.match(fn, /matches\("details\[data-fold\]"\)/);
   assert.match(fn, /saveSettingsClosed\(/);
   assert.doesNotMatch(fn, /render\(\)/);
@@ -337,7 +337,7 @@ test("app.js: 描き直しで、ガントの横のスクロール位置（scroll
   assert.match(fn, /window\.scrollY/);
   assert.match(fn, /window\.scrollTo\(0, /);
   assert.match(fn, /view\.style\.minHeight/, "描き直しの間、ページが縮んで scrollY が飛ばないようにする");
-  assert.doesNotMatch(fn.replace('const wkTop = view.querySelector(".cal.wk")?.scrollTop;', "").replace("if (wk && wkTop != null) wk.scrollTop = wkTop;", "").replace('const planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop;', "").replace("if (plan && planTop) plan.scrollTop = planTop;", ""), /scrollTop/, "ガントの枠は縦にスクロールしない（縦の位置を戻すのは、週表示のカレンダーの枠と「選んだ日の予定」の一覧だけ）");
+  assert.doesNotMatch(fn.replace('const wkTop = view.querySelector(".cal.wk")?.scrollTop;', "").replace("if (wk && wkTop != null) wk.scrollTop = wkTop;", ""), /scrollTop/, "ガントの枠は縦にスクロールしない（縦の位置を戻すのは、週表示のカレンダーの枠と「選んだ日の予定」の一覧だけ）");
   const al = stk.slice(stk.indexOf("function alignGScrolls"), stk.indexOf("function alignGScrolls") + 600);
   assert.match(al, /scrollLeft - /, "差があるときだけ代入する（ループしない）");
   assert.match(stk, /classList\.contains\("gscroll"\)\) return;\s+if \(aligned\.get\(gs\) === gs\.scrollLeft\)/, "そろえたときに起きる scroll は、そろえ直さない（動いている枠を引き戻さない）");
@@ -806,12 +806,13 @@ test("theme.css: 日表示の右の列（900px 以下で積むとき）の行は
   assert.ok(!css.includes("#view .wkplan .tdlist>li"), "欄の中の行には付けない（欄の中のスクロールでも、固定の段の高さだけ離れてしまう）");
 });
 
-test("theme.css・app.js: 週表示の「選んだ日の予定」は、見出しを欄の上に残し、行の一覧だけを欄の中で縦にスクロールする。欄の高さの上限は、カレンダーの枠と同じ式。描き直しでも一覧の位置を保つ", () => {
-  assert.ok(css.includes("#view .wkplan{margin-top:12px;display:flex;flex-direction:column;max-height:max(240px,calc((100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px)) / 2))}"), "枠と同じ式・下限");
-  assert.match(css, /#view \.wkplan>\.tdlist\{min-height:0;overflow-y:auto;/);
-  const r = fnSource("render");
-  assert.ok(r.includes('planTop = view.querySelector(".wkplan>.tdlist")?.scrollTop'), r);
-  assert.ok(r.indexOf("planTop =") < r.indexOf("view.innerHTML = renderBody();") && r.indexOf("plan.scrollTop = planTop") > r.indexOf("view.innerHTML = renderBody();"));
+test("theme.css・app.js: 週表示の「選んだ日の予定」は、高さの上限もスクロールも持たず（行が欄の中で隠れない）、畳むとカレンダーの枠が広がる。開閉は S.wkPlanOff に控えて、描き直さない", () => {
+  assert.ok(css.includes("#view .wkplan{margin-top:12px}"), "上限・flex を持たない");
+  assert.ok(!/#view \.wkplan[^{]*\{[^}]*(max-height|overflow)/.test(css), "欄は、高さの上限もスクロールも持たない");
+  assert.ok(css.includes("#view:has(.wkplan:not([open])) .cal.wk{max-height:max(240px,calc(100vh - var(--hh,0px) - var(--stop-h,0px) - var(--slot-h,0px) - 170px))}"), "畳んだら、カレンダーの枠を、ほぼ 1 画面の高さまで広げる");
+  const src = readFileSync(new URL("../plugins/project-lens/src/ui/app.js", import.meta.url), "utf8");
+  assert.ok(src.includes('if (el.matches("details[data-wkfold]")) { S.wkPlanOff = !el.open; return; }'), "toggle で控える（描き直さない）");
+  assert.ok(src.includes("wkPlanOff: S.wkPlanOff") && !fnSource("render").includes(".wkplan>.tdlist"), "描画へ渡す。一覧の scrollTop は控えない");
 });
 
 test("sticky.js・theme.css・app.js: 週表示の期限の行は、日付の見出しの下（--dh-h）に固定し、高さを --due-h に測る。開いたセルは高さの上限で、中でスクロールする。開閉（data-sdue）は showDue を反転して保存する", () => {
@@ -1830,15 +1831,15 @@ test("theme.css: 操作の行の題の箱（.ttlbox）は最小幅を持つ（�
   assert.match(box, /min-width:\s*11em/);
 });
 
-test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認は背景と点線の枠が琥珀で、左の帯だけタスク（青緑）と会議（緑）で分ける。未確認の会議の見本（.sw.mtgun）は持たない", () => {
+test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指定）の 3 か所）。未確認は点線の枠で示し、背景と枠の色はタスク（予定の背景を半分に薄めた青緑・青緑）と会議（会議の背景を半分に薄めた緑・緑）で分ける（琥珀にしない）。未確認の会議の見本（.sw.mtgun）は持たない", () => {
   const block = (re) => css.match(re)[1];
   const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
   for (const v of ["--meeting:#D6E9C0;", "--meeting-line:#739E50;", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
   for (const d of darks) for (const v of ["--meeting:#283F1E;", "--meeting-line:#5E8E42;", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
   assert.ok(!/--meeting[a-z-]*:\s*[a-z-]*gradient/.test(css), "会議は単色（斜線を使わない）");
-  assert.ok(css.includes(".blk.mtg.unconf{background:var(--warn-soft);color:var(--ink);border:1px dashed var(--warn);border-left:4px dashed var(--meeting-edge)}"));
-  assert.ok(css.includes(".blk.task.unconf{background:var(--warn-soft);border:1px dashed var(--warn);border-left:4px dashed var(--accent)}"));
-  assert.ok(css.includes(".sw.unconf.t{border-left-color:var(--accent)}") && css.includes(".sw.unconf.m{border-left-color:var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.mtg.unconf{background:color-mix(in srgb,var(--meeting) 50%,var(--surface));color:var(--ink);border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}"));
+  assert.ok(css.includes(".blk.task.unconf{background:color-mix(in srgb,var(--plan-bg) 50%,var(--surface));border:1px dashed var(--accent);border-left:4px dashed var(--accent)}"));
+  assert.ok(css.includes(".sw.unconf.t{background:color-mix(in srgb,var(--plan-bg) 50%,var(--surface));border:1px dashed var(--accent);border-left:4px dashed var(--accent)}") && css.includes(".sw.unconf.m{background:color-mix(in srgb,var(--meeting) 50%,var(--surface));border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}"));
   assert.ok(!css.includes(".sw.mtgun"));
 });
 
