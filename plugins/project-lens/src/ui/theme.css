@@ -628,6 +628,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .wl-acts li>.btn.sm{margin-left:6px}
 .wl-acts .inl{margin:4px 0}
 .wl-acts td>div{margin-top:4px}
+/* 稼働の［＋ ほかのタスクの実績を足す］（表の下）: プロジェクト・タスクの選択欄は、日付・時刻の欄と同じ行に並べる */
+.wl-other{margin-top:10px}
+.wl-other .inl-r1 .in:not(.din){max-width:220px}
 
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}

@@ -18,6 +18,15 @@ const fixForm = (a) => {
 const addForm = (add) => inlHtml("wf", "実績を足す", dateIn(add.date), timeFieldHtml({ attr: "wf", start: "", end: "" }),
   `<button class="btn sm primary" data-wladdsave="${esc(add.taskId)}">保存</button><button class="btn sm" data-wladdcancel>キャンセル</button>`);
 
+/** ［＋ ほかのタスクの実績を足す］で選べるタスク: そのプロジェクトのタスク（Done も）。作業中のタスクは、終了するまで足せないので出さない */
+export const otherTasks = (data, projectId) => data.tasks.filter((t) => t.projectId === projectId && !(data.running?.kind === "task" && data.running.taskId === t.id));
+
+/** ［＋ ほかのタスクの実績を足す］を開くときの状態: 最初のプロジェクトとそのタスク、日付は［＋実績を足す］と同じ規則。プロジェクトが無ければ null */
+export function otherInit(data, period, range, today) {
+  const projectId = data.projects[0]?.id;
+  return projectId == null ? null : { projectId, taskId: otherTasks(data, projectId)[0]?.id ?? "", date: addDefaultDate(period, range, today) };
+}
+
 /** ［＋実績を足す］を開くときの日付: 日は選んだ日。週・月は、今日が期間内なら今日、期間が過去なら期間の最終日、期間が未来なら空（未来には実績を置けない） */
 export function addDefaultDate(period, range, today) {
   if (period === "day") return range.start;
@@ -36,8 +45,10 @@ export function reconcileWl(data, wl, range, { own = false, today } = {}) {
   const task = edit?.kind === "task" ? edit.taskId : null;
   const fix = wl.fix != null && !(task && periodActuals(data, task, range).some((a) => a.sessionId === wl.fix)) ? null : wl.fix;
   const add = wl.add && wl.add.taskId !== task ? null : wl.add;
-  const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add);
-  return { wl: { ...wl, open: (wl.open ?? []).filter((id) => ids.has(id)), edit, fix, add }, dropped: !!lost && !own };
+  const o = wl.other, oGone = o && (!data.projects.some((p) => p.id === o.projectId) || (o.taskId !== "" && !otherTasks(data, o.projectId).some((t) => t.id === o.taskId)));
+  const other = oGone ? null : o; // 選んだタスクが無くなった（削除・作業中）・プロジェクトが無くなったとき
+  const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add) || (wl.other && !other);
+  return { wl: { ...wl, open: (wl.open ?? []).filter((id) => ids.has(id)), edit, fix, add, other }, dropped: !!lost && !own };
 }
 
 /** 期間の呼び名。日は 12/9、週は 12/7〜12/13、月は 12月 */
@@ -51,7 +62,7 @@ export function periodLabel(period, range) {
  * @param opts.period "day" | "week" | "month"
  * @param opts.date   表示する日（その日・その日を含む週・月）
  * @param opts.now    {date, time} 未確認の件数を数えるための現在時刻
- * @param opts.wl     {open, edit, fix, add} 「タスク」の表の ▸ で開いているタスクの ID と、「編集」を押しているもの・直している実績・足す入力（app.js の S.wlEdit）。edit が無い一覧は見るだけ
+ * @param opts.wl     {open, edit, fix, add, other} 「タスク」の表の ▸ で開いているタスクの ID と、「編集」を押しているもの・直している実績・足す入力（app.js の S.wlEdit）。edit が無い一覧は見るだけ
  */
 export function renderWorkload(data, today, opts = {}) {
   const { period = "day", date = today, now, wl = {} } = opts;
@@ -94,6 +105,13 @@ export function renderWorkload(data, today, opts = {}) {
       return `<tr><td>${esc(projName(r.task.projectId))}</td><td><button class="btn wl-open" data-wlopen="${esc(id)}" aria-expanded="${isOpen}" aria-label="${esc(r.task.title)} の実績を${isOpen ? "閉じる" : "開く"}">${isOpen ? "▾" : "▸"}</button> ${esc(r.task.title)} <button class="btn" data-wledit="${esc(id)}" aria-pressed="${isEdit}"${dis}>編集</button></td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>${list}`;
     }).join("")}</tbody></table></div>`
     : `<p class="muted">この期間のタスクはありません。</p>`;
+  const otherBox = !data.projects.length ? "" : !wl.other ? `<div class="wl-other"><button class="btn" data-wlother>＋ ほかのタスクの実績を足す</button></div>` : (() => {
+    const o = wl.other, tasks = otherTasks(data, o.projectId);
+    const sel = `<select class="in" data-wlotherproj aria-label="プロジェクト">${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === o.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
+      + `<select class="in" data-wlothertask aria-label="タスク">${tasks.length ? tasks.map((t) => `<option value="${esc(t.id)}"${t.id === o.taskId ? " selected" : ""}>${esc(t.title)}${t.status === "Done" ? "（Done）" : ""}</option>`).join("") : `<option value="">（足せるタスクがありません）</option>`}</select>`;
+    return `<div class="wl-other">${inlHtml("wf", "ほかのタスクの実績を足す", sel + dateIn(o.date), timeFieldHtml({ attr: "wf", start: o.start ?? "", end: o.end ?? "" }),
+      `<button class="btn sm primary" data-wlothersave${tasks.length ? "" : " disabled"}>保存</button><button class="btn sm" data-wlothercancel>キャンセル</button>`)}</div>`;
+  })();
   const rows = w.rows.map((r) => `<tr><td>${esc(data.projects.find((p) => p.id === r.projectId)?.name ?? r.projectId)}</td><td class="num mono">${h(r.task)}</td><td class="num mono">${h(r.meeting)}</td><td class="num mono"><b>${h(r.total)}</b></td><td>${bar(r.task, r.meeting)}</td>${progCells(prog.get(r.projectId) ?? { done: 0, total: 0 })}</tr>`).join("");
   const un = unTotal > 0 || unProg.total > 0
     ? `<tr class="muted"><td>プロジェクト未設定</td><td class="num mono">${h(w.unassigned.task)}</td><td class="num mono">${h(w.unassigned.meeting)}</td><td class="num mono"><b>${h(unTotal)}</b></td><td>${bar(w.unassigned.task, w.unassigned.meeting).replace('class="wl-bar"', 'class="wl-bar un"')}</td>${progCells(unProg)}</tr>`
@@ -114,6 +132,7 @@ export function renderWorkload(data, today, opts = {}) {
     ${note}
     <h2>タスク</h2>
     ${tasksTbl}
+    ${otherBox}
   </section>`;
 }
 

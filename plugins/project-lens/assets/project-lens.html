@@ -635,6 +635,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .wl-acts li>.btn.sm{margin-left:6px}
 .wl-acts .inl{margin:4px 0}
 .wl-acts td>div{margin-top:4px}
+/* 稼働の［＋ ほかのタスクの実績を足す］（表の下）: プロジェクト・タスクの選択欄は、日付・時刻の欄と同じ行に並べる */
+.wl-other{margin-top:10px}
+.wl-other .inl-r1 .in:not(.din){max-width:220px}
 
 /* ページの先頭でも、固定の行が、固定したときと同じ位置にあるようにする（スクロールの始めに、固定の行が数 px 動かない）。ヘッダーの上の余白（body の 8px。ヘッダーの負の margin で上端 0）は、依頼の帯の節の body の規則で、どの画面にも当てる。下は、ガント・リスト（.ptool がある画面）とスケジュール（.stop がある画面）の、ヘッダーとフィルタ行・カードの間と、カードの上の余白 */
 .wrap:has(.ptool),.wrap:has(.stop){gap:0}
@@ -6013,7 +6016,7 @@ return { urgentDefaultStart, inlHtml, retimeForm, actualFixForm, planDefault, ru
 })();
 
 /* src/ui/views/workload.js */
-const { addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate } = (() => {
+const { otherTasks, otherInit, addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate } = (() => {
 // 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と消化率（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
 
 
@@ -6034,6 +6037,15 @@ const fixForm = (a) => {
 const addForm = (add) => inlHtml("wf", "実績を足す", dateIn(add.date), timeFieldHtml({ attr: "wf", start: "", end: "" }),
   `<button class="btn sm primary" data-wladdsave="${esc(add.taskId)}">保存</button><button class="btn sm" data-wladdcancel>キャンセル</button>`);
 
+/** ［＋ ほかのタスクの実績を足す］で選べるタスク: そのプロジェクトのタスク（Done も）。作業中のタスクは、終了するまで足せないので出さない */
+const otherTasks = (data, projectId) => data.tasks.filter((t) => t.projectId === projectId && !(data.running?.kind === "task" && data.running.taskId === t.id));
+
+/** ［＋ ほかのタスクの実績を足す］を開くときの状態: 最初のプロジェクトとそのタスク、日付は［＋実績を足す］と同じ規則。プロジェクトが無ければ null */
+function otherInit(data, period, range, today) {
+  const projectId = data.projects[0]?.id;
+  return projectId == null ? null : { projectId, taskId: otherTasks(data, projectId)[0]?.id ?? "", date: addDefaultDate(period, range, today) };
+}
+
 /** ［＋実績を足す］を開くときの日付: 日は選んだ日。週・月は、今日が期間内なら今日、期間が過去なら期間の最終日、期間が未来なら空（未来には実績を置けない） */
 function addDefaultDate(period, range, today) {
   if (period === "day") return range.start;
@@ -6052,8 +6064,10 @@ function reconcileWl(data, wl, range, { own = false, today } = {}) {
   const task = edit?.kind === "task" ? edit.taskId : null;
   const fix = wl.fix != null && !(task && periodActuals(data, task, range).some((a) => a.sessionId === wl.fix)) ? null : wl.fix;
   const add = wl.add && wl.add.taskId !== task ? null : wl.add;
-  const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add);
-  return { wl: { ...wl, open: (wl.open ?? []).filter((id) => ids.has(id)), edit, fix, add }, dropped: !!lost && !own };
+  const o = wl.other, oGone = o && (!data.projects.some((p) => p.id === o.projectId) || (o.taskId !== "" && !otherTasks(data, o.projectId).some((t) => t.id === o.taskId)));
+  const other = oGone ? null : o; // 選んだタスクが無くなった（削除・作業中）・プロジェクトが無くなったとき
+  const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add) || (wl.other && !other);
+  return { wl: { ...wl, open: (wl.open ?? []).filter((id) => ids.has(id)), edit, fix, add, other }, dropped: !!lost && !own };
 }
 
 /** 期間の呼び名。日は 12/9、週は 12/7〜12/13、月は 12月 */
@@ -6067,7 +6081,7 @@ function periodLabel(period, range) {
  * @param opts.period "day" | "week" | "month"
  * @param opts.date   表示する日（その日・その日を含む週・月）
  * @param opts.now    {date, time} 未確認の件数を数えるための現在時刻
- * @param opts.wl     {open, edit, fix, add} 「タスク」の表の ▸ で開いているタスクの ID と、「編集」を押しているもの・直している実績・足す入力（app.js の S.wlEdit）。edit が無い一覧は見るだけ
+ * @param opts.wl     {open, edit, fix, add, other} 「タスク」の表の ▸ で開いているタスクの ID と、「編集」を押しているもの・直している実績・足す入力（app.js の S.wlEdit）。edit が無い一覧は見るだけ
  */
 function renderWorkload(data, today, opts = {}) {
   const { period = "day", date = today, now, wl = {} } = opts;
@@ -6110,6 +6124,13 @@ function renderWorkload(data, today, opts = {}) {
       return `<tr><td>${esc(projName(r.task.projectId))}</td><td><button class="btn wl-open" data-wlopen="${esc(id)}" aria-expanded="${isOpen}" aria-label="${esc(r.task.title)} の実績を${isOpen ? "閉じる" : "開く"}">${isOpen ? "▾" : "▸"}</button> ${esc(r.task.title)} <button class="btn" data-wledit="${esc(id)}" aria-pressed="${isEdit}"${dis}>編集</button></td><td class="num mono">${r.checked ? `${r.checked.done} / ${r.checked.total}` : "—"}</td><td class="num mono">${Math.round(taskRate(r.task) * 100)}%</td><td class="num mono">${r.planned} 分</td><td class="num mono">${r.actual} 分</td></tr>${list}`;
     }).join("")}</tbody></table></div>`
     : `<p class="muted">この期間のタスクはありません。</p>`;
+  const otherBox = !data.projects.length ? "" : !wl.other ? `<div class="wl-other"><button class="btn" data-wlother>＋ ほかのタスクの実績を足す</button></div>` : (() => {
+    const o = wl.other, tasks = otherTasks(data, o.projectId);
+    const sel = `<select class="in" data-wlotherproj aria-label="プロジェクト">${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === o.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
+      + `<select class="in" data-wlothertask aria-label="タスク">${tasks.length ? tasks.map((t) => `<option value="${esc(t.id)}"${t.id === o.taskId ? " selected" : ""}>${esc(t.title)}${t.status === "Done" ? "（Done）" : ""}</option>`).join("") : `<option value="">（足せるタスクがありません）</option>`}</select>`;
+    return `<div class="wl-other">${inlHtml("wf", "ほかのタスクの実績を足す", sel + dateIn(o.date), timeFieldHtml({ attr: "wf", start: o.start ?? "", end: o.end ?? "" }),
+      `<button class="btn sm primary" data-wlothersave${tasks.length ? "" : " disabled"}>保存</button><button class="btn sm" data-wlothercancel>キャンセル</button>`)}</div>`;
+  })();
   const rows = w.rows.map((r) => `<tr><td>${esc(data.projects.find((p) => p.id === r.projectId)?.name ?? r.projectId)}</td><td class="num mono">${h(r.task)}</td><td class="num mono">${h(r.meeting)}</td><td class="num mono"><b>${h(r.total)}</b></td><td>${bar(r.task, r.meeting)}</td>${progCells(prog.get(r.projectId) ?? { done: 0, total: 0 })}</tr>`).join("");
   const un = unTotal > 0 || unProg.total > 0
     ? `<tr class="muted"><td>プロジェクト未設定</td><td class="num mono">${h(w.unassigned.task)}</td><td class="num mono">${h(w.unassigned.meeting)}</td><td class="num mono"><b>${h(unTotal)}</b></td><td>${bar(w.unassigned.task, w.unassigned.meeting).replace('class="wl-bar"', 'class="wl-bar un"')}</td>${progCells(unProg)}</tr>`
@@ -6130,6 +6151,7 @@ function renderWorkload(data, today, opts = {}) {
     ${note}
     <h2>タスク</h2>
     ${tasksTbl}
+    ${otherBox}
   </section>`;
 }
 
@@ -6142,7 +6164,7 @@ function shiftWorkloadDate(period, date, dir) {
   return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-01`;
 }
 
-return { addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate };
+return { otherTasks, otherInit, addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate };
 })();
 
 /* src/ui/views/schedule.js */
@@ -7714,6 +7736,21 @@ view.addEventListener("click", (e) => {
     S.wlEdit = { ...S.wlEdit, open: on || S.wlEdit.open.includes(id) ? S.wlEdit.open : [...S.wlEdit.open, id], edit: on ? null : { kind: "task", taskId: id }, fix: null, add: null, other: null, mtg: null };
     S.focusSel = `[data-wledit="${CSS.escape(id)}"]`; render(); return;
   }
+  if (q("[data-wlother]")) { // 稼働の［＋ ほかのタスクの実績を足す］: 表の下の入力欄を開く。編集の状態は 1 か所だけなので、ほかの編集は捨てる
+    const o = otherInit(S.data, S.wperiod, periodRange(S.wperiod, S.wdate), today);
+    if (!o) return;
+    S.wlEdit = { ...S.wlEdit, edit: null, fix: null, add: null, other: o, mtg: null }; S.focusSel = o.date ? '[data-wf="start"]' : '[data-wf="date"]'; render(); return;
+  }
+  if (q("[data-wlothercancel]")) { S.wlEdit = { ...S.wlEdit, other: null }; S.focusSel = "[data-wlother]"; render(); return; }
+  const wos = q("[data-wlothersave]"); // 足す先のタスクは、選択欄から読む。保存したら、そのタスクが期間の表に出るなら一覧を開く
+  if (wos) {
+    const box = wos.closest(".inl"), id = box.querySelector("[data-wlothertask]").value, slot = readWlSlot(box);
+    if (!slot) return;
+    let r; try { r = addWlActual(S.data, id, slot, now); } catch (e) { toast(e.message); return; }
+    if (!S.wlEdit.open.includes(id)) S.wlEdit = { ...S.wlEdit, open: [...S.wlEdit.open, id] };
+    if (apply((d) => addWlActual(d, id, slot, now).data, null, { quiet: true })) wlAfterEdit("[data-wlother]", r.warning);
+    return;
+  }
   const wfx = q("[data-wlfix]"); // 稼働の［直す］: その行を入力欄にする（直す・足すは同時に開かない）
   if (wfx) { S.wlEdit = { ...S.wlEdit, fix: wfx.dataset.wlfix, add: null }; S.focusSel = '[data-wf="start"]'; render(); return; }
   if (q("[data-wlfixcancel]")) { const sid = S.wlEdit.fix; S.wlEdit = { ...S.wlEdit, fix: null }; S.focusSel = `[data-wlfix="${CSS.escape(sid ?? "")}"]`; render(); return; }
@@ -7890,7 +7927,7 @@ function readWlSlot(box) {
 
 /** 稼働の保存・外す・足すのあと: 直す・足す入力だけを閉じ（一覧と編集の状態は残す）、整合を取り直し（自分の操作でタスクが表から消えても黙って外す）、描き直して focusSel へフォーカスを戻す。warning（会議と重なるなど）があれば出す */
 function wlAfterEdit(focusSel, warning) {
-  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
+  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null, other: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
   S.focusSel = focusSel; render();
   if (warning) toast(warning);
 }
@@ -8340,6 +8377,12 @@ function onChange(el) {
   }
   if (el.dataset.rkw !== undefined) { const old = el.dataset.rkw; ruleApply((d) => renameProjectRule(d, old, el.value), "キーワードを変更しました", { inPlace: true }); return; }
   if (el.dataset.rpj !== undefined) { const kw = el.dataset.rpj, pid = el.value; ruleApply((d) => setProjectRule(d, kw, pid), "プロジェクトを変更しました", { inPlace: true }); return; }
+  if (el.dataset.wlotherproj !== undefined || el.dataset.wlothertask !== undefined) { // 稼働の「ほかのタスク」: 選び直したら、日付・時刻の入力を残して、タスクの選択肢を描き直す（プロジェクトを変えたら、そのプロジェクトの先頭のタスク）
+    const box = el.closest(".inl"), projectId = box.querySelector("[data-wlotherproj]").value;
+    const taskId = el.dataset.wlotherproj !== undefined ? otherTasks(S.data, projectId)[0]?.id ?? "" : box.querySelector("[data-wlothertask]").value;
+    const v = (k) => box.querySelector(`[data-wf="${k}"]`)?.value ?? "";
+    S.wlEdit = { ...S.wlEdit, other: { projectId, taskId, date: v("date"), start: v("start"), end: v("end") } }; S.focusSel = `[data-${el.dataset.wlotherproj !== undefined ? "wlotherproj" : "wlothertask"}]`; render(); return;
+  }
   if (el.dataset.projectpick !== undefined) { S.filter = el.value; S.resetScroll = true; render(); return; }
   if (el.dataset.pf) {
     const k = el.dataset.pf, pid = el.dataset.pid, p = S.data.projects.find((x) => x.id === pid);

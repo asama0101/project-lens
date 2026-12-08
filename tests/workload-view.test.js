@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { renderWorkload, periodLabel, reconcileWl, addDefaultDate } from "../plugins/project-lens/src/ui/views/workload.js";
+import { renderWorkload, periodLabel, reconcileWl, addDefaultDate, otherTasks, otherInit } from "../plugins/project-lens/src/ui/views/workload.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { periodRange } from "../plugins/project-lens/src/core/workload.js";
@@ -289,4 +289,60 @@ test("reconcileWl: 開いているだけ（見るだけ）の一覧が表から�
   const range = periodRange("week", D);
   const r = reconcileWl(mk(), wlst({ open: ["ZZ-9999"], other: { projectId: "AA", taskId: "AA-0001", date: D }, mtg: { id: "m1" } }), range, { today: D });
   assert.deepEqual([r.wl.open, r.dropped, r.wl.other.taskId, r.wl.mtg.id], [[], false, "AA-0001", "m1"]);
+});
+
+const optsOf = (html, attr) => [...(html.match(new RegExp(`<select[^>]*${attr}[^>]*>([^]*?)</select>`))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+
+test("renderWorkload: 表の下に［＋ ほかのタスクの実績を足す］。プロジェクトが無ければ出さない", () => {
+  assert.match(wl(mk()), /<button[^>]*data-wlother>＋ ほかのタスクの実績を足す/);
+  const d = mk(); d.projects = []; d.tasks = [];
+  assert.ok(!wl(d).includes("data-wlother"));
+});
+
+test("renderWorkload: ほかのタスクの入力欄 — プロジェクトに完了したものが出る。タスクは、Done が出て、作業中が出ない。プロジェクトを変えるとそのプロジェクトのタスクだけ", () => {
+  const d = mk();
+  d.projects[1].status = "完了";
+  d.tasks.push({ ...task("AA-0002", "AA"), status: "Done" }, task("AA-0003", "AA"));
+  d.running = { kind: "task", taskId: "AA-0003", date: D, start: "17:00" };
+  const o = { projectId: "AA", taskId: "AA-0001", date: D };
+  const html = wl(d, { wl: wlst({ other: o }) });
+  assert.deepEqual(optsOf(html, "data-wlotherproj"), ["AA", "AB"], "完了した AB も出る");
+  assert.deepEqual(optsOf(html, "data-wlothertask"), ["AA-0001", "AA-0002"], "Done は出る。作業中の AA-0003 は出ない");
+  assert.match(html, /<option value="AA-0002">AA-0002（Done）/);
+  assert.deepEqual(optsOf(wl(d, { wl: wlst({ other: { ...o, projectId: "AB", taskId: "AB-0001" } }) }), "data-wlothertask"), ["AB-0001"]);
+  assert.match(html, /<button[^>]*data-wlothersave/);
+  assert.match(html, /<button[^>]*data-wlothercancel/);
+  assert.ok(!html.includes("data-wlother>"), "開いている間は［＋ ほかのタスクの実績を足す］を出さない");
+  assert.ok(!/data-act|data-mtg|data-af/.test(html.slice(html.indexOf('aria-label="ほかのタスクの実績を足す"'))), "スケジュールの属性は使わない");
+});
+
+test("renderWorkload: ほかのタスクの入力欄の日付と時刻は、状態の値が入る（選び直しで残る）", () => {
+  const html = wl(mk(), { wl: wlst({ other: { projectId: "AA", taskId: "AA-0001", date: "2026-10-21", start: "09:00", end: "09:30" } }) });
+  assert.match(html, /data-wf="date"[^>]*value="2026-10-21"/);
+  assert.match(html, /data-wf="start"[^>]*value="09:00"/);
+  assert.match(html, /data-wf="end"[^>]*value="09:30"/);
+});
+
+test("otherInit: 最初のプロジェクトとそのタスク、日付は addDefaultDate と同じ規則。プロジェクトが無ければ null", () => {
+  const d = mk(), T = D;
+  assert.deepEqual(otherInit(d, "week", periodRange("week", T), T), { projectId: "AA", taskId: "AA-0001", date: T });
+  assert.equal(otherInit(d, "day", periodRange("day", "2026-10-05"), T).date, "2026-10-05");
+  assert.equal(otherInit(d, "week", periodRange("week", "2026-11-03"), T).date, "");
+  d.projects = []; assert.equal(otherInit(d, "week", periodRange("week", T), T), null);
+  assert.deepEqual(otherTasks(mk(), "ZZ"), []);
+});
+
+test("reconcileWl: ほかのタスクの入力欄は、プロジェクト・タスクが読み直しで使えなくなったら null にして dropped: true（own なら知らせない）。使えるうちはそのまま", () => {
+  const range = periodRange("week", D), o = { projectId: "AB", taskId: "AB-0001", date: D };
+  const keep = reconcileWl(mk(), wlst({ other: o }), range, { today: D });
+  assert.deepEqual([keep.wl.other, keep.dropped], [o, false]);
+  const noTask = mk(); noTask.tasks = noTask.tasks.filter((t) => t.id !== "AB-0001");
+  const a = reconcileWl(noTask, wlst({ other: o }), range, { today: D });
+  assert.deepEqual([a.wl.other, a.dropped], [null, true]);
+  const noProj = mk(); noProj.projects = noProj.projects.filter((p) => p.id !== "AB");
+  assert.deepEqual([reconcileWl(noProj, wlst({ other: { ...o, taskId: "" } }), range, { today: D }).wl.other, reconcileWl(noProj, wlst({ other: o }), range, { own: true, today: D }).dropped], [null, false]);
+  const running = mk(); running.running = { kind: "task", taskId: "AB-0001", date: D, start: "17:00" };
+  assert.equal(reconcileWl(running, wlst({ other: o }), range, { today: D }).wl.other, null, "選んだタスクが作業中になった");
+  const empty = reconcileWl(mk(), wlst({ other: { projectId: "AB", taskId: "", date: D } }), range, { today: D });
+  assert.deepEqual([empty.wl.other.taskId, empty.dropped], ["", false], "足せるタスクが無い（taskId 空）状態は、プロジェクトがあるうち保つ");
 });

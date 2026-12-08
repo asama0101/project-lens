@@ -831,6 +831,21 @@ view.addEventListener("click", (e) => {
     S.wlEdit = { ...S.wlEdit, open: on || S.wlEdit.open.includes(id) ? S.wlEdit.open : [...S.wlEdit.open, id], edit: on ? null : { kind: "task", taskId: id }, fix: null, add: null, other: null, mtg: null };
     S.focusSel = `[data-wledit="${CSS.escape(id)}"]`; render(); return;
   }
+  if (q("[data-wlother]")) { // 稼働の［＋ ほかのタスクの実績を足す］: 表の下の入力欄を開く。編集の状態は 1 か所だけなので、ほかの編集は捨てる
+    const o = otherInit(S.data, S.wperiod, periodRange(S.wperiod, S.wdate), today);
+    if (!o) return;
+    S.wlEdit = { ...S.wlEdit, edit: null, fix: null, add: null, other: o, mtg: null }; S.focusSel = o.date ? '[data-wf="start"]' : '[data-wf="date"]'; render(); return;
+  }
+  if (q("[data-wlothercancel]")) { S.wlEdit = { ...S.wlEdit, other: null }; S.focusSel = "[data-wlother]"; render(); return; }
+  const wos = q("[data-wlothersave]"); // 足す先のタスクは、選択欄から読む。保存したら、そのタスクが期間の表に出るなら一覧を開く
+  if (wos) {
+    const box = wos.closest(".inl"), id = box.querySelector("[data-wlothertask]").value, slot = readWlSlot(box);
+    if (!slot) return;
+    let r; try { r = addWlActual(S.data, id, slot, now); } catch (e) { toast(e.message); return; }
+    if (!S.wlEdit.open.includes(id)) S.wlEdit = { ...S.wlEdit, open: [...S.wlEdit.open, id] };
+    if (apply((d) => addWlActual(d, id, slot, now).data, null, { quiet: true })) wlAfterEdit("[data-wlother]", r.warning);
+    return;
+  }
   const wfx = q("[data-wlfix]"); // 稼働の［直す］: その行を入力欄にする（直す・足すは同時に開かない）
   if (wfx) { S.wlEdit = { ...S.wlEdit, fix: wfx.dataset.wlfix, add: null }; S.focusSel = '[data-wf="start"]'; render(); return; }
   if (q("[data-wlfixcancel]")) { const sid = S.wlEdit.fix; S.wlEdit = { ...S.wlEdit, fix: null }; S.focusSel = `[data-wlfix="${CSS.escape(sid ?? "")}"]`; render(); return; }
@@ -1007,7 +1022,7 @@ function readWlSlot(box) {
 
 /** 稼働の保存・外す・足すのあと: 直す・足す入力だけを閉じ（一覧と編集の状態は残す）、整合を取り直し（自分の操作でタスクが表から消えても黙って外す）、描き直して focusSel へフォーカスを戻す。warning（会議と重なるなど）があれば出す */
 function wlAfterEdit(focusSel, warning) {
-  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
+  S.wlEdit = reconcileWl(S.data, { ...S.wlEdit, fix: null, add: null, other: null }, periodRange(S.wperiod, S.wdate), { own: true, today: clock().date }).wl;
   S.focusSel = focusSel; render();
   if (warning) toast(warning);
 }
@@ -1457,6 +1472,12 @@ function onChange(el) {
   }
   if (el.dataset.rkw !== undefined) { const old = el.dataset.rkw; ruleApply((d) => renameProjectRule(d, old, el.value), "キーワードを変更しました", { inPlace: true }); return; }
   if (el.dataset.rpj !== undefined) { const kw = el.dataset.rpj, pid = el.value; ruleApply((d) => setProjectRule(d, kw, pid), "プロジェクトを変更しました", { inPlace: true }); return; }
+  if (el.dataset.wlotherproj !== undefined || el.dataset.wlothertask !== undefined) { // 稼働の「ほかのタスク」: 選び直したら、日付・時刻の入力を残して、タスクの選択肢を描き直す（プロジェクトを変えたら、そのプロジェクトの先頭のタスク）
+    const box = el.closest(".inl"), projectId = box.querySelector("[data-wlotherproj]").value;
+    const taskId = el.dataset.wlotherproj !== undefined ? otherTasks(S.data, projectId)[0]?.id ?? "" : box.querySelector("[data-wlothertask]").value;
+    const v = (k) => box.querySelector(`[data-wf="${k}"]`)?.value ?? "";
+    S.wlEdit = { ...S.wlEdit, other: { projectId, taskId, date: v("date"), start: v("start"), end: v("end") } }; S.focusSel = `[data-${el.dataset.wlotherproj !== undefined ? "wlotherproj" : "wlothertask"}]`; render(); return;
+  }
   if (el.dataset.projectpick !== undefined) { S.filter = el.value; S.resetScroll = true; render(); return; }
   if (el.dataset.pf) {
     const k = el.dataset.pf, pid = el.dataset.pid, p = S.data.projects.find((x) => x.id === pid);
