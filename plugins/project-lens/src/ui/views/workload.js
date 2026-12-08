@@ -65,6 +65,16 @@ export function reconcileWl(data, wl, range, { own = false, today } = {}) {
   return { wl: { ...wl, open: (wl.open ?? []).filter((id) => ids.has(id)), edit, fix, add, other, mtg }, dropped: !!lost && !own };
 }
 
+/**
+ * 実績を外した・会議の実績を消したあと、対象が表から消えたときのフォーカスの戻り先（セレクタ）。data は変更後。
+ * taskId を渡す（外した）: そのタスクが期間の表に残れば「編集」、残らなければ［＋ ほかのタスクの実績を足す］。
+ * 渡さない（会議の実績を消した）: 会議が残れば最初の会議の「編集」、残らなければ［＋ ほかのタスクの実績を足す］
+ */
+export function wlFocusAfter(data, range, { taskId, today } = {}) {
+  if (taskId != null) return rangeTasks(data, range, today).some((r) => r.task.id === taskId) ? `[data-wledit="${taskId}"]` : "[data-wlother]";
+  return periodMeetings(data, range).length ? "[data-wlmtg]" : "[data-wlother]";
+}
+
 /** 期間の呼び名。日は 12/9、週は 12/7〜12/13、月は 12月 */
 export function periodLabel(period, range) {
   if (period === "day") return fmtMD(range.start);

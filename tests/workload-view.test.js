@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { renderWorkload, periodLabel, reconcileWl, addDefaultDate, otherTasks, otherInit, openWlMtg } from "../plugins/project-lens/src/ui/views/workload.js";
+import { renderWorkload, periodLabel, reconcileWl, wlFocusAfter, addDefaultDate, otherTasks, otherInit, openWlMtg } from "../plugins/project-lens/src/ui/views/workload.js";
 import { renderProjects } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { periodRange } from "../plugins/project-lens/src/core/workload.js";
@@ -459,4 +459,22 @@ test("reconcileWl: 編集中のタスクが作業中になったら、edit・fix
   assert.deepEqual([r.wl.edit, r.wl.fix, r.wl.add, r.wl.open, r.dropped], [null, null, null, ["AA-0001"], true]);
   assert.equal(reconcileWl(d, w, range, { own: true, today: D }).dropped, false);
   assert.equal(reconcileWl(mk(), w, range, { today: D }).wl.edit, EDIT, "作業中でなければそのまま");
+});
+
+test("wlFocusAfter: 会議の実績を消したあと、会議が残れば [data-wlmtg]、残らなければ [data-wlother]", () => {
+  const range = periodRange("week", D), d = mtgData();
+  assert.equal(wlFocusAfter(d, range), "[data-wlmtg]");
+  d.events = d.events.filter((e) => e.id === "m6"); // 残るのは参加しない会議だけ
+  assert.equal(wlFocusAfter(d, range), "[data-wlother]");
+  d.events = [mtg("m7", D, "08:00", "09:00", { confirmed: true })];
+  assert.equal(wlFocusAfter(d, range), "[data-wlmtg]");
+  d.events = [];
+  assert.equal(wlFocusAfter(d, range), "[data-wlother]");
+});
+
+test("wlFocusAfter: タスクの実績を外したあと、そのタスクが表に残れば [data-wledit=\"id\"]、残らなければ [data-wlother]", () => {
+  const range = periodRange("week", D), d = mk();
+  assert.equal(wlFocusAfter(d, range, { taskId: "AA-0001", today: D }), '[data-wledit="AA-0001"]');
+  d.tasks[1].sessions = []; // AB-0001 は実績を外すと表から消える
+  assert.equal(wlFocusAfter(d, range, { taskId: "AB-0001", today: D }), "[data-wlother]");
 });

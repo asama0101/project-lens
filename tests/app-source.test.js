@@ -2241,8 +2241,9 @@ test("theme.css: 稼働の会議の「編集」は折り返さない", () => {
   assert.match(css, /\.btn\[data-wlmtg\]\{[^}]*white-space:nowrap/);
 });
 
-test("稼働: ▸ の開閉・会議の実績を消す・外して表から消えたタスクは、フォーカスの戻り先を指定する", () => {
+test("稼働: ▸ の開閉はフォーカスを ▸ へ戻す。会議の実績を消す・外すは、戻り先を wlFocusAfter（表に残るか）で決める", () => {
   assert.match(src, /S\.focusSel = `\[data-wlopen="\$\{CSS\.escape\(id\)\}"\]`; render\(\); return; \}/);
-  assert.match(src, /wlAfterEdit\(`\[data-wlmtg\], \[data-wlother\]`\)/, "会議が残れば最初の会議、残らなければ「ほかのタスク」");
-  assert.match(src, /wlAfterEdit\(`\[data-wledit="\$\{CSS\.escape\(s\.taskId\)\}"\], \[data-wlother\]`\)/);
+  assert.match(src, /clearMeetingActual\(d, id\), null, \{ quiet: true \}\)\) wlAfterEdit\(wlFocusAfter\(S\.data,/);
+  assert.match(src, /removeWlActual\(d, sid, now\), null, \{ quiet: true \}\)\) wlAfterEdit\(wlFocusAfter\(S\.data,.{0,60}taskId: s\.taskId/);
+  assert.doesNotMatch(src, /\[data-wlmtg\], \[data-wlother\]|\], \[data-wlother\]/, "セレクタの並びに頼らない");
 });

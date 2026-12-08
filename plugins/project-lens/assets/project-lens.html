@@ -6017,7 +6017,7 @@ return { urgentDefaultStart, inlHtml, retimeForm, actualFixForm, planDefault, ru
 })();
 
 /* src/ui/views/workload.js */
-const { openWlMtg, otherTasks, otherInit, addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate } = (() => {
+const { openWlMtg, otherTasks, otherInit, addDefaultDate, reconcileWl, wlFocusAfter, periodLabel, renderWorkload, shiftWorkloadDate } = (() => {
 // 「稼働」画面: 期間（日・週・月）ごとに、プロジェクト別のタスク（実績の作業枠）と会議（確認済み・参加するもの）の時間を見せる。プロジェクト別に、期間のタスクの完了と消化率（rangeTasks・progressByProject）も出し、末尾に期間のタスクの表を置く。
 
 
@@ -6083,6 +6083,16 @@ function reconcileWl(data, wl, range, { own = false, today } = {}) {
   const mtg = wl.mtg && !periodMeetings(data, range).some((m) => m.id === wl.mtg.id) ? null : wl.mtg; // 会議が消えた・期間から外れた・確認済みでなくなった・参加しなくなったとき
   const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add) || (wl.other && !other) || (wl.mtg && !mtg);
   return { wl: { ...wl, open: (wl.open ?? []).filter((id) => ids.has(id)), edit, fix, add, other, mtg }, dropped: !!lost && !own };
+}
+
+/**
+ * 実績を外した・会議の実績を消したあと、対象が表から消えたときのフォーカスの戻り先（セレクタ）。data は変更後。
+ * taskId を渡す（外した）: そのタスクが期間の表に残れば「編集」、残らなければ［＋ ほかのタスクの実績を足す］。
+ * 渡さない（会議の実績を消した）: 会議が残れば最初の会議の「編集」、残らなければ［＋ ほかのタスクの実績を足す］
+ */
+function wlFocusAfter(data, range, { taskId, today } = {}) {
+  if (taskId != null) return rangeTasks(data, range, today).some((r) => r.task.id === taskId) ? `[data-wledit="${taskId}"]` : "[data-wlother]";
+  return periodMeetings(data, range).length ? "[data-wlmtg]" : "[data-wlother]";
 }
 
 /** 期間の呼び名。日は 12/9、週は 12/7〜12/13、月は 12月 */
@@ -6187,7 +6197,7 @@ function shiftWorkloadDate(period, date, dir) {
   return `${String(Math.floor(t / 12)).padStart(4, "0")}-${String((t % 12) + 1).padStart(2, "0")}-01`;
 }
 
-return { openWlMtg, otherTasks, otherInit, addDefaultDate, reconcileWl, periodLabel, renderWorkload, shiftWorkloadDate };
+return { openWlMtg, otherTasks, otherInit, addDefaultDate, reconcileWl, wlFocusAfter, periodLabel, renderWorkload, shiftWorkloadDate };
 })();
 
 /* src/ui/views/schedule.js */
@@ -7789,7 +7799,7 @@ view.addEventListener("click", (e) => {
   const wmc = q("[data-wlmtgclear]"); // 稼働の会議の「実績を消す」（確認なし）: 会議が確認済みでなくなるので表から外れる
   if (wmc) {
     const id = wmc.dataset.wlmtgclear;
-    if (apply((d) => clearMeetingActual(d, id), null, { quiet: true })) wlAfterEdit(`[data-wlmtg], [data-wlother]`); // 会議が表から消える: 残る会議の先頭、無ければ「ほかのタスク」
+    if (apply((d) => clearMeetingActual(d, id), null, { quiet: true })) wlAfterEdit(wlFocusAfter(S.data, periodRange(S.wperiod, S.wdate))); // 会議が表から消える: 残る会議の先頭、無ければ「ほかのタスク」
     return;
   }
   const wfx = q("[data-wlfix]"); // 稼働の［直す］: その行を入力欄にする（直す・足すは同時に開かない）
@@ -7807,7 +7817,7 @@ view.addEventListener("click", (e) => {
   if (wrm) {
     const sid = wrm.dataset.wlremove, s = allSessions(S.data).find((x) => x.id === sid);
     if (!s) { render(); return; }
-    if (apply((d) => removeWlActual(d, sid, now), null, { quiet: true })) wlAfterEdit(`[data-wledit="${CSS.escape(s.taskId)}"], [data-wlother]`);
+    if (apply((d) => removeWlActual(d, sid, now), null, { quiet: true })) wlAfterEdit(wlFocusAfter(S.data, periodRange(S.wperiod, S.wdate), { taskId: s.taskId, today: clock().date }));
     return;
   }
   const wad = q("[data-wladd]"); // 稼働の［＋実績を足す］: 日付だけを入れた入力欄を開く
