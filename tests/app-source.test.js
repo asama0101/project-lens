@@ -2229,3 +2229,20 @@ test("プロジェクト追加の窓: submitProjectAdd は、先に edit(S.data)
   assert.match(src, /approject: \(\) => submitProjectAdd\(\)/);
   assert.match(src, /addpop\.dataset\.kind === "project"\) submitProjectAdd\(\)/);
 });
+
+test("theme.css: 窓（#addpop）の日付欄（.dfield・.dpick・.dpick-in）は、#view と同じ規則が当たる", () => {
+  for (const sel of [".dfield", ".dfield .din", ".dpick", ".dpick:disabled", ".dpick-in"]) {
+    const esc = sel.replace(/[.:]/g, "\$&");
+    assert.match(css, new RegExp(`#view ${esc}, #addpop ${esc}\{`), sel);
+  }
+});
+
+test("theme.css: 稼働の会議の「編集」は折り返さない", () => {
+  assert.match(css, /\.btn\[data-wlmtg\]\{[^}]*white-space:nowrap/);
+});
+
+test("稼働: ▸ の開閉・会議の実績を消す・外して表から消えたタスクは、フォーカスの戻り先を指定する", () => {
+  assert.match(src, /S\.focusSel = `\[data-wlopen="\$\{CSS\.escape\(id\)\}"\]`; render\(\); return; \}/);
+  assert.match(src, /wlAfterEdit\(`\[data-wlmtg\], \[data-wlother\]`\)/, "会議が残れば最初の会議、残らなければ「ほかのタスク」");
+  assert.match(src, /wlAfterEdit\(`\[data-wledit="\$\{CSS\.escape\(s\.taskId\)\}"\], \[data-wlother\]`\)/);
+});

@@ -630,6 +630,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 .wl-acts td{padding-top:0;border-top:0}
 .wl-acts ul{margin:0;padding-left:18px;color:var(--ink)}
 .wl-open{padding:0 6px;margin-right:2px}
+.btn[data-wlmtg]{white-space:nowrap}
 /* 稼働の「編集」の状態: 実績の行の［直す］［外す］、直す・足すの入力欄（.inl）、［＋実績を足す］ */
 .wl-acts li{margin:2px 0}
 .wl-acts li>.btn.sm{margin-left:6px}
@@ -767,11 +768,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .sday .blk.tl-s30 .tl-row>:not(.tl-ttl){line-height:10px;padding-block:0} /* 札（.kindtag・.pill など）も 12px の行に収める */
 #view .sday .blk.tl-s30 .tl-btns{margin-top:1px}
 /* 日付の欄: 文字の欄（2026/10/20 を打てる）と「📅」（ブラウザの日付の選択を開く）。選ぶための日付の欄（.dpick-in）は見せず、ボタンの位置に置く */
-#view .dfield{display:inline-flex;align-items:center;gap:2px;position:relative;vertical-align:middle}
-#view .dfield .din{width:11.5ch;min-width:0}
-#view .dpick{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:4px 4px;cursor:pointer}
-#view .dpick:disabled{opacity:.4;cursor:default}
-#view .dpick-in{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
+#view .dfield, #addpop .dfield{display:inline-flex;align-items:center;gap:2px;position:relative;vertical-align:middle}
+#view .dfield .din, #addpop .dfield .din{width:11.5ch;min-width:0}
+#view .dpick, #addpop .dpick{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:4px 4px;cursor:pointer}
+#view .dpick:disabled, #addpop .dpick:disabled{opacity:.4;cursor:default}
+#view .dpick-in, #addpop .dpick-in{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
 #view .din.bad,#view .in.bad{outline:2px solid var(--bad);outline-offset:1px}
 /* ガントも、リストと同じく、プロジェクトごとに 1 枚のカード（section.pg。リストの section.panel と同じ線・角丸・背景・余白）に分け、カードの間を 16px 空ける。操作の帯（.gtop）も 1 枚のカード。
    外側の panel は枠を持たず、.gtop の sticky の範囲（全プロジェクト）としてだけ残す。カードの上の余白は .pgstick の中に持たせる（固定したとき、見出しの上にも同じ余白） */
@@ -6049,8 +6050,8 @@ function openWlMtg(wl, id) {
   return { ...wl, edit: null, fix: null, add: null, other: null, mtg: wl.mtg?.id === id ? null : { id } };
 }
 
-/** ［＋ ほかのタスクの実績を足す］で選べるタスク: そのプロジェクトのタスク（Done も）。作業中のタスクは、終了するまで足せないので出さない */
-const otherTasks = (data, projectId) => data.tasks.filter((t) => t.projectId === projectId && !(data.running?.kind === "task" && data.running.taskId === t.id));
+/** ［＋ ほかのタスクの実績を足す］で選べるタスク: そのプロジェクトのタスク（Done も。projectId が空は「プロジェクトなし」のタスク）。作業中のタスクは、終了するまで足せないので出さない */
+const otherTasks = (data, projectId) => data.tasks.filter((t) => (t.projectId ?? "") === projectId && !(data.running?.kind === "task" && data.running.taskId === t.id));
 
 /** ［＋ ほかのタスクの実績を足す］を開くときの状態: 最初のプロジェクトとそのタスク、日付は［＋実績を足す］と同じ規則。プロジェクトが無ければ null */
 function otherInit(data, period, range, today) {
@@ -6072,11 +6073,12 @@ function addDefaultDate(period, range, today) {
  */
 function reconcileWl(data, wl, range, { own = false, today } = {}) {
   const ids = new Set(rangeTasks(data, range, today).map((r) => r.task.id));
-  const edit = wl.edit?.kind === "task" && !ids.has(wl.edit.taskId) ? null : wl.edit;
+  const busy = (id) => data.running?.kind === "task" && data.running.taskId === id; // 外から作業中になったタスクは、終了するまで直せないので編集を閉じる
+  const edit = wl.edit?.kind === "task" && (!ids.has(wl.edit.taskId) || busy(wl.edit.taskId)) ? null : wl.edit;
   const task = edit?.kind === "task" ? edit.taskId : null;
   const fix = wl.fix != null && !(task && periodActuals(data, task, range).some((a) => a.sessionId === wl.fix)) ? null : wl.fix;
   const add = wl.add && wl.add.taskId !== task ? null : wl.add;
-  const o = wl.other, oGone = o && (!data.projects.some((p) => p.id === o.projectId) || (o.taskId !== "" && !otherTasks(data, o.projectId).some((t) => t.id === o.taskId)));
+  const o = wl.other, oGone = o && (!(o.projectId === "" || data.projects.some((p) => p.id === o.projectId)) || (o.taskId !== "" && !otherTasks(data, o.projectId).some((t) => t.id === o.taskId)));
   const other = oGone ? null : o; // 選んだタスクが無くなった（削除・作業中）・プロジェクトが無くなったとき
   const mtg = wl.mtg && !periodMeetings(data, range).some((m) => m.id === wl.mtg.id) ? null : wl.mtg; // 会議が消えた・期間から外れた・確認済みでなくなった・参加しなくなったとき
   const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add) || (wl.other && !other) || (wl.mtg && !mtg);
@@ -6139,7 +6141,7 @@ function renderWorkload(data, today, opts = {}) {
     : `<p class="muted">この期間のタスクはありません。</p>`;
   const otherBox = !data.projects.length ? "" : !wl.other ? `<div class="wl-other"><button class="btn" data-wlother>＋ ほかのタスクの実績を足す</button></div>` : (() => {
     const o = wl.other, tasks = otherTasks(data, o.projectId);
-    const sel = `<select class="in" data-wlotherproj aria-label="プロジェクト">${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === o.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
+    const sel = `<select class="in" data-wlotherproj aria-label="プロジェクト">${[{ id: "", name: "プロジェクトなし" }, ...data.projects].map((p) => `<option value="${esc(p.id)}"${p.id === o.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
       + `<select class="in" data-wlothertask aria-label="タスク">${tasks.length ? tasks.map((t) => `<option value="${esc(t.id)}"${t.id === o.taskId ? " selected" : ""}>${esc(t.title)}${t.status === "Done" ? "（Done）" : ""}</option>`).join("") : `<option value="">（足せるタスクがありません）</option>`}</select>`;
     return `<div class="wl-other">${inlHtml("wf", "ほかのタスクの実績を足す", sel + dateIn(o.date), timeFieldHtml({ attr: "wf", start: o.start ?? "", end: o.end ?? "" }),
       `<button class="btn sm primary" data-wlothersave${tasks.length ? "" : " disabled"}>保存</button><button class="btn sm" data-wlothercancel>キャンセル</button>`)}</div>`;
@@ -7747,7 +7749,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-chasecancel]")) { S.tdChase = null; render(); return; }
 
   /* 稼働画面 */
-  const wo = q("[data-wlopen]"); if (wo) { const id = wo.dataset.wlopen; S.wlEdit.open = S.wlEdit.open.includes(id) ? S.wlEdit.open.filter((x) => x !== id) : [...S.wlEdit.open, id]; render(); return; }
+  const wo = q("[data-wlopen]"); if (wo) { const id = wo.dataset.wlopen; S.wlEdit.open = S.wlEdit.open.includes(id) ? S.wlEdit.open.filter((x) => x !== id) : [...S.wlEdit.open, id]; S.focusSel = `[data-wlopen="${CSS.escape(id)}"]`; render(); return; }
   const wp = q("[data-wperiod]"); if (wp) { S.wperiod = wp.dataset.wperiod; S.wlEdit = wlInit(); render(); return; }
   const wn = q("[data-wnav]"); if (wn) { S.wdate = shiftWorkloadDate(S.wperiod, S.wdate, +wn.dataset.wnav); S.wlEdit = wlInit(); render(); return; }
   if (q("[data-wtoday]")) { S.wdate = today; S.wlEdit = wlInit(); render(); return; }
@@ -7787,7 +7789,7 @@ view.addEventListener("click", (e) => {
   const wmc = q("[data-wlmtgclear]"); // 稼働の会議の「実績を消す」（確認なし）: 会議が確認済みでなくなるので表から外れる
   if (wmc) {
     const id = wmc.dataset.wlmtgclear;
-    if (apply((d) => clearMeetingActual(d, id), null, { quiet: true })) wlAfterEdit(`[data-wlmtg="${CSS.escape(id)}"]`);
+    if (apply((d) => clearMeetingActual(d, id), null, { quiet: true })) wlAfterEdit(`[data-wlmtg], [data-wlother]`); // 会議が表から消える: 残る会議の先頭、無ければ「ほかのタスク」
     return;
   }
   const wfx = q("[data-wlfix]"); // 稼働の［直す］: その行を入力欄にする（直す・足すは同時に開かない）
@@ -7805,7 +7807,7 @@ view.addEventListener("click", (e) => {
   if (wrm) {
     const sid = wrm.dataset.wlremove, s = allSessions(S.data).find((x) => x.id === sid);
     if (!s) { render(); return; }
-    if (apply((d) => removeWlActual(d, sid, now), null, { quiet: true })) wlAfterEdit(`[data-wledit="${CSS.escape(s.taskId)}"]`);
+    if (apply((d) => removeWlActual(d, sid, now), null, { quiet: true })) wlAfterEdit(`[data-wledit="${CSS.escape(s.taskId)}"], [data-wlother]`);
     return;
   }
   const wad = q("[data-wladd]"); // 稼働の［＋実績を足す］: 日付だけを入れた入力欄を開く

@@ -30,8 +30,8 @@ export function openWlMtg(wl, id) {
   return { ...wl, edit: null, fix: null, add: null, other: null, mtg: wl.mtg?.id === id ? null : { id } };
 }
 
-/** ［＋ ほかのタスクの実績を足す］で選べるタスク: そのプロジェクトのタスク（Done も）。作業中のタスクは、終了するまで足せないので出さない */
-export const otherTasks = (data, projectId) => data.tasks.filter((t) => t.projectId === projectId && !(data.running?.kind === "task" && data.running.taskId === t.id));
+/** ［＋ ほかのタスクの実績を足す］で選べるタスク: そのプロジェクトのタスク（Done も。projectId が空は「プロジェクトなし」のタスク）。作業中のタスクは、終了するまで足せないので出さない */
+export const otherTasks = (data, projectId) => data.tasks.filter((t) => (t.projectId ?? "") === projectId && !(data.running?.kind === "task" && data.running.taskId === t.id));
 
 /** ［＋ ほかのタスクの実績を足す］を開くときの状態: 最初のプロジェクトとそのタスク、日付は［＋実績を足す］と同じ規則。プロジェクトが無ければ null */
 export function otherInit(data, period, range, today) {
@@ -53,11 +53,12 @@ export function addDefaultDate(period, range, today) {
  */
 export function reconcileWl(data, wl, range, { own = false, today } = {}) {
   const ids = new Set(rangeTasks(data, range, today).map((r) => r.task.id));
-  const edit = wl.edit?.kind === "task" && !ids.has(wl.edit.taskId) ? null : wl.edit;
+  const busy = (id) => data.running?.kind === "task" && data.running.taskId === id; // 外から作業中になったタスクは、終了するまで直せないので編集を閉じる
+  const edit = wl.edit?.kind === "task" && (!ids.has(wl.edit.taskId) || busy(wl.edit.taskId)) ? null : wl.edit;
   const task = edit?.kind === "task" ? edit.taskId : null;
   const fix = wl.fix != null && !(task && periodActuals(data, task, range).some((a) => a.sessionId === wl.fix)) ? null : wl.fix;
   const add = wl.add && wl.add.taskId !== task ? null : wl.add;
-  const o = wl.other, oGone = o && (!data.projects.some((p) => p.id === o.projectId) || (o.taskId !== "" && !otherTasks(data, o.projectId).some((t) => t.id === o.taskId)));
+  const o = wl.other, oGone = o && (!(o.projectId === "" || data.projects.some((p) => p.id === o.projectId)) || (o.taskId !== "" && !otherTasks(data, o.projectId).some((t) => t.id === o.taskId)));
   const other = oGone ? null : o; // 選んだタスクが無くなった（削除・作業中）・プロジェクトが無くなったとき
   const mtg = wl.mtg && !periodMeetings(data, range).some((m) => m.id === wl.mtg.id) ? null : wl.mtg; // 会議が消えた・期間から外れた・確認済みでなくなった・参加しなくなったとき
   const lost = (wl.edit && !edit) || (wl.fix != null && fix == null) || (wl.add && !add) || (wl.other && !other) || (wl.mtg && !mtg);
@@ -120,7 +121,7 @@ export function renderWorkload(data, today, opts = {}) {
     : `<p class="muted">この期間のタスクはありません。</p>`;
   const otherBox = !data.projects.length ? "" : !wl.other ? `<div class="wl-other"><button class="btn" data-wlother>＋ ほかのタスクの実績を足す</button></div>` : (() => {
     const o = wl.other, tasks = otherTasks(data, o.projectId);
-    const sel = `<select class="in" data-wlotherproj aria-label="プロジェクト">${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === o.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
+    const sel = `<select class="in" data-wlotherproj aria-label="プロジェクト">${[{ id: "", name: "プロジェクトなし" }, ...data.projects].map((p) => `<option value="${esc(p.id)}"${p.id === o.projectId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
       + `<select class="in" data-wlothertask aria-label="タスク">${tasks.length ? tasks.map((t) => `<option value="${esc(t.id)}"${t.id === o.taskId ? " selected" : ""}>${esc(t.title)}${t.status === "Done" ? "（Done）" : ""}</option>`).join("") : `<option value="">（足せるタスクがありません）</option>`}</select>`;
     return `<div class="wl-other">${inlHtml("wf", "ほかのタスクの実績を足す", sel + dateIn(o.date), timeFieldHtml({ attr: "wf", start: o.start ?? "", end: o.end ?? "" }),
       `<button class="btn sm primary" data-wlothersave${tasks.length ? "" : " disabled"}>保存</button><button class="btn sm" data-wlothercancel>キャンセル</button>`)}</div>`;
