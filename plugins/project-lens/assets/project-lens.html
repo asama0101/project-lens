@@ -203,6 +203,7 @@ details.subfold{border-top:1px solid var(--line-soft);padding-top:10px}
 .tbl.edit td{vertical-align:top}
 .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .chips.pred{flex-direction:column;align-items:flex-start} /* 前のタスク: 選ぶ欄を上、選んだ札を下（札は、その中で折り返す） */
+.chips.pred input.in{width:12em;max-width:100%} /* 「＋前のタスク」の入力欄（候補は datalist） */
 .chip{display:inline-flex;gap:2px;align-items:center;font-family:var(--f-mono);font-size:12px;background:var(--line-soft);border-radius:5px;padding:1px 2px 1px 7px}
 .chip button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
 .chip button:hover{color:var(--bad)}
@@ -5348,7 +5349,7 @@ return { renderFileChips };
 })();
 
 /* src/ui/views/taskpop.js */
-const { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop } = (() => {
+const { predEditHtml, predOptionsHtml, predPick, startInputHtml, taskFieldHtml, renderTaskPop } = (() => {
 // ガントチャートでタスク名・バーをクリックしたとき、スケジュールの右の列の「編集」を押したときに開く、編集の小さな窓。
 // 入力の属性（data-f・data-id・data-addpre・data-rmpre）は、リストの編集欄と同じ。保存と描き直しは、リストと同じ処理が受け持つ。
 // 窓を閉じる ×: data-tpopclose / 窓: data-tpop。「リストで開く」は data-goto、削除は data-del（ガントは行の上の確認、スケジュールは窓の中の確認）
@@ -5364,9 +5365,23 @@ function predEditHtml(data, t, { ids = true } = {}) {
   const lock = editLockReason(data, t);
   const label = (id) => (ids ? id : data.tasks.find((u) => u.id === id)?.title ?? id);
   const chips = (t.predecessors ?? []).map((id) => `<span class="chip">${esc(label(id))}${lock ? "" : `<button data-rmpre="${esc(t.id)}|${esc(id)}" aria-label="${esc(id)} を前のタスクから外す">×</button>`}</span>`).join("");
-  const cand = predecessorCandidates(data, t.id).map((id) => data.tasks.find((u) => u.id === id));
-  const add = cand.length ? `<select class="in sm" data-addpre="${esc(t.id)}" aria-label="前のタスクを追加"${lockAttr(lock)}><option value="">＋前のタスク</option>${cand.map((u) => `<option value="${esc(u.id)}">${ids ? `${esc(u.id)} ` : ""}${esc(u.title)}</option>`).join("")}</select>` : "";
+  const add = predecessorCandidates(data, t.id).length ? `<input class="in sm" data-addpre="${esc(t.id)}"${ids ? "" : ' data-predids="0"'} list="predlist" autocomplete="off" placeholder="＋前のタスク" aria-label="前のタスクを追加"${lockAttr(lock)}>` : ""; // 候補は、欄を開いたとき（focusin）に predOptionsHtml で入れる（行ごとに全タスクを描かない）
   return `<div class="chips pred">${add}${chips ? `<div class="chips">${chips}</div>` : ""}</div>`; // 選ぶ欄が上、選んだ前のタスクの札は、その下
+}
+
+/** 「＋前のタスク」の候補の文字。ids が false なら、ID を付けず件名だけ */
+const predLabel = (u, ids) => (ids ? `${u.id} ` : "") + u.title;
+
+/** 「＋前のタスク」の欄を開いたときに入れる、候補の <option>（共有の <datalist id="predlist"> の中身） */
+function predOptionsHtml(data, taskId, ids = true) {
+  const byId = new Map(data.tasks.map((u) => [u.id, u]));
+  return predecessorCandidates(data, taskId).map((id) => `<option value="${esc(predLabel(byId.get(id), ids))}">`).join("");
+}
+
+/** 欄に入った文字から、前のタスクの候補の ID を探す（候補の文字、または ID そのものに一致）。同じ件名が複数あれば、複数返す */
+function predPick(data, taskId, text, ids = true) {
+  const q = text.trim(), byId = new Map(data.tasks.map((u) => [u.id, u]));
+  return q ? predecessorCandidates(data, taskId).filter((id) => id === q || predLabel(byId.get(id), ids) === q) : [];
 }
 
 /** 開始日の入力。指定がなく前のタスクがあるときは、前のタスクの期限から決まる日を入れて「前のタスクから」と添える（空にすると指定を外す）。
@@ -5441,7 +5456,7 @@ function renderTaskPop(data, pop, statusHtml, { ids = true } = {}) {
   </div>`;
 }
 
-return { predEditHtml, startInputHtml, taskFieldHtml, renderTaskPop };
+return { predEditHtml, predOptionsHtml, predPick, startInputHtml, taskFieldHtml, renderTaskPop };
 })();
 
 /* src/ui/views/project.js */
@@ -8338,6 +8353,14 @@ for (const root of [view, addpop]) {
   root.addEventListener("click", datePickCapture, true);
   root.addEventListener("change", onChangeSoon);
 }
+// 「＋前のタスク」の候補は、欄を開いたときに、共有の datalist へ入れる（行ごとに全タスクを描くと、タスクが数百件でリストが重くなる）
+view.addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (el.dataset?.addpre === undefined) return;
+  let dl = document.getElementById("predlist");
+  if (!dl) { dl = document.createElement("datalist"); dl.id = "predlist"; document.body.appendChild(dl); }
+  dl.innerHTML = predOptionsHtml(S.data, el.dataset.addpre, el.dataset.predids !== "0");
+});
 // 設定タブの節の開閉は、描き直さずに記録して保存する（toggle はバブリングしないので、キャプチャで受ける）。描き直しでは S.settingsClosed から開閉を復元する
 view.addEventListener("toggle", (e) => {
   const el = e.target;
@@ -8465,9 +8488,10 @@ function onChange(el) {
     return;
   }
   if (el.dataset.addpre !== undefined) {
-    if (el.value) {
-      const id = el.dataset.addpre, pre = el.value;
-      apply((d) => addPredecessor(d, id, pre, today), "前のタスクを追加しました");
+    if (el.value.trim()) {
+      const id = el.dataset.addpre, hit = predPick(S.data, id, el.value, el.dataset.predids !== "0");
+      if (hit.length === 1) apply((d) => addPredecessor(d, id, hit[0], today), "前のタスクを追加しました");
+      else { el.value = ""; toast(hit.length ? "同じ件名のタスクが複数あります。候補から選んでください" : "前のタスクの候補にありません。候補から選んでください"); }
     }
     return;
   }
