@@ -1692,6 +1692,11 @@ test("会議の設定: プロジェクトの select（data-mt=projectId・data-m
 test("focusSelector は、実績修正の欄（data-af）も扱う", () => {
   assert.match(fnSource("focusSelector"), /if \(d\.af\) return q\("data-af", d\.af\);/);
 });
+test("focusSelector は、週表示の日付の見出し（data-day）と日表示の ← →（data-nav）も扱う（描き直しのあとにフォーカスが BODY へ移らない）", () => {
+  const f = fnSource("focusSelector");
+  assert.match(f, /if \(d\.day\) return q\("data-day", d\.day\);/);
+  assert.match(f, /if \(d\.nav\) return q\("data-nav", d\.nav\);/);
+});
 
 /* ---------- 作業中の開始・終了・取り消す・切り替え（SPEC start-stop） ---------- */
 const lineOf = (k) => src.split("\n").find((l) => l.includes(k)) ?? "";
