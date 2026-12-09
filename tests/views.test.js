@@ -4088,13 +4088,13 @@ test("受入 13: 実績の無い予定の枠に「実績修正」は無く、act
   assert.ok(!f.includes('data-inl="af"') && f.includes('data-rtopen="S2"'), f);
 });
 
-test("受入 5: Done の行の「実績修正」は開けるが、保存・入力欄は押せない（Done は読み取り専用）", () => {
+test("受入 5: Done の行の「実績修正」は開けて、保存・入力欄も押せる（実績の操作だけ、ロックの例外）", () => {
   const d = plData();
   d.tasks.find((t) => t.id === "AA-0007").sessions[0].actual = { date: TODAY, start: "07:00", end: "07:20" };
   const r = tdTodayRow(tdPlan(d), "AA-0007");
   assert.ok(btnOf(r, 'data-actfix="S8"') && !btnOf(r, 'data-actfix="S8"').includes("disabled"), r);
   const f = tdTodayRow(tdPlan(d, { actFix: "S8" }), "AA-0007");
-  assert.ok(btnOf(f, 'data-actfixsave="S8"').includes("disabled") && f.includes("Done のタスクは編集できません"), f);
+  assert.ok(!btnOf(f, 'data-actfixsave="S8"').includes("disabled") && !f.includes("Done のタスクは編集できません"), f);
 });
 
 test("受入 15: 週表示の「選んだ日の予定」（dayPlanHtml の weekView）でも、その場入力が同じ形", () => {
@@ -5046,15 +5046,29 @@ test("浮かぶカード: 実績修正（タスク・会議）と会議の設定
   assert.ok(!/保存|キャンセル/.test(s), s);
 });
 
-test("浮かぶカード: Done のタスクの実績修正は、入力・保存・実績を外すが disabled で、title に editLockReason（受入 11・見直し 3）", () => {
+test("浮かぶカード: Done のタスクの実績修正は、入力・保存・実績を外すが押せる（ロックの例外）。予定変更は、disabled で title に editLockReason（受入 11・見直し 3）", () => {
   const d = load(), t = d.tasks.find((x) => x.id === "AB-0002");
   t.status = "Done"; t.sessions.find((s) => s.id === "S20").actual = { date: TODAY, start: "09:00", end: "09:30" };
   const c = cardsPart(cardS(d, { actFix: "S20" }));
-  for (const k of ["date", "start", "len", "end"]) assert.ok(new RegExp(`<input[^>]*data-af="${k}"[^>]*disabled`).test(c), k);
-  for (const a of ['data-actfixsave="S20"', 'data-actremove="S20"']) assert.ok(new RegExp(`<button[^>]*${a} disabled title="${LOCK_D}"`).test(c), `${a}: ${c}`);
+  for (const k of ["date", "start", "len", "end"]) assert.ok(!new RegExp(`<input[^>]*data-af="${k}"[^>]*disabled`).test(c), k);
+  for (const a of ['data-actfixsave="S20"', 'data-actremove="S20"']) assert.ok(!new RegExp(`<button[^>]*${a} disabled`).test(c) && !c.includes(LOCK_D), `${a}: ${c}`);
   const p = load(); p.tasks.find((x) => x.id === "AB-0002").status = "Done";
   const r = cardsPart(cardS(p, { retime: "S20" }));
   assert.ok(/<input[^>]*data-rt="start"[^>]*disabled/.test(r) && r.includes(`data-retimesave="S20" disabled title="${LOCK_D}"`), r);
+});
+
+test("日表示: 完了したプロジェクトのタスクの、実績のある枠には「実績修正」だけを出す（開始・終了・予定変更は出さない）。実績のない枠にはボタンを出さない。カードは入力・保存・実績を外すが押せる", () => {
+  const d = load();
+  d.projects.find((p) => p.id === "AB").status = "完了";
+  d.tasks.find((x) => x.id === "AB-0002").sessions.find((s) => s.id === "S20").actual = { date: TODAY, start: "09:00", end: "09:30" };
+  const h = cardS(d), blk = (id) => { const i = h.indexOf(`data-actfix="${id}"`); return i; };
+  assert.ok(blk("S20") > 0, "実績のある枠に「実績修正」が出る");
+  assert.ok(!h.includes('data-rtopen="S20"') && !h.includes('data-runstart="task:AB-0002"'), "予定変更・開始は出さない");
+  const o = cardsPart(cardS(d, { actFix: "S20" }));
+  for (const k of ["date", "start", "len", "end"]) assert.ok(!new RegExp(`<input[^>]*data-af="${k}"[^>]*disabled`).test(o), k);
+  for (const a of ['data-actfixsave="S20"', 'data-actremove="S20"']) assert.ok(!new RegExp(`<button[^>]*${a} disabled`).test(o), `${a}: ${o}`);
+  const n = load(); n.projects.find((p) => p.id === "AB").status = "完了";
+  assert.ok(!cardS(n).includes('data-actfix="S20"'), "実績のない枠には出さない");
 });
 
 test("浮かぶカード: cardDraft の key が合うときだけ、欄の値が draft（\"0900\" が残る）（見直し 2）", () => {

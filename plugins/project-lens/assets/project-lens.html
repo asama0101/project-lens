@@ -5841,7 +5841,7 @@ function row(data, r, ctx, why = []) {
     if (s !== afSlot) return slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
     const real = (t.sessions ?? []).find((x) => x.id === s.id); // 書き方は、行の種別でなく、実際の枠の種別で分ける
     const act = s.actual ? { date: s.actual.date ?? s.date, start: s.actual.start, end: s.actual.end } : { date: s.date, start: s.start, end: s.end };
-    return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }, { lock }) : slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
+    return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }) : /* 実績修正は、Done・完了したプロジェクトのタスクでも直せる（ロックの例外） */ slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
   };
   const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late, { overdue: !(ctx.col === "week" && !ctx.plain) })}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
@@ -6313,7 +6313,7 @@ function tlCardHtml(data, side, now) {
     const s = allSessions(data).find((x) => x.id === side.actFix && (x.kind === "actual" || x.actual)); // 実績の無い枠には開かない（行と同じ）
     if (!s) return "";
     const act = s.actual ? { date: s.actual.date ?? s.date, start: s.actual.start, end: s.actual.end } : { date: s.date, start: s.start, end: s.end };
-    return card("af", s.id, "実績修正", actualFixForm({ id: s.id, kind: s.kind, ...act }, { lock: editLockReason(data, taskOf(s)), draft: draft(s.id) }));
+    return card("af", s.id, "実績修正", actualFixForm({ id: s.id, kind: s.kind, ...act }, { draft: draft(s.id) }));
   }
   const m = side.mtgSet ? (data.events ?? []).find((e) => e.id === side.mtgSet && !e.skip) : null;
   return m ? card("mtgset", `m:${m.id}`, "会議の設定", meetingSetForm(data, m)) : "";
@@ -6464,7 +6464,8 @@ function sessionBlocks(data, d, g, ctx) {
       return `<div class="${cls}" ${attrs} style="${style}" title="${title}">${tm}<span class="ttl"${inactive ? "" : ` data-gedit="${esc(task.id)}"`}>${esc(s.title)}</span>${note}${rz}</div>`; // 件名の data-gedit: 押すと編集の窓（日表示の件名のボタンと同じ。行の無いタスクの枠には付けない）
     }
     // 日表示: 札・プロジェクト名・件名・時刻・状態などの札と、dayActions のボタン。行の無いタスク（完了・保留のプロジェクト）の枠には、ボタンも件名のボタンも出さない
-    const r = rows.get(task.id), a = inactive ? null : dayActions(data, { kind: "task", task, slot: s }, actCtx(ctx, d));
+    const r = rows.get(task.id), a0 = inactive && !isTaskLocked(data, task) ? null : dayActions(data, { kind: "task", task, slot: s }, actCtx(ctx, d));
+    const a = inactive && a0 ? { ...a0, start: false, finish: null, cancel: false, retime: false } : a0; // 完了・中止したプロジェクトのタスクの枠は、実績のある枠に「実績修正」だけを出す（稼働タブと同じ、ロックの例外）
     const slot = ctx.btns && !bar && !plock && s.kind === "planned"; // 「開始」「終了」「取り消す」を出す、日表示・今日の、実績の無い予定の枠
     const run = a && slot ? a : { start: false, finish: null, cancel: false };
     const btns = !a ? "" : runTlBtns(run, `task:${esc(s.taskId)}`, s.title, s.id) +
@@ -7881,7 +7882,7 @@ view.addEventListener("click", (e) => {
     if (tf.error) { showTfError(box, tf.error); return; }
     const sid = afs.dataset.actfixsave, s = allSessions(S.data).find((x) => x.id === sid), slot = { date, start: tf.start, end: tf.end }; // 書き方は、行の種別でなく、実際の枠の種別で分ける
     if (!s) { closePanes(); render(); return; }
-    const edit = (d) => (s.kind === "planned" ? recordSlotActual(d, sid, slot, now).data : retimeSession(d, sid, slot, now).data);
+    const edit = (d) => saveWlActual(d, sid, slot, now).data; // 予定の枠の実績は recordSlotActual、実績だけの枠は retimeSession（Done・完了したプロジェクトのタスクも通す。稼働タブと同じ）
     try { edit(S.data); } catch (e) { toast(e.message); return; }
     if (apply(edit, null, { quiet: true })) { closeCard(); render(); toast(`${taskTitle(s.taskId)} の実績を ${slot.start}–${slot.end} に直しました`); }
     return;
@@ -7891,7 +7892,7 @@ view.addEventListener("click", (e) => {
   if (acr) {
     const s = allSessions(S.data).find((x) => x.id === acr.dataset.actremove);
     if (s) {
-      if (apply((d) => { if (s.kind !== "planned") return removeSession(d, s.id); const r = clearActual(d, s.id); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) { closePanes(); render(); toast(`${taskTitle(s.taskId)} の実績を外しました`); }
+      if (apply((d) => removeWlActual(d, s.id, now), null, { quiet: true })) { closePanes(); render(); toast(`${taskTitle(s.taskId)} の実績を外しました`); }
     } else render();
     return;
   }
@@ -8212,7 +8213,6 @@ function dropLockedStates() {
   if (te(S.tdPlan?.key)) S.tdPlan = null;
   if (te(S.tdChase?.key)) S.tdChase = null;
   if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null; // 日表示の浮かぶカードは閉じず、読み取り専用で開く（入力・保存・削除・外すを disabled にして理由を title に。SPEC day-timeline 受入 11）
-  if (S.sview !== "day" && sessLocked(S.actFix)) S.actFix = null;
   if (tl(S.pendingDone?.id)) S.pendingDone = null;
   if (tl(S.askDel)) S.askDel = null;
   if (tl(S.pendingWait)) S.pendingWait = null;
