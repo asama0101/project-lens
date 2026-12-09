@@ -5350,3 +5350,13 @@ test("predOptionsHtml・predPick: 候補は「ID 件名」（ids=false なら件
   assert.deepEqual(predPick(data, "AA-0002", ""), []);
 });
 
+
+test("全部 Cancelled のプロジェクト: 進捗は 0/0 で、NaN・Infinity は出ない（ガント・リスト）", () => {
+  const d = load();
+  for (const t of d.tasks) if (t.projectId === "AA") t.status = "Cancelled";
+  for (const view of ["gantt", "list"]) {
+    const h = renderProjects(d, TODAY, { filter: "AA", view, window: "m6" });
+    assert.ok(!/NaN|Infinity/.test(h), view);
+  }
+  assert.match(renderProjects(d, TODAY, { filter: "AA", view: "list", window: "m6" }), /全体の消化率 <b class="mono">0\/0/);
+});
