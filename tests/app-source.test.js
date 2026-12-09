@@ -1612,23 +1612,22 @@ test("右の列へ、実績修正・確認・会議の設定・参加しない�
   assert.ok(!so.includes("highlight"), so);
 });
 
-test("実績修正（タスク）の保存: 予定の枠の実績は recordSlotActual、実績だけの枠は retimeSession。実際の枠の種別は allSessions で引く。失敗は欄を開いたまま", () => {
+test("実績修正（タスク）の保存: saveWlActual（予定の枠の実績は recordSlotActual、実績だけの枠は retimeSession。Done・完了したプロジェクトのタスクも通す）。実際の枠の種別は allSessions で引く。失敗は欄を開いたまま", () => {
   const a = src.indexOf('const afs = q("[data-actfixsave]")'), b = src.indexOf("\n  }\n", a);
   assert.ok(a > 0, "ハンドラ");
   const h = src.slice(a, b);
   assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === sid\)/);
   assert.match(h, /readTimeField\(box, "af"\)/);
-  assert.match(h, /s\.kind === "planned" \? recordSlotActual\(d, sid, slot, now\)\.data : retimeSession\(d, sid, slot, now\)\.data/);
+  assert.match(h, /const edit = \(d\) => saveWlActual\(d, sid, slot, now\)\.data;/);
   assert.match(h, /try \{ edit\(S\.data\); \} catch \(e\) \{ toast\(e\.message\); return; \}/, "先に試し、失敗は描き直さない（欄と入力を残す）");
   assert.match(h, /closeCard\(\); render\(\);/);
 });
 
-test("実績を外す: 確認なしで、実際の枠が予定の枠なら clearActual、実績だけの枠なら removeSession。外したら欄を閉じる", () => {
+test("実績を外す: 確認なしで、removeWlActual（予定の枠の実績は clearActual、実績だけの枠は removeSession。Done・完了したプロジェクトのタスクも通す）。外したら欄を閉じる", () => {
   const a = src.indexOf('const acr = q("[data-actremove]")'), h = src.slice(a, src.indexOf("\n  }", a));
   assert.ok(a > 0);
   assert.match(h, /allSessions\(S\.data\)\.find\(\(x\) => x\.id === acr\.dataset\.actremove\)/);
-  assert.match(h, /s\.kind !== "planned"\) return removeSession\(d, s\.id\)/);
-  assert.match(h, /clearActual\(d, s\.id\)/);
+  assert.match(h, /apply\(\(d\) => removeWlActual\(d, s\.id, now\), null, \{ quiet: true \}\)/);
   assert.match(h, /closePanes\(\); render\(\); toast\(`\$\{taskTitle\(s\.taskId\)\} の実績を外しました`\)/);
   assert.ok(!h.includes("openOnly") && !h.includes("S.ask"), h);
   assert.match(src, /q\("\[data-actfixcancel\]"\)\) \{ closePanes\(\); render\(\); return; \}/);
@@ -1989,9 +1988,9 @@ test("theme.css: 浮かぶカードの層（.tl-cards）は時間軸の上に重
   assert.equal(rule(".sday .tlcard{"), ".sday .tlcard{position:absolute;width:520px;max-width:calc(100% - 44px);pointer-events:auto;background:var(--surface);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px}");
 });
 
-test("受入 11: 日表示では、Done・閉じたプロジェクトのタスクの枠の予定変更・実績修正を閉じない（浮かぶカードを読み取り専用で開く）。週表示は、いまのまま閉じる", () => {
+test("受入 11: 日表示では、Done・閉じたプロジェクトのタスクの枠の予定変更を閉じない（浮かぶカードを読み取り専用で開く）。週表示は、予定変更だけ閉じる（実績修正は、ロックの例外なので閉じない）", () => {
   const f = fnSource("dropLockedStates");
-  assert.ok(f.includes('if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null;') && f.includes('if (S.sview !== "day" && sessLocked(S.actFix)) S.actFix = null;'), f);
+  assert.ok(f.includes('if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null;') && !f.includes("sessLocked(S.actFix)"), f);
   assert.ok(fnSource("render").includes("if (!cardKey()) S.cardDraft = S.cardFrom = null;"), "閉じたカードの下書きと戻り先を残さない");
 });
 

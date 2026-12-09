@@ -928,7 +928,7 @@ view.addEventListener("click", (e) => {
     if (tf.error) { showTfError(box, tf.error); return; }
     const sid = afs.dataset.actfixsave, s = allSessions(S.data).find((x) => x.id === sid), slot = { date, start: tf.start, end: tf.end }; // 書き方は、行の種別でなく、実際の枠の種別で分ける
     if (!s) { closePanes(); render(); return; }
-    const edit = (d) => (s.kind === "planned" ? recordSlotActual(d, sid, slot, now).data : retimeSession(d, sid, slot, now).data);
+    const edit = (d) => saveWlActual(d, sid, slot, now).data; // 予定の枠の実績は recordSlotActual、実績だけの枠は retimeSession（Done・完了したプロジェクトのタスクも通す。稼働タブと同じ）
     try { edit(S.data); } catch (e) { toast(e.message); return; }
     if (apply(edit, null, { quiet: true })) { closeCard(); render(); toast(`${taskTitle(s.taskId)} の実績を ${slot.start}–${slot.end} に直しました`); }
     return;
@@ -938,7 +938,7 @@ view.addEventListener("click", (e) => {
   if (acr) {
     const s = allSessions(S.data).find((x) => x.id === acr.dataset.actremove);
     if (s) {
-      if (apply((d) => { if (s.kind !== "planned") return removeSession(d, s.id); const r = clearActual(d, s.id); if (r.error) throw new Error(r.error); return r.data; }, null, { quiet: true })) { closePanes(); render(); toast(`${taskTitle(s.taskId)} の実績を外しました`); }
+      if (apply((d) => removeWlActual(d, s.id, now), null, { quiet: true })) { closePanes(); render(); toast(`${taskTitle(s.taskId)} の実績を外しました`); }
     } else render();
     return;
   }
@@ -1259,7 +1259,6 @@ function dropLockedStates() {
   if (te(S.tdPlan?.key)) S.tdPlan = null;
   if (te(S.tdChase?.key)) S.tdChase = null;
   if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null; // 日表示の浮かぶカードは閉じず、読み取り専用で開く（入力・保存・削除・外すを disabled にして理由を title に。SPEC day-timeline 受入 11）
-  if (S.sview !== "day" && sessLocked(S.actFix)) S.actFix = null;
   if (tl(S.pendingDone?.id)) S.pendingDone = null;
   if (tl(S.askDel)) S.askDel = null;
   if (tl(S.pendingWait)) S.pendingWait = null;

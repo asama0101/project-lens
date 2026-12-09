@@ -95,7 +95,7 @@ function tlCardHtml(data, side, now) {
     const s = allSessions(data).find((x) => x.id === side.actFix && (x.kind === "actual" || x.actual)); // 実績の無い枠には開かない（行と同じ）
     if (!s) return "";
     const act = s.actual ? { date: s.actual.date ?? s.date, start: s.actual.start, end: s.actual.end } : { date: s.date, start: s.start, end: s.end };
-    return card("af", s.id, "実績修正", actualFixForm({ id: s.id, kind: s.kind, ...act }, { lock: editLockReason(data, taskOf(s)), draft: draft(s.id) }));
+    return card("af", s.id, "実績修正", actualFixForm({ id: s.id, kind: s.kind, ...act }, { draft: draft(s.id) }));
   }
   const m = side.mtgSet ? (data.events ?? []).find((e) => e.id === side.mtgSet && !e.skip) : null;
   return m ? card("mtgset", `m:${m.id}`, "会議の設定", meetingSetForm(data, m)) : "";
@@ -246,7 +246,8 @@ function sessionBlocks(data, d, g, ctx) {
       return `<div class="${cls}" ${attrs} style="${style}" title="${title}">${tm}<span class="ttl"${inactive ? "" : ` data-gedit="${esc(task.id)}"`}>${esc(s.title)}</span>${note}${rz}</div>`; // 件名の data-gedit: 押すと編集の窓（日表示の件名のボタンと同じ。行の無いタスクの枠には付けない）
     }
     // 日表示: 札・プロジェクト名・件名・時刻・状態などの札と、dayActions のボタン。行の無いタスク（完了・保留のプロジェクト）の枠には、ボタンも件名のボタンも出さない
-    const r = rows.get(task.id), a = inactive ? null : dayActions(data, { kind: "task", task, slot: s }, actCtx(ctx, d));
+    const r = rows.get(task.id), a0 = inactive && !isTaskLocked(data, task) ? null : dayActions(data, { kind: "task", task, slot: s }, actCtx(ctx, d));
+    const a = inactive && a0 ? { ...a0, start: false, finish: null, cancel: false, retime: false } : a0; // 完了・中止したプロジェクトのタスクの枠は、実績のある枠に「実績修正」だけを出す（稼働タブと同じ、ロックの例外）
     const slot = ctx.btns && !bar && !plock && s.kind === "planned"; // 「開始」「終了」「取り消す」を出す、日表示・今日の、実績の無い予定の枠
     const run = a && slot ? a : { start: false, finish: null, cancel: false };
     const btns = !a ? "" : runTlBtns(run, `task:${esc(s.taskId)}`, s.title, s.id) +

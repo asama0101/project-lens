@@ -203,7 +203,7 @@ function row(data, r, ctx, why = []) {
     if (s !== afSlot) return slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
     const real = (t.sessions ?? []).find((x) => x.id === s.id); // 書き方は、行の種別でなく、実際の枠の種別で分ける
     const act = s.actual ? { date: s.actual.date ?? s.date, start: s.actual.start, end: s.actual.end } : { date: s.date, start: s.start, end: s.end };
-    return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }, { lock }) : slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
+    return real ? actualFixForm({ id: s.id, kind: real.kind, ...act }) : /* 実績修正は、Done・完了したプロジェクトのタスクでも直せる（ロックの例外） */ slotHtml(s, ctx.now, ctx.actuals) + slotBtns(s);
   };
   const pills = `${suggestWaitHtml(data, t)}${lateBadgesHtml(late, { overdue: !(ctx.col === "week" && !ctx.plain) })}${statusPill(t)}${r.waiting ? `<span class="pill wait">前のタスク待ち</span>` : ""}${run ? `<span class="pill runpill">${esc(runText(run, ctx.today))}</span>` : ""}`;
   return `<li class="td-row${r.slots ? " tkrow" : ""}${done ? " closed" : ""}${todayDone ? " part" : ""}${late.overdue || late.lapsed ? " late" : ""}${run ? " running" : ""}"${drag} data-tdrow="${id}">
