@@ -57,6 +57,7 @@ export const STATUS_UI = {
   "In Progress": { dot: "s-prog", bar: "b-prog" },
   Waiting: { dot: "s-wait", bar: "b-wait" },
   Done: { dot: "s-done", bar: "b-done" },
+  Cancelled: { dot: "s-cancel", bar: "b-cancel" },
 };
 
 /** プロジェクトの遅延・リスクのバッジ */

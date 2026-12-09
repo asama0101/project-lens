@@ -2,7 +2,7 @@
 import { sessionKind } from "../../core/sessions.js";
 import { esc, fmtMD, overText } from "../common.js";
 
-const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done" };
+const PILL = { "To Do": "off", "In Progress": "ok", Waiting: "wait", Done: "done", Cancelled: "cancel" };
 export const statusPill = (t) => `<span class="pill ${PILL[t.status] ?? "off"}">${t.status === "Done" ? "✓ " : ""}${esc(t.status)}</span>`;
 
 /** 遅れの札（件名の横・下に置く）。期限超過・回答予定日の超過。色だけでなく文字と日数でも伝える。遅れが無ければ空文字。opts.overdue が false なら、期限超過の札は出さない（日表示の右の列の候補。組の見出しと左の赤い線で伝える） */

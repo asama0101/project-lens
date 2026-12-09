@@ -89,7 +89,7 @@ test("空データでも例外を出さず、空状態を表示する", () => {
 
 test("renderProjects(list): 状態（英語表記）・待ち先・日程変更の履歴。実績の列は無い", () => {
   const html = renderProjects(load(), TODAY, { filter: "AA", view: "list" });
-  for (const s of ["To Do", "In Progress", "Waiting", "Done"]) assert.ok(html.includes(`>${s}</option>`), s);
+  for (const s of ["To Do", "In Progress", "Waiting", "Done", "Cancelled"]) assert.ok(html.includes(`>${s}</option>`), s);
   assert.ok(html.includes('value="ベンダーX"'));
   assert.ok(html.includes("ベンダーX の納期回答が遅れたため"));
   const thead = html.match(/<table class="tbl edit"><thead>[\s\S]*?<\/thead>/)[0];
@@ -3602,26 +3602,23 @@ test("renderProjSort: 行ごとにドラッグの「⠿」（data-projmvh）を�
   });
 });
 
-test("状態の選択（リスト・一括・絞り込み・今日のタスクの完了の欄）に、Cancelled は出ない。To Do・In Progress・Waiting・Done だけ", () => {
+test("状態の選択（リスト・一括・絞り込み・作業中の欄）に、Cancelled が出る。To Do・In Progress・Waiting・Done・Cancelled の順", () => {
   const html = renderProjects(load(), TODAY, { filter: "AA", view: "list", window: "m6", sel: new Set(["AA-0004"]), bk: { status: "Done", days: "3", date: "", project: "" } });
   const optsOf = (re) => [...re.exec(html)[1].matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
-  assert.deepEqual(optsOf(/data-f="status" data-id="AA-0001"[^>]*>([\s\S]*?)<\/select>/), ["To Do", "In Progress", "Waiting", "Done"], "リストの行");
-  assert.deepEqual(optsOf(/data-bkv="status"[^>]*>([\s\S]*?)<\/select>/), ["To Do", "In Progress", "Waiting", "Done"], "一括");
-  assert.deepEqual(optsOf(/data-tstatus[^>]*>([\s\S]*?)<\/select>/), ["状態すべて", "To Do", "In Progress", "Waiting", "Done"], "絞り込み");
-  assert.ok(!html.includes("Cancelled"));
-  const f = tdTodayRow(tdPlan(tdData()), "AA-0002");
-  assert.ok(!f.includes("Cancelled"));
+  assert.deepEqual(optsOf(/data-f="status" data-id="AA-0001"[^>]*>([\s\S]*?)<\/select>/), ["To Do", "In Progress", "Waiting", "Done", "Cancelled"], "リストの行");
+  assert.deepEqual(optsOf(/data-bkv="status"[^>]*>([\s\S]*?)<\/select>/), ["To Do", "In Progress", "Waiting", "Done", "Cancelled"], "一括");
+  assert.deepEqual(optsOf(/data-tstatus[^>]*>([\s\S]*?)<\/select>/), ["状態すべて", "To Do", "In Progress", "Waiting", "Done", "Cancelled"], "絞り込み");
 });
 
 
-test("projectCloseAskHtml: 確認の本文に Cancelled は出ない（「タスクが全部 Done になりました」）", () => {
+test("projectCloseAskHtml: 確認の本文は「タスクが全部 Done になりました」", () => {
   for (const to of ["完了"]) {
     const h = projectCloseAskHtml({ projectId: "AC", to }, "X");
-    assert.ok(h.includes("タスクが全部 Done になりました") && !h.includes("Cancelled"), h);
+    assert.ok(h.includes("タスクが全部 Done になりました"), h);
   }
 });
 
-test("renderGantt: バーの塗り（gck）と hideDone は、Done だけを対象にする。ソースに Cancelled を書かない", () => {
+test("renderGantt: バーの塗り（gck）と hideDone は、Done・Cancelled を対象にする。Cancelled の点・棒は灰色の破線", () => {
   const d = load();
   const t = d.tasks.find((x) => x.id === "AA-0005");
   t.checklist = [{ id: "c1", text: "a", done: true }, { id: "c2", text: "b", done: false }];
@@ -3629,9 +3626,16 @@ test("renderGantt: バーの塗り（gck）と hideDone は、Done だけを対�
   t.status = "Done";
   assert.ok(!grow(gantt(d, ["AA"]), "AA-0005").includes("gck"), "Done の塗りは出ない");
   assert.ok(!gantt(d, ["AA"], { hideDone: true }).includes('data-gt="AA-0005"'), "Done は隠れる");
-  for (const f of ["ui/views/gantt.js", "ui/common.js", "ui/views/prio.js", "ui/views/schedule.js", "ui/views/todo.js", "ui/app.js", "ui/theme.css"]) {
-    assert.ok(!/Cancelled|s-cancel|b-cancel/.test(readFileSync(new URL(`../plugins/project-lens/src/${f}`, import.meta.url), "utf8")), f);
-  }
+  t.status = "Cancelled";
+  const g = gantt(d, ["AA"]);
+  assert.ok(!grow(g, "AA-0005").includes("gck"), "Cancelled の塗りは出ない");
+  assert.ok(/s-cancel|b-cancel/.test(grow(g, "AA-0005")), "灰色の破線の見た目");
+  assert.ok(!gantt(d, ["AA"], { hideDone: true }).includes('data-gt="AA-0005"'), "Cancelled も隠れる");
+});
+
+test("Cancelled のタスクの札は取り消し線（pill cancel）。Done の札には ✓", () => {
+  assert.ok(prioModule.statusPill({ status: "Cancelled" }).includes('class="pill cancel"'));
+  assert.ok(prioModule.statusPill({ status: "Done" }).includes("✓ "));
 });
 
 test("文言: 完了を表示のボタン・ガントの隠すボタン・案内に「中止」は出ない。隠すボタンは Done の行だけを隠す", () => {
@@ -4344,11 +4348,11 @@ const paneOnly = (html) => {
   return i < 0 ? "" : html.slice(i, html.indexOf(end, i) + end.length);
 };
 
-test("受入 2: 欄に状態の選択（To Do / In Progress / Waiting / Done の 4 つ）。select は data-f=\"status\" と data-id。いまの状態が選ばれている", () => {
+test("受入 2: 欄に状態の選択（To Do / In Progress / Waiting / Done / Cancelled の 5 つ）。select は data-f=\"status\" と data-id。いまの状態が選ばれている", () => {
   const d = ckData(), st = d.tasks.find((t) => t.id === "AA-0002").status;
   const sel = paneOnly(tdPlan(d)).match(/<div class="rp-status">(<select[^]*?<\/select>)/)?.[1] ?? "";
   assert.ok(/^<select class="in" data-f="status" data-id="AA-0002"/.test(sel), sel);
-  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done"]);
+  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done", "Cancelled"]);
   assert.ok(sel.includes(`<option selected>${st}</option>`), sel);
   assert.ok(!sel.includes(" disabled"), "開いたプロジェクトなら押せる");
 });
@@ -5116,12 +5120,12 @@ test("renderSchedule(day): #runband が #mtgslot の後・時間軸の前にあ�
   for (const date of [TODAY, D21]) assert.ok(!renderSchedule(d, TODAY, { view: "week", date, now: TD_NOW }).includes("runband"), `週表示 ${date}`);
 });
 
-test("受入 9: 作業中の帯（タスク）は、チェックリスト・状態の select（4 つ）・「取り消す」・「終了」。会議は「取り消す」「終了」だけ", () => {
+test("受入 9: 作業中の帯（タスク）は、チェックリスト・状態の select（5 つ）・「取り消す」・「終了」。会議は「取り消す」「終了」だけ", () => {
   const band = bandS(ckData());
   assert.ok(band.includes('<span class="pill runpill">作業中 09:00〜</span><span class="rb-ttl">予定のタスク</span>'), band);
   assert.equal(count(band, /data-ckdone=/g), 2, "チェックリスト");
   const sel = band.match(/<div class="rb-r2">[^]*?(<select[^]*?<\/select>)/)?.[1] ?? "";
-  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done"]);
+  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done", "Cancelled"]);
   assert.ok(btnOf(band, "data-runcancel").includes(">取り消す<") && btnOf(band, "data-runfinish").includes(">終了<") && !btnOf(band, "data-runfinish").includes("disabled"), band);
   const m = bandS(runAt(plData(), { kind: "meeting", eventId: "M1", date: TODAY, start: "10:00" }));
   assert.ok(m.includes('<span class="rb-ttl">定例</span>'), m);
