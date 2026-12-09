@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays, toMin, toHHMM, weekday } from "../plugins/project-lens/src/core/dates.js";
 import { splitData, mergeData } from "../plugins/project-lens/src/core/split.js";
-import { validate, TASK_STATUS, isClosed, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "../plugins/project-lens/src/core/schema.js";
+import { validate, TASK_STATUS, isClosed, isCancelled, editLockReason, CANCELLED_LOCK_REASON, DONE_LOCK_REASON, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, lockReasonOfProject, OP_KINDS, PROPOSE_OPS, PROJECT_STATUS, LEGACY_PROJECT_STATUS } from "../plugins/project-lens/src/core/schema.js";
+import * as schemaModule from "../plugins/project-lens/src/core/schema.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-10-20", time: "12:00" };
@@ -25,10 +26,19 @@ test("廃止した重要: 古いデータの important（true・false・文字�
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.warnings, v(load()).warnings);
 });
-test("TASK_STATUS は 4 値。isClosed は Done だけ true", () => {
-  assert.deepEqual(TASK_STATUS, ["To Do", "In Progress", "Waiting", "Done"]);
-  for (const status of TASK_STATUS) assert.equal(isClosed({ status }), status === "Done", status);
-  assert.equal(isClosed({ status: "Cancelled" }), false, "Cancelled は読み込みで Done にするので、isClosed では扱わない");
+test("TASK_STATUS は 5 値。isClosed は Done・Cancelled が true、isCancelled は Cancelled だけ true", () => {
+  assert.deepEqual(TASK_STATUS, ["To Do", "In Progress", "Waiting", "Done", "Cancelled"]);
+  for (const status of TASK_STATUS) {
+    assert.equal(isClosed({ status }), status === "Done" || status === "Cancelled", status);
+    assert.equal(isCancelled({ status }), status === "Cancelled", status);
+  }
+});
+
+test("editLockReason: Cancelled のタスクは、Done と同じ範囲で編集できず、理由は Cancelled の文言", () => {
+  const d = load();
+  const t = d.tasks.find((x) => x.projectId === null || !isProjectClosed(d.projects.find((p) => p.id === x.projectId)));
+  assert.equal(editLockReason(d, { ...t, status: "Cancelled" }), CANCELLED_LOCK_REASON);
+  assert.equal(editLockReason(d, { ...t, status: "Done" }), DONE_LOCK_REASON);
 });
 
 test("サンプルデータはエラーなし", () => {
@@ -505,7 +515,7 @@ test("PROJECT_STATUS: 進行中・保留・完了の 3 つ（計画中は進行�
   assert.deepEqual(PROJECT_STATUS, ["進行中", "保留", "完了"]);
   assert.equal(PROJECT_STATUS.length, 3);
   assert.deepEqual(LEGACY_PROJECT_STATUS, { 計画中: "進行中", 中止: "完了" });
-  assert.deepEqual(LEGACY_TASK_STATUS, { Cancelled: "Done" });
+  assert.ok(!("LEGACY_TASK_STATUS" in schemaModule), "タスクの Cancelled は読み替えない");
 });
 
 test("validate: 廃止した状態「計画中」が残っていても、エラーも注意も増えない（読み込みで進行中にする）", () => {
@@ -520,7 +530,7 @@ test("validate: 廃止した状態「計画中」が残っていても、エラ�
   assert.ok(v(d).errors.some((m) => m.includes('不明な状態 "toString"')), "旧値の表のキー以外は、これまでどおりエラー");
 });
 
-test("validate: 旧い状態「中止」のプロジェクト・「Cancelled」のタスクが残っていても、エラーも注意も増えない", () => {
+test("validate: 状態「Cancelled」のタスクは、エラーも注意も増えない。旧い状態「中止」のプロジェクトも同じ", () => {
   const base = JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
   const d = structuredClone(base);
   const before = v(d);
@@ -530,7 +540,7 @@ test("validate: 旧い状態「中止」のプロジェクト・「Cancelled」�
   assert.deepEqual(after.errors, before.errors);
   assert.deepEqual(after.warnings, before.warnings);
   d.tasks[0].status = "toString";
-  assert.ok(v(d).errors.some((m) => m.includes('不明な状態 "toString"')), "旧値の表のキー以外は、これまでどおりエラー");
+  assert.ok(v(d).errors.some((m) => m.includes('不明な状態 "toString"')), "表にない値は、これまでどおりエラー");
 });
 
 test("閉じたプロジェクト: 完了だけが閉じている（旧い「中止」の文字列は読み込みで完了になるので、ここでは閉じていない）", () => {
