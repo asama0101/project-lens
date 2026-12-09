@@ -1754,19 +1754,17 @@ test("renderProjects(list): 定例のタスクの行に ↻ の印は出ない�
   assert.ok(html.includes('data-f="repeat" data-id="AA-0005"'));
 });
 
-test("renderProjects(list): 削除のボタンは縦に折り返さない（CSS で固定）。削除の確認は、狭い欄でなく、全幅の askrow に出す", () => {
+test("renderProjects(list): 削除のボタンは縦に折り返さない（CSS で固定）。削除は 2 度押しで、確認の行（askrow）を挟まない。注記は data-del2note に入る", () => {
   const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
   assert.ok(css.includes('.tbl.edit td[data-l=""]{min-width:4.5em;white-space:nowrap}'));
   assert.ok(css.includes('.tbl.edit td[data-l=""] .btn{white-space:nowrap}'));
   const d = load();
   const closed = renderProjects(d, TODAY, { view: "list", filter: "AA" });
   assert.ok(closed.includes('data-del="AA-0005"') && !closed.includes("data-delyes") && !closed.includes("askrow"));
-  const html = renderProjects(d, TODAY, { view: "list", filter: "AA", askDel: "AA-0005" });
-  const i = html.indexOf('data-row="AA-0005"'), r = html.indexOf('<tr class="askrow">', i), nxt = html.indexOf('<tr data-row="', i + 1);
-  assert.ok(r > i && (nxt < 0 || r < nxt), "行の直下");
-  const ask = html.slice(r, html.indexOf("</tr>", r));
-  assert.ok(ask.includes('data-delyes="AA-0005"') && ask.includes("data-delno") && ask.includes('class="askwrap"'));
-  assert.ok(html.slice(i, r).includes('data-del="AA-0005"') && !html.slice(i, r).includes("data-delyes"), "行の中には、削除のボタンだけ");
+  assert.match(closed, /data-del="AA-0005" data-del2note="[^"]*"/, "削除のボタンに注記");
+  const dep = d.tasks.find((t) => (t.predecessors ?? []).length);
+  const pre = renderProjects(d, TODAY, { view: "list", filter: dep.projectId });
+  assert.match(pre, new RegExp(`data-del="${dep.predecessors[0]}" data-del2note="次のタスク [^"]*${dep.id}[^"]* の前のタスクから外れます"`), "次のタスクがあるときの注記");
 });
 
 test("renderTaskPop: チェックリストの欄を、期限の下・前のタスクの上に置く", () => {
@@ -2011,7 +2009,7 @@ test("スケジュール画面: タスクの ID を表示しない（週・日�
     day: sched(d, { tpop: { id: "AA-0007", x: 0, y: 0 } }),
     dayLight: sched(d),
     askDone: sched(d, { pendingDone: { id: "AA-0007", status: "Done", n: 1, future: ["S10"], open: [], stage: "future" } }),
-    askDel: sched(d, { tpop: { id: "AA-0007", x: 0, y: 0, askDel: true } }),
+
   };
   for (const [k, html] of Object.entries(pages)) assert.ok(!TASK_ID.test(visibleText(html)), `${k}: ${visibleText(html).match(TASK_ID)?.[0]}`);
   assert.ok(pages.day.includes('data-id="AA-0007"') && pages.day.includes('data-dragtask="'), "属性の ID は残す");
@@ -2037,10 +2035,8 @@ test("スケジュールの窓（renderTaskPop の ids: false）: ID は出さ�
   const sch = (pop) => renderTaskPop(d, { id: "AA-0007", x: 0, y: 0, ...pop }, "", { ids: false });
   const plain = sch({});
   assert.ok(!TASK_ID.test(visibleText(plain)) && !plain.includes('class="mono"'), "見出しにも ID を出さない");
-  assert.ok(plain.includes('data-del="AA-0007"') && !plain.includes("data-delyes"), "確認の前は「削除」");
-  const ask = sch({ askDel: true });
-  assert.ok(ask.includes("このタスクと、予定の枠・実績を削除します") && ask.includes('data-delyes="AA-0007"') && ask.includes("data-tpopdelno") && !ask.includes('data-del="AA-0007"'), "確認は窓の中");
-  assert.ok(TASK_ID.test(visibleText(renderTaskPop(d, { id: "AA-0007", x: 0, y: 0, askDel: true }, ""))) && !renderTaskPop(d, { id: "AA-0007", x: 0, y: 0 }, "").includes("data-tpopdelno"), "ガントの窓");
+  assert.ok(plain.includes('data-del="AA-0007"') && plain.includes('data-del2note="このタスクと、予定の枠・実績を削除します"') && !plain.includes("data-delyes"), "削除は 2 度押し。確認のボタンは窓に出さない");
+  assert.ok(TASK_ID.test(visibleText(renderTaskPop(d, { id: "AA-0007", x: 0, y: 0 }, ""))), "ガントの窓は ID を出す");
 });
 
 test("リスト: 各行に「プロジェクト」の選択欄。現在のプロジェクト（なしは空の値）が selected。見出しにも出る", () => {
@@ -2685,7 +2681,7 @@ test("renderProjects: 絞り込み（q・status）中は、リストもガント
   const prog = (h) => /全体の消化率 <b class="mono">([^<]*)<\/b>/.exec(h)?.[1];
   const l = (o) => renderProjects(d, TODAY, { filter: "AA", view: "list", ...o });
   assert.equal(prog(l({ q: "ベンダー" })), prog(l()), "進捗は全タスクで数える");
-  assert.ok(l({ q: "ベンダー" }).includes("配下のタスク") === false && l({ q: "ベンダー", askDelProject: "AA" }).includes(`配下のタスク ${d.tasks.filter((t) => t.projectId === "AA").length} 件`), "プロジェクトの削除の件数は、絞り込みによらず全タスク");
+  assert.ok(l({ q: "ベンダー" }).includes(`data-del2note="プロジェクトと配下のタスク ${d.tasks.filter((t) => t.projectId === "AA").length} 件を削除します"`), "プロジェクトの削除の件数は、絞り込みによらず全タスク");
 });
 
 test("renderProjects: 絞り込み中は、グループの「＋」（追加の入口）を出さない（追加した行が絞り込みで隠れて、追加できていないように見えるため）", () => {

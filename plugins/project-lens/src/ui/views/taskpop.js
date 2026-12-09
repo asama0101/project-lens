@@ -1,7 +1,7 @@
 // ガントチャートでタスク名・バーをクリックしたとき、スケジュールの右の列の「編集」を押したときに開く、編集の小さな窓。
 // 入力の属性（data-f・data-id・data-addpre・data-rmpre）は、リストの編集欄と同じ。保存と描き直しは、リストと同じ処理が受け持つ。
-// 窓を閉じる ×: data-tpopclose / 窓: data-tpop。「リストで開く」は data-goto、削除は data-del（ガントは行の上の確認、スケジュールは窓の中の確認）
-import { esc, fmtMD, dateInputHtml, lockAttr, lockNoteHtml, projectChoices } from "../common.js";
+// 窓を閉じる ×: data-tpopclose / 窓: data-tpop。「リストで開く」は data-goto、削除は data-del（2 度押し。app.js の armDel）
+import { esc, fmtMD, dateInputHtml, delNote, lockAttr, lockNoteHtml, projectChoices } from "../common.js";
 import { taskStart } from "../../core/metrics.js";
 import { lockReason, editLockReason } from "../../core/schema.js";
 import { predecessorCandidates } from "../edit.js";
@@ -90,7 +90,7 @@ function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
  * @param pop { id, x, y }  クリックした位置（画面の座標）。置き場所の調整は呼び出し側（画面の端に収める）
  * @param statusHtml 状態の欄（リストと同じ。待ち先・Done の確認の表示を含む）
  * @param opts.ids  false なら、ID を出さず件名で表す（スケジュール。見出しの ID も出さない）
- * pop.askDel が真なら、削除の確認（「削除する」「やめる」）を窓の中に出す（スケジュール。ガントは行の上に出す）
+ * 削除は 2 度押し（app.js の armDel）
  */
 export function renderTaskPop(data, pop, statusHtml, { ids = true } = {}) {
   const t = data.tasks.find((x) => x.id === pop.id);
@@ -100,6 +100,6 @@ export function renderTaskPop(data, pop, statusHtml, { ids = true } = {}) {
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
     <div class="tp-h">${ids ? `<b class="mono">${id}</b>` : ""}<span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
     ${taskFieldsHtml(data, t, { statusHtml, ids })}
-    <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button>${pop.askDel ? `<span class="ask">このタスクと、予定の枠・実績を削除します</span><button class="btn danger" data-delyes="${id}">削除する</button><button class="btn" data-tpopdelno>やめる</button>` : `<button class="btn danger" data-del="${id}"${lockAttr(delLock)}>削除</button>`}</div>
+    <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button><button class="btn danger" data-del="${id}" data-del2note="${esc(delNote(data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id)))}"${lockAttr(delLock)}>削除</button></div>
   </div>`;
 }

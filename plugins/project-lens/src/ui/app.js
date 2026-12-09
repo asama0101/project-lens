@@ -9,7 +9,7 @@ const S = {
   data: null, openError: "",
   startup: loadStartup(), screen: loadStartup() === "schedule" ? "schedule" : loadScreen(),
   filter: "all", gwin: "m6", tq: "", tstatus: "", // 文字・状態の絞り込み（メモリのみ。保存しない）
-  askDel: null, askDelProject: null, pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
+  pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "day", sdate: clock().date, fileInfo: null, chosenFiles: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
@@ -76,7 +76,7 @@ function renderBody() {
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
     if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, askDel: S.askDel, askDelProject: S.askDelProject, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock(), wl: S.wlEdit });
@@ -109,6 +109,7 @@ let lastCalWeek = mondayOf(S.sdate); // 前の描き直しのカレンダーの�
 let savedScreen = S.screen; // 最後に保存したタブ。経路ごとには書かず、描き直しの入口で、変わったときだけ書く
 function render() {
   hideTip();
+  disarmDel();
   if (S.screen !== savedScreen) { savedScreen = S.screen; saveScreen(S.screen); }
   sync.rendered(); // 読み直しで待たせた描き直しは、この描き直しで済む
   if (S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)) S.tpop = null; // 読み直しで対象のタスクが消えたら、窓も閉じる
@@ -645,12 +646,46 @@ $("banner").addEventListener("click", async (e) => {
 document.addEventListener("click", (e) => {
   if (!e.target.closest("#addmenu")) closeAddMenu(); // メニューの外のクリックで閉じる
   if (S.fileInfo && !e.target.closest(".fileinfo,[data-fileinfo]")) closeFileInfo(); // 札の詳細は、外のクリックで閉じる（以降の処理は、そのまま続ける）
+  if (armedDel && !e.target.closest(".del2-armed")) disarmDel(); // 2 度押しは、ほかの場所を押すと元に戻る
   if (S.projSort && !e.target.closest(".psort,[data-projsort]")) { S.projSort = false; render(); return; } // 並べ替えの窓は、窓と「並べ替え」の外のクリックで閉じる（↑↓で描き直しても、キャプチャ段階なので中の判定を誤らない）
   if (S.tpop && !view.contains(e.target)) { S.tpop = null; render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
 }, true);
 
+/* ---------- 削除の 2 度押し ----------
+ * 削除のボタン（data-del・data-pdel・data-msdel・data-delsess）は、1 度目で、押した場所のまま「削除する」（赤）に変わり、2 度目で実行する。
+ * 画面の並びは動かない（描き直さない）。5 秒・Esc・ほかの場所のクリック・フォーカスが外れる・描き直しで、元に戻る。注記（data-del2note）は、ボタンの下に重ねて出す */
+const DEL2_MS = 5000;
+let armedDel = null;
+function disarmDel() {
+  if (!armedDel) return;
+  const { btn, html, cls, label, note, timer } = armedDel;
+  clearTimeout(timer);
+  note?.remove();
+  btn.innerHTML = html; btn.className = cls; btn.style.minWidth = ""; if (label == null) btn.removeAttribute("aria-label"); else btn.setAttribute("aria-label", label);
+  armedDel = null;
+}
+function armDel(btn) {
+  disarmDel();
+  const r = btn.getBoundingClientRect();
+  const text = btn.dataset.del2note;
+  let note = null;
+  if (text) {
+    note = document.createElement("span");
+    note.className = "del2-note"; note.setAttribute("role", "status"); note.textContent = text;
+    note.style.left = `${Math.round(r.left)}px`; note.style.top = `${Math.round(r.bottom + 2)}px`;
+    document.body.appendChild(note);
+  }
+  armedDel = { btn, html: btn.innerHTML, cls: btn.className, label: btn.getAttribute("aria-label"), note, timer: setTimeout(disarmDel, DEL2_MS) };
+  btn.style.minWidth = `${Math.ceil(r.width)}px`;
+  btn.innerHTML = "削除する"; btn.classList.add("del2-armed"); btn.setAttribute("aria-label", `${btn.getAttribute("aria-label") ?? "削除"}（もう一度押すと削除します）`);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && armedDel) { disarmDel(); e.stopPropagation(); } }, true);
+view.addEventListener("focusout", (e) => { if (armedDel && e.target === armedDel.btn) disarmDel(); });
+
 view.addEventListener("click", (e) => {
   const q = (sel) => e.target.closest(sel);
+  const dbtn = q("[data-del],[data-pdel],[data-msdel],[data-delsess]");
+  if (dbtn && !dbtn.disabled) { if (!dbtn.classList.contains("del2-armed")) { armDel(dbtn); return; } disarmDel(); }
   if (q("[data-tpopclose]")) { S.tpop = null; render(); return; }
   if (q("[data-projsort]")) { S.projSort = !S.projSort; render(); return; } // プロジェクトの並べ替えの窓を開閉する
   const pm = q("[data-projmv]");
@@ -728,17 +763,11 @@ view.addEventListener("click", (e) => {
   if (ma) { const p = S.data.projects.find((x) => x.id === ma.dataset.msadd); apply((d) => addMilestone(d, p.id, { name: "新しいマイルストーン", date: p.due }), "マイルストーンを追加しました"); return; }
   const md = q("[data-msdel]");
   if (md) { const [pid, i] = md.dataset.msdel.split("|"); const ms = msKey(pid, +i); apply((d) => deleteMilestone(d, pid, +i, ms), "マイルストーンを削除しました"); return; }
-  const dl = q("[data-del]");
-  if (dl && S.screen === "schedule") { S.tpop = { ...S.tpop, askDel: true }; render(); return; } // スケジュールは、窓の中に削除の確認を出す（ガントは、行の上に出す）
-  if (dl) { S.askDel = dl.dataset.del; S.tpop = null; render(); return; }
-  if (q("[data-tpopdelno]")) { S.tpop = { ...S.tpop, askDel: false }; render(); return; }
-  if (q("[data-delno]")) { S.askDel = null; render(); return; }
-  const dy = q("[data-delyes]");
-  if (dy) { const id = dy.dataset.delyes, name = taskTitle(id); S.askDel = null; apply((d) => deleteTask(d, id),`${name} を削除しました`); return; }
-  const pd = q("[data-pdel]"); if (pd) { S.askDelProject = pd.dataset.pdel; render(); return; }
-  if (q("[data-pdelno]")) { S.askDelProject = null; render(); return; }
-  const pdy = q("[data-pdelyes]");
-  if (pdy) { const id = pdy.dataset.pdelyes; S.askDelProject = null; if (S.filter === id) S.filter = "all"; apply((d) => deleteProject(d, id),"プロジェクトを削除しました"); return; }
+  const dl = q("[data-del]"); // 削除（2 度目の押下。1 度目は上の armDel）
+  if (dl) { const id = dl.dataset.del, name = taskTitle(id); S.tpop = null; apply((d) => deleteTask(d, id), `${name} を削除しました`); return; }
+  const pd = q("[data-pdel]");
+  if (pd) { const id = pd.dataset.pdel; if (S.filter === id) S.filter = "all"; apply((d) => deleteProject(d, id), "プロジェクトを削除しました"); return; }
+
   const wk = q("[data-waitok]");
   if (wk) { submitWait(wk.dataset.waitok); return; }
   if (q("[data-waitno]")) { S.pendingWait = null; render(); return; }
@@ -1260,9 +1289,9 @@ function dropLockedStates() {
   if (te(S.tdChase?.key)) S.tdChase = null;
   if (S.sview !== "day" && sessLocked(S.rtOpen)) S.rtOpen = null; // 日表示の浮かぶカードは閉じず、読み取り専用で開く（入力・保存・削除・外すを disabled にして理由を title に。SPEC day-timeline 受入 11）
   if (tl(S.pendingDone?.id)) S.pendingDone = null;
-  if (tl(S.askDel)) S.askDel = null;
+
   if (tl(S.pendingWait)) S.pendingWait = null;
-  if (pc(S.askDelProject)) S.askDelProject = null;
+
   if (pc(S.addAt?.pid)) S.addAt = null;
   if (pc(S.msAdd?.pid)) S.msAdd = null;
 }

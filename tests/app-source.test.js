@@ -916,11 +916,10 @@ test("右の列: 状態（S.todoWeek）。週の移動で、今日へ・催促�
   assert.match(src, /function moveTodoWeek\(week\) \{[^}]*S\.tdPlan = null; S\.tdChase = null;/);
 });
 
-test("右の列: 編集（data-gedit）は、ガントと同じ窓（openTaskPop）を開く。スケジュールの窓の削除は、窓の中で確認する（S.tpop.askDel）。窓は、読み直しで対象が消えたら閉じる", () => {
+test("右の列: 編集（data-gedit）は、ガントと同じ窓（openTaskPop）を開く。窓の削除は 2 度押し（armDel）。窓は、読み直しで対象が消えたら閉じる", () => {
   assert.ok(!src.includes("data-tdedit"), "行の下の編集欄の処理は無い");
   assert.match(src, /const ge = q\("\[data-gedit\]"\) \?\? [^\n]*\n\s*if \(ge\) \{[^\n]*openTaskPop\(ge\.dataset\.gedit,/);
-  assert.ok(src.includes('if (dl && S.screen === "schedule") { S.tpop = { ...S.tpop, askDel: true }; render(); return; }'), "スケジュールは窓の中で確認");
-  assert.ok(src.includes('if (q("[data-tpopdelno]")) { S.tpop = { ...S.tpop, askDel: false }; render(); return; }'), "やめる");
+  assert.ok(!src.includes("askDel") && !src.includes("data-tpopdelno") && !src.includes("data-delyes") && !src.includes("data-pdelyes"), "削除の確認の状態・ボタンの処理は無い（2 度押しに一本化）");
   assert.ok(src.includes("S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)"), "対象が消えたら窓も閉じる");
   assert.ok(/tpop: S\.tpop/.test(src.slice(src.indexOf("const scheduleOpts"), src.indexOf("const scheduleOpts") + 600)), "スケジュールにも窓の状態を渡す");
 });
@@ -1475,7 +1474,7 @@ test("app.js: render() は、完了したプロジェクトのタスク（とプ
   const f = fnSource("dropLockedStates");
   assert.match(f, /isTaskLocked\(/);
   assert.match(f, /isProjectClosed\(/);
-  for (const k of ["tdPlan", "tdChase", "rtOpen", "pendingDone", "askDel", "pendingWait", "askDelProject", "addAt", "msAdd"]) assert.ok(new RegExp(`S\\.${k} = null`).test(f), k);
+  for (const k of ["tdPlan", "tdChase", "rtOpen", "pendingDone", "pendingWait", "addAt", "msAdd"]) assert.ok(new RegExp(`S\\.${k} = null`).test(f), k);
   assert.ok(!/S\.tpop = null/.test(f), "窓は、読み取り専用で開ける（流れ 4）ので閉じない");
 });
 
@@ -1840,10 +1839,14 @@ test("theme.css: 会議は緑（ライト・ダーク（OS）・ダーク（指�
   const light = block(/:root\{([^}]*)\}/), darks = [block(/:root:not\(\[data-theme="light"\]\)\{([^}]*)\}/), block(/:root\[data-theme="dark"\]\{([^}]*)\}/)];
   for (const v of ["--meeting:#D6E9C0;", "--meeting-line:#739E50;", "--meeting-ink:#2E4F14;", "--meeting-edge:#4F7F2A;", "--meeting-act:#4F7F2A;"]) assert.ok(light.includes(v), v);
   for (const d of darks) for (const v of ["--meeting:#283F1E;", "--meeting-line:#5E8E42;", "--meeting-ink:#C3E2A6;", "--meeting-edge:#7FB356;", "--meeting-act:#8CC063;"]) assert.ok(d.includes(v), v);
-  assert.ok(!/--meeting[a-z-]*:\s*[a-z-]*gradient/.test(css), "会議は単色（斜線を使わない）");
-  assert.ok(css.includes(".blk.mtg.unconf{background:color-mix(in srgb,var(--meeting) 50%,var(--surface));color:var(--ink);border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}"));
-  assert.ok(css.includes(".blk.task.unconf{background:color-mix(in srgb,var(--plan-bg) 50%,var(--surface));border:1px dashed var(--accent);border-left:4px dashed var(--accent)}"));
-  assert.ok(css.includes(".sw.unconf.t{background:color-mix(in srgb,var(--plan-bg) 50%,var(--surface));border:1px dashed var(--accent);border-left:4px dashed var(--accent)}") && css.includes(".sw.unconf.m{background:color-mix(in srgb,var(--meeting) 50%,var(--surface));border:1px dashed var(--meeting-edge);border-left:4px dashed var(--meeting-edge)}"));
+  assert.ok(!/--meeting[a-z-]*:\s*[a-z-]*gradient/.test(css), "会議の色の変数は単色（斜線は、未確認の枠の地だけ）");
+  const unconfOf = (sel) => css.split(/\r?\n/).find((l) => l.startsWith(sel)) ?? "";
+  for (const [sel, edge] of [[".blk.task.unconf{", "--warn"], [".sw.unconf.t{", "--warn"], [".blk.mtg.unconf{", "--meeting-edge"], [".sw.unconf.m{", "--meeting-edge"]]) {
+    const r = unconfOf(sel);
+    assert.ok(r.includes("repeating-linear-gradient(45deg") && r.includes(`border:2px dashed var(${edge})`) && r.includes(`border-left:5px dashed var(${edge})`), `${sel}: 斜線の地と太い破線`);
+  }
+  assert.ok(unconfOf(".blk.task.unconf{").includes("var(--warn-soft)") && unconfOf(".blk.mtg.unconf{").includes("var(--meeting)"), "作業枠は琥珀、会議は会議色の斜線");
+  assert.ok(unconfOf(".sw.unconf.t{").split("{")[1] !== unconfOf(".sw.unconf.m{").split("{")[1], "凡例の見本も、作業枠と会議で違う");
   assert.ok(!css.includes(".sw.mtgun"));
 });
 
@@ -2254,4 +2257,14 @@ test("稼働: ▸ の開閉はフォーカスを ▸ へ戻す。会議の実績
   assert.match(src, /clearMeetingActual\(d, id\), null, \{ quiet: true \}\)\) wlAfterEdit\(wlFocusAfter\(S\.data,/);
   assert.match(src, /removeWlActual\(d, sid, now\), null, \{ quiet: true \}\)\) wlAfterEdit\(wlFocusAfter\(S\.data,.{0,60}taskId: s\.taskId/);
   assert.doesNotMatch(src, /\[data-wlmtg\], \[data-wlother\]|\], \[data-wlother\]/, "セレクタの並びに頼らない");
+});
+
+test("削除の 2 度押し: 削除のボタン（data-del・data-pdel・data-msdel・data-delsess）は、1 度目は armDel（描き直さない）、2 度目で実行する。5 秒・Esc・ほかのクリック・focusout・render で disarmDel", () => {
+  assert.match(src, /const dbtn = q\("\[data-del\],\[data-pdel\],\[data-msdel\],\[data-delsess\]"\);\s*\n\s*if \(dbtn && !dbtn\.disabled\) \{ if \(!dbtn\.classList\.contains\("del2-armed"\)\) \{ armDel\(dbtn\); return; \} disarmDel\(\); \}/);
+  assert.ok(src.includes("const DEL2_MS = 5000;") && src.includes("setTimeout(disarmDel, DEL2_MS)"), "5 秒で戻る");
+  assert.match(src, /e\.key === "Escape" && armedDel\) \{ disarmDel\(\); e\.stopPropagation\(\)/, "Esc で戻る");
+  assert.ok(src.includes("armedDel && !e.target.closest(\".del2-armed\")") && src.includes("view.addEventListener(\"focusout\""), "ほかの場所・フォーカスが外れたとき");
+  const armFn = fnSource("armDel");
+  assert.ok(!/render\(\)/.test(armFn), "1 度目は描き直さない（並びが動かない）");
+  assert.match(fnSource("render"), /disarmDel\(\);/);
 });

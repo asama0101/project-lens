@@ -13,6 +13,8 @@ export const secHandleHtml = (pid, kind, sec) => {
 };
 
 /** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
+/** タスクの削除の 2 度押しの注記（data-del2note）。次のタスクがあれば、前のタスクから外れることを添える */
+export const delNote = (dependents) => (dependents.length ? `次のタスク ${dependents.join(", ")} の前のタスクから外れます` : "このタスクと、予定の枠・実績を削除します");
 export const lockAttr = (why) => (why ? ` disabled title="${esc(why)}"` : "");
 
 /** 完了したプロジェクトの見出しの、常時の説明（why が null なら空） */
