@@ -7182,6 +7182,8 @@ function focusSelector(el) {
   if (d.waitexp) return q("data-waitexp", d.waitexp);
   if (d.tq !== undefined) return "[data-tq]"; // 検索欄・状態の絞り込み（上の帯）
   if (d.tstatus !== undefined) return "[data-tstatus]";
+  if (d.day) return q("data-day", d.day); // 週表示の日付の見出し（押す・Enter・Space で選んだ日を変えても、フォーカスを残す）
+  if (d.nav) return q("data-nav", d.nav); // 日表示の ← →（日付を動かしても、フォーカスを残す）
   for (const k of ["tp", "ch"]) if (d[k] !== undefined) return q(`data-${k}`, d[k]); // 右の列の欄（今日へ・催促）
   return null;
 }
