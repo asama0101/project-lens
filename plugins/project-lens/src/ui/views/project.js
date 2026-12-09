@@ -2,7 +2,7 @@
 import { projectProgress, projectFlags, lateInfoOf } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
 import { TASK_STATUS, PROJECT_STATUS, isProjectClosed, lockReason, editLockReason, lockReasonOfProject } from "../../core/schema.js";
-import { esc, fmtMD, overText, flagPills, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices } from "../common.js";
+import { esc, fmtMD, overText, flagPills, delNote, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices } from "../common.js";
 import { groupLabels, groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
 import { renderGantt, CLOSED_HIDDEN } from "./gantt.js";
 import { doneAskHtml } from "./prio.js";
@@ -63,10 +63,7 @@ function renderList(data, p, today, opts) {
     const lock = editLockReason(data, t), off = lockAttr(lock); // Done のタスクは、状態・メモ・削除・選択以外の入力欄を disabled、⠿ を出さない
     const needParty = t.status === "Waiting" && !t.waitingOn?.party ? `<span class="pill wait">待ち先を入力</span>` : "";
     const dependents = data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id);
-    const delAsk = opts.askDel === t.id
-      ? `<div class="ask" style="max-width:none">${dependents.length ? `次のタスク ${esc(dependents.join(", "))} の前のタスクから外れます。` : "このタスクを削除します。"}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn danger" data-delyes="${esc(t.id)}">削除する</button><button class="btn" data-delno>やめる</button></div></div>`
-      : "";
-    const delCell = `<button class="btn" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除"${toff}>削除</button>`; // 確認は、狭い欄に入れず、全幅の行（askrow）に出す
+    const delCell = `<button class="btn" data-del="${esc(t.id)}" data-del2note="${esc(delNote(dependents))}" aria-label="${esc(t.id)} を削除"${toff}>削除</button>`; // 2 度押し（app.js の armDel）。注記はボタンの下に重ねて出す
     const li = lateInfoOf(data, t, today), late = li.overdue > 0;
     const rowCls = li.overdue || li.lapsed ? "late" : "";
     return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"${toff}></td><td class="id" data-l="ID">${opts.filtering || lock ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
@@ -82,7 +79,7 @@ function renderList(data, p, today, opts) {
       <td data-l="待ち先"><input class="in" data-f="party" data-id="${esc(t.id)}" value="${esc(t.waitingOn?.party ?? "")}" placeholder="${t.status === "Waiting" ? "ベンダー・部署名" : "—"}" ${lock || t.status === "Waiting" ? "" : "disabled"} aria-label="${esc(t.id)} の待ち先"${off}>${needParty}${dateInputHtml({ value: t.waitingOn?.expected ?? "", cls: "in sm", attrs: `data-f="expected" data-id="${esc(t.id)}"${lock ? off : ` title="回答予定日" ${t.status === "Waiting" && t.waitingOn?.party ? "" : "disabled"}`} aria-label="${esc(t.id)} の回答予定日"`, label: "回答予定日" })}${li.lapsed ? `<span class="latenote">${overText(li.lapsed)}</span>` : ""}</td>
       <td data-l="繰り返し">${taskFieldHtml(data, t, "repeat")}</td>
       <td data-l="メモ"><input class="in" data-f="memo" data-id="${esc(t.id)}" value="${esc(t.memo ?? "")}" placeholder="メモ" aria-label="${esc(t.id)} のメモ"${toff}></td>
-      <td data-l="">${delCell}</td></tr>${(() => { const ask = askHtml(t, opts) + delAsk; return ask ? `<tr class="askrow"><td colspan="${cols}"><div class="askwrap">${ask}</div></td></tr>` : ""; })()}${opts.checkOpen?.has(t.id) ? `<tr class="ck-tr" data-ckpanel="${esc(t.id)}"><td colspan="${cols}">${checklistEditorHtml(t, { lock })}</td></tr>` : ""}`;
+      <td data-l="">${delCell}</td></tr>${(() => { const ask = askHtml(t, opts); return ask ? `<tr class="askrow"><td colspan="${cols}"><div class="askwrap">${ask}</div></td></tr>` : ""; })()}${opts.checkOpen?.has(t.id) ? `<tr class="ck-tr" data-ckpanel="${esc(t.id)}"><td colspan="${cols}">${checklistEditorHtml(t, { lock })}</td></tr>` : ""}`;
   };
   // (大項目, 中項目) ごとに見出し行を入れて並べる。「＋」はそのグループへ追加する入口なので、0 件でも「（なし）」を出す
   const secs = groupSections(tasks, { ensureNone: !none && !opts.filtering }); // 絞り込み中は、0 件のグループ見出しを出さない
@@ -102,9 +99,7 @@ function renderList(data, p, today, opts) {
   const ms = (p.milestones ?? []).map((m, i) => `<div class="msrow"><input class="in" data-mf="name" data-pid="${esc(p.id)}" data-i="${i}" value="${esc(m.name)}" aria-label="マイルストーン名"${poff}>${dateInputHtml({ value: m.date, cls: "in sm", attrs: `data-mf="date" data-pid="${esc(p.id)}" data-i="${i}" aria-label="マイルストーンの日付"${poff}`, label: "マイルストーンの日付" })}<button class="btn" data-msdel="${esc(p.id)}|${i}" aria-label="${esc(m.name)} を削除"${poff}>削除</button></div>`).join("")
     || '<p class="muted" style="margin:0">マイルストーンはありません。</p>';
 
-  const delProj = opts.askDelProject === p.id
-    ? `<span class="ask" style="max-width:none">プロジェクトと配下のタスク ${allTasks.length} 件を削除します。 <button class="btn danger" data-pdelyes="${esc(p.id)}">削除する</button> <button class="btn" data-pdelno>やめる</button></span>`
-    : `<button class="btn" data-pdel="${esc(p.id)}"${poff}>プロジェクトを削除</button>`;
+  const delProj = `<button class="btn" data-pdel="${esc(p.id)}" data-del2note="プロジェクトと配下のタスク ${allTasks.length} 件を削除します"${poff}>プロジェクトを削除</button>`;
 
   const table = `<div class="twrap"><div class="thstrip" aria-hidden="true"></div><div class="tscroll tlist"><table class="tbl edit"><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${cols}" class="muted">該当なし</td></tr>`}</tbody></table></div></div>`;
   if (none) return `<section class="panel" aria-label="${esc(p.name)}"><div class="pstick"><div class="prow"><h2>${esc(p.name)}</h2></div></div>${table}</section>`;
@@ -147,7 +142,7 @@ export function renderProjects(data, today, opts = {}) {
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
   const body = view === "gantt"
-    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, askDel: opts.askDel, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status })}</section>`
+    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status })}</section>`
     : !ids.length ? `<section class="panel"><p class="muted" style="margin:0">${CLOSED_HIDDEN}</p></section>`
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;

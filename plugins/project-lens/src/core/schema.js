@@ -2,12 +2,10 @@
 import { isDate, isTime, toMin, nowLocal, diffDays } from "./dates.js";
 import { isRepeat } from "./repeat.js";
 
-export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done"];
+export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done", "Cancelled"];
 export const PROJECT_STATUS = ["進行中", "保留", "完了"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
 export const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
-/** 廃止したタスクの状態と、読み込みで置き換える状態（LEGACY_PROJECT_STATUS と同じ扱い） */
-export const LEGACY_TASK_STATUS = { Cancelled: "Done" };
 export const CAUSES = ["ベンダー", "社内", "自分", "その他"];
 export const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
@@ -17,8 +15,11 @@ export const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProj
 /** 新しい依頼（提案・承認）で受ける操作。OP_KINDS は、保存済みの proposal.ops の検証用に残す */
 export const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
 
-/** 終わったタスク（Done）か */
-export const isClosed = (t) => t.status === "Done";
+/** 終わったタスク（Done・Cancelled）か */
+export const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
+
+/** やめたタスク（Cancelled）か。進捗の分母・完了の提案・完了日では、Done と分ける */
+export const isCancelled = (t) => t.status === "Cancelled";
 
 /** 閉じたプロジェクト（完了）か。タスクの終わり（isClosed: Done）とは別物 */
 export const isProjectClosed = (p) => p?.status === "完了";
@@ -45,8 +46,11 @@ export const lockReason = (data, t) => {
 /** Done のタスクを編集しようとしたときの拒否の理由。メモ・状態・削除と、作業中の欄・作業中の帯のチェックだけは、これで拒まない（断る・通すの判断は編集の関数が持つ） */
 export const DONE_LOCK_REASON = "Done のタスクは編集できません。状態を戻すと編集できます（メモと削除はできます）";
 
+/** Cancelled のタスクを編集しようとしたときの拒否の理由（Done と同じ範囲） */
+export const CANCELLED_LOCK_REASON = "Cancelled のタスクは編集できません。状態を戻すと編集できます（メモと削除はできます）";
+
 /** メモ・状態・削除以外の編集を断る理由。閉じたプロジェクト（lockReason）が先、次に Done のタスク。どちらでもなければ null。t は、タスク（status を持つもの）。枠など status の無いものは、持ち主のタスクを渡す */
-export const editLockReason = (data, t) => lockReason(data, t) ?? (isClosed(t) ? DONE_LOCK_REASON : null);
+export const editLockReason = (data, t) => lockReason(data, t) ?? (isCancelled(t) ? CANCELLED_LOCK_REASON : isClosed(t) ? DONE_LOCK_REASON : null);
 
 /** 閉じたプロジェクト自体の項目を編集しようとしたときの拒否の理由。開いていれば null */
 export const lockReasonOfProject = (p) =>
@@ -170,7 +174,7 @@ export function validate(data, now = nowLocal()) {
   };
 
   for (const t of data.tasks) {
-    if (!TASK_STATUS.includes(t.status) && !Object.hasOwn(LEGACY_TASK_STATUS, t.status)) err(`タスク ${t.id}: 不明な状態 "${t.status}"`);
+    if (!TASK_STATUS.includes(t.status)) err(`タスク ${t.id}: 不明な状態 "${t.status}"`);
     if (t.projectId !== null && !projectIds.has(t.projectId)) err(`タスク ${t.id}: 不明な projectId "${t.projectId}"`);
     if (!isDate(t.due)) err(`タスク ${t.id}: 期限の形式が不正です (${t.due})`);
     else if (Math.abs(diffDays(t.due, now.date)) > FAR_DAYS) warn(`タスク ${t.id}: 期限 ${t.due} が今日から 10 年以上離れています（年の打ち間違いではありませんか。ガントが極端に広くなります）`);

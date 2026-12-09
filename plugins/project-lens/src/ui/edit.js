@@ -581,7 +581,7 @@ function bulkOne(d, t, op, now) {
   if (op.kind === "status") {
     if (op.status === "Done" && (t.checklist ?? []).some((c) => !c.done)) return "未完了のチェックがあります";
     if (op.status === "Waiting" && !t.waitingOn?.party) return "待ち先がありません（1 件ずつ、待ち先を入れてください）";
-    const future = op.status === "Done" ? futurePlanned(d, t.id, now) : [];
+    const future = op.status === "Done" || op.status === "Cancelled" ? futurePlanned(d, t.id, now) : [];
     return applyStatus(d, t.id, op.status, { future }, now.date);
   }
   if (op.kind === "dueShift") return t.due ? updateTask(d, t.id, { due: addDays(t.due, op.days) }, now.date) : "期限が空です";

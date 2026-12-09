@@ -109,7 +109,7 @@ export function renderWorkload(data, today, opts = {}) {
   const prog = progressByProject(taskRows);
   const unProg = { done: 0, total: 0 }; // プロジェクト未設定（null・存在しない）は、workload() の unassigned と同じく 1 行に寄せる
   for (const [id, p] of prog) if (!ids.has(id)) { unProg.done += p.done; unProg.total += p.total; }
-  const sumProg = { done: taskRows.filter((r) => r.task.status === "Done").length, total: taskRows.length };
+  const sumProg = { done: taskRows.filter((r) => r.task.status === "Done").length, total: taskRows.filter((r) => r.task.status !== "Cancelled").length };
   const progCells = ({ done, total }) => total
     ? `<td class="num mono">${done} / ${total} 件</td><td><div class="wl-prog"><i style="width:${((done / total) * 100).toFixed(1)}%"></i></div> <span class="mono">${Math.round((done / total) * 100)}%</span></td>`
     : `<td class="num mono">—</td><td></td>`;

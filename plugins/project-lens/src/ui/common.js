@@ -2,7 +2,7 @@
 import { weekday } from "../core/dates.js";
 import { checklistCount } from "../core/checklist.js";
 import { suggestionWaitingIds } from "../core/inbox.js";
-import { isProjectClosed } from "../core/schema.js";
+import { isProjectClosed, isClosed } from "../core/schema.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -13,6 +13,8 @@ export const secHandleHtml = (pid, kind, sec) => {
 };
 
 /** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
+/** タスクの削除の 2 度押しの注記（data-del2note）。次のタスクがあれば、前のタスクから外れることを添える */
+export const delNote = (dependents) => (dependents.length ? `次のタスク ${dependents.join(", ")} の前のタスクから外れます` : "このタスクと、予定の枠・実績を削除します");
 export const lockAttr = (why) => (why ? ` disabled title="${esc(why)}"` : "");
 
 /** 完了したプロジェクトの見出しの、常時の説明（why が null なら空） */
@@ -57,13 +59,14 @@ export const STATUS_UI = {
   "In Progress": { dot: "s-prog", bar: "b-prog" },
   Waiting: { dot: "s-wait", bar: "b-wait" },
   Done: { dot: "s-done", bar: "b-done" },
+  Cancelled: { dot: "s-cancel", bar: "b-cancel" },
 };
 
 /** プロジェクトの遅延・リスクのバッジ */
 export function flagPills(data, projectId, today, flags) {
   const out = [];
   if (flags.includes("overdue-tasks")) {
-    const n = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Done" && t.due < today).length;
+    const n = data.tasks.filter((t) => t.projectId === projectId && !isClosed(t) && t.due < today).length;
     out.push(`<span class="pill late">期限超過 ${n}件</span>`);
   }
   if (flags.includes("waiting-long")) out.push(`<span class="pill wait">待ち長期化</span>`);

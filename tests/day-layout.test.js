@@ -139,7 +139,7 @@ test("runBandHtml: タスクは 2 段（1 段目に 終了・取り消す・経�
   assert.equal(r2.match(/data-ckdone=/g)?.length, 2, "チェックリスト");
   const sel = r2.match(/<select[^]*?<\/select>/)?.[0] ?? "";
   assert.ok(sel.includes('data-f="status" data-id="T1"') && !sel.includes("disabled"), sel);
-  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done"]);
+  assert.deepEqual([...sel.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]), ["To Do", "In Progress", "Waiting", "Done", "Cancelled"]);
   const noCk = runBandHtml(runTask({ checklist: [] }), bandCtx());
   assert.ok(noCk.includes('<div class="rb-r2">') && !noCk.includes("ckedit") && noCk.includes('data-f="status"'), "項目が無ければチェックリストを出さない: " + noCk);
   const m = mk([], [mt("M1", "10:00", "11:00", { title: "定例" })], { kind: "meeting", eventId: "M1", date: D, start: "10:00" });

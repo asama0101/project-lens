@@ -10,8 +10,18 @@ test("planDone: Done にするとき、未チェックの項目の文言と、�
   assert.deepEqual(planDone(load(), "AA-0005", "Done", NOW), { open: ["作業時間を見積もる", "レビューを受ける"], future: ["S3"] });
 });
 
-test("planDone: Done 以外の状態へは何も返さない", () => {
-  assert.deepEqual(planDone(load(), "AA-0005", "Cancelled", NOW), { open: [], future: [] });
+test("planDone: Cancelled にするとき、未チェックの確認は出さず、解除される未来の予定枠だけを返す", () => {
+  assert.deepEqual(planDone(load(), "AA-0005", "Cancelled", NOW), { open: [], future: ["S3"] });
+});
+
+test("projectCloseTo: 全部 Done か Cancelled で Done が 1 件以上なら「完了」。全部 Cancelled・未完了が残るなら null", () => {
+  const mk = (...st) => ({ projects: [{ id: "P", status: "進行中" }], tasks: st.map((status, i) => ({ id: `T${i}`, projectId: "P", status })) });
+  assert.equal(projectCloseTo(mk("Done", "Cancelled"), "P"), "完了");
+  assert.equal(projectCloseTo(mk("Cancelled", "Cancelled"), "P"), null);
+  assert.equal(projectCloseTo(mk("Done", "To Do"), "P"), null);
+});
+
+test("planDone: To Do・In Progress・Waiting へは何も返さない", () => {
   assert.deepEqual(planDone(load(), "AA-0005", "In Progress", NOW), { open: [], future: [] });
   assert.deepEqual(planDone(load(), "AA-0005", "Waiting", NOW), { open: [], future: [] });
 });

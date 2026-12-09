@@ -1,6 +1,6 @@
 // 1 つのデータ（メモリ上の形）と、共有ファイル（data.json）・個人ファイル（personal.json）の間の変換。純関数。
 // 入力は変えず、新しいオブジェクトを返す。
-import { LEGACY_PROJECT_STATUS, LEGACY_TASK_STATUS } from "./schema.js";
+import { LEGACY_PROJECT_STATUS } from "./schema.js";
 
 const PERSONAL_SETTINGS = ["holidays", "workdays", "selfEmails", "selfNames"];
 
@@ -39,7 +39,7 @@ export function mergeData(shared, personal) {
   return {
     ...shared,
     projects: shared.projects.map((p) => (Object.hasOwn(LEGACY_PROJECT_STATUS, p?.status) ? { ...p, status: LEGACY_PROJECT_STATUS[p.status] } : p)),
-    tasks: shared.tasks.map(({ important: _, ...t }) => ({ ...t, ...(Object.hasOwn(LEGACY_TASK_STATUS, t?.status) ? { status: LEGACY_TASK_STATUS[t.status] } : {}), sessions: byTask.get(t.id) ?? [] })),
+    tasks: shared.tasks.map(({ important: _, ...t }) => ({ ...t, sessions: byTask.get(t.id) ?? [] })),
     reviews: personal.reviews ?? {},
     events: events ?? [],
     settings: { ...(shared.settings ?? {}), ...(personal.settings ?? {}) },

@@ -22,7 +22,7 @@ export const mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
 const minutes = (x) => toMin(x.end) - toMin(x.start);
 
 /** 今週の行（task・group・waiting・planned・actual・checked）。組の順・期限・ID の順 */
-export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスクは出さない
+export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => r.task.status !== "Cancelled" && !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスク・やめたタスクは出さない（やめたタスクは稼働の表にだけ、実績があるとき出る）
 
 /** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準） */
 export function rangeTasks(data, range, today) {
@@ -35,7 +35,9 @@ export function rangeTasks(data, range, today) {
     const actuals = spans.filter((a) => a.taskId === task.id && inRange(a.date));
     const touched = planned.length > 0 || actuals.length > 0;
     let group = null;
-    if (task.status === "Done") {
+    if (task.status === "Cancelled") {
+      if (actuals.length) group = "done"; // やめたタスクは、過去の実績があるときだけ（稼働に数える）。予定の枠・期限では出さない
+    } else if (task.status === "Done") {
       if ((task.doneAt && inRange(task.doneAt)) || touched) group = "done";
     } else if (task.due && task.due < today) group = "overdue";
     else if (touched) group = "scheduled";
@@ -46,7 +48,7 @@ export function rangeTasks(data, range, today) {
       task,
       group,
       waiting: (task.predecessors ?? []).some((id) => byId.has(id) && !isClosed(byId.get(id))),
-      planned: isTaskInactive(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 進行中でないプロジェクトの予定は、稼働に数えない
+      planned: task.status === "Cancelled" || isTaskInactive(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 進行中でないプロジェクトの予定は、稼働に数えない
       actual: actuals.reduce((n, a) => n + minutes(a), 0),
       checked: total ? { done, total } : null,
     });
@@ -55,10 +57,11 @@ export function rangeTasks(data, range, today) {
   return rows.sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || dueKey(a).localeCompare(dueKey(b)) || a.task.id.localeCompare(b.task.id));
 }
 
-/** 行をプロジェクトごとに数える。Map<projectId|null, { done, total }>（Done の行が done） */
+/** 行をプロジェクトごとに数える。Map<projectId|null, { done, total }>（Done の行が done。Cancelled の行は数えない） */
 export function progressByProject(rows) {
   const m = new Map();
   for (const r of rows) {
+    if (r.task.status === "Cancelled") continue;
     const key = r.task.projectId ?? null;
     const p = m.get(key) ?? { done: 0, total: 0 };
     p.total++;
@@ -85,7 +88,7 @@ export function todayTasks(data, today) {
   const spans = actualSpans(data).filter((a) => a.date === today);
   const rows = [];
   for (const task of data.tasks) {
-    if (isTaskInactive(data, task)) continue;
+    if (isTaskInactive(data, task) || task.status === "Cancelled") continue;
     const slots = [];
     for (const s of task.sessions ?? []) {
       if (s.kind === "planned" && s.date === today) slots.push({ id: s.id, date: today, start: s.start, end: s.end, kind: "planned", actual: s.actual });

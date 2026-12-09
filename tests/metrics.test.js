@@ -171,3 +171,13 @@ test("taskRate: Done は 1（チェックが残っていても）、2 / 4 は 0.
   assert.equal(taskRate({ status: "In Progress" }), 0);
   assert.equal(taskRate({ status: "To Do", checklist: [] }), 0);
 });
+
+test("projectProgress: Cancelled は分母に入れない。全部 Cancelled なら total 0・rate 0", () => {
+  const mk = (...st) => ({ projects: [], tasks: st.map((status, i) => ({ id: `T${i}`, projectId: "P", status })) });
+  assert.deepEqual(projectProgress(mk("Done", "Cancelled", "To Do"), "P"), { done: 1, total: 2, rate: 0.5 });
+  assert.deepEqual(projectProgress(mk("Cancelled", "Cancelled"), "P"), { done: 0, total: 0, rate: 0 });
+});
+
+test("lateInfo: Cancelled のタスクは、期限を過ぎても遅れに数えない", () => {
+  assert.deepEqual(lateInfo({ status: "Cancelled", due: "2026-01-01" }, "2026-02-01"), { overdue: 0, lapsed: 0 });
+});

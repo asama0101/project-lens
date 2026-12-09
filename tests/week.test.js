@@ -37,6 +37,21 @@ test("Done で doneAt が週の中、または週の中に枠か実績の区間�
 test("Done で、どちらも週の外のものは出ない", () => {
   assert.equal(groupOf(mk([task("A", { status: "Done", doneAt: "2026-11-01", sessions: [plan("S1", "2026-11-02", "10:00", "11:00")] })]), "A"), undefined);
 });
+test("Cancelled は、週の候補（weekTasks）にも今日の行（todayTasks）にも出ない。稼働の行（rangeTasks）には、実績があるときだけ done の組で出て、予定は 0・分母に数えない", () => {
+  const d = mk([
+    task("A", { status: "Cancelled", due: "2026-11-24", sessions: [plan("S1", "2026-11-25", "10:00", "11:00")] }),
+    task("B", { status: "Cancelled", due: "2026-12-30", sessions: [plan("S2", "2026-11-25", "09:00", "10:00"), act("S3", "2026-11-25", "13:00", "14:00")] }),
+    task("C", { status: "Done", doneAt: "2026-11-24" }),
+  ]);
+  assert.equal(groupOf(d, "A"), undefined);
+  assert.equal(groupOf(d, "B"), undefined);
+  assert.deepEqual(todayTasks(d, TODAY).map((r) => r.task.id), []);
+  const rows = rangeTasks(d, { start: WS, end: "2026-11-29" }, TODAY);
+  assert.deepEqual(rows.map((r) => [r.task.id, r.group]), [["B", "done"], ["C", "done"]]);
+  assert.equal(rows[0].planned, 0);
+  assert.equal(rows[0].actual, 60);
+  assert.deepEqual([...progressByProject(rows)], [["P1", { done: 1, total: 1 }]]);
+});
 test("Done で doneAt が無い（旧 Cancelled を読み替えた形）は、週の中に枠か実績があるときだけ done の組に出る", () => {
   const d = mk([
     task("A", { status: "Done", doneAt: null, due: "2026-11-01" }),

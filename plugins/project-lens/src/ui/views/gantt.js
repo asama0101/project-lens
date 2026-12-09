@@ -6,7 +6,7 @@ import { restDayChecker } from "../../core/holidays.js";
 import { groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
 import { isClosed, isTaskLocked, editLockReason, lockReasonOfProject, PROJECT_STATUS } from "../../core/schema.js";
-import { esc, fmtMD, overText, wdJa, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml, lockNoteHtml } from "../common.js";
+import { esc, fmtMD, overText, wdJa, delNote, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml, lockNoteHtml } from "../common.js";
 
 /** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
 const statusPick = (p) =>
@@ -94,12 +94,12 @@ export function layoutWaitLabels(gbodies) {
  * @param opts.window    "m1" | "m3" | "m6" | "y1" | "all"
  * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
- * @param opts.askDel    削除確認を出すタスク ID
+
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
  * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
  */
 export function renderGantt(data, projectIds, today, opts = {}) {
-  const { window: win = "m6", hideDone = false, askDel = null, addAt = null, msAdd = null } = opts;
+  const { window: win = "m6", hideDone = false, addAt = null, msAdd = null } = opts;
   const ps = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
   // 編集画面は、道具と凡例を上端の固定の帯に置く（タスクが多くても、スクロール中に色の意味を見失わない）
   const top = `<div class="gtop">${tools(win, hideDone)}${legend()}</div>`;
@@ -180,7 +180,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       const handles = locked ? "" : `<b class="gh l" data-gh="l"></b><b class="gh r" data-gh="r"></b>`;
       const label = `${esc(t.id)} ${esc(t.title)} ${fmtMD(r.start)}〜${fmtMD(r.end)}`;
       const ck = checklistCount(t);
-      const ckFill = ck.total && t.status !== "Done" ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
+      const ckFill = ck.total && !isClosed(t) ? `<u class="gck" style="width:${Math.round((ck.done / ck.total) * 100)}%"></u>` : ""; // 済みの割合だけ濃く塗る（完了したタスクは今までどおり）
       // Waiting で待ち先があれば、回答予定日に ◆、バーの横に「待ち: 待ち先 ・ 回答予定日」。回答予定日が今日より前なら赤（超過）。ポイントの行には出さない
       const wo = t.status === "Waiting" && !r.point && t.waitingOn?.party ? t.waitingOn : null;
       const exp = wo?.expected;
@@ -200,12 +200,10 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       }
       const dependents = data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id);
       let lab;
-      if (askDel === t.id) {
-        lab = `<div class="g-label"><span class="id">${esc(t.id)}</span><div class="ask" style="grid-column:2/-1">${dependents.length ? `次のタスク ${esc(dependents.join(", "))} の前のタスクから外れます。` : "このタスクを削除します。"}<div style="display:flex;gap:6px;margin-top:4px"><button class="btn danger" data-delyes="${esc(t.id)}">削除する</button><button class="btn" data-delno>やめる</button></div></div></div>`;
-      } else {
+      {
         // × は、完了したプロジェクトのタスクだけ出さない（Done のタスクは削除できる）
         const name = `<button class="g-name" data-gedit="${esc(t.id)}" title="クリックで編集">${esc(t.title)}</button>`;
-        const del = isTaskLocked(data, t) ? "" : `<button class="gx" data-del="${esc(t.id)}" aria-label="${esc(t.id)} を削除">×</button>`;
+        const del = isTaskLocked(data, t) ? "" : `<button class="gx" data-del="${esc(t.id)}" data-del2note="${esc(delNote(dependents))}" aria-label="${esc(t.id)} を削除">×</button>`;
         const li = lateInfoOf(data, t, today), lateLab = li.overdue || li.lapsed ? " late-lab" : ""; // 遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない
         lab = `<div class="g-label${lateLab}" data-mvrow="${esc(t.id)}">${opts.filtering || locked ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
       }

@@ -25,7 +25,7 @@ test("mergeData: 廃止した状態「計画中」のプロジェクトは、進
   assert.equal(splitData(d).shared.projects[0].status, "進行中", "次の保存で進行中を書く");
 });
 
-test("mergeData: 旧い「中止」のプロジェクトは「完了」、「Cancelled」のタスクは「Done」として読む（入力は変えない。ほかの行・doneAt・checklist・枠はそのまま）", () => {
+test("mergeData: 旧い「中止」のプロジェクトは「完了」として読み、「Cancelled」のタスクは Cancelled のまま読む（入力は変えない。ほかの行・doneAt・checklist・枠はそのまま）", () => {
   const { shared, personal } = splitData(sample());
   shared.projects[0].status = "中止";
   shared.tasks[0].status = "Cancelled";
@@ -34,7 +34,7 @@ test("mergeData: 旧い「中止」のプロジェクトは「完了」、「Can
   const d = mergeData(shared, personal);
   assert.deepEqual(shared, copy);
   assert.equal(d.projects[0].status, "完了");
-  assert.equal(d.tasks[0].status, "Done");
+  assert.equal(d.tasks[0].status, "Cancelled");
   assert.deepEqual(d.projects.slice(1), orig.projects.slice(1));
   assert.deepEqual(d.tasks.slice(1), orig.tasks.slice(1));
   const { status: _a, ...t0 } = d.tasks[0];
@@ -61,7 +61,7 @@ test("dataFromTexts: 計画中のプロジェクトを含むファイルも、�
   assert.equal(d.projects[1].status, "進行中");
 });
 
-test("dataFromTexts: 中止のプロジェクトと Cancelled のタスクは、完了・Done として開く（入力は変えない）", () => {
+test("dataFromTexts: 中止のプロジェクトは完了として開き、Cancelled のタスクは Cancelled のまま開く（入力は変えない）", () => {
   const { shared, personal } = splitData(sample());
   shared.projects[1].status = "中止";
   shared.tasks[1].status = "Cancelled";
@@ -69,7 +69,7 @@ test("dataFromTexts: 中止のプロジェクトと Cancelled のタスクは、
   const copy = [...texts];
   const d = dataFromTexts(texts);
   assert.equal(d.projects[1].status, "完了");
-  assert.equal(d.tasks[1].status, "Done");
+  assert.equal(d.tasks[1].status, "Cancelled");
   assert.deepEqual(texts, copy);
 });
 

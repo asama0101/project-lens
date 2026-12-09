@@ -1350,3 +1350,26 @@ test("removeWlActual: 実時計でなく、渡した now で未来の枠を判�
   task(d, "AA-0004").sessions.find((s) => s.id === "S90").actual = { date: "2026-10-22", start: "10:00", end: "11:00" };
   assert.doesNotThrow(() => removeWlActual(d, "S90", { date: "2026-10-23", time: "12:00" }));
 });
+
+test("updateTask: Cancelled にしても doneAt は入らず、Done だった doneAt は消える。To Do に戻せる。Cancelled は Done と同じロック（メモ・状態だけ変えられる）", () => {
+  const d = load();
+  const id = "AA-0004";
+  const c = updateTask(d, id, { status: "Cancelled" }, "2026-10-20");
+  const t = c.tasks.find((x) => x.id === id);
+  assert.equal(t.status, "Cancelled");
+  assert.equal(t.doneAt, null);
+  assert.throws(() => updateTask(c, id, { title: "x" }, "2026-10-20"), /Cancelled/);
+  assert.equal(updateTask(c, id, { memo: "m" }, "2026-10-20").tasks.find((x) => x.id === id).memo, "m");
+  assert.equal(updateTask(c, id, { status: "To Do" }, "2026-10-20").tasks.find((x) => x.id === id).status, "To Do");
+});
+
+test("applyStatus: Cancelled にすると、未来の予定の枠（future）を解除し、定例の次回は作らない", () => {
+  const d = load();
+  const id = "AA-0005";
+  const t0 = d.tasks.find((x) => x.id === id);
+  const d2 = updateTask(d, id, { repeat: { unit: "week" } }, "2026-10-20");
+  const r = editMod.applyStatus(d2, id, "Cancelled", { future: ["S3"] }, "2026-10-20");
+  assert.ok(!r.tasks.find((x) => x.id === id).sessions.some((s) => s.id === "S3"));
+  assert.equal(r.tasks.length, d2.tasks.length, "次回を作らない");
+  assert.ok(t0.sessions.some((s) => s.id === "S3"));
+});

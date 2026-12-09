@@ -143,20 +143,19 @@ test("plan: 弾いた行の既存タスクは、「WBS に無い（missing）」
   assert.deepEqual(p.missing, ["AA-0002"], "WBS に書かれていない z だけが missing");
 });
 
-test("plan: Cancelled の行は専用の理由で弾き、既存タスクは missing・update・same に入れず、apply でも変えない", () => {
+test("plan: Cancelled の行は、弾かずに取り込む。既存タスクは update に入り、apply で Cancelled になる。新しい行も Cancelled で追加される", () => {
   const d = empty();
   d.tasks.push({ id: "AA-0001", projectId: "AA", title: "a", due: "2026-11-01", status: "To Do", wbsKey: "a", predecessors: [] });
   const p = planWbsImport(d, "AA", [{ title: "a", due: "2026-12-01", status: "Cancelled" }, { title: "b", due: "2026-11-05", status: "In Progress" }, { title: "c", due: "2026-11-06", status: "Done" }, { title: "e", due: "2026-11-07", status: "To Do" }]);
-  assert.deepEqual(p.rejected, [{ index: 0, key: "a", reason: "中止・キャンセルの行は取り込みません（状態を廃止したため）" }]);
+  assert.deepEqual(p.rejected, []);
   assert.deepEqual(p.missing, []);
-  assert.deepEqual(p.update, []);
-  assert.deepEqual(p.same, []);
+  assert.deepEqual(p.update.map((u) => u.key), ["a"]);
   assert.deepEqual(p.add.map((a) => a.key), ["b", "c", "e"]);
   const after = applyWbsImport(d, "AA", p, { today: TODAY });
-  assert.deepEqual(byKey(after, "a"), d.tasks[0]);
+  assert.equal(byKey(after, "a").status, "Cancelled");
 });
 
-test("plan: Cancelled の行を前のタスクにした行は、弾いた行が既存なら前のタスクを保ち、新規なら警告を出して外す", () => {
+test("plan: Cancelled の行を前のタスクにした行も、前のタスクとして解決する（警告なし）", () => {
   const d = empty();
   d.tasks.push({ id: "AA-0001", projectId: "AA", title: "a", due: "2026-11-01", status: "To Do", wbsKey: "a", predecessors: [] });
   const p = planWbsImport(d, "AA", [
@@ -164,10 +163,9 @@ test("plan: Cancelled の行を前のタスクにした行は、弾いた行が�
     { title: "n", due: "2026-11-02", status: "Cancelled" },
     { title: "x", due: "2026-11-05", predecessorKeys: ["a", "n"] },
   ]);
-  assert.equal(p.rejected.length, 2);
-  assert.deepEqual(p.add[0].row.predecessorKeys, ["a"]);
-  assert.equal(p.warnings.length, 1);
-  assert.match(p.warnings[0], /前のタスク "n" が見つかりません/);
+  assert.equal(p.rejected.length, 0);
+  assert.deepEqual(p.add.find((a) => a.key === "x").row.predecessorKeys, ["a", "n"]);
+  assert.equal(p.warnings.length, 0);
 });
 
 test("plan: 開始日が期限より後の行は、前のタスクとして解決せず、その行を前のタスクにした行に警告を出す（黙って消さない）", () => {
