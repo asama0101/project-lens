@@ -24,8 +24,8 @@ function rows(which, data, f) {
     const names = (data.projects ?? []).map((p) => p.name);
     const more = names.length > 3 ? `、ほか ${names.length - 3} 件` : "";
     const tasks = data.tasks ?? [];
-    const done = tasks.filter((t) => t.status === "Done").length;
-    return head + row("プロジェクト", (names.slice(0, 3).map(esc).join("、") || "なし") + more) + row("タスク", `${tasks.length} 件（うち Done ${done} 件）`) + tail;
+    const done = tasks.filter((t) => t.status === "Done").length, cancelled = tasks.filter((t) => t.status === "Cancelled").length;
+    return head + row("プロジェクト", (names.slice(0, 3).map(esc).join("、") || "なし") + more) + row("タスク", `${tasks.length} 件（うち Done ${done} 件${cancelled ? `・Cancelled ${cancelled} 件` : ""}）`) + tail;
   }
   const sessions = (data.tasks ?? []).reduce((n, t) => n + (t.sessions?.length ?? 0), 0) + (data.orphanSessions?.length ?? 0);
   return head + row("作業枠・実績", `${sessions} 件`) + row("会議", `${(data.events ?? []).length} 件`) + tail;

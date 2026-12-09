@@ -5,12 +5,12 @@ import { isClosed } from "../core/schema.js";
 
 /**
  * open: Done にするとき、未チェックの項目の文言（他の状態では空）
- * future: Done にすると解除される、未来の予定枠の ID
+ * future: Done・Cancelled にすると解除される、未来の予定枠の ID
  */
 export function planDone(data, id, status, now) {
   const t = data.tasks.find((x) => x.id === id);
   const open = status === "Done" ? checklistOf(t).filter((c) => !c.done).map((c) => c.text) : [];
-  const future = status === "Done" ? futurePlanned(data, id, now) : [];
+  const future = status === "Done" || status === "Cancelled" ? futurePlanned(data, id, now) : [];
   return { open, future };
 }
 
@@ -20,10 +20,10 @@ export const lastCheckAsk = (before, after, kept) =>
 
 const CLOSE_ASK_STATUS = ["進行中", "保留"];
 
-/** プロジェクトの完了の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done なら「完了」。対象でなければ null（確認を捨てる判定にも使う） */
+/** プロジェクトの完了の確認の行き先。状態が進行中・保留で、タスクが 1 件以上あり、全部 Done か Cancelled で、Done が 1 件以上なら「完了」（全部 Cancelled なら null）。対象でなければ null（確認を捨てる判定にも使う） */
 export function projectCloseTo(data, pid) {
   const p = data.projects.find((x) => x.id === pid), ts = data.tasks.filter((t) => t.projectId === pid);
-  if (!p || !CLOSE_ASK_STATUS.includes(p.status) || !ts.length || ts.some((t) => !isClosed(t))) return null;
+  if (!p || !CLOSE_ASK_STATUS.includes(p.status) || !ts.length || ts.some((t) => !isClosed(t)) || !ts.some((t) => t.status === "Done")) return null;
   return "完了";
 }
 

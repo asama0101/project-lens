@@ -2,7 +2,7 @@
 import { weekday } from "../core/dates.js";
 import { checklistCount } from "../core/checklist.js";
 import { suggestionWaitingIds } from "../core/inbox.js";
-import { isProjectClosed } from "../core/schema.js";
+import { isProjectClosed, isClosed } from "../core/schema.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -63,7 +63,7 @@ export const STATUS_UI = {
 export function flagPills(data, projectId, today, flags) {
   const out = [];
   if (flags.includes("overdue-tasks")) {
-    const n = data.tasks.filter((t) => t.projectId === projectId && t.status !== "Done" && t.due < today).length;
+    const n = data.tasks.filter((t) => t.projectId === projectId && !isClosed(t) && t.due < today).length;
     out.push(`<span class="pill late">期限超過 ${n}件</span>`);
   }
   if (flags.includes("waiting-long")) out.push(`<span class="pill wait">待ち長期化</span>`);
