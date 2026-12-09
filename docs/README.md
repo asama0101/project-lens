@@ -28,7 +28,7 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
-| （進行中の計画はありません） | |
+| plans/cancelled-delete-unconfirmed.md | Cancelled の復活・削除の 2 度押し・未確認の見た目の実装 |
 
 完了した計画は `plans/archive/` にある（台帳には載せない）。
 
