@@ -7,6 +7,8 @@ export const PROJECT_STATUS = ["進行中", "保留", "完了"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
 export const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
 export const CAUSES = ["ベンダー", "社内", "自分", "その他"];
+/** 予定表の取り込みの除外設定（個人ファイルの settings に置く。空でない文字列の配列） */
+export const CALENDAR_FILTER_KEYS = ["selfEmails", "selfNames", "roomKeywords", "excludeTitles"];
 export const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
 const FAR_DAYS = 3650;
@@ -243,6 +245,12 @@ export function validate(data, now = nowLocal()) {
   }
   if (st.countWeekendsAndHolidays != null && typeof st.countWeekendsAndHolidays !== "boolean") {
     warn("settings.countWeekendsAndHolidays: true か false にしてください（既定の false で動きます）");
+  }
+  for (const key of CALENDAR_FILTER_KEYS) {
+    const v = st[key];
+    if (v != null && !(Array.isArray(v) && v.every((x) => typeof x === "string" && x.trim()))) {
+      warn(`settings.${key}: 空でない文字列の配列にしてください（直すまで、予定表の取り込みでこの項目は使われません。設定タブから入れ直せます）`);
+    }
   }
   const listOf = (v, ok) => Array.isArray(v) && v.every((x) => x && typeof x === "object" && isDate(x.date) && ok(x));
   if (st.holidays != null && !listOf(st.holidays, (x) => HOLIDAY_KINDS.includes(x.kind))) {

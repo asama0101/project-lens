@@ -6,7 +6,7 @@ import { groupSections } from "../core/groups.js";
 import { addActual, setActual, allSessions, futurePlanned, removeSession, retimeSession, clearActual, sessionKind, actualSlots } from "../core/sessions.js";
 import { nextChecklistId } from "../core/checklist.js";
 import { isRepeat, nextRepeatDue } from "../core/repeat.js";
-import { HOLIDAY_KINDS, isClosed, isTaskLocked, lockReason, lockReasonOfProject, editLockReason, DONE_LOCK_REASON } from "../core/schema.js";
+import { HOLIDAY_KINDS, CALENDAR_FILTER_KEYS, isClosed, isTaskLocked, lockReason, lockReasonOfProject, editLockReason, DONE_LOCK_REASON } from "../core/schema.js";
 
 /** 完了したプロジェクトの拒否の理由（lockReason・lockReasonOfProject の戻り値）があれば、それで投げる */
 const refuse = (reason) => {
@@ -632,8 +632,8 @@ export function deleteTask(data, taskId) {
 }
 
 /**
- * 設定（待ち長期化の日数・土日祝を営業日に数えるか・見出しの呼び名）の変更。patch に含まれる項目だけ変える。
- * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。不正な値は例外
+ * 設定（待ち長期化の日数・土日祝を営業日に数えるか・見出しの呼び名・予定表の除外設定）の変更。patch に含まれる項目だけ変える。
+ * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。予定表の除外設定（CALENDAR_FILTER_KEYS の 4 項目）は、カンマ区切りの文字列で渡し、前後の空白と空の項目を捨てて配列にする（全部空ならキーを消す）。不正な値は例外
  */
 export function updateSettings(data, patch) {
   const s = { ...(data.settings ?? {}) };
@@ -652,6 +652,11 @@ export function updateSettings(data, patch) {
       if (v) labels[k] = v; else delete labels[k];
     }
     if (Object.keys(labels).length) s.labels = labels; else delete s.labels;
+  }
+  for (const k of CALENDAR_FILTER_KEYS) {
+    if (!(k in patch)) continue;
+    const list = String(patch[k] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (list.length) s[k] = list; else delete s[k];
   }
   return { ...data, settings: s };
 }
