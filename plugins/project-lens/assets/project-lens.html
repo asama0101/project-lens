@@ -6999,6 +6999,44 @@ new ResizeObserver(syncSticky).observe(topbar);
 return { syncSticky };
 })();
 
+/* src/ui/patchrows.js */
+const { rowPatches, applyRowPatches } = (() => {
+// リストで 1 件を直したとき、画面全体を作り直さず、直した行（<tr>）だけを差し替える。
+// 全体を作り直すと、タスクの数に比例して遅い（600 件で約 1 秒、2100 件で約 3.5 秒。時間の大半は、ブラウザの描画）。
+// HTML の文字列を <tr の境で切って、新旧を比べる。行以外が違う・行の数が変わるときは null を返し、呼び出し側が全体を作り直す（結果は同じ）。
+
+/** 新旧の HTML から、差し替える行の { at（画面の中の <tr の通し番号。0 始まり）, html（新しい行）} の配列を返す。差し替えなし＝空の配列。
+ *  null: 行だけの違いではない（行の前の部分・行の後ろの部分が違う、行の数が変わる）。行の後ろ＝最後の </tr> から次の <tr までの、表の終わりや次の見出しなど */
+function rowPatches(oldHtml, newHtml) {
+  const split = (h) => h.split(/(?=<tr[\s>])/);
+  const a = split(oldHtml), b = split(newHtml);
+  if (a.length !== b.length || a[0] !== b[0]) return null;
+  const patches = [];
+  for (let i = 1; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    const endA = a[i].lastIndexOf("</tr>") + 5, endB = b[i].lastIndexOf("</tr>") + 5;
+    if (endA < 5 || endB < 5 || a[i].slice(endA) !== b[i].slice(endB)) return null;
+    patches.push({ at: i - 1, html: b[i].slice(0, endB) });
+  }
+  return patches;
+}
+
+/** patches を root の中の <tr> に当てる。行が見つからない・作れないときは、何も変えずに false */
+function applyRowPatches(root, patches) {
+  const rows = root.querySelectorAll("tr");
+  const fresh = patches.map(({ html }) => {
+    const t = document.createElement("template");
+    t.innerHTML = `<table><tbody>${html}</tbody></table>`;
+    return t.content.querySelector("tr");
+  });
+  if (patches.some((p, i) => !rows[p.at] || !fresh[i])) return false;
+  patches.forEach((p, i) => rows[p.at].replaceWith(fresh[i]));
+  return true;
+}
+
+return { rowPatches, applyRowPatches };
+})();
+
 /* src/ui/app.js */
 (() => {
 // ダッシュボード本体: 状態の保持、描画、保存、イベントの結線。判断ロジックは src/core、見た目は src/ui/views、データ編集は src/ui/edit.js。
@@ -7110,6 +7148,10 @@ function drawAllDeps() {
 
 let lastCalWeek = mondayOf(S.sdate); // 前の描き直しのカレンダーの表示週（月曜日）。変わったら、右の列の候補の週（S.todoWeek）を合わせる
 let savedScreen = S.screen; // 最後に保存したタブ。経路ごとには書かず、描き直しの入口で、変わったときだけ書く
+/** true のあいだに呼ばれた render は、リストなら、直した行だけを差し替える（apply の rows）。render が終わると、必ず戻す */
+let patchRowsOnce = false;
+/** 直前の描き直しの画面（screen）と、その HTML。行の差し替えの比べ元。ほかの処理が #view の中身を足した・書き換えたときは null（次は全体を描き直す） */
+let lastRender = null;
 function render() {
   hideTip();
   disarmDel();
@@ -7119,9 +7161,11 @@ function render() {
   if (S.projSort && S.screen !== "gantt" && S.screen !== "list") S.projSort = false; // プロジェクトの並べ替えの窓は、ガント・リストにだけ出す（メモリのみ）
   if (S.screen !== "workload") S.wlEdit = wlInit(); // 稼働の実績の編集の状態は、稼働を離れたら初期値へ
   if (S.screen === "workload" && S.data) { // 読み直し・実績を外したあとで、開いている一覧・編集の対象が表から消えたら外す（自分の保存・外すは wlAfterEdit が先に直す）。編集中の実績・足す対象が見つからなくなったときだけ知らせる
-    const r = reconcileWl(S.data, S.wlEdit, periodRange(S.wperiod, S.wdate), { today: clock().date });
-    S.wlEdit = r.wl;
-    if (r.dropped) toast("編集中の内容が見つからないため、未保存の入力を捨てました");
+    try {
+      const r = reconcileWl(S.data, S.wlEdit, periodRange(S.wperiod, S.wdate), { today: clock().date });
+      S.wlEdit = r.wl;
+      if (r.dropped) toast("編集中の内容が見つからないため、未保存の入力を捨てました");
+    } catch { /* 手で直した時刻の誤りなどで計算できない。止めずに、このあとの renderBody が、理由つきで案内する（下の try） */ }
   }
   if (S.bulkAct && S.screen !== "schedule") S.bulkAct = false; // 今日の未確認をまとめて実績にする確認は、スケジュールでだけ出す
   if (S.actFix && (S.screen !== "schedule" || (S.actFix.startsWith("m:") ? !S.data.events?.some((m) => `m:${m.id}` === S.actFix) : !allSessions(S.data).some((x) => x.id === S.actFix && (x.kind === "actual" || x.actual))))) S.actFix = null; // 「実績修正」の欄は、その枠（実績のある枠）か会議があるうちだけ。読み直し・実績を外したあとで無くなったら閉じる
@@ -7151,15 +7195,20 @@ function render() {
   const keepFocus = focusSelector(document.activeElement);
   const fromRb = !!document.activeElement?.closest?.(".rb-card"); // 作業中の帯の浮かぶカード（待ち先・Done の確認）の中の保存・キャンセルで閉じたら、状態の選択へフォーカスを戻す
   const card = view.querySelector(".tlcard"); if (card && card.dataset.cardfor === cardKey()) S.cardDraft = readCardDraft(card); // 日表示の浮かぶカードの入力途中の値を、作り直す前に写す（読み直しの描き直しでも消さない）
+  const patchRows = patchRowsOnce; patchRowsOnce = false;
   try {
-    view.innerHTML = renderBody();
-  } catch (e) { // 手で直した日付の不正などで、描けない。固まらせず、理由と検証の結果（バナー）を出す
+    const html = renderBody();
+    const patches = patchRows && S.screen === "list" && lastRender?.screen === "list" && !S.pendingClose.length ? rowPatches(lastRender.html, html) : null;
+    if (!(patches && applyRowPatches(view, patches))) view.innerHTML = html;
+    lastRender = { screen: S.screen, html };
+  } catch (e) {
+    lastRender = null; // 手で直した日付の不正などで、描けない。固まらせず、理由と検証の結果（バナー）を出す
     view.innerHTML = `<section class="panel"><h2>画面を描けません</h2><p class="ask" style="max-width:none" role="alert">${esc(e.message)}</p><p>データファイル（data.json・personal.json）を直してから、このページを再読み込みしてください。</p></section>`;
     refreshBanner();
   }
   if (fromRb && !S.focusSel && !view.querySelector(".rb-card")) S.focusSel = '.rb [data-f="status"]';
   const pcProject = S.pendingClose[0] && S.data.projects.find((p) => p.id === S.pendingClose[0].projectId);
-  if (pcProject) view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0], pcProject.name)); // 読み直しでプロジェクトが消えていたら、確認は出さない
+  if (pcProject) { view.insertAdjacentHTML("afterbegin", projectCloseAskHtml(S.pendingClose[0], pcProject.name)); lastRender = null; } // 読み直しでプロジェクトが消えていたら、確認は出さない
   if (keepFocus && !S.focusSel) view.querySelector(keepFocus)?.focus();
   const bars = [...view.querySelectorAll(".gscroll")];
   const reset = S.resetScroll;
@@ -7344,11 +7393,11 @@ const sync = createSync({
 
 /** 編集を適用して描画・保存する。edit は、いまのデータへの差分（data → data）で、例外を投げたら理由を表示して、データは変えない。
  *  決まった結果を返す編集（() => data）は、競合のとき、最新のファイルに当て直すと、他の更新を消すので、書かない */
-function apply(edit, msg, { quiet = false, ms } = {}) {
+function apply(edit, msg, { quiet = false, ms, rows = false } = {}) {
   let next;
   try { next = edit(S.data); } catch (e) { toast(e.message); render(); return false; }
   S.data = next;
-  if (!quiet) render();
+  if (!quiet) { patchRowsOnce = rows; render(); }
   if (msg) toast(msg, ms);
   sync.persist(edit);
   return true;
@@ -8319,7 +8368,7 @@ function setStatus(id, status, future, checkAll = false) {
   const wasRunning = S.data.running?.kind === "task" && S.data.running.taskId === id; // 作業中のタスクを Done にしたときは、完了の確認を積まない（積んで承認すると、タスクが閉じて作業中の実績を残せなくなる）
   if (apply((d) => {
     return applyStatus(d, id, status, { future, checkAll }, clock().date); // Done の副作用（チェック・予定の枠の解除・定例の次回）は、一括操作と共通
-  }, doneMsg) && !wasRunning && queueClose(before)) render();
+  }, doneMsg, { rows: true }) && !wasRunning && queueClose(before)) render();
   if (S.data.tasks.length > n0) {
     const sp = S.data.tasks.find((x) => x.id === S.data.tasks.find((y) => y.id === id).repeat.spawned);
     toast(`${doneMsg}。次回（期限 ${fmtMD(sp.due)}）を作りました`);
@@ -8596,7 +8645,7 @@ function onChange(el) {
     }
     if (f === "expected") { if (!t.waitingOn) return; apply((d) => updateTask(d, id, { waitingOn: { party: t.waitingOn.party, since: t.waitingOn.since, expected: el.value } }, today), "変更を保存しました"); return; }
     if (f === "group" || f === "subgroup") S.hlId = id; // 該当グループへ移った行を強調して見失わないようにする
-    apply((d) => updateTask(d, id, { [f]: el.value }, today), "変更を保存しました");
+    apply((d) => updateTask(d, id, { [f]: el.value }, today), "変更を保存しました", { rows: true });
   }
 }
 

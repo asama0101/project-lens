@@ -779,14 +779,14 @@ test("app.js: stackBottom は --hh・--stop-h・--slot-h の和（固定の段�
 
 test("受入 28: render は、週表示のカレンダーの枠の scrollTop を、描き直しの前に控えて、描き直しのあとに戻す（ブロックを動かしても位置が戻らない）", () => {
   const r = fnSource("render");
-  const save = r.indexOf('const wkTop = view.querySelector(".cal.wk")?.scrollTop;'), draw = r.indexOf("view.innerHTML = renderBody();"), back = r.indexOf("if (wk && wkTop != null) wk.scrollTop = wkTop;"), morn = r.indexOf("scrollToMorning();");
+  const save = r.indexOf('const wkTop = view.querySelector(".cal.wk")?.scrollTop;'), draw = r.indexOf("const html = renderBody();"), back = r.indexOf("if (wk && wkTop != null) wk.scrollTop = wkTop;"), morn = r.indexOf("scrollToMorning();");
   assert.ok(save > 0 && draw > save && back > draw && morn > back, `${save} ${draw} ${back} ${morn}`);
 });
 
 test("受入 28: S.wkDay は、描き直しのたびに、見ている週（S.sdate の週）の中にあるかを見て、無い・週の外なら、今日（週に今日が無ければ月曜）に選び直す。scheduleOpts で渡す。clearSel・moveSdate・reloadFile では消さない", () => {
   const r = fnSource("render");
   assert.ok(r.includes("if (!S.wkDay || mondayOf(S.wkDay) !== calWeek) S.wkDay = mondayOf(clock().date) === calWeek ? clock().date : calWeek;"), r);
-  assert.ok(r.indexOf("S.wkDay = mondayOf") < r.indexOf("view.innerHTML = renderBody();"));
+  assert.ok(r.indexOf("S.wkDay = mondayOf") < r.indexOf("const html = renderBody();"));
   assert.match(lineOf("const scheduleOpts = "), /wkDay: S\.wkDay/);
   for (const f of ["moveSdate", "reloadFile"]) assert.ok(!fnSource(f).includes("wkDay"), f);
   assert.ok(!lineOf("const clearSel = ").includes("wkDay") && !lineOf("const closePanes = ").includes("wkDay"));
@@ -894,7 +894,7 @@ test("theme.css: スケジュールも、ガント・リストと同じく、ペ
 
 test("app.js: render は、画面を描けない例外（不正な日付など）で固まらず、理由とバナーを出す", () => {
   const body = src.slice(src.indexOf("function render()"), src.indexOf("function focusSelector"));
-  assert.match(body, /try \{\s*view\.innerHTML = renderBody\(\);\s*\} catch \(e\) \{[\s\S]*?画面を描けません[\s\S]*?refreshBanner\(\)/);
+  assert.match(body, /try \{\s*const html = renderBody\(\);[\s\S]*?\} catch \(e\) \{[\s\S]*?画面を描けません[\s\S]*?refreshBanner\(\)/);
 });
 
 
@@ -1964,7 +1964,7 @@ test("受入 6: カードと持ち主の枠の外のクリックで閉じ、押�
 test("見直し 2: render は作り直す前に、開いているカードの欄を S.cardDraft に写す", () => {
   const f = fnSource("render");
   const i = f.indexOf("S.cardDraft = readCardDraft(card)");
-  assert.ok(i > 0 && i < f.indexOf("view.innerHTML = renderBody()"), f);
+  assert.ok(i > 0 && i < f.indexOf("const html = renderBody()"), f);
   assert.ok(f.includes("card.dataset.cardfor === cardKey()"), "開いているものと同じカードのときだけ");
   const r = fnSource("readCardDraft");
   assert.ok(r.includes("card.dataset.cardfor") && /\["date", "start", "len", "end"\]|date[^\n]*start[^\n]*len[^\n]*end/.test(r), r);
@@ -2084,7 +2084,7 @@ test("app.js: Esc は、状態の確認（pendingWait・pendingDone）を閉じ�
 
 test("app.js: 帯のカードの中の保存・キャンセルで閉じたあとも、状態の選択へフォーカスを戻す（render がカードの有無を見る）", () => {
   const r = fnSource("render");
-  const a = r.indexOf('const fromRb = !!document.activeElement?.closest?.(".rb-card");'), draw = r.indexOf("view.innerHTML = renderBody();"), back = r.indexOf('if (fromRb && !S.focusSel && !view.querySelector(".rb-card")) S.focusSel = \'.rb [data-f="status"]\';'), fs = r.indexOf("if (S.focusSel) {");
+  const a = r.indexOf('const fromRb = !!document.activeElement?.closest?.(".rb-card");'), draw = r.indexOf("const html = renderBody();"), back = r.indexOf('if (fromRb && !S.focusSel && !view.querySelector(".rb-card")) S.focusSel = \'.rb [data-f="status"]\';'), fs = r.indexOf("if (S.focusSel) {");
   assert.ok(a > 0 && draw > a && back > draw && fs > back, `${a} ${draw} ${back} ${fs}`);
 });
 

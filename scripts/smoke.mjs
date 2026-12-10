@@ -12,18 +12,18 @@ try { ({ chromium } = await import("playwright")); } catch {
 }
 
 const plugin = fileURLToPath(new URL("../plugins/project-lens/", import.meta.url));
-const { shared, personal } = splitData(JSON.parse(readFileSync(plugin + "data/sample.json", "utf8")));
-const texts = [JSON.stringify(shared), JSON.stringify(personal)]; // 実データには触れない。メモリ上だけの偽のファイル
+const sample = JSON.parse(readFileSync(plugin + "data/sample.json", "utf8"));
+const textsOf = (data) => { const { shared, personal } = splitData(data); return [JSON.stringify(shared), JSON.stringify(personal)]; }; // 実データには触れない。メモリ上だけの偽のファイル
 
 const url = pathToFileURL(plugin + "assets/project-lens.html").href + "?today=2026-10-20&time=10:15";
 const errors = [];
 const browser = await chromium.launch();
-try {
+/** 共有 → 個人の順に偽のファイルを選んで、画面を開く。File System Access は Playwright から操作できないので、偽のハンドルを返す。
+ *  書き込みは、閉じたときに、そのファイルの中身にして（保存後の読み直しで、他の更新と誤認しないよう更新時刻も進める）、window.__writes[ファイル名] に積む */
+async function openApp(texts) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-  // File System Access は Playwright から操作できないので、共有 → 個人の順に選ぶ偽のハンドルを返す。
-  // 書き込みは、閉じたときに、そのファイルの中身にして（保存後の読み直しで、他の更新と誤認しないよう更新時刻も進める）、window.__writes[ファイル名] に全文を足す
   await page.addInitScript((files) => {
     let n = 0;
     window.__writes = {};
@@ -49,6 +49,12 @@ try {
   await page.click('[data-open="shared"]');
   await page.click('[data-open="personal"]');
   await page.waitForSelector(`[data-open="shared"],[data-open="personal"]`, { state: "detached", timeout: 5000 }); // 開始画面が消えた＝データが読めた
+  return page;
+}
+const viewHtml = (page) => page.evaluate(() => document.getElementById("view").innerHTML);
+
+try {
+  const page = await openApp(textsOf(sample));
 
   const tabs = await page.locator('nav[role="tablist"] [role="tab"]').evaluateAll((els) => els.map((e) => [e.id, e.textContent.trim()]));
   if (!tabs.length) errors.push("タブが無い");
@@ -76,7 +82,62 @@ try {
   const personalText = await lastWrite("personal.json");
   // 個人ファイルの依頼（inbox）には、追加したタスクの件名が文として入る（プロジェクト候補の提案の依頼）。タスクそのもの（tasks）が入っていないことを見る
   if (personalText !== null && parsed(personalText)?.tasks?.some((t) => t.title === TITLE)) errors.push("保存: 追加したタスクが、個人ファイルの tasks に入っている");
-  if (!errors.length) console.log(`PASS: ${tabs.map(([, l]) => l).join("・")} の ${tabs.length} タブを開き、タスクを追加して保存した（共有ファイルの tasks に入る）。エラーなし`);
+// 手で直した時刻の誤り（0 埋めなしの "9:00"）があっても、稼働タブは、押したら切り替わって、理由（画面を描けません）を出す。何も起きない状態にしない
+  {
+    const bad = structuredClone(sample);
+    bad.tasks[0].sessions = [{ id: "smoke-bad", kind: "planned", date: "2026-10-20", start: "9:00", end: "10:00" }];
+    const pg = await openApp(textsOf(bad));
+    await pg.click("#tab-workload");
+    await pg.waitForTimeout(200);
+    if ((await pg.getAttribute("#tab-workload", "aria-selected")) !== "true") errors.push("稼働: 時刻の誤りがあると、タブを押しても切り替わらない");
+    if (!(await pg.evaluate(() => document.getElementById("view").innerText)).includes("画面を描けません")) errors.push("稼働: 時刻の誤りがあるのに、理由（画面を描けません）が出ない");
+    await pg.close();
+  }
+
+  // リストで 1 件を直すとき: 直した行以外は作り直さない（同じ DOM の要素のまま）。直したあとの画面は、描き直した画面と同じ（行の差し替えで取りこぼしがない）
+  {
+    const pg = await openApp(textsOf(sample));
+    await pg.click("#tab-list");
+    await pg.waitForTimeout(300);
+    const freshSame = async (what) => {
+      const edited = await viewHtml(pg);
+      await pg.click("#tab-schedule");
+      await pg.click("#tab-list"); // 別のタブへ行って戻ると、画面全体を描き直す
+      await pg.waitForTimeout(300);
+      if (edited !== (await viewHtml(pg))) errors.push(`リスト: ${what}の直後の画面が、描き直した画面と違う`);
+    };
+    // 1) 状態を To Do → In Progress に直す
+    const target = await pg.evaluate(() => [...document.querySelectorAll('select[data-f="status"]')].find((x) => x.value === "To Do")?.dataset.id ?? null);
+    const other = target && (await pg.evaluate((id) => [...document.querySelectorAll("tr[data-row]")].find((r) => r.dataset.row !== id)?.dataset.row ?? null, target));
+    if (!target || !other) errors.push("リスト: To Do のタスクと、ほかの行が見つからない（サンプルを確認してください）");
+    else {
+      await pg.evaluate((id) => { window.__keep = document.querySelector(`tr[data-row="${id}"]`); }, other);
+      await pg.selectOption(`select[data-f="status"][data-id="${target}"]`, "In Progress");
+      await pg.waitForFunction(() => window.__writes["data.json"]?.length > 0, null, { timeout: 5000 }).catch(() => errors.push("リスト: 状態を直しても、data.json に書き込まれない"));
+      if (!(await pg.evaluate((id) => window.__keep === document.querySelector(`tr[data-row="${id}"]`), other))) errors.push("リスト: 1 件の状態を直すと、ほかの行まで作り直される");
+      if ((await pg.inputValue(`select[data-f="status"][data-id="${target}"]`)) !== "In Progress") errors.push("リスト: 直した行の状態が、画面に出ていない");
+      await freshSame("状態の変更");
+    }
+    // 2) 件名を直す
+    const titleEl = pg.locator('input[data-f="title"]:not([disabled])').first();
+    if (await titleEl.count()) {
+      await titleEl.fill("smoke 件名を直した");
+      await titleEl.press("Tab");
+      await pg.waitForTimeout(400);
+      if ((await pg.locator('input[data-f="title"]:not([disabled])').first().inputValue()) !== "smoke 件名を直した") errors.push("リスト: 直した件名が、画面に出ていない");
+      await freshSame("件名の変更");
+    }
+    // 3) Done にする（プロジェクト全体の消化率も変わるので、行の差し替えだけでは足りない）。それでも、描き直した画面と同じ
+    const todo = await pg.evaluate(() => [...document.querySelectorAll('select[data-f="status"]')].find((x) => x.value === "To Do")?.dataset.id ?? null);
+    if (todo) {
+      await pg.selectOption(`select[data-f="status"][data-id="${todo}"]`, "Done");
+      await pg.waitForTimeout(400);
+      if (!(await pg.locator(".ask").count())) await freshSame("Done への変更");
+    }
+    await pg.close();
+  }
+
+  if (!errors.length) console.log(`PASS: ${tabs.map(([, l]) => l).join("・")} の ${tabs.length} タブを開き、タスクを追加して保存した（共有ファイルの tasks に入る）。稼働タブの誤りの案内・リストの 1 件の編集も確認した。エラーなし`);
 } finally {
   await browser.close();
 }
