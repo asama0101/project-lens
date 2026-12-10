@@ -46,4 +46,4 @@
 2. 2 つのプロセスが、同じファイルを同時に保存しても、`.bak` が壊れない。一時ファイルが残らない。
 3. `node scripts/smoke.mjs` が、保存の確認を含めて PASS になる。保存の結線を壊すと（書き込みを呼ばないようにすると）、FAIL になる。
 4. CI（Windows・Node 24）で、`smoke.mjs` が PASS になる（未確認: Pull Request を出すまで確かめられない）。
-5. `npm test` が通る。`docs/development.md` の smoke の説明と、`docs/development/` の対応する節（`cli.md`・`inbox.md`）を直し、`grep` で旧名が 0 件になる。
+5. `npm test` が通る。`docs/development.md` の smoke の説明と、`docs/development/` の対応する節（`inbox.md`・`ui-files.md`）を直し、`grep` で旧名が 0 件になる。
