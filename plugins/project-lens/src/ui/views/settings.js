@@ -5,6 +5,14 @@ import { isDate } from "../../core/dates.js";
 import { groupLabels } from "../../core/groups.js";
 import { esc, dateInputHtml } from "../common.js";
 
+/** 閉じた節の見出しの「注意 N 件」を、節の中に残っている注意（.note.err。見出しの中のものを除く）の数に直す。0 件なら消す。見出しに件数が出ていないとき（描いたときに開いていた節）は、何もしない。値を直したあと、描き直さずに呼ぶ */
+export function refreshFoldBadge(fold) {
+  const badge = fold?.querySelector("summary .note.err");
+  if (!badge) return;
+  const n = [...fold.querySelectorAll(".note.err")].filter((x) => !x.closest("summary")).length;
+  if (n) badge.textContent = `注意 ${n} 件`; else badge.remove();
+}
+
 /** 基本の設定の入力に出す値。形が違う・無い項目は既定値（画面の描画と、不正な入力を元に戻すときに使う） */
 export function settingsInputValues(data) {
   const st = data.settings ?? {};

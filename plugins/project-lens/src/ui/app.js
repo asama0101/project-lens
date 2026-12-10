@@ -1456,6 +1456,7 @@ function changeSetting(el) {
     apply((d) => updateSettings(d, { [k]: el.value }), "設定を保存しました", { quiet: true });
     el.value = (Array.isArray(S.data.settings?.[k]) ? S.data.settings[k] : []).join(", ");
     el.closest("tr")?.querySelectorAll(".note.err").forEach((n) => n.remove());
+    refreshFoldBadge(el.closest("details[data-fold]")); // 閉じた節の見出しの「注意 N 件」も数え直す
     return;
   }
   if (k === "countWeekendsAndHolidays") { apply((d) => updateSettings(d, { countWeekendsAndHolidays: el.checked }), "設定を保存しました"); return; } // 描き直して、祝日・休みの節の説明を切り替える
@@ -1468,6 +1469,7 @@ function changeSetting(el) {
   apply(edit, "設定を保存しました", { quiet: true });
   if (k.startsWith("label-")) el.value = groupLabels(S.data.settings)[k.slice("label-".length)]; // 空・前後の空白は、保存された値（空なら既定の呼び名）を出す。ほかの呼び名の注意は残す
   else el.closest("tr")?.querySelectorAll(".note.err").forEach((n) => n.remove()); // 直した項目の古い注意を消す（行の値をまるごと保存し直す項目だけ）
+  refreshFoldBadge(el.closest("details[data-fold]"));
 }
 
 /** 不正な入力を、保存されている値（無ければ既定値）に戻す */
