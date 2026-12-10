@@ -170,6 +170,31 @@ test("wait: 見ている印を書けない（検証に通らない）ときは�
   assert.ok(out.includes('"event":"request"') && out.includes('"event":"end"'), out);
 });
 
+test("wait: 起動後にデータが壊れたら、理由を標準エラーに 1 回だけ出し、直ったあとに壊れたら もう一度出す。依頼の検出と終了は止めない", async () => {
+  const w = work();
+  const orig = w.json();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const child = spawn(process.execPath, [CLI, "wait", w.data, "--interval", "150", "--timeout", "4"], { encoding: "utf8" });
+  let out = "", err = "";
+  child.stdout.on("data", (c) => { out += c; }); child.stderr.on("data", (c) => { err += c; });
+  const exited = new Promise((res) => child.on("exit", res));
+  const unreadable = () => err.split(/\r?\n/).filter((l) => /^見張りがデータを読めません: /.test(l));
+  await sleep(500);
+  assert.equal(unreadable().length, 0, err);
+  writeFileSync(w.data, "{"); // 壊す
+  await sleep(600); // 確認の間隔（150ms）を何回も越える
+  assert.equal(unreadable().length, 1, err);
+  w.write(orig); // 直す
+  assert.equal(run("submit", w.data, "AA", "壊れたあとの依頼").status, 0);
+  await sleep(400);
+  assert.ok(out.includes('"event":"request"'), out); // 検出は止まっていない
+  writeFileSync(w.data, "{"); // もう一度壊す
+  await sleep(600);
+  assert.equal(unreadable().length, 2, err);
+  await exited;
+  assert.ok(out.trim().split("\n").at(-1).includes('"event":"end"'), out); // 読めなくても、timeout で終わる
+});
+
 test("wait: 待っている間に届いた依頼を出す。提案の承認（decision）は出さない", async () => {
   const w = work();
   const { done } = startWait(w, ["--timeout", "5"]);
