@@ -49,6 +49,7 @@ export const MODULES = [
   "src/ui/views/addpop.js",
   "src/ui/dnd.js",
   "src/ui/sticky.js",
+  "src/ui/patchrows.js",
   "src/ui/app.js",
 ];
 
