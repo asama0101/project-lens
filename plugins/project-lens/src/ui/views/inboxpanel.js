@@ -12,11 +12,12 @@ const STATUS = {
 };
 const EXAMPLES = [["due", "期限が動いた"], ["add", "タスクを登録"]];
 
-/** 「書き方の例」で入る文。対象のプロジェクト（空なら先頭のタスクのプロジェクト）の、終わっていないタスクの ID を使う（なければ終わったもの、タスクが 0 件のときだけ AA-0001）。
+/** 「書き方の例」で入る文。対象のプロジェクト（空なら、開いているプロジェクトの先頭のタスクのプロジェクト）の、終わっていないタスクの ID を使う（なければ終わったもの、タスクが 0 件のときだけ AA-0001）。
  *  別のプロジェクトの ID を混ぜない（依頼が「別のプロジェクトです」で失敗する）。登録の期限の例は、今日の 14 日後 */
 export function ibExamples(data, projectId, today) {
   const all = data?.tasks ?? [];
-  const pid = projectId || all[0]?.projectId;
+  const open = new Set(openProjects(data).map((p) => p.id));
+  const pid = projectId || (all.find((t) => open.has(t.projectId)) ?? all[0])?.projectId; // 対象が「すべて」のときは、完了したプロジェクトのタスクを避ける（依頼が失敗する）。開いているプロジェクトが無ければ、先頭のタスク
   const pool = all.filter((t) => t.projectId === pid);
   const ids = [...pool.filter((t) => t.status !== "Done"), ...pool.filter((t) => t.status === "Done")].map((t) => t.id);
   const a = ids[0] ?? "AA-0001";

@@ -5245,11 +5245,12 @@ const STATUS = {
 };
 const EXAMPLES = [["due", "期限が動いた"], ["add", "タスクを登録"]];
 
-/** 「書き方の例」で入る文。対象のプロジェクト（空なら先頭のタスクのプロジェクト）の、終わっていないタスクの ID を使う（なければ終わったもの、タスクが 0 件のときだけ AA-0001）。
+/** 「書き方の例」で入る文。対象のプロジェクト（空なら、開いているプロジェクトの先頭のタスクのプロジェクト）の、終わっていないタスクの ID を使う（なければ終わったもの、タスクが 0 件のときだけ AA-0001）。
  *  別のプロジェクトの ID を混ぜない（依頼が「別のプロジェクトです」で失敗する）。登録の期限の例は、今日の 14 日後 */
 function ibExamples(data, projectId, today) {
   const all = data?.tasks ?? [];
-  const pid = projectId || all[0]?.projectId;
+  const open = new Set(openProjects(data).map((p) => p.id));
+  const pid = projectId || (all.find((t) => open.has(t.projectId)) ?? all[0])?.projectId; // 対象が「すべて」のときは、完了したプロジェクトのタスクを避ける（依頼が失敗する）。開いているプロジェクトが無ければ、先頭のタスク
   const pool = all.filter((t) => t.projectId === pid);
   const ids = [...pool.filter((t) => t.status !== "Done"), ...pool.filter((t) => t.status === "Done")].map((t) => t.id);
   const a = ids[0] ?? "AA-0001";
@@ -5499,6 +5500,9 @@ function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
     ${field("メモ", f("memo"))}`;
 }
 
+/** 見出しの開始日。前のタスクの期限が自分の期限より後（開始が期限より後）のときは、ガントの棒と同じく期限（逆順にしない） */
+const spanStart = (data, t) => { const st = taskStart(data, t.id); return st > t.due ? t.due : st; };
+
 /**
  * @param pop { id, x, y }  クリックした位置（画面の座標）。置き場所の調整は呼び出し側（画面の端に収める）
  * @param statusHtml 状態の欄（リストと同じ。待ち先・Done の確認の表示を含む）
@@ -5511,7 +5515,7 @@ function renderTaskPop(data, pop, statusHtml, { ids = true } = {}) {
   const id = esc(t.id);
   const lock = editLockReason(data, t), delLock = lockReason(data, t); // 完了したプロジェクト・Done のタスクは、開けるが読み取り専用（説明を出す）。削除が disabled になるのは、完了したプロジェクトだけ
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
-    <div class="tp-h">${ids ? `<b class="mono">${id}</b>` : ""}<span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
+    <div class="tp-h">${ids ? `<b class="mono">${id}</b>` : ""}<span class="muted">${fmtMD(spanStart(data, t))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
     ${taskFieldsHtml(data, t, { statusHtml, ids })}
     <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button><button class="btn danger" data-del="${id}" data-del2note="${esc(delNote(data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id)))}"${lockAttr(delLock)}>削除</button></div>
   </div>`;
@@ -5719,9 +5723,9 @@ const { urgentDefaultStart, inlHtml, retimeForm, actualFixForm, planDefault, run
 
 const SLOT_STEP = 15;
 
-/** 「今日へ」の開始の初期値: 現在時刻を 15 分刻みに切り上げた時刻（23:45 まで） */
+/** 「今日へ」の開始の初期値: 現在時刻を 15 分刻みに切り上げた時刻（23:30 まで。これより後は、最短の長さ 15 分が 23:59 に収まらない） */
 function urgentDefaultStart(now) {
-  return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, 24 * 60 - SLOT_STEP));
+  return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, Math.floor((LAST_END - MIN_LEN) / SLOT_STEP) * SLOT_STEP));
 }
 
 /**
@@ -5760,8 +5764,11 @@ const actualFixForm = (s, { lock = null, draft = null } = {}) => {
   return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: draft?.start ?? s.start, end: draft?.end ?? s.end, len: draft?.len, disabled: !!lock }), btns + clear, lock);
 };
 
-/** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
-const planDefault = (now, day = now.date) => ({ start: day === now.date ? urgentDefaultStart(now) : "08:00", minutes: 60 });
+/** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分（終了が 23:59 を超えるときは、23:59 までに縮める。初期値のまま保存できるように） */
+const planDefault = (now, day = now.date) => {
+  const start = day === now.date ? urgentDefaultStart(now) : "08:00";
+  return { start, minutes: Math.min(60, LAST_END - toMin(start)) };
+};
 
 /** 見ている日が未来のとき、実績修正を押せなくする理由（閉じたプロジェクトの読み取り専用と同じ作法: disabled・title・行の注記） */
 const FUTURE_REASON = "まだ始まっていない日です";

@@ -1406,6 +1406,19 @@ test("ibExamples: 依頼の例は、対象のプロジェクトの終わって�
   assert.match(ibExamples({ tasks: [] }, "", "2026-11-01").due, /^AA-0001 /);
 });
 
+test("ibExamples: 対象が「すべて」のとき、完了したプロジェクトのタスクの ID を使わない（依頼が「完了しているので…」で失敗するため）", () => {
+  const data = {
+    projects: [{ id: "AA", name: "A", status: "完了" }, { id: "AB", name: "B" }],
+    tasks: [
+      { id: "AA-0001", projectId: "AA", status: "To Do" },
+      { id: "AB-0001", projectId: "AB", status: "Done" }, { id: "AB-0002", projectId: "AB", status: "To Do" },
+    ],
+  };
+  assert.match(ibExamples(data, "", "2026-11-01").due, /^AB-0002 /, "完了した AA を飛ばし、開いている AB の終わっていないタスク");
+  assert.match(ibExamples(data, "", "2026-11-01").add, /前のタスク AB-0002$/);
+  assert.match(ibExamples({ projects: data.projects, tasks: [data.tasks[0]] }, "", "2026-11-01").due, /^AA-0001 /, "開いているプロジェクトが無いときは、先頭のタスク（今までどおり）");
+});
+
 test("renderTaskPop: 件名・メモ・ID はエスケープされ、窓には編集の入力と「リストで開く」「削除」が出る", () => {
   const d = load();
   const t = d.tasks.find((x) => x.id === "AA-0004"); t.title = '"><img src=x onerror=1>'; t.memo = "<script>x</script>";
@@ -1875,13 +1888,14 @@ test("taskDialogHtml: 下書きの件名・プロジェクト・開始日・期�
   assert.match(taskDialogHtml(d, {}, TODAY), /<option value="" selected>プロジェクトなし<\/option>/);
 });
 
-test("urgentDefaultStart: 「今日へ」の開始の初期値。現在時刻を 15 分刻みに切り上げ（23:45 まで）", () => {
+test("urgentDefaultStart: 「今日へ」の開始の初期値。現在時刻を 15 分刻みに切り上げ（23:30 まで。それより後は、最短の長さ 15 分が 23:59 に収まらない）", () => {
   const now = (time) => ({ date: "2026-10-21", time });
   assert.equal(urgentDefaultStart(now("10:15")), "10:15", "刻みちょうどはそのまま");
   assert.equal(urgentDefaultStart(now("10:16")), "10:30");
   assert.equal(urgentDefaultStart(now("00:00")), "00:00");
-  assert.equal(urgentDefaultStart(now("23:44")), "23:45");
-  assert.equal(urgentDefaultStart(now("23:50")), "23:45", "23:45 を超えない");
+  assert.equal(urgentDefaultStart(now("23:16")), "23:30");
+  assert.equal(urgentDefaultStart(now("23:44")), "23:30", "23:45 から 15 分は 23:59 を超える");
+  assert.equal(urgentDefaultStart(now("23:50")), "23:30", "23:30 を超えない");
 });
 
 test("urgentInput: 件名・開始日・期限のどれかが空なら、欄の名前つきの Error。そろえば addTaskFull への入力", () => {
@@ -2876,11 +2890,34 @@ test("右の列: 未完了の候補の行と登録済みの行に draggable と 
   assert.ok(!tdRow(plan, "AA-0001").includes("draggable") && tdRegdRow(plan, "AA-0002").includes("data-dragtask"), "今日への入力欄を開いた行は動かさない（欄の文字を選べるように）");
 });
 
-test("planDefault: 開始は今を 15 分刻みに切り上げ（最大 23:45）、長さ 60 分", () => {
+test("planDefault: 開始は今を 15 分刻みに切り上げ（最大 23:30）、長さ 60 分。終了が 23:59 を超えるときは、23:59 までに縮める", () => {
   const at = (time) => planDefault({ date: TODAY, time });
   assert.deepEqual(at("10:15"), { start: "10:15", minutes: 60 });
   assert.deepEqual(at("10:16"), { start: "10:30", minutes: 60 });
-  assert.deepEqual(at("23:50"), { start: "23:45", minutes: 60 });
+  assert.deepEqual(at("22:45"), { start: "22:45", minutes: 60 }, "23:45 に終わる");
+  assert.deepEqual(at("22:46"), { start: "23:00", minutes: 59 }, "23:59 に終わる");
+  assert.deepEqual(at("23:10"), { start: "23:15", minutes: 44 });
+  assert.deepEqual(at("23:50"), { start: "23:30", minutes: 29 });
+});
+
+test("planDefault: 1 日のどの時刻でも、初期値のまま保存できる（終了が 23:59 以内で、長さが最短の 15 分以上）", () => {
+  for (let m = 0; m < 24 * 60; m++) {
+    const time = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    const p = planDefault({ date: TODAY, time });
+    const st = Number(p.start.slice(0, 2)) * 60 + Number(p.start.slice(3));
+    assert.ok(st + p.minutes <= 23 * 60 + 59 && p.minutes >= 15, `${time} → ${JSON.stringify(p)}`);
+  }
+});
+
+test("編集の窓の見出しの期間: 前のタスクの期限が自分の期限より後でも、ガントの棒と同じく「期限〜期限」（開始が期限より後の逆順にしない）", () => {
+  const d = load(), t = d.tasks.find((x) => x.id === "AA-0003");
+  assert.deepEqual(t.predecessors, ["AA-0002"]); assert.ok(!t.start, "開始日の指定なし");
+  t.due = "2026-08-01"; // 前のタスク AA-0002 の期限（2026-08-20）より前
+  const tpHead = (h) => h.slice(h.indexOf('<div class="tp-h">'), h.indexOf("</div>", h.indexOf('<div class="tp-h">')));
+  const head = tpHead(renderTaskPop(d, { id: "AA-0003", x: 0, y: 0 }, ""));
+  assert.ok(head.includes("8/1〜8/1") && !head.includes("8/20〜8/1"), head);
+  const ok = tpHead(renderTaskPop(load(), { id: "AA-0003", x: 0, y: 0 }, ""));
+  assert.ok(ok.includes("8/20〜10/16"), "通常は、前のタスクの期限〜期限: " + ok);
 });
 
 test("taskFieldHtml / ガントとスケジュールの窓: Waiting のときだけ待ち先・回答予定日が出る。待ち先が空なら回答予定日は disabled", () => {

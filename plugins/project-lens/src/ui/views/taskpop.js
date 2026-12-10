@@ -86,6 +86,9 @@ function taskFieldsHtml(data, t, { statusHtml, ids = true }) {
     ${field("メモ", f("memo"))}`;
 }
 
+/** 見出しの開始日。前のタスクの期限が自分の期限より後（開始が期限より後）のときは、ガントの棒と同じく期限（逆順にしない） */
+const spanStart = (data, t) => { const st = taskStart(data, t.id); return st > t.due ? t.due : st; };
+
 /**
  * @param pop { id, x, y }  クリックした位置（画面の座標）。置き場所の調整は呼び出し側（画面の端に収める）
  * @param statusHtml 状態の欄（リストと同じ。待ち先・Done の確認の表示を含む）
@@ -98,7 +101,7 @@ export function renderTaskPop(data, pop, statusHtml, { ids = true } = {}) {
   const id = esc(t.id);
   const lock = editLockReason(data, t), delLock = lockReason(data, t); // 完了したプロジェクト・Done のタスクは、開けるが読み取り専用（説明を出す）。削除が disabled になるのは、完了したプロジェクトだけ
   return `<div class="tpop" role="dialog" aria-label="${id} を編集" data-tpop style="left:${Math.round(pop.x)}px;top:${Math.round(pop.y)}px">
-    <div class="tp-h">${ids ? `<b class="mono">${id}</b>` : ""}<span class="muted">${fmtMD(taskStart(data, t.id))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
+    <div class="tp-h">${ids ? `<b class="mono">${id}</b>` : ""}<span class="muted">${fmtMD(spanStart(data, t))}〜${fmtMD(t.due)}</span><button class="gx" data-tpopclose aria-label="編集を閉じる" style="opacity:1">×</button></div>${lockNoteHtml(lock)}
     ${taskFieldsHtml(data, t, { statusHtml, ids })}
     <div class="tp-a"><button class="btn" data-goto="${id}">リストで開く</button><button class="btn danger" data-del="${id}" data-del2note="${esc(delNote(data.tasks.filter((o) => (o.predecessors ?? []).includes(t.id)).map((o) => o.id)))}"${lockAttr(delLock)}>削除</button></div>
   </div>`;
