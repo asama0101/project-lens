@@ -215,6 +215,8 @@ const fetchedSolo = () => [
   { externalId: "solo2", title: "ひとりで会議室", date: T3, start: "10:00", end: "11:00", attendees: [{ type: "person", email: SELF, name: "me" }, { type: "resource", email: "r@example.com", name: "会議室 A" }] },
   { externalId: "mtg1", title: "ベンダーX 週次", date: T3, start: "15:00", end: "16:00", attendees: [{ type: "person", email: SELF, name: "me" }, { type: "person", email: "v@example.com", name: "v" }] },
 ];
+/** 除外設定（個人ファイルの settings。設定タブが保存する場所）を、作業フォルダのデータへ書く */
+const setFilters = (w, filters) => { const d = w.json(); d.settings = { ...d.settings, ...filters }; writeTwo(w.data, d); };
 const homeWith = (cal) => {
   const home = join(base, `home${++n}`);
   mkdirP(home);
@@ -225,7 +227,8 @@ const homeWith = (cal) => {
 test("calendar-plan・calendar-apply: 設定の selfEmails（PROJECT_LENS_HOME か --data の置き場）で、自分だけ・自分と会議室だけの予定を取り込まず、excluded に出す。plan は書かない", () => {
   const w = work();
   const fetched = w.put("fetched.json", fetchedSolo());
-  const home = homeWith({ selfEmails: [SELF] });
+  const home = homeWith({});
+  setFilters(w, { selfEmails: [SELF] });
   const before = w.read();
   for (const env of [{ PROJECT_LENS_HOME: home }, {}]) {
     const args = env.PROJECT_LENS_HOME ? [] : ["--data", home];
@@ -243,7 +246,8 @@ test("calendar-plan・calendar-apply: 設定の selfEmails（PROJECT_LENS_HOME �
 test("calendar-plan: 設定の selfNames だけ（selfEmails なし）でも、名前が一致する自分だけの予定を除く", () => {
   const w = work();
   const fetched = w.put("fetched.json", fetchedSolo());
-  const p = runEnv({ PROJECT_LENS_HOME: homeWith({ selfNames: ["me"] }) }, "calendar-plan", w.data, fetched, T0, T6);
+  setFilters(w, { selfNames: ["me"] });
+  const p = runEnv({ PROJECT_LENS_HOME: homeWith({}) }, "calendar-plan", w.data, fetched, T0, T6);
   assert.equal(p.status, 0, p.err);
   assert.deepEqual([p.out.added.map((e) => e.externalId), p.out.excluded.map((e) => e.externalId), p.out.warnings], [["mtg1"], ["solo1", "solo2"], []]);
 });
@@ -262,23 +266,43 @@ test("calendar-plan: 設定がない（置き場がない・selfEmails が未設
 test("calendar-plan: excluded には、参加者（メールアドレス）を含めず、externalId・件名・日時だけを出す", () => {
   const w = work();
   const fetched = w.put("fetched.json", fetchedSolo());
-  const p = runEnv({ PROJECT_LENS_HOME: homeWith({ selfEmails: [SELF] }) }, "calendar-plan", w.data, fetched, T0, T6);
+  setFilters(w, { selfEmails: [SELF] });
+  const p = runEnv({ PROJECT_LENS_HOME: homeWith({}) }, "calendar-plan", w.data, fetched, T0, T6);
   assert.equal(p.status, 0, p.err);
   assert.deepEqual(p.out.excluded[0], { externalId: "solo1", title: "作業ブロック", date: T3, start: "09:00", end: "10:00" });
   assert.ok(!JSON.stringify(p.out.excluded).includes("example.com"));
 });
 
-test("calendar-plan・calendar-apply: 設定ファイルの指定が正しくない（selfEmails が文字列、など）ときは、理由を出して止まり、何も書かない", () => {
+test("calendar-plan・calendar-apply: 設定（個人ファイルの settings）の指定が正しくない（selfEmails が文字列、など）ときは、理由を出して止まり、何も書かない", () => {
   const w = work();
   const fetched = w.put("fetched.json", fetchedSolo());
+  setFilters(w, { selfEmails: SELF });
   const before = w.read();
-  const env = { PROJECT_LENS_HOME: homeWith({ selfEmails: SELF }) };
+  const env = { PROJECT_LENS_HOME: homeWith({}) };
   for (const cmd of ["calendar-plan", "calendar-apply"]) {
     const r = runEnv(env, cmd, w.data, fetched, T0, T6, "--plan-key", "x");
     assert.equal(r.status, 1);
-    assert.match(r.err, /project-lens-mcp\.json.*selfEmails/s);
+    assert.match(r.err, /settings\.selfEmails/);
   }
   assert.equal(w.read(), before);
+});
+
+test("calendar-plan: project-lens-mcp.json に古い除外設定（selfEmails など）が残っていても読まず、何も除かない。warnings に、設定タブへ移す案内を出す", () => {
+  const w = work();
+  const fetched = w.put("fetched.json", fetchedSolo());
+  const p = runEnv({ PROJECT_LENS_HOME: homeWith({ selfEmails: [SELF], excludeTitles: ["ベンダー"] }) }, "calendar-plan", w.data, fetched, T0, T6);
+  assert.equal(p.status, 0, p.err);
+  assert.deepEqual([p.out.added.length, p.out.excluded.length], [3, 0]);
+  assert.ok(p.out.warnings.some((m) => /project-lens-mcp\.json の selfEmails・excludeTitles は読みません.*設定タブ/.test(m)), p.out.warnings.join("|"));
+});
+
+test("calendar-plan: 置き場がなくても、設定の excludeTitles は効く（件名による除外は、MCP の指定に依存しない）", () => {
+  const w = work();
+  const fetched = w.put("fetched.json", fetchedSolo());
+  setFilters(w, { excludeTitles: ["ベンダー"] });
+  const p = runEnv({}, "calendar-plan", w.data, fetched, T0, T6);
+  assert.equal(p.status, 0, p.err);
+  assert.deepEqual(p.out.excluded.map((e) => e.externalId), ["mtg1"]);
 });
 
 test("calendar-plan: 取り込み済みの会議が対象外になって削除される場合は、removedByExclusion に、確認済み（confirmed）かどうかとあわせて出る（エージェントの文章に頼らず、確認済みの実績が消えることを見せるため）", () => {
@@ -289,7 +313,8 @@ test("calendar-plan: 取り込み済みの会議が対象外になって削除�
   d.events.push({ id: "m92", date: T4, start: "10:00", end: "11:00", title: "予定表から消えた会議", source: "mcp", skip: false, externalId: "gone" });
   writeTwo(w.data, d);
   const fetched = w.put("fetched.json", fetchedSolo());
-  const p = runEnv({ PROJECT_LENS_HOME: homeWith({ selfEmails: [SELF] }) }, "calendar-plan", w.data, fetched, T0, T6);
+  setFilters(w, { selfEmails: [SELF] });
+  const p = runEnv({ PROJECT_LENS_HOME: homeWith({}) }, "calendar-plan", w.data, fetched, T0, T6);
   assert.equal(p.status, 0, p.err);
   assert.deepEqual(p.out.removedByExclusion, [
     { id: "m90", title: "作業ブロック", date: T3, confirmed: true },

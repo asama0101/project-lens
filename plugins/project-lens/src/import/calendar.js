@@ -3,10 +3,28 @@
 import { syncMcpEvents, meetingPast } from "../core/schedule.js";
 import { assignMeetingProjects } from "../core/rules.js";
 import { isDate, isTime, toMin, nowLocal } from "../core/dates.js";
+import { CALENDAR_FILTER_KEYS } from "../core/schema.js";
 
 const DEFAULT_ROOM_KEYWORDS = ["会議室"];
 /** 取得に無い会議が、これ以上かつ範囲内の取り込み済みの半数を超えたら、自動では削除しない */
 const PARTIAL_MIN = 3;
+
+/**
+ * 取り込みの除外設定（CALENDAR_FILTER_KEYS の 4 項目）を、読み込んだデータの settings（個人ファイルの設定。設定タブで直す）から取り出す（純関数）。
+ * cfg は、空でない文字列の配列である項目だけ。形が違う項目は errors（`settings.<キー>: …`）に出し、cfg には入れない。
+ * legacy は、project-lens-mcp.json の calendar（mcpCalendar）に残っている古い 4 項目のキー名（読まない。呼び出し側が、移すよう警告する）
+ */
+export function calendarFilters(data, mcpCalendar) {
+  const st = data?.settings ?? {};
+  const cfg = {}, errors = [];
+  for (const k of CALENDAR_FILTER_KEYS) {
+    const v = st[k];
+    if (v == null) continue;
+    if (Array.isArray(v) && v.every((x) => typeof x === "string" && x.trim())) cfg[k] = v;
+    else errors.push(`settings.${k}: 空でない文字列の配列にしてください`);
+  }
+  return { cfg, errors, legacy: CALENDAR_FILTER_KEYS.filter((k) => mcpCalendar?.[k] !== undefined) };
+}
 
 /**
  * 自分だけ・自分と会議室だけの予定を、取り込みの対象から外す（純関数。引数は変えない）。
@@ -18,7 +36,7 @@ export function excludeSolo(fetched, cfg = {}) {
   const norm = (list) => new Set((list ?? []).map((e) => e.trim().toLowerCase())); // 空でない文字列の配列かは、validateMcpConfig が確かめている
   const selfs = norm(cfg?.selfEmails), selfNames = norm(cfg?.selfNames);
   if (!selfs.size && !selfNames.size) {
-    const warnings = fetched.some((f) => Array.isArray(f.attendees)) ? ["自分のメールアドレス（selfEmails）も名前（selfNames）も設定されていない（または設定を読めていない）ため、対象外の判定をしていません。/project-lens:mcp で設定してください"] : [];
+    const warnings = fetched.some((f) => Array.isArray(f.attendees)) ? ["自分のメールアドレス（selfEmails）も名前（selfNames）も設定されていない（または設定を読めていない）ため、対象外の判定をしていません。設定タブの「予定表の取り込み」で設定してください"] : [];
     return { kept: fetched, excluded: [], warnings };
   }
   const keywords = (cfg.roomKeywords ?? DEFAULT_ROOM_KEYWORDS).map((k) => k.trim().toLowerCase());
