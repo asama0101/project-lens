@@ -14,3 +14,9 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - name: Playwright を入れる
+        run: npm i --no-save playwright
+      - name: Chromium を入れる
+        run: npx playwright install chromium
+      - name: 実ブラウザの確認（smoke）
+        run: node scripts/smoke.mjs
