@@ -175,9 +175,11 @@ test("watch: approve は事前に許可しない（承認は、実行の許可�
   for (const w of ['inbox.js" wait', 'inbox.js" get', 'inbox.js" reject', 'holidays.js" ensure']) assert.ok(line.includes(w), w);
 });
 
-test("mcp: 値は二重引用符で囲む（表示名の空白で引数が分かれない）。doctor: [情報] の伝え方がある", () => {
+test("mcp: 除外設定の 4 項目は、設定タブで直すと案内し、コマンドで保存しない。doctor: [情報] の伝え方がある", () => {
   const mcp = read("mcp");
-  assert.match(mcp, /selfNames="<名前,名前>"/);
-  assert.match(mcp, /二重引用符で囲む/);
+  assert.doesNotMatch(mcp, /selfNames="<名前,名前>"/, "4 項目の保存コマンドは書かない");
+  assert.doesNotMatch(mcp, /set calendar selfEmails/);
+  for (const k of ["selfEmails", "selfNames", "roomKeywords", "excludeTitles"]) assert.ok(mcp.includes(k), k);
+  assert.match(mcp, /設定タブ/);
   assert.match(read("doctor"), /`\[情報\]`/);
 });

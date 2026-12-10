@@ -212,10 +212,12 @@ test("watch・intake: fetched.json を書く側の本文に、日付・時刻の
   assert.ok(!w.includes("「calendar の取得」と同じ"), "watch から読めない intake を参照しない");
 });
 
-test("mcp: 保存済みの selfEmails があれば、手順 4 で聞き直さない", () => {
+test("mcp: 手順 4 は、除外設定を聞かず、設定タブ「予定表の取り込み」を案内する（保存のコマンドを実行しない）", () => {
   const t = read("skills/mcp/SKILL.md");
   const step = t.slice(t.indexOf("### 手順4"), t.indexOf("### 手順5"));
-  assert.match(step, /保存済みなら、聞かずに/);
+  assert.match(step, /設定タブ/);
+  assert.match(step, /予定表の取り込み/);
+  assert.doesNotMatch(step, /mcpconf.js/);
 });
 
 test("inbox: addTask の checklist は文字列の配列", () => {

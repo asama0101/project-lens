@@ -1,4 +1,4 @@
-状態: 進行中
+状態: 完了
 
 # 予定表の取り込みの除外設定 Implementation Plan
 
