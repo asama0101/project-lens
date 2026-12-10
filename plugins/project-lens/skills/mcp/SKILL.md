@@ -69,7 +69,7 @@ node "${CLAUDE_PLUGIN_ROOT}/tools/mcpconf.js" --data "${CLAUDE_PLUGIN_DATA}" set
    - 会議室の名前に含まれる言葉（`roomKeywords`。複数可）。MCP が会議室を `resource` 種別で返すときは不要。何も入れないときは「会議室」が使われる。
    - 取り込まない会議の件名に含まれる文字列（`excludeTitles`。複数可。例: 「朝会」「1on1」）。短い言葉・よくある言葉は、本物の会議まで除外する。
 2. 自分のメールアドレスも名前も入れないと、自分だけの予定は除外されない（件名による除外は、これに関係なく効く）。
-3. 手順1 の表示（`show`）に、`selfEmails`・`selfNames`・`roomKeywords`・`excludeTitles` のどれかが出ているときは、`project-lens-mcp.json` に残っている古い指定。読まれない。出ている値を伝え、設定タブへ移すよう案内する（移したら、ファイルの該当の項目は消してかまわない）。
+3. 手順1 の表示（`show`）に、`selfEmails`・`selfNames`・`roomKeywords`・`excludeTitles` のどれかが出ているときは、`project-lens-mcp.json` に残っている古い指定。読まれない。出ている値を伝え、設定タブへ移すよう案内する（`server`・`listTool` を保存し直すと、ファイルの古い項目は消える）。
 
 ### 手順5: 試しに取得して確認する
 目的: 指定したツールで予定が取得できること、自分の名前が取得結果と合うことを確かめる。

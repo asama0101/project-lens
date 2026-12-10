@@ -152,6 +152,15 @@ test("mcpconf CLI: set calendar selfEmails=… は終了コード 1（設定タ�
   assert.equal(cli(d, "show").out.config.schema_version, 1);
 });
 
+test("setMcpRole: 書き直すとき、古い除外設定の 4 項目は捨てる（読まれない値が残って、警告が消えないのを避ける）。server・listTool と他の役割は保つ", () => {
+  const d = dir();
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, "project-lens-mcp.json"), JSON.stringify({ schema_version: 1, calendar: { server: "s", listTool: "l", selfEmails: ["a@x"], excludeTitles: ["朝会"] } }));
+  const r = setMcpRole(d, "calendar", { listTool: "l2" });
+  assert.deepEqual(r.calendar, { server: "s", listTool: "l2" });
+  assert.deepEqual(readMcpConfig(d).calendar, { server: "s", listTool: "l2" });
+});
+
 test("setMcpRole: 一時ファイルを残さない", () => {
   const d = dir();
   setMcpRole(d, "calendar", { server: "s", listTool: "l" });

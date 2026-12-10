@@ -4100,7 +4100,7 @@ function deleteTask(data, taskId) {
 
 /**
  * 設定（待ち長期化の日数・土日祝を営業日に数えるか・見出しの呼び名・予定表の除外設定）の変更。patch に含まれる項目だけ変える。
- * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。予定表の除外設定（CALENDAR_FILTER_KEYS の 4 項目）は、カンマ区切りの文字列で渡し、前後の空白と空の項目を捨てて配列にする（全部空ならキーを消す）。不正な値は例外
+ * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。予定表の除外設定（CALENDAR_FILTER_KEYS の 4 項目）は、カンマ（, ，、）区切りの文字列で渡し、前後の空白と空の項目を捨てて配列にする（全部空ならキーを消す）。不正な値は例外
  */
 function updateSettings(data, patch) {
   const s = { ...(data.settings ?? {}) };
@@ -4122,7 +4122,7 @@ function updateSettings(data, patch) {
   }
   for (const k of CALENDAR_FILTER_KEYS) {
     if (!(k in patch)) continue;
-    const list = String(patch[k] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const list = String(patch[k] ?? "").split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
     if (list.length) s[k] = list; else delete s[k];
   }
   return { ...data, settings: s };
@@ -5176,7 +5176,7 @@ function renderSettings(data, today, opts = {}) {
   const listVal = (k) => (Array.isArray(st[k]) && st[k].every((x) => typeof x === "string" && x.trim()) ? st[k].join(", ") : "");
   const calRow = (k, label, desc) => `<tr><td data-l="項目">${label}</td><td data-l="値"><input class="in" data-set="${k}" value="${esc(listVal(k))}" aria-label="${label}（カンマ区切り）">${warnOf(k)}</td><td class="muted" data-l="説明">${desc}</td></tr>`;
   const calSec = fold("cal", "panel fold", "h2", "予定表の取り込み", `
-      <p class="note" style="margin:0 0 10px">予定表の取り込み（<code>/project-lens:intake calendar</code> と見張り）で、会議として取り込まない予定を決めます。複数あるときは、カンマ（,）で区切ります（名前や言葉にカンマは入れられません）。変更はその場で個人ファイル（<code>personal.json</code>）に保存されます。予定表の MCP の指定は、<code>/project-lens:mcp</code> で行います。</p>
+      <p class="note" style="margin:0 0 10px">予定表の取り込み（<code>/project-lens:intake calendar</code> と見張り）で、会議として取り込まない予定を決めます。複数あるときは、カンマ（, ，）か読点（、）で区切ります（名前や言葉に、これらの文字は入れられません）。変更はその場で個人ファイル（<code>personal.json</code>）に保存されます。予定表の MCP の指定は、<code>/project-lens:mcp</code> で行います。</p>
       <div class="tscroll"><table class="tbl edit"><tbody>
         ${calRow("selfEmails", "自分のメールアドレス", "予定表の参加者に載る形で入れます。自分だけ・自分と会議室だけの予定（作業ブロックなど）を、会議として取り込みません。")}
         ${calRow("selfNames", "自分の名前", "予定表が、メールアドレスを表示名に置き換えて返すときのために、参加者に載る形のとおりに入れます（前後の空白と大文字小文字だけを区別しない完全一致）。同じ表示名の別人がいると、その人との会議を取り込まなくなります。")}
