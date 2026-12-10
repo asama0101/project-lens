@@ -3019,7 +3019,7 @@ const CONFLICT ="他で更新されました。再読込してください。(�
  * deps: { store, getData, setData, render, renderBar, banner, toast, visible, wantFast, isEditing }
  *   visible: 画面が見えているか（隠れている間は読み直さない）/ wantFast: 帯が開いているか（4 秒ごとに読み直す。そうでなければ 16 秒ごと）
  *   isEditing: 入力欄で打ちかけ（まだ確定していない）か。真の間、読み直しはデータだけ取り込み、描き直しを flush まで待たせる（描き直すと打ちかけの文字が消えるため）
- * 戻り値: { persist(edit), pollInbox(force), flush(), rendered(), whenIdle(), reset(), failed }。failed は保存に失敗したまま（バナーが出ている）か
+ * 戻り値: { persist(edit), pollInbox(force), flush(), rendered(), whenIdle(), reset(), failed, episode }。failed は保存に失敗したまま（バナーが出ている）か。episode は、失敗した回の番号（復旧してまた失敗すると、増える。破棄の確認が、前の失敗の回のものかを見分ける）
  */
 function createSync({ store, getData, setData, render, renderBar, banner, toast, visible, wantFast, isEditing = () => false }) {
   let chain = Promise.resolve();
@@ -3029,8 +3029,10 @@ function createSync({ store, getData, setData, render, renderBar, banner, toast,
   let inflight = 0; // 保存・読み直しの待ち・実行中の数
   let tick = 0;
 
+  const fail = () => { if (!sync.failed) sync.episode++; sync.failed = true; };
   const sync = {
     failed: false,
+    episode: 0,
     /** 編集を保存する。競合したら、最新のファイルに、まだ保存していない編集をすべて当て直して保存する */
     persist(edit) {
       pending.push(edit);
@@ -3052,7 +3054,7 @@ function createSync({ store, getData, setData, render, renderBar, banner, toast,
             if (recovered) banner(""); // 失敗の印を下ろしてから。画面は、空の文を「検証の結果を出し直す」と読む
             return;
           }
-          sync.failed = true;
+          fail();
           banner(r.reason === "conflict" ? CONFLICT : r.message, { reload: r.reason === "conflict", download: true });
         } finally { inflight--; }
       });
@@ -3072,7 +3074,7 @@ function createSync({ store, getData, setData, render, renderBar, banner, toast,
           if (!(await store.changed())) { renderBar(); return; } // 更新日時を見るだけ。他の更新があるときだけ、読み込み直す
           const fresh = await store.reload();
           if (pending.length) { // 読んでいる間に、画面で編集があった。最新のファイルの上に重ねる（保存は、その編集の保存が行う）
-            try { setData(pending.reduce((d, e) => e(d), fresh)); } catch { sync.failed = true; banner(CONFLICT, { reload: true, download: true }); return; }
+            try { setData(pending.reduce((d, e) => e(d), fresh)); } catch { fail(); banner(CONFLICT, { reload: true, download: true }); return; }
             renderOrWait();
             return;
           }
@@ -3259,7 +3261,12 @@ function checkMeterHtml(t, { remain = false } = {}) {
 }
 
 /** 「候補の提案を待っています」の札（プロジェクトなしで追加したタスクの、候補の依頼が終わっていない間）。待っていなければ空 */
-const suggestWaitHtml = (data, t) => (suggestionWaitingIds(data).has(t.id) ? `<span class="sugwait">候補の提案を待っています</span>` : "");
+const waitingCache = new WeakMap(); // data → 待っているタスクの ID の集合。編集は新しい data を作るので、古い結果は使われない。行ごとに作り直すと、行数 × プロジェクトなしのタスク数の時間になる
+const suggestWaitHtml = (data, t) => {
+  let ids = waitingCache.get(data);
+  if (!ids) waitingCache.set(data, (ids = suggestionWaitingIds(data)));
+  return ids.has(t.id) ? `<span class="sugwait">候補の提案を待っています</span>` : "";
+};
 
 /** 「プロジェクトなし」の区切り（絞り込みの値は "none"）。id が null で、プロジェクトの見出し・進捗・マイルストーンは持たない */
 const NO_PROJECT = { id: null, name: "プロジェクトなし" };
@@ -7411,6 +7418,8 @@ function loaded(data) {
   S.checkOpen = new Set();
   S.pendingClose = []; S.closeNew = false;
   S.ckKept = new Set(); // 最後のチェックの確認で「続ける」を選んだタスク（画面の中だけ。保存しない）
+  S.pendingDone = S.pendingWait = null; // 前のファイルの、Done の確認・待ち先の入力。新しいファイルの同じ ID のタスクへ、持ち越して適用しない
+  S.tdPlan = S.tdChase = S.rtOpen = S.actFix = S.mtgSet = S.askSwitch = null; // 今日のタスクの欄・確認も同じ
   sync.reset();
   S.ruleError = "";
   S.openError = "";
@@ -7662,6 +7671,17 @@ function addProjectNow() {
   }
 }
 
+/** 保存できていない変更を捨てる操作（「更新」・札からのファイルの選び直し）の前に呼ぶ。保存に失敗しているときは、1 度目は警告だけ出して false（同じ失敗のまま 2 度目で true）。
+ *  いったん復旧して、また失敗したときは、警告からやり直す（失敗の回は sync.episode で見分ける） */
+async function mayDiscardUnsaved(what) {
+  await sync.whenIdle();
+  if (!sync.failed) return true;
+  if (S.confirmEpisode === sync.episode) { S.confirmEpisode = null; return true; }
+  S.confirmEpisode = sync.episode;
+  toast(`保存できていない変更があります。${what}`);
+  return false;
+}
+
 $("filebar").addEventListener("click", async (e) => {
   const fi = e.target.closest("[data-fileinfo]");
   if (fi) { S.fileInfo = S.fileInfo === fi.dataset.fileinfo ? null : fi.dataset.fileinfo; render(); return; }
@@ -7669,14 +7689,15 @@ $("filebar").addEventListener("click", async (e) => {
   const ap = e.target.closest("[data-addpop]");
   if (ap) { closeAddMenu(); openAddPop(ap.dataset.addpop); return; }
   if (e.target.closest("[data-refresh]")) {
-    await sync.whenIdle();
-    if (sync.failed && !S.confirmRefresh) { S.confirmRefresh = true; toast("保存できていない変更があります。もう一度「更新」を押すと破棄して読み直します"); return; }
-    S.confirmRefresh = false;
+    if (!(await mayDiscardUnsaved("もう一度「更新」を押すと破棄して読み直します"))) return;
     reloadFile("ファイルから読み直しました");
     return;
   }
   const pick = e.target.closest("[data-open]");
-  if (pick) { closeFileInfo(); openFile("choose", pick.dataset.open); }
+  if (pick) {
+    if (S.data && !(await mayDiscardUnsaved("もう一度ファイルを選ぶと破棄して選び直します"))) return; // 開始画面（データなし）は、捨てる編集がない
+    closeFileInfo(); openFile("choose", pick.dataset.open);
+  }
   if (e.target.closest("[data-download]")) downloadJson();
 });
 $("banner").addEventListener("click", async (e) => {

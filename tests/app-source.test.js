@@ -1056,7 +1056,19 @@ test("app.js: Escape・画面の移動・data-open（ファイルを選ぶ）で
   const nav = src.slice(src.indexOf('document.querySelector("nav").addEventListener'), src.indexOf("function openAddPop"));
   assert.match(nav, /closeFileInfo\(\)/);
   const bar = src.slice(src.indexOf('$("filebar").addEventListener'), src.indexOf('$("banner").addEventListener'));
-  assert.match(bar, /const pick = e\.target\.closest\("\[data-open\]"\);\s*\n\s*if \(pick\) \{ closeFileInfo\(\); openFile/);
+  assert.match(bar, /const pick = e\.target\.closest\("\[data-open\]"\);\s*\n\s*if \(pick\) \{[\s\S]*?closeFileInfo\(\); openFile/);
+  assert.ok(bar.indexOf("mayDiscardUnsaved") < bar.indexOf("closeFileInfo(); openFile"), "保存に失敗しているときの警告は、札の詳細を閉じる前に出す（閉じると、押し直せない）");
+});
+
+test("app.js: 保存できていない変更を捨てる操作（更新・ファイルの選び直し）は、失敗の回（sync.episode）ごとに警告から始める。ファイルを開いたら、前の確認を持ち越さない", () => {
+  const fn = src.slice(src.indexOf("async function mayDiscardUnsaved"), src.indexOf('$("filebar").addEventListener'));
+  assert.match(fn, /S\.confirmEpisode === sync\.episode/);
+  assert.match(fn, /S\.confirmEpisode = sync\.episode;\s*\n\s*toast\(/);
+  const bar = src.slice(src.indexOf('$("filebar").addEventListener'), src.indexOf('$("banner").addEventListener'));
+  assert.equal((bar.match(/mayDiscardUnsaved\(/g) ?? []).length, 2, "「更新」と、札からの選び直しの両方");
+  const loaded = src.slice(src.indexOf("function loaded(data)"), src.indexOf("async function openFile"));
+  assert.match(loaded, /S\.pendingDone = S\.pendingWait = null/);
+  assert.match(loaded, /S\.tdPlan = S\.tdChase = S\.rtOpen = S\.actFix = S\.mtgSet = S\.askSwitch = null/);
 });
 
 test("app.js: 外を押したら閉じる。詳細の中・札は外として扱わず、閉じても描き直さない（打ちかけの入力を消さない）", () => {

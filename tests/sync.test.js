@@ -109,6 +109,20 @@ test("persist: 保存の失敗から戻ったとき、バナーを消す呼び�
   assert.deepEqual(calls.at(-1), ["", false]);
 });
 
+test("episode: 失敗が続くあいだは同じ番号で、復旧してまた失敗すると増える（破棄の確認が、前の失敗の回のものかを見分ける）", async () => {
+  const results = [{ ok: false, reason: "write", message: "x" }, { ok: false, reason: "write", message: "x" }, { ok: true, data: null }, { ok: false, reason: "write", message: "x" }];
+  const store = { hasFile: true, saveMerged: async (_f, cur) => { const r = results.shift(); return r.ok ? { ok: true, data: cur } : r; } };
+  const sync = createSync({ store, getData: () => ({}), setData() {}, render() {}, renderBar() {}, banner() {}, toast() {}, visible: () => true, wantFast: () => false });
+  const run = async () => { sync.persist((d) => d); await sync.whenIdle(); };
+  assert.equal(sync.episode, 0);
+  await run(); const first = sync.episode;
+  assert.equal(sync.failed, true);
+  await run(); assert.equal(sync.episode, first, "失敗が続いても、同じ回");
+  await run(); assert.equal(sync.failed, false, "復旧");
+  await run(); assert.equal(sync.failed, true);
+  assert.equal(sync.episode, first + 1, "復旧してまた失敗したら、次の回");
+});
+
 test("pollInbox: 入力欄で打ちかけ（isEditing）の間は、データは取り込むが描き直さず、flush で 1 回だけ描き直す", async () => {
   let editing = true;
   const { h, ui, sync } = await setup(base(), { isEditing: () => editing });

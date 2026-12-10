@@ -8,7 +8,7 @@ const CONFLICT ="他で更新されました。再読込してください。(�
  * deps: { store, getData, setData, render, renderBar, banner, toast, visible, wantFast, isEditing }
  *   visible: 画面が見えているか（隠れている間は読み直さない）/ wantFast: 帯が開いているか（4 秒ごとに読み直す。そうでなければ 16 秒ごと）
  *   isEditing: 入力欄で打ちかけ（まだ確定していない）か。真の間、読み直しはデータだけ取り込み、描き直しを flush まで待たせる（描き直すと打ちかけの文字が消えるため）
- * 戻り値: { persist(edit), pollInbox(force), flush(), rendered(), whenIdle(), reset(), failed }。failed は保存に失敗したまま（バナーが出ている）か
+ * 戻り値: { persist(edit), pollInbox(force), flush(), rendered(), whenIdle(), reset(), failed, episode }。failed は保存に失敗したまま（バナーが出ている）か。episode は、失敗した回の番号（復旧してまた失敗すると、増える。破棄の確認が、前の失敗の回のものかを見分ける）
  */
 export function createSync({ store, getData, setData, render, renderBar, banner, toast, visible, wantFast, isEditing = () => false }) {
   let chain = Promise.resolve();
@@ -18,8 +18,10 @@ export function createSync({ store, getData, setData, render, renderBar, banner,
   let inflight = 0; // 保存・読み直しの待ち・実行中の数
   let tick = 0;
 
+  const fail = () => { if (!sync.failed) sync.episode++; sync.failed = true; };
   const sync = {
     failed: false,
+    episode: 0,
     /** 編集を保存する。競合したら、最新のファイルに、まだ保存していない編集をすべて当て直して保存する */
     persist(edit) {
       pending.push(edit);
@@ -41,7 +43,7 @@ export function createSync({ store, getData, setData, render, renderBar, banner,
             if (recovered) banner(""); // 失敗の印を下ろしてから。画面は、空の文を「検証の結果を出し直す」と読む
             return;
           }
-          sync.failed = true;
+          fail();
           banner(r.reason === "conflict" ? CONFLICT : r.message, { reload: r.reason === "conflict", download: true });
         } finally { inflight--; }
       });
@@ -61,7 +63,7 @@ export function createSync({ store, getData, setData, render, renderBar, banner,
           if (!(await store.changed())) { renderBar(); return; } // 更新日時を見るだけ。他の更新があるときだけ、読み込み直す
           const fresh = await store.reload();
           if (pending.length) { // 読んでいる間に、画面で編集があった。最新のファイルの上に重ねる（保存は、その編集の保存が行う）
-            try { setData(pending.reduce((d, e) => e(d), fresh)); } catch { sync.failed = true; banner(CONFLICT, { reload: true, download: true }); return; }
+            try { setData(pending.reduce((d, e) => e(d), fresh)); } catch { fail(); banner(CONFLICT, { reload: true, download: true }); return; }
             renderOrWait();
             return;
           }
