@@ -5782,12 +5782,13 @@ function dayActions(data, item, ctx) {
   if (item.kind === "task") {
     const t = item.task, slot = item.slot;
     const run = data.running?.kind === "task" && data.running.taskId === t.id;
-    const info = isToday && run ? runningInfo(data, ctx.now) : null;
+    const here = run && (!slot || !data.running.slotId || data.running.slotId === slot.id); // 枠から作業中にしたときは、その枠だけに「終了」「取り消す」を出す（同じタスクのほかの枠には出さない）。枠を持たない行・枠の指定がない作業中は、今までどおり
+    const info = isToday && here ? runningInfo(data, ctx.now) : null;
     return {
       ...none,
       start: isToday && !run && t.status !== "Done" && canStart(data, { kind: "task", taskId: t.id }, ctx.now).ok,
       finish: info ? { reason: info.canFinish ? "" : info.reason } : null,
-      cancel: isToday && run,
+      cancel: isToday && here,
       retime: !!slot && slot.kind === "planned" && !slot.actual,
       actFix: slot && (slot.kind === "actual" || slot.actual) ? { reason: ctx.day > ctx.today ? FUTURE_REASON : "" } : null,
     };

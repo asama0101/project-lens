@@ -4569,15 +4569,15 @@ test("日表示の枠: 作業中のタスクの今日の予定の枠に「終了
   const run = c7Run(load(), { kind: "task", taskId: "AB-0002", date: TODAY, start: "13:30", slotId: "S20" });
   run.tasks.find((t) => t.id === "AB-0002").sessions.push({ id: "S21", date: TODAY, start: "20:00", end: "21:00", kind: "planned" });
   const h = c7Cal(run, C7.at("13:30"));
-  for (const id of ["S20", "S21"]) {
-    const b = blkOf(h, `data-blk="${id}"`);
-    assert.ok(blkTag(h, `data-blk="${id}"`).includes(" data-runblk"), b);
-    assert.ok(b.includes('<button type="button" class="btn tlb" data-runfinish aria-label="ルータ設定の作成 の 終了">終了</button>'), b);
-    assert.ok(b.includes('<button type="button" class="btn tlb" data-runcancel aria-label="ルータ設定の作成 の 取り消す">取り消す</button>'), b);
-    assert.ok(!b.includes("data-runstart-block"), b);
-  }
+  const b = blkOf(h, 'data-blk="S20"');
+  assert.ok(blkTag(h, 'data-blk="S20"').includes(" data-runblk"), b);
+  assert.ok(b.includes('<button type="button" class="btn tlb" data-runfinish aria-label="ルータ設定の作成 の 終了">終了</button>'), b);
+  assert.ok(b.includes('<button type="button" class="btn tlb" data-runcancel aria-label="ルータ設定の作成 の 取り消す">取り消す</button>'), b);
+  assert.ok(!b.includes("data-runstart-block"), b);
+  const o = blkOf(h, 'data-blk="S21"');
+  assert.ok(!blkTag(h, 'data-blk="S21"').includes(" data-runblk") && !/data-runfinish|data-runcancel/.test(o), "同じタスクのほかの枠（開始した枠でない）には、「終了」「取り消す」を出さない: " + o);
   assert.equal(c7RunBlks(h).length, 0, "日表示に作業中のブロックは無い");
-  assert.equal((h.match(/data-runcancel/g) ?? []).length, 2, "「取り消す」は枠の数だけ");
+  assert.equal((h.match(/data-runcancel/g) ?? []).length, 1, "「取り消す」は、作業中にした枠の 1 つだけ");
   // 作業中の会議は、その会議の枠に出す
   const mr = c7Run(load(), { kind: "meeting", eventId: "m2", date: TODAY, start: "13:00" });
   const mh = c7Cal(mr, C7.at("13:40")), mb = blkOf(mh, 'data-blk="m:m2"');
@@ -4940,6 +4940,20 @@ test("選んだ日の予定: 実績のある予定の枠の行に「予定変更
   plS2(d).actual = { date: TODAY, start: "15:00", end: "15:30" };
   const r = tdTodayRow(tdPlan(d), "AA-0002");
   assert.ok(!r.includes("data-rtopen") && r.includes('data-actfix="S2"'), r);
+});
+
+test("dayActions: 枠から作業中にしたタスクの「終了」「取り消す」は、その枠だけに出す（同じタスクのほかの枠・枠を持たない行には、出さない／出す）", () => {
+  const ctx = { day: TODAY, today: TODAY, now: { date: TODAY, time: "10:00" } };
+  const d = load(), t = d.tasks.find((x) => x.id === "AB-0002");
+  const s1 = { id: "S20", kind: "planned", actual: null }, s2 = { id: "S21", kind: "planned", actual: null };
+  d.running = { kind: "task", taskId: "AB-0002", date: TODAY, start: "09:00", slotId: "S21" };
+  const here = dayActions(d, { kind: "task", task: t, slot: s2 }, ctx);
+  assert.equal(here.cancel, true); assert.deepEqual(here.finish, { reason: "" });
+  const other = dayActions(d, { kind: "task", task: t, slot: s1 }, ctx);
+  assert.equal(other.cancel, false, "ほかの枠には「取り消す」を出さない"); assert.equal(other.finish, null, "ほかの枠には「終了」を出さない");
+  assert.equal(other.start, false, "作業中のタスクは、どの枠からも「開始」できない（今までどおり）");
+  const row = dayActions(d, { kind: "task", task: t, slot: null }, ctx);
+  assert.equal(row.cancel, true, "枠を持たない行（週表示の予定の行）には、今までどおり出す");
 });
 
 test("dayActions: タスクの行・枠の条件は、選んだ日の予定の行と日表示の枠で同じ（受入 2）", () => {
