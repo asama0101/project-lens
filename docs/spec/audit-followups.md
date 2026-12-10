@@ -30,7 +30,7 @@
 ### 3. 画面の保存の自動確認
 
 - `smoke.mjs` の偽のハンドルが、`createWritable` の書き込みを記録する。
-- シナリオを 1 つ足す: 全タブの確認のあと、「タスクを追加」でタスクを 1 件足し、保存された `data.json` に、そのタスクが入っていることを確かめる。`personal.json` には入らない。
+- シナリオを 1 つ足す: 全タブの確認のあと、「タスクを追加」でタスクを 1 件足し、保存された `data.json` の `tasks` に、そのタスクが入っていることを確かめる。`personal.json` の `tasks` には入らない（個人ファイルの依頼には、プロジェクト候補の提案の文として件名が入る。これは正しい動作なので、`tasks` だけを見る）。
 - CI（`.github/workflows/test.yml`）で、`npm test` のあとに、Playwright と Chromium を入れて `node scripts/smoke.mjs` を動かす。`package.json` は変えない（`--no-save`）。
 - `smoke.mjs` が失敗したら、CI も失敗にする。
 
