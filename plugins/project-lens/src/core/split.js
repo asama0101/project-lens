@@ -1,8 +1,8 @@
 // 1 つのデータ（メモリ上の形）と、共有ファイル（data.json）・個人ファイル（personal.json）の間の変換。純関数。
 // 入力は変えず、新しいオブジェクトを返す。
-import { LEGACY_PROJECT_STATUS } from "./schema.js";
+import { LEGACY_PROJECT_STATUS, CALENDAR_FILTER_KEYS } from "./schema.js";
 
-const PERSONAL_SETTINGS = ["holidays", "workdays", "selfEmails", "selfNames"];
+const PERSONAL_SETTINGS = ["holidays", "workdays", ...CALENDAR_FILTER_KEYS];
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in obj).map((k) => [k, obj[k]]));
 
