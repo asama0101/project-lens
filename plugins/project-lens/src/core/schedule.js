@@ -4,10 +4,15 @@ import { assignMeetingProjects } from "./rules.js";
 import { isClosed, isTaskInactive } from "./schema.js";
 import { checklistCount } from "./checklist.js";
 
-/** このタスクを（推移的に）前のタスクとする未完了タスクの数。循環でも終了する */
-function openDownstream(tasks, id) {
+/** 前のタスクの ID → それを前のタスクとするタスクの配列（全タスクで 1 回だけ作る。タスクごとに作り直すと、タスク数の 2 乗の時間がかかる） */
+function successorsOf(tasks) {
   const next = new Map();
-  for (const t of tasks) for (const p of t.predecessors ?? []) next.set(p, [...(next.get(p) ?? []), t]);
+  for (const t of tasks) for (const p of t.predecessors ?? []) { if (!next.has(p)) next.set(p, []); next.get(p).push(t); }
+  return next;
+}
+
+/** このタスクを（推移的に）前のタスクとする未完了タスクの数。循環でも終了する。next は successorsOf の結果 */
+function openDownstream(next, id) {
   const seen = new Set([id]);
   const stack = [id];
   let n = 0;
@@ -31,6 +36,7 @@ function openDownstream(tasks, id) {
  */
 export function rankTasks(data, today) {
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
+  const next = successorsOf(data.tasks);
   const out = [];
   for (const t of data.tasks) {
     if (isClosed(t) || isTaskInactive(data, t)) continue;
@@ -42,7 +48,7 @@ export function rankTasks(data, today) {
     const mult = waiting ? 1 : 1 + Math.min(checklistCount(t).open, 10) / 10;
     score += (left <= 30 ? (30 - left) * 1.5 : 0) * mult;
     if (left >= 0 && left <= 30) reasons.push(left === 0 ? "期限は今日" : `期限まで ${left}日`);
-    const blocked = openDownstream(data.tasks, t.id);
+    const blocked = openDownstream(next, t.id);
     if (blocked) reasons.push(`次のタスク ${blocked} 件を止めている`);
     let action = "work";
     if (waiting) {

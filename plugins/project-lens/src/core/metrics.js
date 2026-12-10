@@ -66,7 +66,7 @@ export function ganttLayout(range, window) {
 const ymd = (date) => date.split("-").map(Number);
 const monthFirst = (y, m) => `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-01`;
 
-/** 日・週の目盛りの上限。年の打ち間違いで範囲が数百年になっても、数万個の要素を作って画面を固めない */
+/** 目盛りの上限（日・週・月・四半期とも）。年の打ち間違いで範囲が数百年・数千年になっても、数万個の要素を作って画面を固めない */
 const MAX_TICKS = 4000;
 
 export function timeTicks(range, scale) {
@@ -86,7 +86,7 @@ export function timeTicks(range, scale) {
   const step = scale === "quarter" ? 3 : 1;
   let [y, m] = ymd(range.start);
   if (step === 3) m = Math.floor((m - 1) / 3) * 3 + 1; // 範囲開始を含む四半期の頭から
-  for (; monthFirst(y, m) <= range.end; m += step) {
+  for (; monthFirst(y, m) <= range.end && out.length < MAX_TICKS; m += step) {
     if (m > 12) { y += 1; m -= 12; }
     const first = monthFirst(y, m);
     if (first > range.end) break;
