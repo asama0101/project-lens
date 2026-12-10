@@ -45,5 +45,5 @@
 1. `wait` の途中で `data.json` を壊すと、標準エラーに 1 行だけ理由が出る。依頼の検出と終了は止まらない。直すと、また壊したときに、もう一度出る。
 2. 2 つのプロセスが、同じファイルを同時に保存しても、`.bak` が壊れない。一時ファイルが残らない。
 3. `node scripts/smoke.mjs` が、保存の確認を含めて PASS になる。保存の結線を壊すと（書き込みを呼ばないようにすると）、FAIL になる。
-4. CI（Windows・Node 24）で、`smoke.mjs` が PASS になる（未確認: Pull Request を出すまで確かめられない）。
+4. CI（Windows・Node 24）で、`smoke.mjs` が PASS になる（確認済み: Pull Request の CI で、Chromium を入れて PASS した）。
 5. `npm test` が通る。`docs/development.md` の smoke の説明と、`docs/development/` の対応する節（`inbox.md`・`ui-files.md`）を直し、`grep` で旧名が 0 件になる。
