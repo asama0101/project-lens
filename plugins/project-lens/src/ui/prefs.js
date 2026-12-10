@@ -58,7 +58,7 @@ export const saveInboxDraft = (text, storage = browserStorage()) => write(storag
 
 // 設定タブで閉じている節。次に開いたとき同じ開閉から始められるように覚える。保存が無いときはすべて開いている。
 const FOLD_KEY = "project-lens.settingsClosed";
-export const SETTINGS_FOLDS = ["basic", "days", "nat", "hol", "wrk", "rules", "wbs"];
+export const SETTINGS_FOLDS = ["basic", "days", "nat", "hol", "wrk", "rules", "cal", "wbs"];
 
 /** 閉じている節の ID の配列。節の ID 以外・形が違う値は捨てる */
 export function loadSettingsClosed(storage = browserStorage()) {

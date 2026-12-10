@@ -78,7 +78,7 @@ test("loadSettingsClosed: 保存が無い・壊れている・形が違う・sto
 test("loadSettingsClosed: 節の ID だけを採用し、順序は SETTINGS_FOLDS に揃える", () => {
   const s = fake({ "project-lens.settingsClosed": JSON.stringify(["wbs", "x", 5, "basic", "wbs"]) });
   assert.deepEqual(loadSettingsClosed(s), ["basic", "wbs"]);
-  assert.deepEqual(SETTINGS_FOLDS, ["basic", "days", "nat", "hol", "wrk", "rules", "wbs"]);
+  assert.deepEqual(SETTINGS_FOLDS, ["basic", "days", "nat", "hol", "wrk", "rules", "cal", "wbs"]);
 });
 
 test("saveSettingsClosed→loadSettingsClosed で往復でき、保存できなくても落ちない", () => {

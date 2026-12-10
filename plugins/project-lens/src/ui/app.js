@@ -1452,6 +1452,12 @@ view.addEventListener("toggle", (e) => {
 /** 設定タブの基本の設定を保存する。不正な値は通知して、入力を元に戻す */
 function changeSetting(el) {
   const k = el.dataset.set;
+  if (CALENDAR_FILTER_KEYS.includes(k)) { // 予定表の取り込みの除外設定（カンマ区切り）。成功したら描き直さず、保存された値（空の項目を除いたもの）を入力欄に出す
+    apply((d) => updateSettings(d, { [k]: el.value }), "設定を保存しました", { quiet: true });
+    el.value = (Array.isArray(S.data.settings?.[k]) ? S.data.settings[k] : []).join(", ");
+    el.closest("tr")?.querySelectorAll(".note.err").forEach((n) => n.remove());
+    return;
+  }
   if (k === "countWeekendsAndHolidays") { apply((d) => updateSettings(d, { countWeekendsAndHolidays: el.checked }), "設定を保存しました"); return; } // 描き直して、祝日・休みの節の説明を切り替える
   let patch;
   if (k === "waitingLongDays") patch = { waitingLongDays: Number(el.value) };

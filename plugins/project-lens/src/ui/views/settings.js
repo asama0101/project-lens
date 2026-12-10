@@ -1,6 +1,6 @@
-// 「設定」タブ: 基本の設定（営業日の数え方・待ち長期化の日数・見出しの呼び名）と、休みと営業日（日本の祝日（表示のみ）・休み（手動）・営業日として扱う日）と、キーワード規則（会議名。編集できる）と、WBS の取り込み記録（表示のみ）。節は折りたため、閉じている節は opts.closed で渡す。
+// 「設定」タブ: 基本の設定（営業日の数え方・待ち長期化の日数・見出しの呼び名）と、休みと営業日（日本の祝日（表示のみ）・休み（手動）・営業日として扱う日）と、キーワード規則（会議名。編集できる）と、予定表の取り込みの除外設定（自分のメールアドレス・名前、会議室の言葉、取り込まない件名の言葉）と、WBS の取り込み記録（表示のみ）。節は折りたため、閉じている節は opts.closed で渡す。
 import { ruleMeetingCounts } from "../../core/rules.js";
-import { validate, HOLIDAY_KINDS } from "../../core/schema.js";
+import { validate, HOLIDAY_KINDS, CALENDAR_FILTER_KEYS } from "../../core/schema.js";
 import { isDate } from "../../core/dates.js";
 import { groupLabels } from "../../core/groups.js";
 import { esc, dateInputHtml } from "../common.js";
@@ -89,6 +89,18 @@ export function renderSettings(data, today, opts = {}) {
       <td data-l="プロジェクト"><select class="in" data-rnewpj aria-label="追加する規則のプロジェクト">${options(projects[0]?.id)}</select></td>
       <td data-l=""></td><td data-l=""><button class="btn" data-radd ${projects.length ? "" : "disabled"}>＋ 追加</button></td></tr>`;
 
+  // 予定表の取り込みの除外設定: 個人ファイルの settings。配列をカンマ区切りで出す。形が違う値は空で出して、横に注意を出す
+  const listVal = (k) => (Array.isArray(st[k]) && st[k].every((x) => typeof x === "string" && x.trim()) ? st[k].join(", ") : "");
+  const calRow = (k, label, desc) => `<tr><td data-l="項目">${label}</td><td data-l="値"><input class="in" data-set="${k}" value="${esc(listVal(k))}" aria-label="${label}（カンマ区切り）">${warnOf(k)}</td><td class="muted" data-l="説明">${desc}</td></tr>`;
+  const calSec = fold("cal", "panel fold", "h2", "予定表の取り込み", `
+      <p class="note" style="margin:0 0 10px">予定表の取り込み（<code>/project-lens:intake calendar</code> と見張り）で、会議として取り込まない予定を決めます。複数あるときは、カンマ（,）で区切ります（名前や言葉にカンマは入れられません）。変更はその場で個人ファイル（<code>personal.json</code>）に保存されます。予定表の MCP の指定は、<code>/project-lens:mcp</code> で行います。</p>
+      <div class="tscroll"><table class="tbl edit"><tbody>
+        ${calRow("selfEmails", "自分のメールアドレス", "予定表の参加者に載る形で入れます。自分だけ・自分と会議室だけの予定（作業ブロックなど）を、会議として取り込みません。")}
+        ${calRow("selfNames", "自分の名前", "予定表が、メールアドレスを表示名に置き換えて返すときのために、参加者に載る形のとおりに入れます（前後の空白と大文字小文字だけを区別しない完全一致）。同じ表示名の別人がいると、その人との会議を取り込まなくなります。")}
+        ${calRow("roomKeywords", "会議室の言葉", "会議室の名前に含まれる言葉です。MCP が会議室を resource 種別で返すときは要りません。空のときは「会議室」を使います。")}
+        ${calRow("excludeTitles", "取り込まない件名の言葉", "件名にどれかを含む会議を、取り込みません（例: 朝会, 1on1）。短い言葉・よくある言葉は、本物の会議まで除外します。")}
+      </tbody></table></div>`, warnN(...CALENDAR_FILTER_KEYS));
+
   const imports = data.settings?.wbsImports ?? {};
   const wbsRows = projects.map((p) => {
     const w = imports[p.id];
@@ -107,5 +119,5 @@ export function renderSettings(data, today, opts = {}) {
       <p class="note" style="margin:0 0 10px">プロジェクトごとに、最後に取り込んだ WBS です（追加か更新があった取り込みを、Claude Code が自動で記録します。変更がなかった取り込みは記録しません）。</p>
       ${projects.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>ファイル</th><th>日付</th><th>追加</th><th>更新</th></tr></thead><tbody>${wbsRows}</tbody></table></div>` : `<p class="muted" style="margin:0">プロジェクトがありません。</p>`}`);
 
-  return `<div style="display:flex;flex-direction:column;gap:16px">${startup}${basic}${days}${rulesSec}${wbsSec}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:16px">${startup}${basic}${days}${rulesSec}${calSec}${wbsSec}</div>`;
 }
