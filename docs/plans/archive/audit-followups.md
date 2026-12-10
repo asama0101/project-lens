@@ -1,4 +1,4 @@
-状態: 進行中
+状態: 完了
 
 # 監査の指摘への対応 Implementation Plan
 
