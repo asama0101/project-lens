@@ -370,6 +370,8 @@ function loaded(data) {
   S.checkOpen = new Set();
   S.pendingClose = []; S.closeNew = false;
   S.ckKept = new Set(); // 最後のチェックの確認で「続ける」を選んだタスク（画面の中だけ。保存しない）
+  S.pendingDone = S.pendingWait = null; // 前のファイルの、Done の確認・待ち先の入力。新しいファイルの同じ ID のタスクへ、持ち越して適用しない
+  S.tdPlan = S.tdChase = S.rtOpen = S.actFix = S.mtgSet = S.askSwitch = null; // 今日のタスクの欄・確認も同じ
   sync.reset();
   S.ruleError = "";
   S.openError = "";
@@ -621,6 +623,17 @@ function addProjectNow() {
   }
 }
 
+/** 保存できていない変更を捨てる操作（「更新」・札からのファイルの選び直し）の前に呼ぶ。保存に失敗しているときは、1 度目は警告だけ出して false（同じ失敗のまま 2 度目で true）。
+ *  いったん復旧して、また失敗したときは、警告からやり直す（失敗の回は sync.episode で見分ける） */
+async function mayDiscardUnsaved(what) {
+  await sync.whenIdle();
+  if (!sync.failed) return true;
+  if (S.confirmEpisode === sync.episode) { S.confirmEpisode = null; return true; }
+  S.confirmEpisode = sync.episode;
+  toast(`保存できていない変更があります。${what}`);
+  return false;
+}
+
 $("filebar").addEventListener("click", async (e) => {
   const fi = e.target.closest("[data-fileinfo]");
   if (fi) { S.fileInfo = S.fileInfo === fi.dataset.fileinfo ? null : fi.dataset.fileinfo; render(); return; }
@@ -628,14 +641,15 @@ $("filebar").addEventListener("click", async (e) => {
   const ap = e.target.closest("[data-addpop]");
   if (ap) { closeAddMenu(); openAddPop(ap.dataset.addpop); return; }
   if (e.target.closest("[data-refresh]")) {
-    await sync.whenIdle();
-    if (sync.failed && !S.confirmRefresh) { S.confirmRefresh = true; toast("保存できていない変更があります。もう一度「更新」を押すと破棄して読み直します"); return; }
-    S.confirmRefresh = false;
+    if (!(await mayDiscardUnsaved("もう一度「更新」を押すと破棄して読み直します"))) return;
     reloadFile("ファイルから読み直しました");
     return;
   }
   const pick = e.target.closest("[data-open]");
-  if (pick) { closeFileInfo(); openFile("choose", pick.dataset.open); }
+  if (pick) {
+    if (S.data && !(await mayDiscardUnsaved("もう一度ファイルを選ぶと破棄して選び直します"))) return; // 開始画面（データなし）は、捨てる編集がない
+    closeFileInfo(); openFile("choose", pick.dataset.open);
+  }
   if (e.target.closest("[data-download]")) downloadJson();
 });
 $("banner").addEventListener("click", async (e) => {

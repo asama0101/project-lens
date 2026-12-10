@@ -12,7 +12,7 @@ import { addDays, toMin, toHHMM } from "../../core/dates.js";
 import { rankTasks, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
 import { weekTasks, todayTasks, chaseTasks, candidateGroups } from "../../core/week.js";
-import { actualSlots, ACTUAL_PLAN_FIXED } from "../../core/sessions.js";
+import { actualSlots, ACTUAL_PLAN_FIXED, LAST_END, MIN_LEN } from "../../core/sessions.js";
 import { isClosed, lockReason, editLockReason } from "../../core/schema.js";
 import { timeFieldHtml } from "../timefield.js";
 import { canStart, runningInfo, elapsedText, dueNowItems } from "../running.js";
@@ -25,9 +25,9 @@ import { lateInfoOf } from "../../core/metrics.js";
 
 const SLOT_STEP = 15;
 
-/** 「今日へ」の開始の初期値: 現在時刻を 15 分刻みに切り上げた時刻（23:45 まで） */
+/** 「今日へ」の開始の初期値: 現在時刻を 15 分刻みに切り上げた時刻（23:30 まで。これより後は、最短の長さ 15 分が 23:59 に収まらない） */
 export function urgentDefaultStart(now) {
-  return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, 24 * 60 - SLOT_STEP));
+  return toHHMM(Math.min(Math.ceil(toMin(now.time) / SLOT_STEP) * SLOT_STEP, Math.floor((LAST_END - MIN_LEN) / SLOT_STEP) * SLOT_STEP));
 }
 
 /**
@@ -66,8 +66,11 @@ export const actualFixForm = (s, { lock = null, draft = null } = {}) => {
   return inlHtml("af", "実績修正", date, timeFieldHtml({ attr: "af", start: draft?.start ?? s.start, end: draft?.end ?? s.end, len: draft?.len, disabled: !!lock }), btns + clear, lock);
 };
 
-/** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分 */
-export const planDefault = (now, day = now.date) => ({ start: day === now.date ? urgentDefaultStart(now) : "08:00", minutes: 60 });
+/** 「今日へ」「この日へ」の入力欄の初期値: 見ている日が今日なら、開始は今を 15 分刻みに切り上げた時刻（urgentDefaultStart）。今日以外は 08:00。長さ 60 分（終了が 23:59 を超えるときは、23:59 までに縮める。初期値のまま保存できるように） */
+export const planDefault = (now, day = now.date) => {
+  const start = day === now.date ? urgentDefaultStart(now) : "08:00";
+  return { start, minutes: Math.min(60, LAST_END - toMin(start)) };
+};
 
 /** 見ている日が未来のとき、実績修正を押せなくする理由（閉じたプロジェクトの読み取り専用と同じ作法: disabled・title・行の注記） */
 const FUTURE_REASON = "まだ始まっていない日です";
@@ -88,12 +91,13 @@ export function dayActions(data, item, ctx) {
   if (item.kind === "task") {
     const t = item.task, slot = item.slot;
     const run = data.running?.kind === "task" && data.running.taskId === t.id;
-    const info = isToday && run ? runningInfo(data, ctx.now) : null;
+    const here = run && (!slot || !data.running.slotId || data.running.slotId === slot.id); // 枠から作業中にしたときは、その枠だけに「終了」「取り消す」を出す（同じタスクのほかの枠には出さない）。枠を持たない行・枠の指定がない作業中は、今までどおり
+    const info = isToday && here ? runningInfo(data, ctx.now) : null;
     return {
       ...none,
       start: isToday && !run && t.status !== "Done" && canStart(data, { kind: "task", taskId: t.id }, ctx.now).ok,
       finish: info ? { reason: info.canFinish ? "" : info.reason } : null,
-      cancel: isToday && run,
+      cancel: isToday && here,
       retime: !!slot && slot.kind === "planned" && !slot.actual,
       actFix: slot && (slot.kind === "actual" || slot.actual) ? { reason: ctx.day > ctx.today ? FUTURE_REASON : "" } : null,
     };

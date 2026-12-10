@@ -83,7 +83,12 @@ export function checkMeterHtml(t, { remain = false } = {}) {
 }
 
 /** 「候補の提案を待っています」の札（プロジェクトなしで追加したタスクの、候補の依頼が終わっていない間）。待っていなければ空 */
-export const suggestWaitHtml = (data, t) => (suggestionWaitingIds(data).has(t.id) ? `<span class="sugwait">候補の提案を待っています</span>` : "");
+const waitingCache = new WeakMap(); // data → 待っているタスクの ID の集合。編集は新しい data を作るので、古い結果は使われない。行ごとに作り直すと、行数 × プロジェクトなしのタスク数の時間になる
+export const suggestWaitHtml = (data, t) => {
+  let ids = waitingCache.get(data);
+  if (!ids) waitingCache.set(data, (ids = suggestionWaitingIds(data)));
+  return ids.has(t.id) ? `<span class="sugwait">候補の提案を待っています</span>` : "";
+};
 
 /** 「プロジェクトなし」の区切り（絞り込みの値は "none"）。id が null で、プロジェクトの見出し・進捗・マイルストーンは持たない */
 export const NO_PROJECT = { id: null, name: "プロジェクトなし" };

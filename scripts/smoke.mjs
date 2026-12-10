@@ -27,6 +27,7 @@ async function openApp(texts) {
   await page.addInitScript((files) => {
     let n = 0;
     window.__writes = {};
+    window.__failWrite = false; // true の間、保存は失敗する（ディスクが使えない状況）
     const handle = (name, text) => {
       let lastModified = 1000;
       return {
@@ -36,14 +37,14 @@ async function openApp(texts) {
           let buf = "";
           return {
             write: async (s) => { buf += s; },
-            close: async () => { text = buf; lastModified += 1000; (window.__writes[name] ??= []).push(buf); },
+            close: async () => { if (window.__failWrite) throw new Error("disk full"); text = buf; lastModified += 1000; (window.__writes[name] ??= []).push(buf); },
             abort: async () => {},
           };
         },
         queryPermission: async () => "granted", requestPermission: async () => "granted",
       };
     };
-    window.showOpenFilePicker = async () => [handle(n === 0 ? "data.json" : "personal.json", files[n++])];
+    window.showOpenFilePicker = async () => { const i = n++ % 2; return [handle(i === 0 ? "data.json" : "personal.json", files[i])]; }; // 3 回目からは、選び直し（元の中身を返す）
   }, texts);
   await page.goto(url);
   await page.click('[data-open="shared"]');
@@ -137,7 +138,46 @@ try {
     await pg.close();
   }
 
-  if (!errors.length) console.log(`PASS: ${tabs.map(([, l]) => l).join("・")} の ${tabs.length} タブを開き、タスクを追加して保存した（共有ファイルの tasks に入る）。稼働タブの誤りの案内・リストの 1 件の編集も確認した。エラーなし`);
+  // 保存できていない変更を捨てる操作（「更新」・札からのファイル選び直し）は、1 度目は警告だけで止める。復旧してまた失敗したら、警告からやり直す
+  {
+    const pg = await openApp(textsOf(sample));
+    await pg.click("#tab-list");
+    const edit = async (v) => { const el = pg.locator('input[data-f="title"]:not([disabled])').first(); await el.fill(v); await el.press("Tab"); await pg.waitForTimeout(500); };
+    const title = () => pg.locator('input[data-f="title"]:not([disabled])').first().inputValue();
+    const toastText = () => pg.evaluate(() => { const t = document.getElementById("toast"); return t && !t.hidden ? t.textContent : ""; });
+    await pg.evaluate(() => { window.__failWrite = true; });
+    await edit("失敗中の編集 1");
+    await pg.click("[data-refresh]"); await pg.waitForTimeout(300);
+    if (!(await toastText()).includes("もう一度")) errors.push("更新: 保存に失敗しているのに、1 度目の「更新」が警告を出さない");
+    if ((await title()) !== "失敗中の編集 1") errors.push("更新: 1 度目の「更新」で、未保存の編集が消えた");
+    await pg.evaluate(() => { window.__failWrite = false; });
+    await edit("復旧後の編集"); // 保存が成功して、失敗の印が下りる
+    await pg.evaluate(() => { window.__failWrite = true; });
+    await edit("失敗中の編集 2");
+    await pg.click("[data-refresh]"); await pg.waitForTimeout(500);
+    if ((await title()) !== "失敗中の編集 2") errors.push("更新: 復旧して、また失敗したあとの 1 度目の「更新」が、警告なしで未保存の編集を捨てた");
+    await pg.click("[data-refresh]"); await pg.waitForTimeout(500);
+    if ((await title()) === "失敗中の編集 2") errors.push("更新: 警告のあとの 2 度目の「更新」で、読み直されない");
+    // 札からのファイルの選び直しも、同じ
+    await pg.evaluate(() => { window.__failWrite = true; });
+    await edit("失敗中の編集 3");
+    await pg.click("#filebar [data-fileinfo]"); await pg.click('#filebar [data-open="shared"]'); await pg.waitForTimeout(500);
+    if ((await title()) !== "失敗中の編集 3") errors.push("ファイルを選び直す: 保存に失敗しているのに、警告なしで未保存の編集を捨てた");
+    await pg.close();
+  }
+
+  // ファイルを選び直したら、開いていた確認（Done の確認カード）は、新しいファイルへ持ち越さない
+  {
+    const pg = await openApp(textsOf(sample));
+    await pg.click("#tab-list");
+    await pg.selectOption('select[data-f="status"][data-id="AA-0005"]', "Done"); // チェックリストに未完了があるので、確認カードが出る
+    await pg.waitForSelector(".askrow", { timeout: 3000 }).catch(() => errors.push("確認の持ち越し: Done の確認カードが出ない（サンプルを確認してください）"));
+    await pg.click("#filebar [data-fileinfo]"); await pg.click('#filebar [data-open="shared"]'); await pg.waitForTimeout(500);
+    if (await pg.locator(".askrow").count()) errors.push("確認の持ち越し: ファイルを選び直したあとも、前のファイルの Done の確認カードが残る");
+    await pg.close();
+  }
+
+  if (!errors.length) console.log(`PASS: ${tabs.map(([, l]) => l).join("・")} の ${tabs.length} タブを開き、タスクを追加して保存した（共有ファイルの tasks に入る）。稼働タブの誤りの案内・リストの 1 件の編集・保存失敗中の破棄の警告・ファイルを選び直したあとの確認の持ち越しも確認した。エラーなし`);
 } finally {
   await browser.close();
 }
