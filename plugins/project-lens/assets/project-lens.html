@@ -1531,7 +1531,7 @@ function ganttLayout(range, window) {
 const ymd = (date) => date.split("-").map(Number);
 const monthFirst = (y, m) => `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-01`;
 
-/** 日・週の目盛りの上限。年の打ち間違いで範囲が数百年になっても、数万個の要素を作って画面を固めない */
+/** 目盛りの上限（日・週・月・四半期とも）。年の打ち間違いで範囲が数百年・数千年になっても、数万個の要素を作って画面を固めない */
 const MAX_TICKS = 4000;
 
 function timeTicks(range, scale) {
@@ -1551,7 +1551,7 @@ function timeTicks(range, scale) {
   const step = scale === "quarter" ? 3 : 1;
   let [y, m] = ymd(range.start);
   if (step === 3) m = Math.floor((m - 1) / 3) * 3 + 1; // 範囲開始を含む四半期の頭から
-  for (; monthFirst(y, m) <= range.end; m += step) {
+  for (; monthFirst(y, m) <= range.end && out.length < MAX_TICKS; m += step) {
     if (m > 12) { y += 1; m -= 12; }
     const first = monthFirst(y, m);
     if (first > range.end) break;
@@ -2200,10 +2200,15 @@ const { rankTasks, addMeeting, updateMeeting, meetingPast, meetingKind, meetingA
 
 
 
-/** このタスクを（推移的に）前のタスクとする未完了タスクの数。循環でも終了する */
-function openDownstream(tasks, id) {
+/** 前のタスクの ID → それを前のタスクとするタスクの配列（全タスクで 1 回だけ作る。タスクごとに作り直すと、タスク数の 2 乗の時間がかかる） */
+function successorsOf(tasks) {
   const next = new Map();
-  for (const t of tasks) for (const p of t.predecessors ?? []) next.set(p, [...(next.get(p) ?? []), t]);
+  for (const t of tasks) for (const p of t.predecessors ?? []) { if (!next.has(p)) next.set(p, []); next.get(p).push(t); }
+  return next;
+}
+
+/** このタスクを（推移的に）前のタスクとする未完了タスクの数。循環でも終了する。next は successorsOf の結果 */
+function openDownstream(next, id) {
   const seen = new Set([id]);
   const stack = [id];
   let n = 0;
@@ -2227,6 +2232,7 @@ function openDownstream(tasks, id) {
  */
 function rankTasks(data, today) {
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
+  const next = successorsOf(data.tasks);
   const out = [];
   for (const t of data.tasks) {
     if (isClosed(t) || isTaskInactive(data, t)) continue;
@@ -2238,7 +2244,7 @@ function rankTasks(data, today) {
     const mult = waiting ? 1 : 1 + Math.min(checklistCount(t).open, 10) / 10;
     score += (left <= 30 ? (30 - left) * 1.5 : 0) * mult;
     if (left >= 0 && left <= 30) reasons.push(left === 0 ? "期限は今日" : `期限まで ${left}日`);
-    const blocked = openDownstream(data.tasks, t.id);
+    const blocked = openDownstream(next, t.id);
     if (blocked) reasons.push(`次のタスク ${blocked} 件を止めている`);
     let action = "work";
     if (waiting) {

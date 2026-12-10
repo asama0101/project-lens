@@ -90,6 +90,24 @@ test("rankTasks: Done は含まれない。前のタスクが未完了のタス�
   assert.equal(r[1].reasons[0], "前のタスク待ち");
 });
 
+test("rankTasks: 次のタスクの数は、推移的に数える（Done は数えない）。循環でも終わる", () => {
+  const d = { ...base(), tasks: [T("AA-0001", "2026-10-25"), T("AA-0002", "2026-10-25", { predecessors: ["AA-0001"] }), T("AA-0003", "2026-10-25", { predecessors: ["AA-0002"] }), T("AA-0004", "2026-10-25", { predecessors: ["AA-0001"], status: "Done" })] };
+  const r = Object.fromEntries(rankTasks(d, "2026-10-20").map((x) => [x.taskId, x.reasons]));
+  assert.ok(r["AA-0001"].includes("次のタスク 2 件を止めている"), r["AA-0001"].join("|")); // AA-0002・AA-0003（AA-0004 は Done）
+  assert.ok(r["AA-0002"].includes("次のタスク 1 件を止めている"), r["AA-0002"].join("|"));
+  const loop = { ...base(), tasks: [T("AA-0001", "2026-10-25", { predecessors: ["AA-0002"] }), T("AA-0002", "2026-10-25", { predecessors: ["AA-0001"] })] };
+  assert.equal(rankTasks(loop, "2026-10-20").length, 2);
+});
+
+test("rankTasks: 1 つのタスクに 2000 件がぶら下がっていても、2 秒以内に終わる（次のタスクの表を、タスクごとに作り直さない）", () => {
+  const tasks = Array.from({ length: 2000 }, (_, i) => T(`AA-${String(i + 1).padStart(4, "0")}`, "2026-10-25", i ? { predecessors: ["AA-0001"] } : {}));
+  const t0 = Date.now();
+  const r = rankTasks({ ...base(), tasks }, "2026-10-20");
+  assert.equal(r.length, 2000);
+  assert.ok(r.find((x) => x.taskId === "AA-0001").reasons.includes("次のタスク 1999 件を止めている"));
+  assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0}ms`); // 作り直していた頃は、約 7 秒
+});
+
 test("rankTasks: 前のタスク待ちかどうかで点数は変わらない", () => {
   const d = { ...base(), tasks: [T("AA-0001", "2026-10-25"), T("AA-0002", "2026-10-25", { predecessors: ["AA-0001"] }), T("AA-0003", "2026-10-25")] };
   const r = Object.fromEntries(rankTasks(d, "2026-10-20").map((x) => [x.taskId, x]));

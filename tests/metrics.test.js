@@ -45,6 +45,14 @@ test("timeTicks: 日・週・月・四半期", () => {
   assert.equal(long.length, 18);
 });
 
+test("timeTicks: 年の打ち間違いで範囲が数千年になっても、月・四半期の目盛りは 4000 個までにする（日・週と同じ）", () => {
+  const wide = { start: "2026-01-01", end: "9026-12-31" };
+  for (const scale of ["day", "week", "month", "quarter"]) {
+    const n = timeTicks(wide, scale).length;
+    assert.ok(n > 0 && n <= 4000, `${scale}: ${n}`);
+  }
+});
+
 test("taskStart: start があればそれ／なければ前のタスクの期限の最大値／それもなければ due", () => {
   const d = mk([
     { id: "AA-0001", due: "2026-10-10" }, { id: "AA-0002", due: "2026-10-14" },
