@@ -21,7 +21,7 @@
 ## 設定タブ
 
 - **起動時の画面**: 設定タブの先頭に、「起動時の画面」のパネル（`views/settings.js`。「前回の画面」「スケジュール」のラジオ。`data-startup`）を置く。折りたたみの節にはしない（`SETTINGS_FOLDS` を増やさないため）。選ぶとその場で `project-lens.startup`（`localStorage`。`prefs.js` の `saveStartup`）に保存し、画面は描き直さない。共有・個人のファイルには書かない。一覧にない値・壊れた値・storage が使えないときは「前回の画面」。「スケジュール」のときは、開いたとき、保存した前回の画面に関係なくスケジュールを開く（画面の仕組みは `ui-gantt-list.md` のナビの段落）。動作確認（Chromium・Playwright、幅 1400、`file://`）: 初期は gantt。設定で「スケジュール」を選ぶと保存され、再読み込みでスケジュールが開き、ラジオも「スケジュール」で復元されること。「前回の画面」に戻し、リストを開いて再読み込みすると、リストが開くこと。未確認: 保存済みの `"todo"` と「前回の画面」の組の実ブラウザでの確認（単体テストでは `gantt` に戻る）、モバイル幅の見た目。
-- **節の構成と折りたたみ**: 節は 4 つ（基本の設定・休みと営業日・キーワード規則・WBS の取り込み記録）。「休みと営業日」の中に小見出しが 3 つ（日本の祝日・休み（手動）・営業日として扱う日）ある。7 つとも `<details>` で、見出しを押すと開閉する。
+- **節の構成と折りたたみ**: 節は 5 つ（基本の設定・休みと営業日・キーワード規則・予定表の取り込み・WBS の取り込み記録）。「休みと営業日」の中に小見出しが 3 つ（日本の祝日・休み（手動）・営業日として扱う日）ある。8 つとも `<details>` で、見出しを押すと開閉する。
   - 開閉は `S.settingsClosed`（閉じている節の ID の配列。ID は `prefs.js` の `SETTINGS_FOLDS`）に持ち、`localStorage`（`project-lens.settingsClosed`）に保存する。保存が無い・壊れている・使えないときは、すべて開く。`data.json` には保存しない（ブラウザごとの好みのため）。
   - `app.js` が `toggle` イベントをキャプチャで受けて記録する（`toggle` はバブリングしない）。開閉では描き直さない。描き直したときは、`renderSettings` の `opts.closed` から開閉を復元する。
   - 閉じた節の中の入力と `validate` の注意も、HTML には描く（見えないだけ）。閉じた節の見出しには「注意 N 件」を出す（`fold` の第 6 引数。親の「休みと営業日」は 3 つの小見出しの合計、「キーワード規則」は `ruleError` の有無で 1 件）。画面上部のバナーにも、`validate` の注意は元から出る。
@@ -30,6 +30,8 @@
   - 保存に成功したら描き直さない（描き直すとフォーカスが消える）。
   - 不正な値は、先に検査して通知し、入力欄だけを保存された値（形が違えば既定値）に戻す（`restoreSettingInputs`。描き直すとフォーカスが消えるため）。
   - 形が違う値は `validate` が注意（warning）にし、設定タブは既定値を入力欄に出して横に注意を出す。
+- **予定表の取り込み**（節 ID `cal`。キーワード規則の次）: 取り込みの除外設定 4 項目（自分のメールアドレス `selfEmails`・自分の名前 `selfNames`・会議室の言葉 `roomKeywords`・取り込まない件名の言葉 `excludeTitles`）の入力欄（`data-set`。`views/settings.js`、保存は `app.js` の `changeSetting` → `updateSettings`）。保存先は個人ファイル（`personal.json`）の `settings`。入力は、カンマ・読点（`,` `，` `、`）区切りの文字列を配列にして保存する（前後の空白と空の項目を捨て、全部空ならキーを消す）。成功したら描き直さず、入力欄に、保存された値（`, ` でつなぐ）を出す。形が違う値（手で壊したファイル）は、入力欄を空で描き、`validate` の注意を横に出す（閉じた節の見出しにも件数）。取り込みの CLI が、この値を読む（`intake.md` の「予定表」）。`server`・`listTool`（MCP の指定）は、候補が Claude の接続中の MCP からしか出せないので、画面には出さない（`/project-lens:mcp`。節の説明に書く）。
+  - 動作確認（Chromium・Playwright、`file://`、ファイルのハンドルを偽物に差し替え）: 節が出る・4 つの入力がある、「自分の名前」と「取り込まない件名の言葉」に入れて外すと `personal.json` だけが書かれる（`data.json` は書かれず、4 項目も入らない）、入力欄が整形した値になる、別のタブへ移って戻っても残る、全部空にするとキーが消える。未確認: 再読み込み後の復元（偽物のハンドルが書き戻した内容を返すだけで、実ファイルでは未確認）、モバイル幅の見た目、スクリーンリーダーでの読み上げ、実際の予定表 MCP での取り込み。
 - **キーワード規則**: ↑↓で並べ替えられる（`moveProjectRule`）。上の規則が先に当たるので、並べ替えたら会議へ付け直す。
 - **営業日の数え方**: 「基本の設定」の表の先頭の行。チェックボックス `data-set="countWeekendsAndHolidays"` が `settings.countWeekendsAndHolidays` を保存する（`updateSettings`。`false` ではキーを消す）。他の入力と違い、保存後に描き直す（「日本の祝日」「休み（手動）」の小見出しの説明を切り替えるため）。`true` 以外（`"true"` など）はオフとして描き、`validate` の注意をその行に出す。
   - オンのとき、`calendarOf` は `off` を手動の休みだけにして `countWeekends: true` を足し、`dueAfter` は土日を飛ばさない。`holidayRangeDays` は期間の全日を返す（除外は 0）。祝日の自動取得（`needsHolidayUpdate`、`propose` の取得と範囲の注意）は行わない。保存済みの `nationalHolidays` は消さないので、オフに戻すと再び使う。
@@ -55,7 +57,7 @@
 | ファイル | 置くもの |
 |---|---|
 | 共有（`data.json`） | `projects`・`tasks`（作業枠 `sessions` を除く）・`changeLog`・`version`・未知のトップレベルのキー、設定のうち個人以外すべて（既知のものは `countWeekendsAndHolidays`・`nationalHolidays`・`waitingLongDays`・`projectRules`・`labels`・`wbsMappings`・`wbsImports`。未知のキーも共有） |
-| 個人（`personal.json`） | `sessions`（`taskId` を持つ平らな配列）・`events`・`inbox`（あるときだけ）・`reviews`（空でないときだけ）・`running`（作業中。あるときだけ）・`version`、設定のうち `holidays`・`workdays`・`selfEmails`・`selfNames`（`PERSONAL_SETTINGS`） |
+| 個人（`personal.json`） | `sessions`（`taskId` を持つ平らな配列）・`events`・`inbox`（あるときだけ）・`reviews`（空でないときだけ）・`running`（作業中。あるときだけ）・`version`、設定のうち `holidays`・`workdays`・`selfEmails`・`selfNames`・`roomKeywords`・`excludeTitles`（`PERSONAL_SETTINGS`。後ろの 4 つが予定表の取り込みの除外設定。`CALENDAR_FILTER_KEYS`） |
 
 - `running`（作業中。日表示の枠・選んだ日の予定の行の「開始」で書き、「終了」「取り消す」で消す。規則は `ui-today-todo.md` の「開始・終了と作業中」）は、タスクなら `{ kind: "task", taskId, date, start, slotId? }`、会議なら `{ kind: "meeting", eventId, date, start }`。作業中でないときは、項目ごと出さない。`splitData` は `running` を分割代入で取り出して個人ファイルにだけ入れ（取り出さないと、未知のキーとして共有ファイルに漏れる）、`mergeData` は名指しで拾う（拾わないと、CLI の `intake`・`inbox` が個人ファイルを書き直すときに消える）。検査（`core/schema.js`）は、`kind` が `task`・`meeting`、`taskId`（会議は `eventId`）が空でない文字列（存在は見ない。削除されたタスク・会議の作業中を認めるため）、`date` が `YYYY-MM-DD`、`start` が `HH:MM`、`slotId` が `task` のときだけの文字列で、違えばエラー。`data/sample.json` には入れない。
 

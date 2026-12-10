@@ -256,6 +256,17 @@ test("settings: 形が違う waitingLongDays・labels は注意（エラーに�
   }
 });
 
+test("settings: 予定表の除外設定（selfEmails など 4 項目）が、空でない文字列の配列でなければ注意（エラーにしない）。正しい配列では出ない", () => {
+  for (const key of ["selfEmails", "selfNames", "roomKeywords", "excludeTitles"]) {
+    for (const value of ["x", ["", "a"], [1], ["a", " "]]) {
+      const d = withSettings({ [key]: value });
+      assert.equal(settingsWarn(d, key).length, 1, `${key}=${JSON.stringify(value)}`);
+      assert.deepEqual(v(d).errors, []);
+    }
+    assert.equal(settingsWarn(withSettings({ [key]: ["a", "b"] }), key).length, 0, key);
+  }
+});
+
 test("settings: 正しい値と settings なしのファイルに、settings の注意は出ない", () => {
   const ok = withSettings({ waitingLongDays: 3, labels: { group: "フェーズ" } });
   assert.deepEqual(v(withSettings({ workday: "x" })).warnings.filter((m) => m.startsWith("settings.")), [], "古いファイルに残った workday は、形が違っても何も言わない（使わない）");

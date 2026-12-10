@@ -9,7 +9,7 @@ const COMMANDS = ["show", "set", "clear"];
 const dir = pickHome(data);
 const [cmd, role, ...pairs] = rest;
 const usage = () => {
-  console.error("使い方: node tools/mcpconf.js --data <保存先フォルダ> show | set calendar key=value ... | clear calendar\n  calendar: server・listTool（必須）、selfEmails・selfNames・roomKeywords・excludeTitles（任意。カンマ区切り。空にすると消える）");
+  console.error("使い方: node tools/mcpconf.js --data <保存先フォルダ> show | set calendar key=value ... | clear calendar\n  calendar: server・listTool（必須）。自分のメールアドレス・名前などの除外設定は、設定タブで直す");
   process.exit(2);
 };
 if (!COMMANDS.includes(cmd)) usage();

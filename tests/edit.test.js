@@ -1373,3 +1373,13 @@ test("applyStatus: Cancelled にすると、未来の予定の枠（future）を
   assert.equal(r.tasks.length, d2.tasks.length, "次回を作らない");
   assert.ok(t0.sessions.some((s) => s.id === "S3"));
 });
+
+test("updateSettings: 予定表の除外設定の 4 項目は、カンマ区切りの文字列を配列にして保存する。空の項目は捨て、全部空ならキーを消し、他の項目を保つ", async () => {
+  const { updateSettings } = await import("../plugins/project-lens/src/ui/edit.js");
+  const d = { ...load(), settings: { waitingLongDays: 3, excludeTitles: ["朝会"] } };
+  assert.deepEqual(updateSettings(d, { selfNames: " a, ,b ,, " }).settings.selfNames, ["a", "b"]);
+  assert.deepEqual(updateSettings(d, { selfEmails: "x@y" }).settings, { waitingLongDays: 3, excludeTitles: ["朝会"], selfEmails: ["x@y"] });
+  assert.ok(!("excludeTitles" in updateSettings(d, { excludeTitles: "" }).settings));
+  assert.ok(!("excludeTitles" in updateSettings(d, { excludeTitles: " , ,　" }).settings), "全角空白だけの項目も空として捨てる");
+  assert.deepEqual(updateSettings(d, { excludeTitles: "朝会、1on1，定例,週次" }).settings.excludeTitles, ["朝会", "1on1", "定例", "週次"], "全角の読点・コンマも区切りにする（日本語入力のまま打てるように）");
+});

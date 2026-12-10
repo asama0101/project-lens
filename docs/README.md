@@ -18,6 +18,7 @@
 | spec/add-popup-workload-actuals.md | 「＋ 追加」（タスク追加・プロジェクトを追加）を窓にしてタブを移さない・稼働タブの実績の追加・変更・削除（Done と完了したプロジェクトの実績も）・進捗の言葉（チェック・進捗率・消化率） |
 | spec/cancelled-delete-unconfirmed.md | タスクの Cancelled の復活（分母・候補から外す・Done と同じロック）・削除の 2 度押し（押した場所で「削除する」に変わる）・未確認の枠の斜線の地 |
 | spec/audit-followups.md | 監査の指摘への対応（見張りの読み取り失敗の知らせ・控えの一時名・画面の保存の自動確認） |
+| spec/calendar-filter-settings.md | 予定表の取り込みの除外設定（自分のメールアドレス・名前・会議室の言葉・除外する件名の言葉）を、設定タブで管理する（個人ファイルの設定へ移す。`server`・`listTool` は `/project-lens:mcp` のまま） |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |

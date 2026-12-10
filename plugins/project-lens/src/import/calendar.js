@@ -3,10 +3,28 @@
 import { syncMcpEvents, meetingPast } from "../core/schedule.js";
 import { assignMeetingProjects } from "../core/rules.js";
 import { isDate, isTime, toMin, nowLocal } from "../core/dates.js";
+import { CALENDAR_FILTER_KEYS } from "../core/schema.js";
 
 const DEFAULT_ROOM_KEYWORDS = ["会議室"];
 /** 取得に無い会議が、これ以上かつ範囲内の取り込み済みの半数を超えたら、自動では削除しない */
 const PARTIAL_MIN = 3;
+
+/**
+ * 取り込みの除外設定（CALENDAR_FILTER_KEYS の 4 項目）を、読み込んだデータの settings（個人ファイルの設定。設定タブで直す）から取り出す（純関数）。
+ * cfg は、空でない文字列の配列である項目だけ。形が違う項目は errors（`settings.<キー>: …`）に出し、cfg には入れない。
+ * legacy は、project-lens-mcp.json の calendar（mcpCalendar）に残っている古い 4 項目のキー名（読まない。呼び出し側が、移すよう警告する）
+ */
+export function calendarFilters(data, mcpCalendar) {
+  const st = data?.settings ?? {};
+  const cfg = {}, errors = [];
+  for (const k of CALENDAR_FILTER_KEYS) {
+    const v = st[k];
+    if (v == null) continue;
+    if (Array.isArray(v) && v.every((x) => typeof x === "string" && x.trim())) cfg[k] = v;
+    else errors.push(`settings.${k}: 空でない文字列の配列にしてください`);
+  }
+  return { cfg, errors, legacy: CALENDAR_FILTER_KEYS.filter((k) => mcpCalendar?.[k] !== undefined) };
+}
 
 /**
  * 自分だけ・自分と会議室だけの予定を、取り込みの対象から外す（純関数。引数は変えない）。
@@ -15,10 +33,10 @@ const PARTIAL_MIN = 3;
  * 自分と会議室を除いて参加者が 0 人（空の配列を含む）なら対象外。selfEmails も selfNames も未設定なら、自分を特定できないので何も除かない（参加者つきの予定があれば警告）。
  */
 export function excludeSolo(fetched, cfg = {}) {
-  const norm = (list) => new Set((list ?? []).map((e) => e.trim().toLowerCase())); // 空でない文字列の配列かは、validateMcpConfig が確かめている
+  const norm = (list) => new Set((list ?? []).map((e) => e.trim().toLowerCase())); // 空でない文字列の配列かは、calendarFilters が確かめている
   const selfs = norm(cfg?.selfEmails), selfNames = norm(cfg?.selfNames);
   if (!selfs.size && !selfNames.size) {
-    const warnings = fetched.some((f) => Array.isArray(f.attendees)) ? ["自分のメールアドレス（selfEmails）も名前（selfNames）も設定されていない（または設定を読めていない）ため、対象外の判定をしていません。/project-lens:mcp で設定してください"] : [];
+    const warnings = fetched.some((f) => Array.isArray(f.attendees)) ? ["自分のメールアドレス（selfEmails）も名前（selfNames）も設定されていない（または設定を読めていない）ため、対象外の判定をしていません。設定タブの「予定表の取り込み」で設定してください"] : [];
     return { kept: fetched, excluded: [], warnings };
   }
   const keywords = (cfg.roomKeywords ?? DEFAULT_ROOM_KEYWORDS).map((k) => k.trim().toLowerCase());
@@ -109,7 +127,7 @@ export function planAutoSync(data, fetched, range, cfg, now) {
   const blocked = !none && partial ? {
     reason: `予定表の取得に無い会議が多すぎるため、削除していません（範囲内の、終わっていない取り込み済みの会議 ${inRangeMcp} 件のうち ${open.length} 件が、取得に無い状態です。ページングや件数の上限で、取得が一部しか返っていないかもしれません。本当に消えたときは /project-lens:intake calendar で確認できます）`,
     count: open.length,
-  } : none && open.length ? { reason: `予定表の取得が 0 件（または全件が対象外）のため、削除していません（取得の失敗か、自分のメールアドレスの設定の誤りかもしれません。設定は /project-lens:mcp、削除してよいときは /project-lens:intake calendar で確認できます）`, count: open.length } : null;
+  } : none && open.length ? { reason: `予定表の取得が 0 件（または全件が対象外）のため、削除していません（取得の失敗か、自分のメールアドレスなどの除外設定（設定タブの「予定表の取り込み」）の誤りかもしれません。削除してよいときは /project-lens:intake calendar で確認できます）`, count: open.length } : null;
   const keep = new Map([...held.map((h) => h.e), ...(blocked ? open : [])].map((e) => [e.id, e]));
   const events = plan.data.events.map((e) => keep.get(e.id) ?? e);
   for (const e of keep.values()) if (!events.some((x) => x.id === e.id)) events.push(e);

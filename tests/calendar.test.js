@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validate } from "../plugins/project-lens/src/core/schema.js";
-import { planCalendarSync, excludeSolo, excludeByTitle, planAutoSync } from "../plugins/project-lens/src/import/calendar.js";
+import { planCalendarSync, excludeSolo, excludeByTitle, planAutoSync, calendarFilters } from "../plugins/project-lens/src/import/calendar.js";
 
 const D = "2026-10-20";
 const range = { start: "2026-10-19", end: "2026-10-25" };
@@ -178,6 +178,8 @@ test("planAutoSync: 取得が 0 件のときは、削除しない（取得の失
   const p = auto(events, []);
   assert.deepEqual([p.removed.length, ids(p.data.events).sort()], [0, ["m1", "m2"]]);
   assert.match(p.blocked.reason, /0 件/);
+  assert.match(p.blocked.reason, /設定タブ/, "除外設定の直し先は設定タブ（/project-lens:mcp ではない）");
+  assert.doesNotMatch(p.blocked.reason, /project-lens:mcp/);
   assert.equal(p.blocked.count, 1);
   assert.equal(auto([ev("m2", "手入力", { source: "manual", externalId: null })], []).blocked, null);
 });
@@ -324,4 +326,22 @@ test("planCalendarSync: excludeTitles に当たる予定は取り込まず、取
   assert.deepEqual(p.excluded.map((e) => e.externalId).sort(), ["e1", "e2"]);
   assert.deepEqual(p.added.map((e) => e.title), ["本物の会議"]);
   assert.deepEqual(p.removed.map((e) => e.id), ["m1"]);
+});
+
+test("calendarFilters: データの settings から 4 項目だけを cfg にする。形が違う項目は errors に出し、project-lens-mcp.json に残った古い 4 項目は legacy に出して cfg には入れない", () => {
+  const mcp = { server: "s", listTool: "l" };
+  const ok = calendarFilters({ settings: { selfEmails: ["a@x"], excludeTitles: ["朝会"], waitingLongDays: 3 } }, mcp);
+  assert.deepEqual([ok.cfg, ok.errors, ok.legacy], [{ selfEmails: ["a@x"], excludeTitles: ["朝会"] }, [], []]);
+  assert.deepEqual(calendarFilters({}, undefined).cfg, {});
+  const bad = calendarFilters({ settings: { selfEmails: "a", roomKeywords: ["", "x"] } }, mcp);
+  assert.equal(bad.errors.length, 2);
+  assert.ok(bad.errors[0].startsWith("settings.selfEmails") && bad.errors[1].startsWith("settings.roomKeywords"));
+  assert.deepEqual(bad.cfg, {});
+  const old = calendarFilters({ settings: {} }, { ...mcp, selfNames: ["me"], roomKeywords: ["室"] });
+  assert.deepEqual([old.cfg, old.legacy], [{}, ["selfNames", "roomKeywords"]]);
+});
+
+test("excludeSolo: 自分を特定できないときの警告は、設定タブでの設定を案内する", () => {
+  const w = excludeSolo([{ externalId: "a", attendees: [] }], {}).warnings;
+  assert.match(w[0], /設定タブ/);
 });

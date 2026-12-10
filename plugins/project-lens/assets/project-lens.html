@@ -1101,7 +1101,7 @@ return { isRepeat, nextRepeatDue };
 })();
 
 /* src/core/schema.js */
-const { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isCancelled, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, DONE_LOCK_REASON, CANCELLED_LOCK_REASON, editLockReason, lockReasonOfProject, validate } = (() => {
+const { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, CAUSES, CALENDAR_FILTER_KEYS, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isCancelled, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, DONE_LOCK_REASON, CANCELLED_LOCK_REASON, editLockReason, lockReasonOfProject, validate } = (() => {
 // data.json の検証。errors は保存してはいけない不整合、warnings は保存を止めない注意。
 
 
@@ -1111,6 +1111,8 @@ const PROJECT_STATUS = ["進行中", "保留", "完了"];
 /** 廃止した状態と、読み込み（split.js の mergeData）で置き換える状態。古いファイルを validate で拒まないために残す */
 const LEGACY_PROJECT_STATUS = { 計画中: "進行中", 中止: "完了" };
 const CAUSES = ["ベンダー", "社内", "自分", "その他"];
+/** 予定表の取り込みの除外設定（個人ファイルの settings に置く。空でない文字列の配列） */
+const CALENDAR_FILTER_KEYS = ["selfEmails", "selfNames", "roomKeywords", "excludeTitles"];
 const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
 const FAR_DAYS = 3650;
@@ -1348,6 +1350,12 @@ function validate(data, now = nowLocal()) {
   if (st.countWeekendsAndHolidays != null && typeof st.countWeekendsAndHolidays !== "boolean") {
     warn("settings.countWeekendsAndHolidays: true か false にしてください（既定の false で動きます）");
   }
+  for (const key of CALENDAR_FILTER_KEYS) {
+    const v = st[key];
+    if (v != null && !(Array.isArray(v) && v.every((x) => typeof x === "string" && x.trim()))) {
+      warn(`settings.${key}: 空でない文字列の配列にしてください（直すまで、予定表の取り込みでこの項目は使われません。設定タブから入れ直せます）`);
+    }
+  }
   const listOf = (v, ok) => Array.isArray(v) && v.every((x) => x && typeof x === "object" && isDate(x.date) && ok(x));
   if (st.holidays != null && !listOf(st.holidays, (x) => HOLIDAY_KINDS.includes(x.kind))) {
     warn(`settings.holidays: { date, kind } の配列にしてください（kind は ${HOLIDAY_KINDS.join("・")}。文字列の配列など、形の違う要素は画面から消せないので、data.json から直接直してください）`);
@@ -1423,7 +1431,7 @@ function validate(data, now = nowLocal()) {
   return { errors, warnings };
 }
 
-return { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, CAUSES, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isCancelled, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, DONE_LOCK_REASON, CANCELLED_LOCK_REASON, editLockReason, lockReasonOfProject, validate };
+return { TASK_STATUS, PROJECT_STATUS, LEGACY_PROJECT_STATUS, CAUSES, CALENDAR_FILTER_KEYS, HOLIDAY_KINDS, OP_KINDS, PROPOSE_OPS, isClosed, isCancelled, isProjectClosed, isTaskLocked, isTaskInactive, lockReason, DONE_LOCK_REASON, CANCELLED_LOCK_REASON, editLockReason, lockReasonOfProject, validate };
 })();
 
 /* src/core/checklist.js */
@@ -2600,7 +2608,7 @@ const { splitData, mergeData, removeOrphanSessions, emptyPersonal, isOldShared, 
 // 入力は変えず、新しいオブジェクトを返す。
 
 
-const PERSONAL_SETTINGS = ["holidays", "workdays", "selfEmails", "selfNames"];
+const PERSONAL_SETTINGS = ["holidays", "workdays", ...CALENDAR_FILTER_KEYS];
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in obj).map((k) => [k, obj[k]]));
 
@@ -3145,7 +3153,7 @@ const saveInboxDraft = (text, storage = browserStorage()) => write(storage, DRAF
 
 // 設定タブで閉じている節。次に開いたとき同じ開閉から始められるように覚える。保存が無いときはすべて開いている。
 const FOLD_KEY = "project-lens.settingsClosed";
-const SETTINGS_FOLDS = ["basic", "days", "nat", "hol", "wrk", "rules", "wbs"];
+const SETTINGS_FOLDS = ["basic", "days", "nat", "hol", "wrk", "rules", "cal", "wbs"];
 
 /** 閉じている節の ID の配列。節の ID 以外・形が違う値は捨てる */
 function loadSettingsClosed(storage = browserStorage()) {
@@ -4091,8 +4099,8 @@ function deleteTask(data, taskId) {
 }
 
 /**
- * 設定（待ち長期化の日数・土日祝を営業日に数えるか・見出しの呼び名）の変更。patch に含まれる項目だけ変える。
- * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。不正な値は例外
+ * 設定（待ち長期化の日数・土日祝を営業日に数えるか・見出しの呼び名・予定表の除外設定）の変更。patch に含まれる項目だけ変える。
+ * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。予定表の除外設定（CALENDAR_FILTER_KEYS の 4 項目）は、カンマ（, ，、）区切りの文字列で渡し、前後の空白と空の項目を捨てて配列にする（全部空ならキーを消す）。不正な値は例外
  */
 function updateSettings(data, patch) {
   const s = { ...(data.settings ?? {}) };
@@ -4111,6 +4119,11 @@ function updateSettings(data, patch) {
       if (v) labels[k] = v; else delete labels[k];
     }
     if (Object.keys(labels).length) s.labels = labels; else delete s.labels;
+  }
+  for (const k of CALENDAR_FILTER_KEYS) {
+    if (!(k in patch)) continue;
+    const list = String(patch[k] ?? "").split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
+    if (list.length) s[k] = list; else delete s[k];
   }
   return { ...data, settings: s };
 }
@@ -5068,7 +5081,7 @@ return { CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLab
 
 /* src/ui/views/settings.js */
 const { settingsInputValues, renderSettings } = (() => {
-// 「設定」タブ: 基本の設定（営業日の数え方・待ち長期化の日数・見出しの呼び名）と、休みと営業日（日本の祝日（表示のみ）・休み（手動）・営業日として扱う日）と、キーワード規則（会議名。編集できる）と、WBS の取り込み記録（表示のみ）。節は折りたため、閉じている節は opts.closed で渡す。
+// 「設定」タブ: 基本の設定（営業日の数え方・待ち長期化の日数・見出しの呼び名）と、休みと営業日（日本の祝日（表示のみ）・休み（手動）・営業日として扱う日）と、キーワード規則（会議名。編集できる）と、予定表の取り込みの除外設定（自分のメールアドレス・名前、会議室の言葉、取り込まない件名の言葉）と、WBS の取り込み記録（表示のみ）。節は折りたため、閉じている節は opts.closed で渡す。
 
 
 
@@ -5159,6 +5172,18 @@ function renderSettings(data, today, opts = {}) {
       <td data-l="プロジェクト"><select class="in" data-rnewpj aria-label="追加する規則のプロジェクト">${options(projects[0]?.id)}</select></td>
       <td data-l=""></td><td data-l=""><button class="btn" data-radd ${projects.length ? "" : "disabled"}>＋ 追加</button></td></tr>`;
 
+  // 予定表の取り込みの除外設定: 個人ファイルの settings。配列をカンマ区切りで出す。形が違う値は空で出して、横に注意を出す
+  const listVal = (k) => (Array.isArray(st[k]) && st[k].every((x) => typeof x === "string" && x.trim()) ? st[k].join(", ") : "");
+  const calRow = (k, label, desc) => `<tr><td data-l="項目">${label}</td><td data-l="値"><input class="in" data-set="${k}" value="${esc(listVal(k))}" aria-label="${label}（カンマ区切り）">${warnOf(k)}</td><td class="muted" data-l="説明">${desc}</td></tr>`;
+  const calSec = fold("cal", "panel fold", "h2", "予定表の取り込み", `
+      <p class="note" style="margin:0 0 10px">予定表の取り込み（<code>/project-lens:intake calendar</code> と見張り）で、会議として取り込まない予定を決めます。複数あるときは、カンマ（, ，）か読点（、）で区切ります（名前や言葉に、これらの文字は入れられません）。変更はその場で個人ファイル（<code>personal.json</code>）に保存されます。予定表の MCP の指定は、<code>/project-lens:mcp</code> で行います。</p>
+      <div class="tscroll"><table class="tbl edit"><tbody>
+        ${calRow("selfEmails", "自分のメールアドレス", "予定表の参加者に載る形で入れます。自分だけ・自分と会議室だけの予定（作業ブロックなど）を、会議として取り込みません。")}
+        ${calRow("selfNames", "自分の名前", "予定表が、メールアドレスを表示名に置き換えて返すときのために、参加者に載る形のとおりに入れます（前後の空白と大文字小文字だけを区別しない完全一致）。同じ表示名の別人がいると、その人との会議を取り込まなくなります。")}
+        ${calRow("roomKeywords", "会議室の言葉", "会議室の名前に含まれる言葉です。MCP が会議室を resource 種別で返すときは要りません。空のときは「会議室」を使います。")}
+        ${calRow("excludeTitles", "取り込まない件名の言葉", "件名にどれかを含む会議を、取り込みません（例: 朝会, 1on1）。短い言葉・よくある言葉は、本物の会議まで除外します。")}
+      </tbody></table></div>`, warnN(...CALENDAR_FILTER_KEYS));
+
   const imports = data.settings?.wbsImports ?? {};
   const wbsRows = projects.map((p) => {
     const w = imports[p.id];
@@ -5177,7 +5202,7 @@ function renderSettings(data, today, opts = {}) {
       <p class="note" style="margin:0 0 10px">プロジェクトごとに、最後に取り込んだ WBS です（追加か更新があった取り込みを、Claude Code が自動で記録します。変更がなかった取り込みは記録しません）。</p>
       ${projects.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>プロジェクト</th><th>ファイル</th><th>日付</th><th>追加</th><th>更新</th></tr></thead><tbody>${wbsRows}</tbody></table></div>` : `<p class="muted" style="margin:0">プロジェクトがありません。</p>`}`);
 
-  return `<div style="display:flex;flex-direction:column;gap:16px">${startup}${basic}${days}${rulesSec}${wbsSec}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:16px">${startup}${basic}${days}${rulesSec}${calSec}${wbsSec}</div>`;
 }
 
 return { settingsInputValues, renderSettings };
@@ -8416,6 +8441,12 @@ view.addEventListener("toggle", (e) => {
 /** 設定タブの基本の設定を保存する。不正な値は通知して、入力を元に戻す */
 function changeSetting(el) {
   const k = el.dataset.set;
+  if (CALENDAR_FILTER_KEYS.includes(k)) { // 予定表の取り込みの除外設定（カンマ区切り）。成功したら描き直さず、保存された値（空の項目を除いたもの）を入力欄に出す
+    apply((d) => updateSettings(d, { [k]: el.value }), "設定を保存しました", { quiet: true });
+    el.value = (Array.isArray(S.data.settings?.[k]) ? S.data.settings[k] : []).join(", ");
+    el.closest("tr")?.querySelectorAll(".note.err").forEach((n) => n.remove());
+    return;
+  }
   if (k === "countWeekendsAndHolidays") { apply((d) => updateSettings(d, { countWeekendsAndHolidays: el.checked }), "設定を保存しました"); return; } // 描き直して、祝日・休みの節の説明を切り替える
   let patch;
   if (k === "waitingLongDays") patch = { waitingLongDays: Number(el.value) };
