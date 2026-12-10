@@ -119,73 +119,41 @@ test("置き場: PROJECT_LENS_HOME が最優先、次に --data。どちらも�
   assert.equal(cliEnv({ PROJECT_LENS_HOME: env }, "show").status, 0, "環境変数だけでも動く");
 });
 
-// ---- 任意の項目（selfEmails・roomKeywords） ----
-test("validateMcpConfig: 任意の項目 selfEmails・roomKeywords は、あれば、空でない文字列の配列", () => {
-  const base = { server: "s", listTool: "l" };
-  assert.deepEqual(validateMcpConfig({ calendar: { ...base, selfEmails: ["a@x.com"], roomKeywords: ["会議室", "Room"] } }), []);
-  assert.deepEqual(validateMcpConfig({ calendar: base }), []);
-  assert.ok(validateMcpConfig({ calendar: { ...base, selfEmails: "a@x.com" } }).length > 0);
-  assert.ok(validateMcpConfig({ calendar: { ...base, selfEmails: ["a@x.com", " "] } }).length > 0);
-  assert.ok(validateMcpConfig({ calendar: { ...base, roomKeywords: [1] } }).length > 0);
+// ---- 予定表の除外設定の 4 項目は、ここでは扱わない（個人ファイルの設定。設定タブで直す） ----
+test("setMcpRole: 予定表の除外設定の 4 項目（selfEmails・selfNames・roomKeywords・excludeTitles）は、不明な項目として例外にし、何も書かない", () => {
+  for (const k of ["selfEmails", "selfNames", "roomKeywords", "excludeTitles"]) {
+    const d = dir();
+    assert.throws(() => setMcpRole(d, "calendar", { server: "s", listTool: "l", [k]: "a" }), new RegExp(`不明な項目です: ${k}`));
+    assert.ok(!existsSync(join(d, "project-lens-mcp.json")), k);
+  }
 });
 
-test("selfNames: 任意の項目として、空でない文字列の配列を検証し、カンマ区切りで保存し、既存の項目を保つ", () => {
-  const base = { server: "s", listTool: "l" };
-  assert.deepEqual(validateMcpConfig({ calendar: { ...base, selfNames: ["山田 太郎"] } }), []);
-  assert.ok(validateMcpConfig({ calendar: { ...base, selfNames: "山田 太郎" } }).length > 0);
-  assert.ok(validateMcpConfig({ calendar: { ...base, selfNames: ["山田 太郎", " "] } }).length > 0);
-  const d = dir();
-  setMcpRole(d, "calendar", { server: "s", listTool: "l", selfEmails: "me@x.com" });
-  const a = setMcpRole(d, "calendar", { selfNames: " 山田 太郎, Taro Yamada ,," });
-  assert.deepEqual(a.calendar, { server: "s", listTool: "l", selfEmails: ["me@x.com"], selfNames: ["山田 太郎", "Taro Yamada"] });
-  const b = setMcpRole(d, "calendar", { selfNames: "" });
-  assert.deepEqual(b.calendar, { server: "s", listTool: "l", selfEmails: ["me@x.com"] });
+test("validateMcpConfig は server・listTool だけを検査する（古いファイルに残った 4 項目は、形が違っても読まない）", () => {
+  assert.deepEqual(validateMcpConfig({ calendar: { server: "s", listTool: "l", selfEmails: "a@x.com", excludeTitles: [1] } }), []);
 });
 
-test("setMcpRole: 任意の項目はカンマ区切りで保存し、既存の値に合成する（必須の 2 項目を毎回指定しなくてよい）。空にすると消える", () => {
+test("setMcpRole: server・listTool は、既存の値に合成する（片方だけ変えられる）。必須の項目が無ければ作れない", () => {
   const d = dir();
+  assert.throws(() => setMcpRole(d, "calendar", { server: "s" }), /listTool/);
+  assert.ok(!existsSync(join(d, "project-lens-mcp.json")));
   setMcpRole(d, "calendar", { server: "s", listTool: "l" });
-  const a = setMcpRole(d, "calendar", { selfEmails: " me@x.com, Me2@x.com ,," });
-  assert.deepEqual(a.calendar, { server: "s", listTool: "l", selfEmails: ["me@x.com", "Me2@x.com"] });
-  const b = setMcpRole(d, "calendar", { roomKeywords: "会議室,Room" });
-  assert.deepEqual(b.calendar, { server: "s", listTool: "l", selfEmails: ["me@x.com", "Me2@x.com"], roomKeywords: ["会議室", "Room"] });
-  const c = setMcpRole(d, "calendar", { server: "s2", roomKeywords: "" });
-  assert.deepEqual(c.calendar, { server: "s2", listTool: "l", selfEmails: ["me@x.com", "Me2@x.com"] });
-  assert.deepEqual(readMcpConfig(d).calendar, c.calendar);
+  const a = setMcpRole(d, "calendar", { server: "s2" });
+  assert.deepEqual(a.calendar, { server: "s2", listTool: "l" });
+  assert.deepEqual(readMcpConfig(d).calendar, a.calendar);
 });
 
-test("setMcpRole: 不明な項目（打ち間違い）は例外で、何も書かない。必須の項目が無ければ、任意の項目だけでは作れない", () => {
-  const d = dir();
-  assert.throws(() => setMcpRole(d, "calendar", { server: "s", listTool: "l", selfEmail: "a@x.com" }), /selfEmail/);
-  assert.ok(!existsSync(join(d, "project-lens-mcp.json")));
-  assert.throws(() => setMcpRole(d, "calendar", { selfEmails: "a@x.com" }), /server/);
-  assert.ok(!existsSync(join(d, "project-lens-mcp.json")));
-});
-
-test("mcpconf CLI: set calendar selfEmails=… で任意の項目だけ足せる。show に出る。schema_version は 1 のまま", () => {
+test("mcpconf CLI: set calendar selfEmails=… は終了コード 1（設定タブで直す項目）。server・listTool だけを足せる", () => {
   const d = dir();
   assert.equal(cli(d, "set", ...CAL).status, 0);
-  const r = cli(d, "set", "calendar", "selfEmails=me@x.com,me2@x.com", "roomKeywords=会議室");
-  assert.equal(r.status, 0, r.err);
-  const s = cli(d, "show");
-  assert.deepEqual(s.out.config.calendar.selfEmails, ["me@x.com", "me2@x.com"]);
-  assert.deepEqual(s.out.config.calendar.roomKeywords, ["会議室"]);
-  assert.equal(s.out.config.schema_version, 1);
-  assert.equal(cli(d, "set", "calendar", "selfEmail=a@x.com").status, 1);
+  const r = cli(d, "set", "calendar", "selfEmails=me@x.com");
+  assert.equal(r.status, 1);
+  assert.match(r.err, /不明な項目です: selfEmails/);
+  assert.equal(cli(d, "show").out.config.calendar.selfEmails, undefined);
+  assert.equal(cli(d, "show").out.config.schema_version, 1);
 });
 
 test("setMcpRole: 一時ファイルを残さない", () => {
   const d = dir();
   setMcpRole(d, "calendar", { server: "s", listTool: "l" });
   assert.deepEqual(readdirSync(d), ["project-lens-mcp.json"]);
-});
-
-test("excludeTitles: 検証に通り、set でカンマ区切りから配列で保存され、空にすると消え、他の項目は保たれる", () => {
-  assert.deepEqual(validateMcpConfig({ calendar: { server: "s", listTool: "l", excludeTitles: ["朝会"] } }), []);
-  assert.ok(validateMcpConfig({ calendar: { server: "s", listTool: "l", excludeTitles: [1] } }).length > 0);
-  const d = dir();
-  setMcpRole(d, "calendar", { server: "s", listTool: "l", roomKeywords: "会議室" });
-  assert.deepEqual(setMcpRole(d, "calendar", { excludeTitles: "朝会, 1on1" }).calendar, { server: "s", listTool: "l", roomKeywords: ["会議室"], excludeTitles: ["朝会", "1on1"] });
-  assert.equal(setMcpRole(d, "calendar", { excludeTitles: "" }).calendar.excludeTitles, undefined);
-  assert.equal(cli(d, "set", "calendar", "excludeTitles=朝会").status, 0);
 });

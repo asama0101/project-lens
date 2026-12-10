@@ -107,7 +107,7 @@ try {
     const filters = calendarFilters(data, mcpCalendar);
     if (filters.errors.length) throw new Error(`予定表の取り込みの除外設定が正しくありません（設定タブの「予定表の取り込み」で直せます）: ${filters.errors.join(" / ")}`);
     opts.calendar = filters.cfg;
-    opts.legacyWarnings = filters.legacy.length ? [`project-lens-mcp.json の ${filters.legacy.join("・")} は読みません。設定タブの「予定表の取り込み」へ移してください`] : [];
+    opts.legacyWarnings = filters.legacy.length ? [`project-lens-mcp.json の ${filters.legacy.join("・")} は読みません。設定タブの「予定表の取り込み」へ移してください（移したら、project-lens-mcp.json の該当の項目は消してかまいません）`] : [];
   }
   spec[1](data, args, opts);
 } catch (e) {
