@@ -33,7 +33,7 @@ export function calendarFilters(data, mcpCalendar) {
  * 自分と会議室を除いて参加者が 0 人（空の配列を含む）なら対象外。selfEmails も selfNames も未設定なら、自分を特定できないので何も除かない（参加者つきの予定があれば警告）。
  */
 export function excludeSolo(fetched, cfg = {}) {
-  const norm = (list) => new Set((list ?? []).map((e) => e.trim().toLowerCase())); // 空でない文字列の配列かは、validateMcpConfig が確かめている
+  const norm = (list) => new Set((list ?? []).map((e) => e.trim().toLowerCase())); // 空でない文字列の配列かは、calendarFilters が確かめている
   const selfs = norm(cfg?.selfEmails), selfNames = norm(cfg?.selfNames);
   if (!selfs.size && !selfNames.size) {
     const warnings = fetched.some((f) => Array.isArray(f.attendees)) ? ["自分のメールアドレス（selfEmails）も名前（selfNames）も設定されていない（または設定を読めていない）ため、対象外の判定をしていません。設定タブの「予定表の取り込み」で設定してください"] : [];
@@ -127,7 +127,7 @@ export function planAutoSync(data, fetched, range, cfg, now) {
   const blocked = !none && partial ? {
     reason: `予定表の取得に無い会議が多すぎるため、削除していません（範囲内の、終わっていない取り込み済みの会議 ${inRangeMcp} 件のうち ${open.length} 件が、取得に無い状態です。ページングや件数の上限で、取得が一部しか返っていないかもしれません。本当に消えたときは /project-lens:intake calendar で確認できます）`,
     count: open.length,
-  } : none && open.length ? { reason: `予定表の取得が 0 件（または全件が対象外）のため、削除していません（取得の失敗か、自分のメールアドレスの設定の誤りかもしれません。設定は /project-lens:mcp、削除してよいときは /project-lens:intake calendar で確認できます）`, count: open.length } : null;
+  } : none && open.length ? { reason: `予定表の取得が 0 件（または全件が対象外）のため、削除していません（取得の失敗か、自分のメールアドレスなどの除外設定（設定タブの「予定表の取り込み」）の誤りかもしれません。削除してよいときは /project-lens:intake calendar で確認できます）`, count: open.length } : null;
   const keep = new Map([...held.map((h) => h.e), ...(blocked ? open : [])].map((e) => [e.id, e]));
   const events = plan.data.events.map((e) => keep.get(e.id) ?? e);
   for (const e of keep.values()) if (!events.some((x) => x.id === e.id)) events.push(e);

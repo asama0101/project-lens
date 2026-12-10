@@ -178,6 +178,8 @@ test("planAutoSync: 取得が 0 件のときは、削除しない（取得の失
   const p = auto(events, []);
   assert.deepEqual([p.removed.length, ids(p.data.events).sort()], [0, ["m1", "m2"]]);
   assert.match(p.blocked.reason, /0 件/);
+  assert.match(p.blocked.reason, /設定タブ/, "除外設定の直し先は設定タブ（/project-lens:mcp ではない）");
+  assert.doesNotMatch(p.blocked.reason, /project-lens:mcp/);
   assert.equal(p.blocked.count, 1);
   assert.equal(auto([ev("m2", "手入力", { source: "manual", externalId: null })], []).blocked, null);
 });

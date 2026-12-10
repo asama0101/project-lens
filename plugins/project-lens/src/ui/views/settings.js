@@ -93,7 +93,7 @@ export function renderSettings(data, today, opts = {}) {
   const listVal = (k) => (Array.isArray(st[k]) && st[k].every((x) => typeof x === "string" && x.trim()) ? st[k].join(", ") : "");
   const calRow = (k, label, desc) => `<tr><td data-l="項目">${label}</td><td data-l="値"><input class="in" data-set="${k}" value="${esc(listVal(k))}" aria-label="${label}（カンマ区切り）">${warnOf(k)}</td><td class="muted" data-l="説明">${desc}</td></tr>`;
   const calSec = fold("cal", "panel fold", "h2", "予定表の取り込み", `
-      <p class="note" style="margin:0 0 10px">予定表の取り込み（<code>/project-lens:intake calendar</code> と見張り）で、会議として取り込まない予定を決めます。複数あるときは、カンマ（,）で区切ります（名前や言葉にカンマは入れられません）。変更はその場で個人ファイル（<code>personal.json</code>）に保存されます。予定表の MCP の指定は、<code>/project-lens:mcp</code> で行います。</p>
+      <p class="note" style="margin:0 0 10px">予定表の取り込み（<code>/project-lens:intake calendar</code> と見張り）で、会議として取り込まない予定を決めます。複数あるときは、カンマ（, ，）か読点（、）で区切ります（名前や言葉に、これらの文字は入れられません）。変更はその場で個人ファイル（<code>personal.json</code>）に保存されます。予定表の MCP の指定は、<code>/project-lens:mcp</code> で行います。</p>
       <div class="tscroll"><table class="tbl edit"><tbody>
         ${calRow("selfEmails", "自分のメールアドレス", "予定表の参加者に載る形で入れます。自分だけ・自分と会議室だけの予定（作業ブロックなど）を、会議として取り込みません。")}
         ${calRow("selfNames", "自分の名前", "予定表が、メールアドレスを表示名に置き換えて返すときのために、参加者に載る形のとおりに入れます（前後の空白と大文字小文字だけを区別しない完全一致）。同じ表示名の別人がいると、その人との会議を取り込まなくなります。")}

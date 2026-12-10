@@ -17,7 +17,7 @@ import { takeData, pickHome } from "./home.js";
 const USAGE = `使い方: node tools/intake.js <コマンド> <data.json> ...   （個人ファイルは同じフォルダの personal.json。別の場所なら --mine <ファイル> を付ける）
   wbs-plan | wbs-apply   <data.json> <projectId> <rows.json> [--source <取り込んだファイル名>] [--plan-key <planKey>]   (--source は wbs-apply の取り込み記録用。--plan-key は wbs-apply で必須。wbs-plan が出す planKey を渡す。承認した変更案と違うとき、書かずに止める)
   calendar-auto                  <data.json> <fetched.json> <開始日> <終了日> [--data <置き場>]   (自動更新。見張りと /project-lens:intake calendar が使う。承認の確認なしで書く。終わった会議・確認済みの会議は変えず、取得が 0 件、または取得に無い会議が多すぎる（3 件以上で、終わっていない取り込み済みの半数超）なら消さない)
-  calendar-plan | calendar-apply <data.json> <fetched.json> <開始日> <終了日> [--data <置き場>] [--plan-key <planKey>]   (--data は、自分のメールアドレスなどの設定（project-lens-mcp.json）の置き場。環境変数 PROJECT_LENS_HOME が優先。--plan-key は calendar-apply で必須。calendar-plan が出す planKey（消える会議の ID の指紋）を渡すと、確認した削除の一覧と違うとき、書かずに止める)
+  calendar-plan | calendar-apply <data.json> <fetched.json> <開始日> <終了日> [--data <置き場>] [--plan-key <planKey>]   (--data は、予定表の MCP の指定（project-lens-mcp.json）の置き場。除外設定（自分のメールアドレスなど）は、個人ファイルの設定から読む。環境変数 PROJECT_LENS_HOME が優先。--plan-key は calendar-apply で必須。calendar-plan が出す planKey（消える会議の ID の指紋）を渡すと、確認した削除の一覧と違うとき、書かずに止める)
   rules-list | rules-apply <data.json>
   rules-set              <data.json> <keyword> <projectId>
   rules-remove           <data.json> <keyword>

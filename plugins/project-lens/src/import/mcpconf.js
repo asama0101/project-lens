@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { today } from "../core/dates.js";
+import { CALENDAR_FILTER_KEYS } from "../core/schema.js";
 
 const FILE = "project-lens-mcp.json";
 /** 保存形式の版。形式を変える版では上げ、移行手順を開発者向けの文書（非公開）に書く */
@@ -57,6 +58,7 @@ export function setMcpRole(dir, role, values) {
   const unknown = Object.keys(values).filter((k) => !known.includes(k));
   if (unknown.length) throw new Error(`不明な項目です: ${unknown.join("・")}（${known.join("・")}）`);
   const entry = { ...readMcpConfig(dir)[role] };
+  for (const k of CALENDAR_FILTER_KEYS) delete entry[k]; // 古い除外設定は読まれない。書き直すときに捨てる（残すと、取り込みの警告が消えない）
   for (const k of ROLES[role]) entry[k] = String(values[k] ?? entry[k] ?? "").trim();
   const errors = validateMcpConfig({ [role]: entry });
   if (errors.length) throw new Error(errors.join(" / "));

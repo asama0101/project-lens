@@ -224,7 +224,7 @@ const homeWith = (cal) => {
   return home;
 };
 
-test("calendar-plan・calendar-apply: 設定の selfEmails（PROJECT_LENS_HOME か --data の置き場）で、自分だけ・自分と会議室だけの予定を取り込まず、excluded に出す。plan は書かない", () => {
+test("calendar-plan・calendar-apply: 設定の selfEmails（個人ファイルの settings。PROJECT_LENS_HOME か --data は MCP の置き場）で、自分だけ・自分と会議室だけの予定を取り込まず、excluded に出す。plan は書かない", () => {
   const w = work();
   const fetched = w.put("fetched.json", fetchedSolo());
   const home = homeWith({});
@@ -294,6 +294,22 @@ test("calendar-plan: project-lens-mcp.json に古い除外設定（selfEmails �
   assert.equal(p.status, 0, p.err);
   assert.deepEqual([p.out.added.length, p.out.excluded.length], [3, 0]);
   assert.ok(p.out.warnings.some((m) => /project-lens-mcp\.json の selfEmails・excludeTitles は読みません.*設定タブ/.test(m)), p.out.warnings.join("|"));
+});
+
+test("calendar-apply・calendar-auto: 古い除外設定が project-lens-mcp.json に残っていると、出力の warnings に移す案内が出る。書いた data.json に、除外設定の 4 項目は入らない（個人ファイルだけ）", () => {
+  for (const cmd of ["calendar-apply", "calendar-auto"]) {
+    const w = work();
+    const fetched = w.put("fetched.json", fetchedSolo());
+    setFilters(w, { selfEmails: [SELF], excludeTitles: ["ベンダー"] });
+    const env = { PROJECT_LENS_HOME: homeWith({ selfNames: ["me"] }) };
+    const extra = cmd === "calendar-apply" ? ["--plan-key", runEnv(env, "calendar-plan", w.data, fetched, T0, T6).out.planKey] : [];
+    const r = runEnv(env, cmd, w.data, fetched, T0, T6, ...extra);
+    assert.equal(r.status, 0, r.err);
+    assert.ok(r.out.warnings.some((m) => /project-lens-mcp.json の selfNames は読みません.*設定タブ/.test(m)), cmd + ": " + r.out.warnings.join("|"));
+    const shared = JSON.parse(readFileSync(w.data, "utf8"));
+    for (const k of ["selfEmails", "selfNames", "roomKeywords", "excludeTitles"]) assert.ok(!(k in (shared.settings ?? {})), cmd + ": " + k + " が data.json に入っている");
+    assert.deepEqual(w.json().settings.selfEmails, [SELF], "個人ファイルには残る");
+  }
 });
 
 test("calendar-plan: 置き場がなくても、設定の excludeTitles は効く（件名による除外は、MCP の指定に依存しない）", () => {

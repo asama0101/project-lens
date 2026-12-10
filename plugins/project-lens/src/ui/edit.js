@@ -633,7 +633,7 @@ export function deleteTask(data, taskId) {
 
 /**
  * 設定（待ち長期化の日数・土日祝を営業日に数えるか・見出しの呼び名・予定表の除外設定）の変更。patch に含まれる項目だけ変える。
- * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。予定表の除外設定（CALENDAR_FILTER_KEYS の 4 項目）は、カンマ区切りの文字列で渡し、前後の空白と空の項目を捨てて配列にする（全部空ならキーを消す）。不正な値は例外
+ * 呼び名は空にするとそのキーを消す（既定の呼び名に戻る）。予定表の除外設定（CALENDAR_FILTER_KEYS の 4 項目）は、カンマ（, ，、）区切りの文字列で渡し、前後の空白と空の項目を捨てて配列にする（全部空ならキーを消す）。不正な値は例外
  */
 export function updateSettings(data, patch) {
   const s = { ...(data.settings ?? {}) };
@@ -655,7 +655,7 @@ export function updateSettings(data, patch) {
   }
   for (const k of CALENDAR_FILTER_KEYS) {
     if (!(k in patch)) continue;
-    const list = String(patch[k] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const list = String(patch[k] ?? "").split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
     if (list.length) s[k] = list; else delete s[k];
   }
   return { ...data, settings: s };
