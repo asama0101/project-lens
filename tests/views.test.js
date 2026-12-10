@@ -1479,14 +1479,30 @@ test("ガント: msAdd を開いているプロジェクトだけ、行の見出
 });
 
 // ---- 設定タブ: 節の折りたたみ ----
-const FOLD_IDS = ["basic", "days", "nat", "hol", "wrk", "rules", "wbs"];
+const FOLD_IDS = ["basic", "days", "nat", "hol", "wrk", "rules", "cal", "wbs"];
 const foldTag = (html, id) => (html.match(new RegExp(`<details[^>]*data-fold="${id}"[^>]*>`)) ?? [""])[0];
 
-test("設定: 7 つの節（基本の設定・休みと営業日・日本の祝日・休み（手動）・営業日として扱う日・キーワード規則・WBS の取り込み記録）が details で、既定はすべて開く", () => {
+test("設定: 8 つの節（基本の設定・休みと営業日・日本の祝日・休み（手動）・営業日として扱う日・キーワード規則・予定表の取り込み・WBS の取り込み記録）が details で、既定はすべて開く", () => {
   const html = setv(load());
   for (const id of FOLD_IDS) assert.match(foldTag(html, id), /<details[^>]* open[ >]/, id);
-  assert.equal([...html.matchAll(/<details /g)].length, 7);
-  assert.equal([...html.matchAll(/<summary/g)].length, 7);
+  assert.equal([...html.matchAll(/<details /g)].length, 8);
+  assert.equal([...html.matchAll(/<summary/g)].length, 8);
+});
+
+test("設定: 「予定表の取り込み」の節。4 項目の入力は、配列をカンマ区切りで出し、無い・形が違う項目は空で出して、形が違う項目には注意を出す。説明に、短い言葉の注意・カンマ区切り・MCP の指定の入口がある", () => {
+  const html = setv(withSet({ selfEmails: ["a@x", "b@y"], selfNames: ["山田 太郎"], roomKeywords: "x", excludeTitles: ["", "朝会"] }));
+  const sec = html.slice(html.indexOf('data-fold="cal"'), html.indexOf('data-fold="wbs"'));
+  assert.ok(html.indexOf('data-fold="rules"') < html.indexOf('data-fold="cal"'), "キーワード規則の次");
+  assert.match(setTag(sec, "selfEmails"), /value="a@x, b@y"/);
+  assert.match(setTag(sec, "selfNames"), /value="山田 太郎"/);
+  assert.match(setTag(sec, "roomKeywords"), /value=""/, "文字列は配列でないので空で出す");
+  assert.match(setTag(sec, "excludeTitles"), /value=""/);
+  for (const k of ["roomKeywords", "excludeTitles"]) assert.ok(sec.includes(`settings.${k}:`), k);
+  assert.ok(!sec.includes("settings.selfEmails:"));
+  for (const k of ["selfEmails", "selfNames", "roomKeywords", "excludeTitles"]) assert.match(setTag(sec, k), /aria-label="[^"]+"/, k);
+  for (const w of ["カンマ", "短い言葉", "/project-lens:mcp", "個人ファイル"]) assert.ok(sec.includes(w), w);
+  const none = setv(load());
+  assert.match(setTag(none, "selfEmails"), /value=""/);
 });
 
 test("設定: 日本の祝日・休み（手動）・営業日として扱う日は、「休みと営業日」の節の中にある。ほかの節の中には入れ子にならない", () => {
@@ -1524,7 +1540,9 @@ test("設定: 閉じている節の見出しに、中の注意の件数を出す
   const d = load();
   d.settings = { ...d.settings, waitingLongDays: "7", countWeekendsAndHolidays: "true", holidays: "x" };
   const head = (html, id) => html.match(new RegExp(`data-fold="${id}"[^>]*><summary>([^]*?)</summary>`))?.[1] ?? "";
+  d.settings.excludeTitles = "x";
   const closed = setv(d, { closed: FOLD_IDS });
+  assert.match(head(closed, "cal"), /注意 1 件/);
   assert.match(head(closed, "basic"), /注意 2 件/, "営業日の数え方と待ち長期化の日数");
   assert.match(head(closed, "hol"), /注意 1 件/);
   assert.match(head(closed, "days"), /注意 1 件/, "閉じた親の見出しには、子の注意を数える");
