@@ -170,6 +170,35 @@ test("wait: 見ている印を書けない（検証に通らない）ときは�
   assert.ok(out.includes('"event":"request"') && out.includes('"event":"end"'), out);
 });
 
+test("wait: 起動後にデータが壊れたら、理由を標準エラーに 1 回だけ出し、直ったあとに壊れたら もう一度出す。依頼の検出と終了は止めない", async () => {
+  const w = work();
+  const orig = w.json();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const child = spawn(process.execPath, [CLI, "wait", w.data, "--interval", "150", "--timeout", "8"], { encoding: "utf8" }); // 操作の合計（約 3〜4 秒。submit の起動が遅い CI も含む）に、余裕を持たせる
+  let out = "", err = "";
+  child.stdout.on("data", (c) => { out += c; }); child.stderr.on("data", (c) => { err += c; });
+  const exited = new Promise((res) => child.on("exit", res));
+  const unreadable = () => err.split(/\r?\n/).filter((l) => /^見張りがデータを読めません: /.test(l));
+  await sleep(500);
+  assert.equal(unreadable().length, 0, err);
+  writeFileSync(w.data, "{"); // 壊す
+  await sleep(600); // 確認の間隔（150ms）を何回も越える
+  const first = unreadable().length; // 書く途中を読んだ一瞬の別の理由が、1 行増えることはある（Windows の書き込みは、空にしてから書く）
+  assert.ok(first >= 1 && first <= 2, err);
+  await sleep(600); // 壊れたままなら、確認が何回あっても、行は増えない（同じ理由は 1 回だけ）
+  assert.equal(unreadable().length, first, err);
+  w.write(orig); // 直す
+  assert.equal(run("submit", w.data, "AA", "壊れたあとの依頼").status, 0);
+  await sleep(400);
+  assert.ok(out.includes('"event":"request"'), out); // 検出は止まっていない
+  const before = unreadable().length;
+  writeFileSync(w.data, "{"); // もう一度壊す
+  await sleep(600);
+  assert.ok(unreadable().length > before, err); // 読めた回でリセットされているので、もう一度出る
+  await exited;
+  assert.ok(out.trim().split("\n").at(-1).includes('"event":"end"'), out); // 読めなくても、timeout で終わる
+});
+
 test("wait: 待っている間に届いた依頼を出す。提案の承認（decision）は出さない", async () => {
   const w = work();
   const { done } = startWait(w, ["--timeout", "5"]);

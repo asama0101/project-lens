@@ -39,11 +39,11 @@ function assertFresh(path) {
 
 /**
  * 一時ファイルに書いて置き換える。書き込みの途中で止まっても元のファイルが壊れないよう、同じフォルダの一時ファイルに書いてから置き換える。
- * 直前の版は、先に `<path>.bak.tmp` へコピーしておき、置き換えに成功したあとで `<path>.bak` にする（1 世代。backup: false で省く。置き換えに失敗したときは、`.bak` を変えない）。
+ * 直前の版は、先に `<path>.<pid>.bak.tmp` へコピーしておき、置き換えに成功したあとで `<path>.bak` にする（1 世代。backup: false で省く。置き換えに失敗したときは、`.bak` を変えない）。
  * 置き換えに 3 回失敗したときは、直接上書きせず例外にする（上書きの途中で止まると、ファイルが壊れるため）。rename は、テストで置き換えを失敗させるための差し込み口。成功したら、いまの印を覚える
  */
 function writeText(path, text, rename, backup) {
-  const tmp = `${path}.${process.pid}.tmp`, bakTmp = `${path}.bak.tmp`;
+  const tmp = `${path}.${process.pid}.tmp`, bakTmp = `${path}.${process.pid}.bak.tmp`;
   try {
     writeFileSync(tmp, text);
     let bakReady = false;

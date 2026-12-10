@@ -88,11 +88,14 @@ function wait(path, o) {
   const interval = Number(o.interval ?? 2000), timeoutMs = Number(o.timeout ?? 0) * 1000;
   const announced = new Set();
   const started = Date.now();
-  let lastBeat = 0, lastBeatError = null;
+  let lastBeat = 0, lastBeatError = null, lastReadError = null;
   const emit = (e) => console.log(JSON.stringify(e));
   const tick = () => {
     let d = null;
-    try { d = readData(path, o.mine); } catch { /* 書き込みの途中などで読めないときは、この回の確認を飛ばす（終了の判定は、読めなくても行う） */ }
+    try { d = readData(path, o.mine); lastReadError = null; } catch (e) { // 読めないときは、この回の確認を飛ばす（終了の判定は、読めなくても行う）。同じ理由は 1 回だけ知らせる（書き込みの途中の一瞬も出うる）
+      if (e.message !== lastReadError) console.error(`見張りがデータを読めません: ${e.message}`);
+      lastReadError = e.message;
+    }
     if (d && Date.now() - lastBeat >= 30000) {
       lastBeat = Date.now();
       try { save(path, touchWatching(readData(path, o.mine), now()), o, { backup: false }); lastBeatError = null; } catch (e) { // 次の回にもう一度試す。同じ理由は 1 回だけ知らせる（見張りと依頼の検出は止めない）

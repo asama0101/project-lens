@@ -60,6 +60,18 @@ test("saveData: 保存すると data.json.bak に直前の内容が入る。初�
   assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), shared(next));
 });
 
+test("saveData: ほかのプロセスの控えの一時ファイル（.bak.tmp）を使わず、消さない", () => {
+  const sub = mkdtempSync(join(dir, "foreign-"));
+  const path = join(sub, "data.json");
+  saveData(path, empty);
+  writeFileSync(`${path}.bak.tmp`, "OTHER"); // ほかのプロセスが、保存の途中で置いたもの
+  const next = { ...empty, settings: { a: 1 } };
+  saveData(path, next);
+  assert.equal(readFileSync(`${path}.bak.tmp`, "utf8"), "OTHER");
+  assert.deepEqual(JSON.parse(readFileSync(`${path}.bak`, "utf8")), shared(empty));
+  assert.deepEqual(readdirSync(sub).sort(), ["data.json", "data.json.bak", "data.json.bak.tmp"], "自分の一時ファイルは残らない");
+});
+
 test("saveData: { backup: false } では .bak が変わらない", () => {
   const sub = mkdtempSync(join(dir, "nobak-"));
   const path = join(sub, "data.json");
