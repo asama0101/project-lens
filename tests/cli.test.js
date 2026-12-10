@@ -65,11 +65,30 @@ test("saveData: ほかのプロセスの控えの一時ファイル（.bak.tmp�
   const path = join(sub, "data.json");
   saveData(path, empty);
   writeFileSync(`${path}.bak.tmp`, "OTHER"); // ほかのプロセスが、保存の途中で置いたもの
+  writeFileSync(`${path}.99999999.bak.tmp`, "OTHER2"); // いまの名前（<pid> つき）の、ほかのプロセスのもの
+  writeFileSync(`${path}.99999999.tmp`, "OTHER3");
   const next = { ...empty, settings: { a: 1 } };
   saveData(path, next);
   assert.equal(readFileSync(`${path}.bak.tmp`, "utf8"), "OTHER");
+  assert.equal(readFileSync(`${path}.99999999.bak.tmp`, "utf8"), "OTHER2");
+  assert.equal(readFileSync(`${path}.99999999.tmp`, "utf8"), "OTHER3");
   assert.deepEqual(JSON.parse(readFileSync(`${path}.bak`, "utf8")), shared(empty));
-  assert.deepEqual(readdirSync(sub).sort(), ["data.json", "data.json.bak", "data.json.bak.tmp"], "自分の一時ファイルは残らない");
+  assert.deepEqual(readdirSync(sub).sort(), ["data.json", "data.json.99999999.bak.tmp", "data.json.99999999.tmp", "data.json.bak", "data.json.bak.tmp"], "自分の一時ファイルは残らない");
+});
+
+test("saveData: 自分の一時ファイル（.<pid>.tmp）を消せなくても、控えの一時ファイル（.<pid>.bak.tmp）は消す", () => {
+  const sub = mkdtempSync(join(dir, "rmfail-"));
+  const path = join(sub, "data.json");
+  saveData(path, empty);
+  const tmp = `${path}.${process.pid}.tmp`;
+  let swapped = false;
+  const rename = (from) => {
+    if (!swapped) { swapped = true; rmSync(from); mkdirSync(from); } // 置き換えの前に、一時ファイルの場所をフォルダにする（rmSync は、フォルダを消せず例外になる）
+    throw new Error("EBUSY");
+  };
+  assert.throws(() => saveData(path, { ...empty, settings: { a: 1 } }, rename), /置き換えられませんでした/);
+  assert.ok(existsSync(tmp), "消せなかった一時ファイル（ここではフォルダ）は残る");
+  assert.ok(!existsSync(`${path}.${process.pid}.bak.tmp`), "控えの一時ファイルは、ほかが消せなくても消える");
 });
 
 test("saveData: { backup: false } では .bak が変わらない", () => {

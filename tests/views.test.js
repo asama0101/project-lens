@@ -6,7 +6,7 @@ import { renderProjects, chipProjects, statusCellHtml, renderProjSort } from "..
 import { renderGantt, CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, doneAskHtml, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
-import { renderSettings } from "../plugins/project-lens/src/ui/views/settings.js";
+import { renderSettings, refreshFoldBadge } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
 import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checklist.js";
 import { renderTaskPop, predEditHtml, predOptionsHtml, predPick } from "../plugins/project-lens/src/ui/views/taskpop.js";
@@ -5377,4 +5377,17 @@ test("全部 Cancelled のプロジェクト: 進捗は 0/0 で、NaN・Infinity
     assert.ok(!/NaN|Infinity/.test(h), view);
   }
   assert.match(renderProjects(d, TODAY, { filter: "AA", view: "list", window: "m6" }), /全体の消化率 <b class="mono">0\/0/);
+});
+
+test("refreshFoldBadge: 節の中の注意が減ったら、閉じた節の見出しの「注意 N 件」を数え直す。0 件になったら消す（見出しの中の注意は数えない）", () => {
+  const note = (inSummary) => ({ closest: (sel) => (inSummary && sel === "summary" ? {} : null) });
+  const badge = { textContent: "注意 2 件", removed: false, remove() { this.removed = true; } };
+  const fold = (notes) => ({ querySelector: (s) => (s === "summary .note.err" ? badge : null), querySelectorAll: () => notes });
+  refreshFoldBadge(fold([note(true), note(false)]));
+  assert.equal(badge.textContent, "注意 1 件");
+  assert.equal(badge.removed, false);
+  refreshFoldBadge(fold([note(true)]));
+  assert.equal(badge.removed, true);
+  assert.doesNotThrow(() => refreshFoldBadge({ querySelector: () => null, querySelectorAll: () => [] }), "見出しに件数が出ていない（開いていた節）ときは、何もしない");
+  assert.doesNotThrow(() => refreshFoldBadge(null));
 });

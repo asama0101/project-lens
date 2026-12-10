@@ -52,7 +52,7 @@ function writeText(path, text, rename, backup) {
     try { renameWithRetry(tmp, path, rename); } catch (e) { throw new Error(`${path} を置き換えられませんでした（${e.message}）。ウイルス対策ソフトや同期ソフトなど、ほかのプログラムが ${basename(path)} を開いていないか確かめて、もう一度実行してください`); }
     if (bakReady) { try { renameSync(bakTmp, `${path}.bak`); } catch (e) { warn(e); } } // 置き換えに成功したあとで、控えを確定する（失敗したときは、1 つ前の控えを残す）
   } finally {
-    try { rmSync(tmp, { force: true }); rmSync(bakTmp, { force: true }); } catch { /* 消せなくても、データは書けている */ }
+    for (const p of [tmp, bakTmp]) { try { rmSync(p, { force: true }); } catch { /* 消せなくても、データは書けている（片方が消せなくても、もう片方は消す） */ } }
   }
   seen.set(resolve(path), stamp(path));
 }

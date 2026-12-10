@@ -182,6 +182,7 @@ test("intake-calendar: 承認の確認なしで calendar-auto を実行し、保
   assert.ok(step3.includes("（見張りから）") && step3.includes("無視"), "見張りからの依頼は、削除確認済みが付いていても calendar-auto");
   const step5 = cal.slice(cal.indexOf("5. `blocked`"), cal.indexOf("6. "));
   for (const w of ["calendar-plan", "見張りからのときは、聞かずに終わる", "実績", "削除しない", "planKey"]) assert.ok(step5.includes(w), w);
+  assert.ok(step5.includes("`warnings`") && step5.includes("設定タブ"), "blocked のときも、warnings（古い設定が残っているときの、設定タブへ移す案内を含む）を伝える");
   const step6 = cal.slice(cal.indexOf("6. "));
   for (const w of ["fetched-remove", "project-lens-fetched-", "blocked"]) assert.ok(step6.includes(w), w);
   assert.doesNotMatch(step5, /利用者に聞く/, "エージェントは質問して待てない");
