@@ -148,7 +148,7 @@ function render() {
   // 描き直しの間、ページが縮んで scrollY が飛ばないよう、#view の高さを保つ
   const prevCount = view.querySelectorAll(".gscroll").length;
   const calTop = S.screen === "schedule" ? view.querySelector("#calslot")?.getBoundingClientRect().top : null; // スケジュールは、カレンダーの画面上の位置を保つ（上の入力欄が開閉しても、押した枠が動かない）
-  const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, prevX = window.scrollX, chipsLeft = view.querySelector(".chips-row")?.scrollLeft ?? 0;
+  const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, prevX = window.scrollX;
   const tblLeft = [...view.querySelectorAll(".tscroll")].map((c) => c.scrollLeft); // リストの表の横の位置（描き直しても保つ。削除・繰り返しなどの編集で頭に戻らない）
   const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
   const tlLeft = view.querySelector(".tl-scroll")?.scrollLeft; // 日表示の時間軸の横の位置（重なる枠の列が多い日。開始・終了・ドラッグで描き直しても戻らない）
@@ -176,17 +176,6 @@ function render() {
   if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了したタスクを隠すなど)、位置は保つ
   else bars.forEach((c) => { c.scrollLeft = prevLeft; });
   S.resetScroll = false;
-  // チップの行(横スクロール)は、描き直しても位置を保つ。選択中のチップが見えなければ、行の中だけを動かす(scrollIntoView はページの縦も動かすので使わない)
-  const chips = view.querySelector(".chips-row");
-  if (chips) {
-    chips.scrollLeft = chipsLeft;
-    const on = chips.querySelector('[aria-pressed="true"]');
-    if (on) {
-      const rr = chips.getBoundingClientRect(), cr = on.getBoundingClientRect();
-      if (cr.left < rr.left) chips.scrollLeft -= rr.left - cr.left + 8;
-      else if (cr.right > rr.right) chips.scrollLeft += cr.right - rr.right + 8;
-    }
-  }
   if (S.focusSel) {
     let el = null;
     try { el = view.querySelector(S.focusSel); } catch { /* 不正なセレクタは無視 */ }
@@ -768,7 +757,6 @@ view.addEventListener("click", (e) => {
   if (q("[data-showclosed]")) { S.prefs = { ...S.prefs, showClosed: !S.prefs.showClosed }; savePrefs(S.prefs); render(); return; }
   if (q("[data-gotoday]")) { scrollToday(true); return; }
   const f = q("[data-filter]"); if (f) { S.filter = f.dataset.filter; S.resetScroll = true; render(); return; }
-  const o = q("[data-open]"); if (o) { S.filter = o.dataset.open; S.screen = "list"; S.resetScroll = true; render(); return; }
   if (q("[data-addproject]")) { addProjectNow(); return; }
   const rp = q("[data-rmpre]");
   if (rp) { const [id, pre] = rp.dataset.rmpre.split("|"); apply((d) => updateTask(d, id, { predecessors: d.tasks.find((t) => t.id === id).predecessors.filter((x) => x !== pre) }, today), "前のタスクを外しました"); return; }
@@ -2134,15 +2122,6 @@ $("claudebar").addEventListener("keydown", (e) => {
   else if (e.target.matches("[data-ib-text]") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendRequest(); }
 });
 
-// チップの行はスクロールバーを出さないので、マウスの縦のホイールで横に動かせるようにする(横スワイプ・Shift + ホイールは、ブラウザが横に動かす)
-view.addEventListener("wheel", (e) => {
-  const row = e.target.closest(".chips-row");
-  if (!row || row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-  const atEnd = e.deltaY > 0 ? row.scrollLeft >= row.scrollWidth - row.clientWidth - 0.5 : row.scrollLeft <= 0;
-  if (atEnd) return; // 行の端に着いていたら、ページのスクロールに任せる
-  row.scrollLeft += e.deltaY;
-  e.preventDefault();
-}, { passive: false });
 let depsQueued = false;
 window.addEventListener("resize", () => {
   syncSticky();

@@ -445,29 +445,12 @@ test("theme.css: .gstrip は sticky で、top に --pgh を含み、複製の窓
   assert.match(css, /#view \.gstrip \.gsv\{[^}]*overflow:hidden/);
 });
 
-// ---- 絞り込みチップ: 1 行に収めて、横にスクロールする ----
-test("theme.css: チップの行は折り返さず横にスクロールし、プロジェクト名のプルダウン・追加ボタンは固定のまま", () => {
-  assert.match(css, /#view \.ptool\{[^}]*display:flex[^}]*flex-wrap:nowrap/);
-  assert.match(css, /#view \.ptool \.chips-row\{[^}]*display:flex[^}]*flex-wrap:nowrap[^}]*overflow-x:auto[^}]*min-width:0/);
-  assert.match(css, /#view \.ptool \.chips-row \.chip-btn\{[^}]*flex:none/);
-  assert.match(css, /#view \.ptool \.ptool-end\{[^}]*flex:none/);
-});
-
-test("app.js: 描き直しで、チップの行の横位置を保ち、選択中のチップが見えなければ行の中だけを動かす（scrollIntoView は使わない: ページの縦が動くため）", () => {
-  const fn = src.slice(src.indexOf("function render()"), src.indexOf("function focusSelector"));
-  assert.match(fn, /\.chips-row/);
-  assert.match(fn, /chipsLeft/);
-  assert.doesNotMatch(fn, /scrollIntoView\(\{ block: "nearest"/, "ページの縦を動かす scrollIntoView を、チップに使わない");
-  assert.match(fn, /aria-pressed="true"/);
-});
-
-test("チップの行はスクロールバーを出さず（高さが 5 件のときと同じ）、縦のホイールで横に動く", () => {
-  assert.match(css, /#view \.ptool \.chips-row\{[^}]*scrollbar-width:none/);
-  assert.match(css, /#view \.ptool \.chips-row::-webkit-scrollbar\{display:none\}/);
-  const w = src.slice(src.indexOf('closest(".chips-row")') - 200, src.indexOf('closest(".chips-row")') + 500);
-  assert.match(w, /addEventListener\("wheel"/);
-  assert.match(w, /row\.scrollLeft \+= e\.deltaY/);
-  assert.match(w, /passive: false/);
+// ---- 上の帯: 1 行（チップはない） ----
+test("theme.css・app.js: 上の帯は 1 行の flex（.ptool-row。狭い幅では折り返す）。チップの規則・横スクロールのコードは残っていない", () => {
+  assert.match(css, /#view \.ptool\{[^}]*display:flex/);
+  assert.match(css, /#view \.ptool \.ptool-row\{[^}]*display:flex[^}]*flex-wrap:wrap[^}]*min-width:0/);
+  for (const gone of ["chips-row", "ptool-end"]) assert.ok(!css.includes(gone), `theme.css に ${gone} が残っていない`);
+  for (const gone of ["chips-row", "chipsLeft"]) assert.ok(!src.includes(gone), `app.js に ${gone} が残っていない`);
 });
 
 test("theme.css: 日付軸の複製（.gstrip、z-index:6）は、本物の日付軸（.g-head、z-index:5）より上に描く（同じ値だと、境目で本物が複製の上に描かれ、目盛りが見出しの下へ滑り込む。実測）", () => {
@@ -479,12 +462,6 @@ test("app.js: alignGScrolls は、代入で値が変わったときだけ aligne
   const al = stk.slice(stk.indexOf("function alignGScrolls"), stk.indexOf("const aligned = new WeakMap"));
   assert.match(al, /const before = gs\.scrollLeft/);
   assert.match(al, /if \(gs\.scrollLeft !== before\) aligned\.set\(gs, gs\.scrollLeft\)/);
-});
-
-test("app.js: チップの行のホイールは、行の端に着いていたら素通しにする（ページが動かなくなる罠にしない）", () => {
-  const w = src.slice(src.indexOf('closest(".chips-row")') - 100, src.indexOf('closest(".chips-row")') + 700);
-  assert.match(w, /scrollWidth - row\.clientWidth/);
-  assert.match(w, /row\.scrollLeft <= 0/);
 });
 
 test("app.js: プロジェクト名のプルダウン（data-projectpick）で絞り込む。大項目の絞り込み（S.group・data-groupfilter）はもう持たない", () => {
@@ -2310,4 +2287,17 @@ test("app.js: 描き直しで、リストの表の横位置（.tscroll を順番
   assert.match(fn, /view\.querySelectorAll\("\.tscroll"\)\.forEach\(\(c, i\) => \{ c\.scrollLeft = tblLeft\[i\] \?\? 0; \}\)/);
   assert.match(fn, /prevX = window\.scrollX/);
   assert.match(fn, /window\.scrollTo\(prevX, prevY\)/);
+});
+
+test("theme.css: ガントの固定の帯（.gtop）は、道具と凡例を 1 行に並べる（凡例は右端・小さめで、足りなければ凡例の中で折り返す。1100px 以下は、凡例を次の行へ）", () => {
+  assert.match(css, /\.gtop\{[^}]*display:flex[^}]*flex-wrap:nowrap[^}]*align-items:center/);
+  assert.match(css, /\.gtop \.gtools\{[^}]*margin-bottom:0/);
+  assert.match(css, /\.gtop \.legend\{[^}]*flex:1 1 0[^}]*min-width:0[^}]*margin:0 0 0 auto[^}]*font-size:11px[^}]*justify-content:flex-end/);
+  assert.match(css, /@media \(max-width:1100px\)\{\.gtop\{flex-wrap:wrap\}\.gtop \.legend\{flex:1 1 100%;justify-content:flex-start\}\}/);
+});
+
+test("app.js・theme.css: 見出しの「⋯」のメニューと「編集する」は、なくした（S.pmenu・closePmenuDom・data-pmenu・.pmenu・見出しの data-open の処理）", () => {
+  for (const gone of ["S.pmenu", "pmenu", "closePmenuDom", "data-pmenu"]) assert.ok(!src.includes(gone), `app.js に ${gone} が残っている`);
+  assert.ok(!css.includes("pmenu") && !css.includes("pm-info"), "theme.css に「⋯」のメニューの規則が残っている");
+  assert.ok(!/const o = q\("\[data-open\]"\)/.test(src), "見出しの「編集する」の処理が残っている");
 });

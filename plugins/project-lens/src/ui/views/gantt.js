@@ -1,7 +1,6 @@
 // ガントチャート。位置と幅はすべて範囲全体に対する % で表し、画面幅に追従させる。
 import { addDays, diffDays } from "../../core/dates.js";
 import { ganttRows, ganttLayout, timeTicks, projectProgress, projectFlags, lateInfoOf } from "../../core/metrics.js";
-import { projectHours } from "../../core/workload.js";
 import { restDayChecker } from "../../core/holidays.js";
 import { groupSections, filterTasks, sectionKinds, foldKey, foldSummary, projectFoldKeys } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
@@ -135,7 +134,6 @@ export function renderGantt(data, projectIds, today, opts = {}) {
     const plock = none ? null : lockReasonOfProject(p); // 完了したプロジェクト: ドラッグ・取っ手・×・＋・＋ マイルストーンを出さない（状態の選択だけ使える）
     const g = geo.get(p.id);
     const prog = none ? null : projectProgress(data, p.id);
-    const hh = none ? null : projectHours(data, p.id);
     const pct = none ? 0 : Math.round(prog.rate * 100);
     const flags = none ? [] : projectFlags(data, p.id, today);
     const ms = g.milestones;
@@ -161,7 +159,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
 
     const foldBtn = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(data.tasks, p.id), folded); // 絞り込み中は、畳みを無視するので出さない
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button>${foldBtn}</div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}${foldBtn}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button>${foldBtn}</div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span>${flagPills(data, p.id, today, flags)}${foldBtn}</div></div></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);
