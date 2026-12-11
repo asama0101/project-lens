@@ -855,3 +855,4 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .pmenu .pop{left:auto;right:0}
 #view .pmenu .pop .btn{font-size:13px;padding:7px 14px;border-radius:0} /* 「すべて畳む」の小さい文字・余白（.btn.foldall）を、メニューの項目の大きさにそろえる */
 #view .pmenu .pop .pm-info{display:block;padding:7px 14px;font-size:12px;color:var(--muted);white-space:nowrap}
+#view .pgstick:has(.pmenu.open),#view .pstick:has(.pmenu.open){z-index:9} /* 開いている「⋯」のメニューが、次のプロジェクトの見出し（同じ sticky の重なり）の下に隠れないよう、その見出しを前へ出す */

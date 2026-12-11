@@ -706,6 +706,10 @@ function armDel(btn) {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && armedDel) { disarmDel(); e.stopPropagation(); } }, true);
 view.addEventListener("focusout", (e) => { if (armedDel && e.target === armedDel.btn) disarmDel(); });
 
+/** 見出しの「⋯」のメニューを、描き直さずに閉じる（押した要素を DOM に残すため）。状態（S.pmenu）は、呼ぶ側が null にする */
+function closePmenuDom() {
+  for (const m of view.querySelectorAll(".pmenu.open")) { m.classList.remove("open"); m.querySelector("[data-pmenu]")?.setAttribute("aria-expanded", "false"); }
+}
 view.addEventListener("click", (e) => {
   const q = (sel) => e.target.closest(sel);
   const dbtn = q("[data-del],[data-pdel],[data-msdel],[data-delsess]");
@@ -714,7 +718,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-projsort]")) { S.projSort = !S.projSort; render(); return; } // プロジェクトの並べ替えの窓を開閉する
   const pmn = q("[data-pmenu]");
   if (pmn) { S.pmenu = S.pmenu === pmn.dataset.pmenu ? null : pmn.dataset.pmenu; render(); return; } // 見出しの「⋯」のメニューを開閉する（同時に開けるのは 1 つ）
-  if (S.pmenu && !q(".pmenu .pop")) { S.pmenu = null; render(); } // メニューの外を押したら閉じる（続く処理は、そのまま行う）
+  if (S.pmenu && !q(".pmenu .pop")) { S.pmenu = null; closePmenuDom(); } // メニューの外を押したら閉じる（続く処理は、そのまま行う。描き直すと、押した要素が DOM から外れて、続く処理が落ちる）
   const pm = q("[data-projmv]");
   if (pm) { const [pid, dl] = pm.dataset.projmv.split(":"); apply((d) => moveProjectOrder(d, pid, Number(dl))); return; } // 1 回押すごとに保存する。窓は開いたまま
   const ckt = q("[data-cktoggle]");

@@ -2287,7 +2287,8 @@ test("theme.css: ガントの固定の帯（.gtop）は、道具と凡例を 1 �
 test("app.js: 見出しの「⋯」のメニュー（S.pmenu）は、押すと開閉し（同時に 1 つ）、外を押す・Esc・すべて畳む・編集するで閉じる。ガント・リスト以外の画面では閉じる", () => {
   assert.match(src, /pmenu: null/);
   assert.match(src, /const pmn = q\("\[data-pmenu\]"\);\s*if \(pmn\) \{ S\.pmenu = S\.pmenu === pmn\.dataset\.pmenu \? null : pmn\.dataset\.pmenu; render\(\); return; \}/);
-  assert.match(src, /if \(S\.pmenu && !q\("\.pmenu \.pop"\)\) \{ S\.pmenu = null; render\(\); \}/);
+  assert.match(src, /if \(S\.pmenu && !q\("\.pmenu \.pop"\)\) \{ S\.pmenu = null; closePmenuDom\(\); \}/, "画面の中を押したときは、描き直さずに DOM の上で閉じる（描き直すと、押した要素が外れて、続く処理が落ちる）");
+  assert.match(src, /function closePmenuDom\(\) \{[^}]*classList\.remove\("open"\)[^}]*aria-expanded", "false"/);
   assert.match(src, /if \(S\.pmenu && !e\.target\.closest\("#view"\)\) \{ S\.pmenu = null; render\(\); \}/, "画面の外（ヘッダー・余白）のクリックでも閉じる");
   assert.match(src, /if \(fa\) \{ S\.pmenu = null; S\.folded = toggleFolds/);
   assert.match(src, /const o = q\("\[data-open\]"\); if \(o\) \{ S\.pmenu = null; S\.filter = o\.dataset\.open;/);
@@ -2302,4 +2303,8 @@ test("theme.css: 見出しの「⋯」のメニューは、右そろえ（右端
   assert.match(css, /#view \.pmenu \.pop\{[^}]*left:auto[^}]*right:0/);
   assert.match(css, /#view \.pmenu \.pop \.pm-info\{[^}]*white-space:nowrap/);
   assert.match(css, /#view \.pmenu \.pop \.btn\{[^}]*font-size:13px[^}]*padding:7px 14px/, "すべて畳む（.btn.foldall）も、ほかの項目と同じ大きさ");
+});
+
+test("theme.css: 「⋯」を開いている見出しは、次のプロジェクトの見出しより前へ出す（メニューが、次の見出しの下に隠れない）", () => {
+  assert.match(css, /#view \.pgstick:has\(\.pmenu\.open\),#view \.pstick:has\(\.pmenu\.open\)\{z-index:9\}/);
 });
