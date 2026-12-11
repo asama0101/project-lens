@@ -529,11 +529,8 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view{overflow-anchor:none} /* 描き直しのたびに、ブラウザのスクロール位置の補正(スクロールアンカー)で縦の位置が数 px ずれるのを防ぐ。位置は render が戻す */
 #view .gprojects{display:block}
 #view .ptool{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
-#view .ptool .chips-row{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;flex:1 1 auto;min-width:0;scrollbar-width:none} /* 1 行に収めて横にスクロールする(プロジェクトが何件でも、固定の行の高さが変わらない) */
-#view .ptool .chips-row::-webkit-scrollbar{display:none} /* スクロールバーを出すと、固定の行が 15px 高くなる(プロジェクトの数で高さが変わる)。縦のホイール・横スワイプ・Tab で動かす */
-#view .ptool .chips-row .chip-btn{flex:none;white-space:nowrap}
-#view .ptool .ptool-end{display:flex;flex:none;align-items:center;gap:8px}
-#view .ptool .ptool-end [data-tq]{width:11em} /* 検索欄。固定の行の高さ（--th）は変えない */
+#view .ptool .ptool-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 auto;min-width:0}
+#view .ptool [data-tq]{width:11em} /* 検索欄。固定の行の高さ（--th）は変えない */
 #view .pgstick{position:sticky;top:calc(var(--hh,0px) + var(--th,0px) + var(--gh,0px));z-index:7;background:var(--surface)} /* プロジェクトの見出し。枠(.gscroll)の外に置くので、画面の縦スクロールで留まり、次のプロジェクトに入ると入れ替わる。--gh は操作の帯(.gtop)の高さ */
 #view .pg-head{position:static;width:auto;background:var(--surface);padding:2px 0 6px;margin-bottom:0} /* 見出しは枠の外なので、横の sticky も幅の指定も要らない。すきまを作らない(padding-bottom) */
 #view .gscroll{overflow-x:auto;overflow-y:hidden} /* 枠は横だけにスクロールする。縦はページが動く */
@@ -5590,7 +5587,7 @@ return { predEditHtml, predOptionsHtml, predPick, startInputHtml, taskFieldHtml,
 })();
 
 /* src/ui/views/project.js */
-const { statusCellHtml, chipProjects, renderProjects, renderProjSort } = (() => {
+const { statusCellHtml, renderProjects, renderProjSort } = (() => {
 // プロジェクト画面: 絞り込み × ガント／リスト、右に「今日のタスク」「この週のタスク候補」
 
 
@@ -5719,9 +5716,6 @@ function renderList(data, p, today, opts) {
     <div style="margin-top:18px">${delProj}</div></section>`;
 }
 
-/** タブに出すプロジェクト（状態が「完了」でないもの。選択中のものは出す） */
-const chipProjects = (data, filter) => data.projects.filter((p) => p.status !== "完了" || p.id === filter);
-
 /**
  * @param opts.filter  "all"・"none"（プロジェクトなし）・projectId
  * @param opts.view    "gantt" | "list"
@@ -5738,9 +5732,6 @@ function renderProjects(data, today, opts = {}) {
   }
   const filter = opts.filter && (data.projects.some((p) => p.id === opts.filter) || (opts.filter === "none" && hasNone)) ? opts.filter : "all";
   const ids = filter === "all" ? [...data.projects.filter((p) => opts.showClosed || !isProjectClosed(p)).map((p) => p.id), ...(hasNone ? [null] : [])] : [filter === "none" ? null : filter];
-  // チップは、状態が「完了」のプロジェクトを出さない(選択中のあいだだけ出す)。完了のものも、プルダウンから選べる。名前だけ（状態はプルダウンに出す）
-  const chips = [["all", "すべて"], ...chipProjects(data, filter).map((p) => [p.id, p.name]), ...(hasNone ? [["none", NO_PROJECT.name]] : [])]
-    .map(([k, l]) => `<button class="chip-btn" data-filter="${esc(k)}" aria-pressed="${filter === k}">${esc(l)}</button>`).join("");
   const pick = `<label class="pfilter">プロジェクト <select class="in sm" data-projectpick aria-label="プロジェクト名で絞り込み"><option value="all"${filter === "all" ? " selected" : ""}>すべて</option>${data.projects.map((p) => `<option value="${esc(p.id)}"${p.id === filter ? " selected" : ""}>${esc(p.name)}（${esc(p.status)}）</option>`).join("")}${hasNone ? `<option value="none"${filter === "none" ? " selected" : ""}>${NO_PROJECT.name}</option>` : ""}</select></label>`;
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
@@ -5750,10 +5741,9 @@ function renderProjects(data, today, opts = {}) {
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) })) : "";
-  // チップはプロジェクトの数だけ並ぶので、1 行に収めて横にスクロールする(折り返すと、固定の行が高くなり、表が見えなくなる)。プロジェクト名のプルダウンと追加ボタンは、スクロールの外
   const sortBtn = `<button class="chip-btn" data-projsort aria-pressed="${!!opts.projSort}" title="プロジェクトの並び順を変えます">並べ替え</button>`;
-  return `<div class="toolbar ptool"><div class="chips-row" role="group" aria-label="プロジェクトで絞り込み">${chips}</div>
-    <div class="ptool-end"><button class="chip-btn" data-showclosed aria-pressed="${!!opts.showClosed}">完了を表示</button>${find}${pick}${sortBtn}${addBtn}</div></div>
+  const closedChk = `<label class="pfilter"><input type="checkbox" data-showclosed${opts.showClosed ? " checked" : ""}> 完了を表示</label>`; // 「すべて」のとき、完了したプロジェクトも並べるか（プルダウンからは、完了したプロジェクトも選べる）
+  return `<div class="toolbar ptool"><div class="ptool-row">${pick}${find}${closedChk}${sortBtn}${addBtn}</div></div>
     ${body}${pop}${opts.projSort ? renderProjSort(data) : ""}`;
 }
 
@@ -5766,7 +5756,7 @@ function renderProjSort(data) {
     <ol class="psort-l">${rows}</ol></div>`;
 }
 
-return { statusCellHtml, chipProjects, renderProjects, renderProjSort };
+return { statusCellHtml, renderProjects, renderProjSort };
 })();
 
 /* src/ui/views/todo.js */
@@ -7279,7 +7269,7 @@ function render() {
   // 描き直しの間、ページが縮んで scrollY が飛ばないよう、#view の高さを保つ
   const prevCount = view.querySelectorAll(".gscroll").length;
   const calTop = S.screen === "schedule" ? view.querySelector("#calslot")?.getBoundingClientRect().top : null; // スケジュールは、カレンダーの画面上の位置を保つ（上の入力欄が開閉しても、押した枠が動かない）
-  const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, chipsLeft = view.querySelector(".chips-row")?.scrollLeft ?? 0;
+  const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY;
   const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
   const tlLeft = view.querySelector(".tl-scroll")?.scrollLeft; // 日表示の時間軸の横の位置（重なる枠の列が多い日。開始・終了・ドラッグで描き直しても戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
@@ -7306,17 +7296,6 @@ function render() {
   if (S.resetScroll || !prevCount || !bars.length) scrollToday(false); // 枠の数が変わっても(完了したタスクを隠すなど)、位置は保つ
   else bars.forEach((c) => { c.scrollLeft = prevLeft; });
   S.resetScroll = false;
-  // チップの行(横スクロール)は、描き直しても位置を保つ。選択中のチップが見えなければ、行の中だけを動かす(scrollIntoView はページの縦も動かすので使わない)
-  const chips = view.querySelector(".chips-row");
-  if (chips) {
-    chips.scrollLeft = chipsLeft;
-    const on = chips.querySelector('[aria-pressed="true"]');
-    if (on) {
-      const rr = chips.getBoundingClientRect(), cr = on.getBoundingClientRect();
-      if (cr.left < rr.left) chips.scrollLeft -= rr.left - cr.left + 8;
-      else if (cr.right > rr.right) chips.scrollLeft += cr.right - rr.right + 8;
-    }
-  }
   if (S.focusSel) {
     let el = null;
     try { el = view.querySelector(S.focusSel); } catch { /* 不正なセレクタは無視 */ }
@@ -9262,15 +9241,6 @@ $("claudebar").addEventListener("keydown", (e) => {
   else if (e.target.matches("[data-ib-text]") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendRequest(); }
 });
 
-// チップの行はスクロールバーを出さないので、マウスの縦のホイールで横に動かせるようにする(横スワイプ・Shift + ホイールは、ブラウザが横に動かす)
-view.addEventListener("wheel", (e) => {
-  const row = e.target.closest(".chips-row");
-  if (!row || row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-  const atEnd = e.deltaY > 0 ? row.scrollLeft >= row.scrollWidth - row.clientWidth - 0.5 : row.scrollLeft <= 0;
-  if (atEnd) return; // 行の端に着いていたら、ページのスクロールに任せる
-  row.scrollLeft += e.deltaY;
-  e.preventDefault();
-}, { passive: false });
 let depsQueued = false;
 window.addEventListener("resize", () => {
   syncSticky();

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addDays, diffDays } from "../plugins/project-lens/src/core/dates.js";
-import { renderProjects, chipProjects, statusCellHtml, renderProjSort } from "../plugins/project-lens/src/ui/views/project.js";
+import { renderProjects, statusCellHtml, renderProjSort } from "../plugins/project-lens/src/ui/views/project.js";
 import { renderGantt, CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels } from "../plugins/project-lens/src/ui/views/gantt.js";
 import { slotHtml, doneAskHtml, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
@@ -43,7 +43,7 @@ test("renderProjects: 画面内の「ガント／リスト」切り替え（data
   for (const view of ["gantt", "list"]) {
     const html = renderProjects(d, TODAY, { filter: "AA", view, window: "m6", hideDone: true });
     assert.doesNotMatch(html, /data-pview/);
-    assert.match(html, /data-filter="AA" aria-pressed="true"/, view);
+    assert.match(html, /<option value="AA" selected>/, view);
   }
 });
 
@@ -721,15 +721,15 @@ test("renderProjects: 全プロジェクトが閉じて隠れたとき、ガン�
   for (const view of ["gantt", "list"]) {
     const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
     assert.ok(html.includes("完了したプロジェクトを隠しています。『完了を表示』を押すと、また出ます。"), view);
-    assert.match(html, /<button class="chip-btn" data-showclosed aria-pressed="false">完了を表示<\/button>/, view);
+    assert.match(html, /<input type="checkbox" data-showclosed> 完了を表示/, view);
     assert.deepEqual(shownNames(html, view), [], view);
   }
 });
 
-test("renderProjects: 「完了を表示」のボタンは、ガント・リストの両方に出て、aria-pressed は showClosed", () => {
+test("renderProjects: 「完了を表示」のチェックボックスは、ガント・リストの両方に出て、checked は showClosed", () => {
   for (const view of ["gantt", "list"]) {
-    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6" }), /data-showclosed aria-pressed="false">完了を表示</, view);
-    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6", showClosed: true }), /data-showclosed aria-pressed="true">完了を表示</, view);
+    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6" }), /<input type="checkbox" data-showclosed> 完了を表示</, view);
+    assert.match(renderProjects(load(), TODAY, { filter: "all", view, window: "m6", showClosed: true }), /<input type="checkbox" data-showclosed checked> 完了を表示</, view);
   }
 });
 
@@ -1630,37 +1630,33 @@ test("renderGantt（編集画面）: プロジェクトごとに .pgstick と .g
   }
 });
 
-test("renderProjects: チップは .chips-row に入り、プロジェクト名のプルダウンと「＋ プロジェクトを追加」は .ptool-end に入る（30 プロジェクトでも同じ形）", () => {
+test("renderProjects: 上の帯は 1 行（チップなし）。プルダウン・検索・状態・完了を表示・並べ替え・追加の順に並ぶ（30 プロジェクトでも同じ形）。見出しの名前の data-filter は残る", () => {
   const d = load();
   for (let i = 0; i < 27; i++) d.projects.push({ ...d.projects[1], id: `Z${i}`, name: `追加 ${i}` });
   for (const view of ["gantt", "list"]) {
     const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
-    const tool = html.slice(html.indexOf('<div class="toolbar ptool">'), html.indexOf('<div class="cols'));
-    const row = tool.slice(tool.indexOf('<div class="chips-row"'), tool.indexOf('<div class="ptool-end">'));
-    assert.equal(count(tool, /class="chips-row"/g), 1, view);
-    assert.equal(count(row, /data-filter="/g), 32, `${view}: すべて + 30 プロジェクト + プロジェクトなしのチップが全部 .chips-row の中`);
-    assert.ok(!row.includes("data-addproject") && !row.includes("data-projectpick"), `${view}: 追加ボタンとプルダウンは、スクロールする行の外`);
-    const end = tool.slice(tool.indexOf('<div class="ptool-end">'));
-    assert.ok(end.includes("data-addproject") && end.includes("data-projectpick"), view);
+    const t0 = html.indexOf('<div class="toolbar ptool">'), tool = html.slice(t0, html.indexOf("</div></div>", t0));
+    assert.ok(!html.includes("chips-row"), `${view}: チップの行がない`);
+    assert.equal(count(tool, /data-filter="/g), 0, `${view}: 上の帯に、チップの data-filter ボタンがない`);
+    const at = ["data-projectpick", "data-tq", "data-tstatus", "data-showclosed", "data-projsort", "data-addproject"].map((k) => tool.indexOf(k));
+    assert.ok(at.every((n) => n >= 0) && at.every((n, i) => i === 0 || n > at[i - 1]), `${view}: 順 ${at}`);
+    assert.equal(count(tool, /class="ptool-row"/g), 1, view);
+    assert.ok(html.includes('class="proj-name" data-filter="AA"') || view === "list", `${view}: 見出しのプロジェクト名の data-filter は残る`);
     assert.ok(!html.includes("data-groupfilter"), `${view}: 大項目の絞り込みはない`);
   }
 });
 
-test("絞り込みのチップは、状態が「完了」のプロジェクトを出さない（選択中のあいだだけ出す）。プルダウンには、完了も含む全プロジェクトが出る", () => {
+test("プルダウンには、完了も含む全プロジェクトが出る（チップはない）", () => {
   const d = load();
   d.projects[1].status = "完了"; // B
-  const chipIds = (html) => [...html.slice(html.indexOf('<div class="chips-row"'), html.indexOf('<div class="ptool-end">')).matchAll(/data-filter="([^"]+)"/g)].map((m) => m[1]);
   const opts = (html) => [...html.slice(html.indexOf("data-projectpick"), html.indexOf("</select>", html.indexOf("data-projectpick"))).matchAll(/<option value="([^"]+)"( selected)?>/g)].map((m) => [m[1], !!m[2]]);
   for (const view of ["gantt", "list"]) {
     const all = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
-    assert.deepEqual(chipIds(all), ["all", "AA", "AC", "none"], `${view}: 完了の AB はチップに出ない`);
     assert.deepEqual(opts(all).map((o) => o[0]), ["all", "AA", "AB", "AC", "none"], `${view}: プルダウンには AB も出る`);
     assert.deepEqual(opts(all).filter((o) => o[1]), [["all", true]], `${view}: すべてが選択中`);
     const b = renderProjects(d, TODAY, { filter: "AB", view, window: "m6" });
-    assert.deepEqual(chipIds(b), ["all", "AA", "AB", "AC", "none"], `${view}: 完了の AB を選んでいるあいだは、AB のチップが出る`);
     assert.deepEqual(opts(b).filter((o) => o[1]), [["AB", true]], `${view}: プルダウンも AB が選択中`);
   }
-  assert.deepEqual(chipIds(renderProjects(load(), TODAY, { filter: "all", view: "list" })), ["all", "AA", "AB", "AC", "none"], "完了がなければ、全部出る");
 });
 
 test("renderList: .twrap は表（.tlist）だけを含み、メモ・マイルストーン・履歴は .twrap の外", () => {
@@ -1911,13 +1907,12 @@ test("urgentInput: 件名・開始日・期限のどれかが空なら、欄の�
 
 // ---- プロジェクトなしのタスク（サンプルの ZZ-0001） ----
 const noneOpt = (html) => /<option value="none"[^>]*>プロジェクトなし<\/option>/.test(html);
-const noneChip = (html) => /<button class="chip-btn" data-filter="none"[^>]*>プロジェクトなし<\/button>/.test(html);
 
-test("リスト: プロジェクトなしのタスクが、末尾の「プロジェクトなし」の区切りに出る。チップと選択欄にも出る", () => {
+test("リスト: プロジェクトなしのタスクが、末尾の「プロジェクトなし」の区切りに出る。選択欄にも出る", () => {
   const html = renderProjects(load(), TODAY, { view: "list" });
   assert.ok(html.includes('data-row="ZZ-0001"'));
   assert.ok(html.includes('aria-label="プロジェクトなし"'));
-  assert.ok(noneChip(html) && noneOpt(html));
+  assert.ok(noneOpt(html));
   assert.ok(html.indexOf('data-row="ZZ-0001"') > html.indexOf('data-row="AC-0001"') || html.indexOf('data-row="ZZ-0001"') > html.indexOf('data-row="AA-0001"'));
   const sec = html.slice(html.indexOf('aria-label="プロジェクトなし"'));
   for (const bad of ["data-pdel", "data-msadd", "data-pf=", "稼働", "data-addat"]) assert.ok(!sec.includes(bad), bad);
@@ -1927,7 +1922,7 @@ test("リスト: 絞り込みは AA で ZZ-0001 を隠し、none で ZZ-0001 だ
   assert.ok(!renderProjects(load(), TODAY, { view: "list", filter: "AA" }).includes('data-row="ZZ-0001"'));
   const html = renderProjects(load(), TODAY, { view: "list", filter: "none" });
   assert.ok(html.includes('data-row="ZZ-0001"') && !html.includes('data-row="AA-0001"'));
-  assert.ok(/data-filter="none" aria-pressed="true"/.test(html) && /<option value="none" selected>/.test(html));
+  assert.ok(/<option value="none" selected>/.test(html));
 });
 
 test("ガント: プロジェクトなしの行が出る。見出し・全体バー・マイルストーンは出ない", () => {
@@ -1950,7 +1945,7 @@ test("プロジェクトなしのタスクしかない（projects が空）デ�
 test("プロジェクトなしのタスクがなければ、区切りも選択肢も出ない。none の絞り込みは all に戻る", () => {
   const d = load(); d.tasks = d.tasks.filter((t) => t.projectId != null);
   const html = renderProjects(d, TODAY, { view: "list", filter: "none" });
-  assert.ok(!noneChip(html) && !noneOpt(html) && html.includes('data-row="AA-0001"'));
+  assert.ok(!noneOpt(html) && html.includes('data-row="AA-0001"'));
 });
 
 test("スケジュールの右の列の候補・選んだ日の予定: プロジェクトなしのタスクは、プロジェクト名の欄に「プロジェクトなし」と出る", () => {
@@ -2725,17 +2720,16 @@ test("renderProjects: 絞り込み中は、グループの「＋」（追加の�
   }
 });
 
-test("renderProjects: 検索欄（data-tq）・状態のプルダウン（data-tstatus）は上の帯の右端（.ptool-end）に出る。入力した値と選んだ状態が入り、絞り込み中だけ解除の「×」（data-tclear）が出る。帯の中のチップは変わらない", () => {
+test("renderProjects: 検索欄（data-tq）・状態のプルダウン（data-tstatus）は上の帯の 1 行（.ptool-row）に出る。入力した値と選んだ状態が入り、絞り込み中だけ解除の「×」（data-tclear）が出る。", () => {
   const d = load();
   for (const view of ["list", "gantt"]) {
     const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
     const tool = html.slice(html.indexOf('<div class="toolbar ptool">'), html.indexOf('<div class="cols'));
-    const end = tool.slice(tool.indexOf('<div class="ptool-end">'));
+    const end = tool.slice(tool.indexOf('<div class="ptool-row">'));
     assert.ok(end.includes("data-tq") && end.includes("data-tstatus") && !end.includes("data-tclear"), view);
-    assert.ok(!tool.slice(0, tool.indexOf('<div class="ptool-end">')).includes("data-tq"), "チップの行には入らない");
     assert.ok(/data-tq[^>]*value=""/.test(end));
     const on = renderProjects(d, TODAY, { filter: "all", view, window: "m6", q: "ベンダー<", status: "Waiting" });
-    const end2 = on.slice(on.indexOf('<div class="ptool-end">'), on.indexOf('<div class="cols'));
+    const end2 = on.slice(on.indexOf('<div class="ptool-row">'), on.indexOf('<div class="cols'));
     assert.ok(end2.includes('value="ベンダー&lt;"') && /<option value="Waiting" selected>/.test(end2) && end2.includes("data-tclear"), end2);
     assert.ok(!end2.includes('ベンダー<"'), "エスケープ");
   }
@@ -3334,34 +3328,9 @@ test("PROJECT_STATUS_CLASS: 状態ごとのクラス", () => {
   assert.deepEqual(PROJECT_STATUS_CLASS, { 進行中: "prog", 保留: "hold", 完了: "done" });
 });
 
-test("chipProjects: 完了は出さない。選択中なら出す", () => {
-  const d = load();
-  d.projects[0].status = "完了"; d.projects[1].status = "保留"; d.projects[2].status = "進行中";
-  const [a, b, c] = d.projects.map((p) => p.id);
-  assert.deepEqual(chipProjects(d, "all").map((p) => p.id), [b, c]);
-  assert.deepEqual(chipProjects(d, a).map((p) => p.id), [a, b, c]);
-  d.projects[0].status = "進行中"; d.projects[1].status = "進行中";
-  assert.equal(chipProjects(d, "all").length, 3);
-});
-
 test("ガント: 「完了したタスクを隠す」は、プロジェクトを隠さない（プロジェクトの表示は showClosed が決める）", () => {
   const d = load(); d.projects.find((p) => p.id === "AB").status = "完了";
   assert.deepEqual(sections(gantt(d, ["AA", "AB", "AC"], { hideDone: true })), [NAMES.AA, NAMES.AB, NAMES.AC]);
-});
-
-test("タブ: 状態のバッジは付けず名前だけ。完了は外れ、選択中は残る。属性の順は変わらない", () => {
-  const d = load();
-  d.projects.find((p) => p.id === "AB").status = "完了";
-  d.projects.find((p) => p.id === "AC").status = "完了";
-  const row = (html) => html.slice(html.indexOf('<div class="chips-row"'), html.indexOf('<div class="ptool-end">'));
-  for (const view of ["gantt", "list"]) {
-    const r = row(renderProjects(d, TODAY, { view, filter: "AA" }));
-    assert.ok(r.includes(`<button class="chip-btn" data-filter="AA" aria-pressed="true">${NAMES.AA}</button>`), view);
-    assert.ok(!r.includes('data-filter="AB"') && !r.includes('data-filter="AC"'), view);
-    assert.ok(/data-filter="all"[^>]*>すべて<\/button>/.test(r) && noneChip(r), view);
-    assert.ok(!r.includes("pbadge"), view);
-    assert.ok(row(renderProjects(d, TODAY, { view, filter: "AB" })).includes('data-filter="AB"'), view);
-  }
 });
 
 test("プルダウン: 各プロジェクトの選択肢に「名前（状態）」。すべて・プロジェクトなしには付かない。selected は現在の絞り込み", () => {
@@ -3614,12 +3583,12 @@ test("renderCalendar(week): 期限の行に、保留のプロジェクトのタ�
   assert.ok(dueCells(renderCalendar(load(), TODAY, { view: "week", date: TODAY, now: NOW })).includes("ルータ設定の作成"));
 });
 
-test("renderProjects: プルダウンの隣に「並べ替え」のボタン（data-projsort）を、ガントとリストの両方に出す。窓（opts.projSort）は開いているときだけ出す", () => {
+test("renderProjects: 「完了を表示」の次に「並べ替え」のボタン（data-projsort）を、ガントとリストの両方に出す。窓（opts.projSort）は開いているときだけ出す", () => {
   const d = load();
   for (const view of ["gantt", "list"]) {
     const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
-    const end = html.slice(html.indexOf('<div class="ptool-end">'));
-    assert.match(end, /data-projectpick[\s\S]*?<\/label><button class="chip-btn" data-projsort/, `${view}: プルダウンのすぐ後ろ`);
+    const end = html.slice(html.indexOf('<div class="ptool-row">'));
+    assert.match(end, /data-showclosed[\s\S]*?<\/label><button class="chip-btn" data-projsort/, `${view}: 完了を表示のすぐ後ろ`);
     assert.ok(!html.includes("data-projsortpop"), `${view}: 閉じているときは窓を出さない`);
     assert.ok(renderProjects(d, TODAY, { filter: "all", view, window: "m6", projSort: true }).includes("data-projsortpop"), `${view}: 開いているときは窓を出す`);
   }
@@ -3690,9 +3659,9 @@ test("Cancelled のタスクの札は取り消し線（pill cancel）。Done の
   assert.ok(prioModule.statusPill({ status: "Done" }).includes("✓ "));
 });
 
-test("文言: 完了を表示のボタン・ガントの隠すボタン・案内に「中止」は出ない。隠すボタンは Done の行だけを隠す", () => {
+test("文言: 完了を表示のチェックボックス・ガントの隠すボタン・案内に「中止」は出ない。隠すボタンは Done の行だけを隠す", () => {
   const d = load();
-  for (const view of ["gantt", "list"]) assert.match(renderProjects(d, TODAY, { filter: "all", view, window: "m6" }), /<button class="chip-btn" data-showclosed aria-pressed="false">完了を表示<\/button>/, view);
+  for (const view of ["gantt", "list"]) assert.match(renderProjects(d, TODAY, { filter: "all", view, window: "m6" }), /<input type="checkbox" data-showclosed> 完了を表示/, view);
   assert.match(gantt(d, ["AA"]), /<button class="chip-btn" data-hidedone aria-pressed="false">完了したタスクを隠す<\/button>/);
   assert.equal(CLOSED_HIDDEN, "完了したプロジェクトを隠しています。『完了を表示』を押すと、また出ます。");
   assert.ok(!CLOSED_HIDDEN.includes("中止") && !gantt(d, ["AA"]).includes("中止"));
