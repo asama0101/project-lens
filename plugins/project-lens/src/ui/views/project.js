@@ -142,7 +142,7 @@ export function renderProjects(data, today, opts = {}) {
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
   const body = view === "gantt"
-    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status })}</section>`
+    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status, folded: opts.folded })}</section>`
     : !ids.length ? `<section class="panel"><p class="muted" style="margin:0">${CLOSED_HIDDEN}</p></section>`
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;

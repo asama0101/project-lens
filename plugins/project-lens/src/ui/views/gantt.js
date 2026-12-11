@@ -3,7 +3,7 @@ import { addDays, diffDays } from "../../core/dates.js";
 import { ganttRows, ganttLayout, timeTicks, projectProgress, projectFlags, lateInfoOf } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
 import { restDayChecker } from "../../core/holidays.js";
-import { groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
+import { groupSections, filterTasks, sectionKinds, foldKey, foldSummary } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
 import { isClosed, isTaskLocked, editLockReason, lockReasonOfProject, PROJECT_STATUS } from "../../core/schema.js";
 import { esc, fmtMD, overText, wdJa, delNote, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml, lockNoteHtml } from "../common.js";
@@ -95,11 +95,12 @@ export function layoutWaitLabels(gbodies) {
  * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
 
+ * @param opts.folded    畳んだ見出しの foldKey の Set。絞り込み中は無視する（畳んだ見出しの該当行も出す）
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
  * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
  */
 export function renderGantt(data, projectIds, today, opts = {}) {
-  const { window: win = "m6", hideDone = false, addAt = null, msAdd = null } = opts;
+  const { window: win = "m6", hideDone = false, addAt = null, msAdd = null, folded = new Set() } = opts;
   const ps = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
   // 編集画面は、道具と凡例を上端の固定の帯に置く（タスクが多くても、スクロール中に色の意味を見失わない）
   const top = `<div class="gtop">${tools(win, hideDone)}${legend()}</div>`;
@@ -212,21 +213,28 @@ export function renderGantt(data, projectIds, today, opts = {}) {
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
     // 見出しは完了したタスクを隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了したプロジェクト・完了したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
-    const secLocked = none || opts.filtering || !!plock || base.some((r) => !shown(r));
+    const secs = groupSections(base.map((r) => ({ ...taskOf(r), row: r })), { ensureNone: !none && !opts.filtering });
+    const kinds = sectionKinds(secs);
+    const isFolded = (sec) => !opts.filtering && folded.has(foldKey(p.id, sec.group, sec.subgroup)); // 絞り込み中は、畳みを無視する
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了したプロジェクト・完了したタスクを隠して隠れた行があるとき・畳んだ見出しがあるときは出さない（隠れた行をまたいで動かさない）
+    const secLocked = none || opts.filtering || !!plock || base.some((r) => !shown(r)) || secs.some(isFolded);
     const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
       const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
+      const fold = isFolded(sec);
+      const sum = fold ? foldSummary(sec.tasks, (t) => t.row, (t) => lateInfoOf(data, t, today).overdue > 0) : null;
+      const toggle = opts.filtering ? "" : `<button class="secfold" data-secfold="${esc(p.id)}" ${at} aria-expanded="${!fold}" aria-label="${esc(name)} を${fold ? "開く" : "畳む"}">${fold ? "▸" : "▾"}</button>`;
+      const count = sum ? `<span class="g-fold-n muted">${sum.count} 件（Done ${sum.done}）</span>` : "";
+      // 畳んだ見出しのまとめバー: 配下の最も早い開始〜最も遅い終了。位置と幅は gsum と同じ。Done の割合（Cancelled も分母）の分を濃くする。ドラッグはできない
+      const bar = sum?.start ? `<i class="gbar gsum gfold${sum.late ? " is-late" : ""}" style="left:${x(sum.start)};width:${(((diffDays(sum.end, sum.start) + 1) / total) * 100).toFixed(3)}%;min-width:4px" title="${fmtMD(sum.start)}〜${fmtMD(sum.end)}"><u style="width:${Math.round((sum.done / sum.count) * 100)}%"></u></i>` : "";
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
       const ctl = none || opts.filtering || plock ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
-      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
+      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering || fold ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${toggle}${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${count}${ctl}</div><div class="g-lane" ${laneStyle}>${bar}</div></div>`;
     };
-    const secs = groupSections(base.map((r) => ({ ...taskOf(r), row: r })), { ensureNone: !none && !opts.filtering });
-    const kinds = sectionKinds(secs);
     // 絞り込み中は、該当する行が 0 件のグループの見出しを出さない。プロジェクトに 1 件も無ければ、見出しだけ残して「該当なし」を出す
     const rows = secs
-      .map((sec, i) => { const body = sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec, kinds[i])}${body}`; }).join("")
+      .map((sec, i) => { const body = isFolded(sec) ? "" : sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec, kinds[i])}${body}`; }).join("")
       || (opts.filtering ? `<div class="g-row"><div class="g-label muted">該当なし</div><div class="g-lane" ${laneStyle}></div></div>` : "");
 
     const headRow = `<div class="g-row g-head"><div class="g-label"></div><div class="g-lane g-axis ${dayScale ? "day" : ""}" ${laneStyle}>${dayScale ? "" : `<span class="todaytag" style="left:${x(today)}">今日</span>`}${axis}</div></div>`;

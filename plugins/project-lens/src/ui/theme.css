@@ -844,3 +844,9 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
 #view .bulk .in{background:var(--surface)}
 #view .tbl.edit td.bksel{width:2em}
+
+/* 見出しの折りたたみ（ガント・リスト）: 開閉のボタンと、畳んだ見出しの件数・まとめバー */
+#view .secfold{font:inherit;font-size:12px;line-height:1;border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px;flex:none}
+#view .secfold:hover{color:var(--ink)}
+#view .g-fold-n{font-size:12px;flex:none}
+#view .gbar.gsum.gfold{cursor:default}

@@ -8,6 +8,7 @@ import { slotHtml, doneAskHtml, projectCloseAskHtml } from "../plugins/project-l
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings, refreshFoldBadge } from "../plugins/project-lens/src/ui/views/settings.js";
 import { checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
+import { foldKey } from "../plugins/project-lens/src/core/groups.js";
 import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checklist.js";
 import { renderTaskPop, predEditHtml, predOptionsHtml, predPick } from "../plugins/project-lens/src/ui/views/taskpop.js";
 import { renderInboxBar, ibExamples } from "../plugins/project-lens/src/ui/views/inboxpanel.js";
@@ -5441,4 +5442,62 @@ test("refreshFoldBadge: 節の中の注意が減ったら、閉じた節の見�
   assert.equal(badge.removed, true);
   assert.doesNotThrow(() => refreshFoldBadge({ querySelector: () => null, querySelectorAll: () => [] }), "見出しに件数が出ていない（開いていた節）ときは、何もしない");
   assert.doesNotThrow(() => refreshFoldBadge(null));
+});
+
+// 見出しの折りたたみ（ガント）。AC: X/a は Done・Cancelled の 2 件、Y/b は To Do の 1 件
+const foldData = () => setC(load(), [["AC-0001", "X", "a", "Done"], ["AC-0002", "X", "a", "Cancelled"], ["AC-0003", "Y", "b"]]);
+const FX = new Set([foldKey("AC", "X", "a")]);
+const secfolds = (html) => [...html.matchAll(/<button class="secfold"[^>]*>/g)].map((m) => m[0]);
+
+test("折りたたみ（ガント）: 畳んだ見出しは、タスク行を出さず、N 件（Done M）と gsum 形のバーを出す", () => {
+  const html = gantt(foldData(), ["AC"], { folded: FX });
+  assert.ok(!html.includes('data-gt="AC-0001"') && !html.includes('data-gt="AC-0002"'), "畳んだ見出しのタスクは出ない");
+  assert.ok(html.includes('data-gt="AC-0003"'), "畳んでいない見出しのタスクは出る");
+  assert.ok(html.includes("2 件（Done 1）"));
+  const s0 = html.match(/data-s0="([^"]+)"/)[1], span = Number(html.match(/data-span="(\d+)"/)[1]);
+  const bar = html.match(/<i class="gbar gsum gfold[^"]*"[^>]*>/)[0];
+  assert.ok(bar.includes(`left:${((diffDays("2026-10-19", s0) / span) * 100).toFixed(3)}%`), bar);
+  assert.ok(bar.includes(`width:${(((diffDays("2026-10-28", "2026-10-19") + 1) / span) * 100).toFixed(3)}%`), bar);
+  assert.ok(!bar.includes("data-gp"), "ドラッグできない");
+  assert.match(html, /<u style="width:50%">/, "Done 1 ÷ 全 2 件（Cancelled も分母）");
+});
+
+test("折りたたみ（ガント）: 期限超過のタスクを含む畳んだ見出しのバーに is-late が付く", () => {
+  const d = foldData();
+  Object.assign(d.tasks.find((t) => t.id === "AC-0001"), { status: "In Progress", start: "2026-10-10", due: "2026-10-15" });
+  assert.match(gantt(d, ["AC"], { folded: FX }), /<i class="gbar gsum gfold is-late"/);
+  assert.doesNotMatch(gantt(foldData(), ["AC"], { folded: FX }), /gsum gfold is-late/);
+});
+
+test("折りたたみ（ガント）: すべての見出しに開閉ボタンが出る（畳んでいれば aria-expanded=false）", () => {
+  const html = gantt(foldData(), ["AC"], { folded: FX });
+  const grp = count(html, /class="g-row g-grp"/g);
+  const bs = secfolds(html);
+  assert.equal(bs.length, grp);
+  assert.equal(bs.filter((b) => b.includes('aria-expanded="false"')).length, 1);
+  assert.ok(bs.some((b) => b.includes('data-secfold="AC"') && b.includes('data-ag="X"') && b.includes('data-asg="a"') && b.includes('aria-expanded="false"')));
+  assert.ok(secfolds(gantt(foldData(), ["AC"], { folded: new Set() })).every((b) => b.includes('aria-expanded="true"')), "畳まなければ全部開いている（0 件の（なし）も開いている）");
+});
+
+test("折りたたみ（ガント）: 畳んだ見出しは data-mvgrp を持たず、畳んだ見出しのあるプロジェクトでは ⠿（data-mvsec）が出ない", () => {
+  const folded = gantt(foldData(), ["AC"], { folded: FX });
+  assert.ok(!folded.includes('data-mvg="X"'), "畳んだ見出しは落とし先にしない");
+  assert.ok(folded.includes('data-mvg="Y"'));
+  assert.equal(count(folded, /data-mvsec=/g), 0);
+  assert.ok(count(gantt(foldData(), ["AC"], { folded: new Set() }), /data-mvsec=/g) > 0, "畳んでいなければ出る");
+});
+
+test("折りたたみ（ガント）: 絞り込み中は、畳みを無視して該当行を出し、ボタン・件数・バーを出さない", () => {
+  const html = gantt(foldData(), ["AC"], { folded: FX, filtering: true, status: "Done" });
+  assert.ok(html.includes('data-gt="AC-0001"'));
+  assert.equal(secfolds(html).length, 0);
+  assert.doesNotMatch(html, /g-fold-n|gsum gfold/);
+});
+
+test("折りたたみ（ガント）: プロジェクトなしの見出しも畳める", () => {
+  const d = load();
+  Object.assign(d.tasks.find((t) => t.id === "AC-0003"), { projectId: null, group: "X", subgroup: "a", status: "Done" });
+  const html = gantt(d, [null], { folded: new Set([foldKey(null, "X", "a")]) });
+  assert.ok(!html.includes('data-gt="AC-0003"'));
+  assert.ok(secfolds(html).some((b) => b.includes('data-secfold=""') && b.includes('aria-expanded="false"')));
 });
