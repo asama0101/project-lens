@@ -856,6 +856,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .g-fold-n{font-size:12px;flex:none}
 #view .gbar.gsum.gfold{cursor:default}
 #view .btn.foldall{font-size:12px;padding:1px 9px;flex:none}
+
+/* プロジェクトの見出しの「⋯」のメニュー（ガント・リスト共通。ヘッダーの「＋ 追加」と同じ .menu・.pop。右端から、はみ出さないよう右そろえ） */
+#view .pmenu{margin-left:auto;flex:none}
+#view .pmenu .pop{left:auto;right:0}
+#view .pmenu .pop .btn{font-size:13px;padding:7px 14px;border-radius:0} /* 「すべて畳む」の小さい文字・余白（.btn.foldall）を、メニューの項目の大きさにそろえる */
+#view .pmenu .pop .pm-info{display:block;padding:7px 14px;font-size:12px;color:var(--muted);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -3226,7 +3232,7 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, l
 })();
 
 /* src/ui/common.js */
-const { esc, secHandleHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, secHandleHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml, projMenuHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 
 
@@ -3242,7 +3248,7 @@ const secHandleHtml = (pid, kind, sec) => {
 };
 
 /** プロジェクトの見出しの「すべて畳む／すべて開く」ボタン（ガント・リスト共通）。keys は、そのプロジェクトの見出しの foldKey（空なら出さない）。全部畳んであれば「すべて開く」 */
-const foldAllHtml = (pid, keys, folded) => (keys.length ? `<button class="btn foldall" data-foldall="${esc(pid)}">${keys.every((k) => folded.has(k)) ? "すべて開く" : "すべて畳む"}</button>` : "");
+const foldAllHtml = (pid, keys, folded, menu = false) => (keys.length ? `<button class="btn foldall" data-foldall="${esc(pid)}"${menu ? ' role="menuitem"' : ""}>${keys.every((k) => folded.has(k)) ? "すべて開く" : "すべて畳む"}</button>` : "");
 
 /** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
 /** タスクの削除の 2 度押しの注記（data-del2note）。次のタスクがあれば、前のタスクから外れることを添える */
@@ -3334,7 +3340,11 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, secHandleHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
+/** プロジェクトの見出しの右端の「⋯」のメニュー（ガント・リスト共通）。ヘッダーの「＋ 追加」のメニューと同じ作り（.menu・.pop）。itemsHtml は、メニューの中身（button は role="menuitem"）。open は、開いているか（S.pmenu が、このプロジェクトか） */
+const projMenuHtml = (pid, itemsHtml, open) =>
+  `<div class="menu pmenu${open ? " open" : ""}"><button class="btn" data-pmenu="${esc(pid)}" aria-haspopup="menu" aria-expanded="${!!open}" aria-label="その他の操作" title="その他の操作">⋯</button><div class="pop" role="menu">${itemsHtml}</div></div>`;
+
+return { esc, secHandleHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml, projMenuHtml };
 })();
 
 /* src/ui/timefield.js */
@@ -5062,9 +5072,10 @@ function renderGantt(data, projectIds, today, opts = {}) {
       ? `<div class="g-row g-msrow"><div class="g-label"><span class="id"></span><span class="muted">マイルストーン</span>${msCtl}</div><div class="g-lane" style="width:var(--lanew);height:${msLaneHeight(levels)}px">${msItems}</div></div>`
       : "";
 
+    const foldItem = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(data.tasks, p.id), folded, true); // 「⋯」のメニューの項目
     const foldBtn = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(data.tasks, p.id), folded); // 絞り込み中は、畳みを無視するので出さない
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button>${foldBtn}</div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}${foldBtn}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button>${foldBtn}</div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span>${flagPills(data, p.id, today, flags)}</div></div>${projMenuHtml(p.id, `<span class="pm-info mono">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${foldItem}<button class="btn" role="menuitem" data-open="${esc(p.id)}">編集する</button>`, opts.pmenu === p.id)}</div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);
@@ -5681,6 +5692,7 @@ function renderList(data, p, today, opts) {
   const isFolded = (sec) => !opts.filtering && folded.has(foldKey(p.id, sec.group, sec.subgroup)); // 絞り込み中は、畳みを無視する
   const spans = new Map();
   const spanOf = (t) => { if (!spans.size) for (const r of ganttRows(data, p.id).rows) spans.set(r.taskId, r); return spans.get(t.id); }; // 畳んだ見出しがあるときだけ測る
+  const foldItem = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(allTasks, p.id), folded, true); // 「⋯」のメニューの項目
   const foldBtn = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(allTasks, p.id), folded); // 絞り込み中は、畳みを無視するので出さない
   const rows = secs.map((sec, i) => {
     const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
@@ -5705,10 +5717,10 @@ function renderList(data, p, today, opts) {
   const table = `<div class="twrap"><div class="thstrip" aria-hidden="true"></div><div class="tscroll tlist"><table class="tbl edit"><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${cols}" class="muted">該当なし</td></tr>`}</tbody></table></div></div>`;
   if (none) return `<section class="panel" aria-label="${esc(p.name)}"><div class="pstick"><div class="prow"><h2>${esc(p.name)}</h2>${foldBtn}</div></div>${table}</section>`;
 
-  return `<section class="panel" aria-label="${esc(p.name)}" data-pst="${esc(p.status)}"><div class="pstick"><div class="prow"><h2><input class="in" data-pf="name" data-pid="${esc(p.id)}" value="${esc(p.name)}" style="font-size:17px;font-weight:700" aria-label="プロジェクト名"${poff}></h2><label>状態 <select class="in sm" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態">${PROJECT_STATUS.map((o) => `<option ${o === p.status ? "selected" : ""}>${o}</option>`).join("")}</select></label>${lockNoteHtml(plock)}${foldBtn}</div><div class="phead"><div><div class="kv" style="align-items:center">
+  return `<section class="panel" aria-label="${esc(p.name)}" data-pst="${esc(p.status)}"><div class="pstick"><div class="prow"><h2><input class="in" data-pf="name" data-pid="${esc(p.id)}" value="${esc(p.name)}" style="font-size:17px;font-weight:700" aria-label="プロジェクト名"${poff}></h2><label>状態 <select class="in sm" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態">${PROJECT_STATUS.map((o) => `<option ${o === p.status ? "selected" : ""}>${o}</option>`).join("")}</select></label>${lockNoteHtml(plock)}${projMenuHtml(p.id, `<span class="pm-info mono">${(() => { const hh = projectHours(data, p.id); return `稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）`; })()}</span>${foldItem}`, opts.pmenu === p.id)}</div><div class="phead"><div><div class="kv" style="align-items:center">
       <label>開始 ${dateInputHtml({ value: p.start, cls: "in sm", attrs: `data-pf="start" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の開始日"${poff}`, label: "開始日" })}</label>
       <label>期限 ${dateInputHtml({ value: p.due, cls: "in sm", attrs: `data-pf="due" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の期限"${poff}`, label: "期限" })}</label>
-      <span>全体の消化率 <b class="mono">${prog.done}/${prog.total}</b> (${Math.round(prog.rate * 100)}%)</span><span class="mono hrs">${(() => { const hh = projectHours(data, p.id); return `稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）`; })()}</span></div></div><div>${flagPills(data, p.id, today, projectFlags(data, p.id, today))}</div></div>
+      <span>全体の消化率 <b class="mono">${prog.done}/${prog.total}</b> (${Math.round(prog.rate * 100)}%)</span></div></div><div>${flagPills(data, p.id, today, projectFlags(data, p.id, today))}</div></div>
     </div>${table}
     <div style="display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="note">変更はその場でファイルに保存されます。次のタスクの日程をまとめて見直すときは、画面の下端の「Claude Code に依頼する」に頼みます。</span></div>
     <h2 style="margin:18px 0 8px;font-size:13px">マイルストーン</h2>
@@ -5737,7 +5749,7 @@ function renderProjects(data, today, opts = {}) {
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
   const body = view === "gantt"
-    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status, folded: opts.folded })}</section>`
+    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status, folded: opts.folded, pmenu: opts.pmenu })}</section>`
     : !ids.length ? `<section class="panel"><p class="muted" style="margin:0">${CLOSED_HIDDEN}</p></section>`
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
@@ -7134,7 +7146,7 @@ const S = {
   pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "day", sdate: clock().date, fileInfo: null, chosenFiles: null,
-  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, folded: new Set(), // folded: 畳んだ見出しの foldKey（メモリのみ。ガントとリストで共有。読み込み・読み直しで既定から作り直す）
+  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, folded: new Set(), pmenu: null, // folded: 畳んだ見出しの foldKey（メモリのみ。ガントとリストで共有。読み込み・読み直しで既定から作り直す）
    last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date, wlEdit: wlInit(), // wlEdit: 稼働の「タスク」の表の、▸ で開いているタスクの ID（open）と、実績の編集の途中の状態（メモリのみ。期間・日を動かす・稼働を離れると初期値へ）
@@ -7199,7 +7211,7 @@ function renderBody() {
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
     if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, folded: S.folded, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, folded: S.folded, pmenu: S.pmenu, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock(), wl: S.wlEdit });
@@ -7240,6 +7252,7 @@ function render() {
   if (S.screen !== savedScreen) { savedScreen = S.screen; saveScreen(S.screen); }
   sync.rendered(); // 読み直しで待たせた描き直しは、この描き直しで済む
   if (S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)) S.tpop = null; // 読み直しで対象のタスクが消えたら、窓も閉じる
+  if (S.pmenu && S.screen !== "gantt" && S.screen !== "list") S.pmenu = null; // 見出しの「⋯」のメニューは、ガント・リストにだけ出す（メモリのみ）
   if (S.projSort && S.screen !== "gantt" && S.screen !== "list") S.projSort = false; // プロジェクトの並べ替えの窓は、ガント・リストにだけ出す（メモリのみ）
   if (S.screen !== "workload") S.wlEdit = wlInit(); // 稼働の実績の編集の状態は、稼働を離れたら初期値へ
   if (S.screen === "workload" && S.data) { // 読み直し・実績を外したあとで、開いている一覧・編集の対象が表から消えたら外す（自分の保存・外すは wlAfterEdit が先に直す）。編集中の実績・足す対象が見つからなくなったときだけ知らせる
@@ -7330,6 +7343,7 @@ function focusSelector(el) {
   if (d.f && d.id) return q("data-f", d.f) + q("data-id", d.id);
   if (d.pf && d.pid) return q("data-pf", d.pf) + q("data-pid", d.pid);
   if (d.mf && d.pid) return q("data-mf", d.mf) + q("data-pid", d.pid) + q("data-i", d.i);
+  if (d.pmenu !== undefined) return q("data-pmenu", d.pmenu); // 見出しの「⋯」（押しても、キーボードのフォーカスを残す）
   if (d.foldall !== undefined) return q("data-foldall", d.foldall); // 「すべて畳む／開く」（押しても、キーボードのフォーカスを残す）
   if (d.secfold !== undefined) return q("data-secfold", d.secfold) + q("data-ag", d.ag ?? "") + q("data-asg", d.asg ?? ""); // 見出しの開閉ボタン（押しても、キーボードのフォーカスを残す）
   if (d.gadd) return q("data-gadd", d.gadd);
@@ -7788,6 +7802,7 @@ $("banner").addEventListener("click", async (e) => {
  *  画面の描き直しで target が DOM から外れる前に判定するため、キャプチャ段階で処理する */
 document.addEventListener("click", (e) => {
   if (!e.target.closest("#addmenu")) closeAddMenu(); // メニューの外のクリックで閉じる
+  if (S.pmenu && !e.target.closest("#view")) { S.pmenu = null; render(); } // 見出しの「⋯」のメニューも、画面の外（ヘッダー・余白）のクリックで閉じる（画面の中は、画面のクリックの処理が閉じる）
   if (S.fileInfo && !e.target.closest(".fileinfo,[data-fileinfo]")) closeFileInfo(); // 札の詳細は、外のクリックで閉じる（以降の処理は、そのまま続ける）
   if (armedDel && !e.target.closest(".del2-armed")) disarmDel(); // 2 度押しは、ほかの場所を押すと元に戻る
   if (S.projSort && !e.target.closest(".psort,[data-projsort]")) { S.projSort = false; render(); return; } // 並べ替えの窓は、窓と「並べ替え」の外のクリックで閉じる（↑↓で描き直しても、キャプチャ段階なので中の判定を誤らない）
@@ -7831,6 +7846,9 @@ view.addEventListener("click", (e) => {
   if (dbtn && !dbtn.disabled) { if (!dbtn.classList.contains("del2-armed")) { armDel(dbtn); return; } disarmDel(); }
   if (q("[data-tpopclose]")) { S.tpop = null; render(); return; }
   if (q("[data-projsort]")) { S.projSort = !S.projSort; render(); return; } // プロジェクトの並べ替えの窓を開閉する
+  const pmn = q("[data-pmenu]");
+  if (pmn) { S.pmenu = S.pmenu === pmn.dataset.pmenu ? null : pmn.dataset.pmenu; render(); return; } // 見出しの「⋯」のメニューを開閉する（同時に開けるのは 1 つ）
+  if (S.pmenu && !q(".pmenu .pop")) { S.pmenu = null; render(); } // メニューの外を押したら閉じる（続く処理は、そのまま行う）
   const pm = q("[data-projmv]");
   if (pm) { const [pid, dl] = pm.dataset.projmv.split(":"); apply((d) => moveProjectOrder(d, pid, Number(dl))); return; } // 1 回押すごとに保存する。窓は開いたまま
   const ckt = q("[data-cktoggle]");
@@ -7877,7 +7895,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-showclosed]")) { S.prefs = { ...S.prefs, showClosed: !S.prefs.showClosed }; savePrefs(S.prefs); render(); return; }
   if (q("[data-gotoday]")) { scrollToday(true); return; }
   const f = q("[data-filter]"); if (f) { S.filter = f.dataset.filter; S.resetScroll = true; render(); return; }
-  const o = q("[data-open]"); if (o) { S.filter = o.dataset.open; S.screen = "list"; S.resetScroll = true; render(); return; }
+  const o = q("[data-open]"); if (o) { S.pmenu = null; S.filter = o.dataset.open; S.screen = "list"; S.resetScroll = true; render(); return; }
   if (q("[data-addproject]")) { addProjectNow(); return; }
   const rp = q("[data-rmpre]");
   if (rp) { const [id, pre] = rp.dataset.rmpre.split("|"); apply((d) => updateTask(d, id, { predecessors: d.tasks.find((t) => t.id === id).predecessors.filter((x) => x !== pre) }, today), "前のタスクを外しました"); return; }
@@ -7891,7 +7909,7 @@ view.addEventListener("click", (e) => {
     return;
   }
   const fa = q("[data-foldall]");
-  if (fa) { S.folded = toggleFolds(S.folded, projectFoldKeys(S.data.tasks, fa.dataset.foldall)); render(); return; }
+  if (fa) { S.pmenu = null; S.folded = toggleFolds(S.folded, projectFoldKeys(S.data.tasks, fa.dataset.foldall)); render(); return; }
   const sf = q("[data-secfold]");
   if (sf) { const k = foldKey(sf.dataset.secfold, sf.dataset.ag, sf.dataset.asg); if (!S.folded.delete(k)) S.folded.add(k); render(); return; }
   const go = q("[data-gopen]");
@@ -9066,6 +9084,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
+  if (e.key === "Escape" && S.pmenu) { const id = S.pmenu; S.pmenu = null; S.focusSel = `[data-pmenu="${CSS.escape(id)}"]`; render(); return; } // 「⋯」のメニューだけを閉じ、フォーカスを「⋯」へ戻す
   if (e.key === "Escape" && S.projSort) { S.projSort = false; render(); return; }
   if (e.key === "Escape" && imeActive(e)) return; // 日本語入力の変換中の Esc は、変換の取り消し（欄・浮かぶカードを閉じない）
   // 右の列の欄・確認は、開いている 1 つを閉じる（確認なら確認だけ）

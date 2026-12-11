@@ -13,7 +13,7 @@ export const secHandleHtml = (pid, kind, sec) => {
 };
 
 /** プロジェクトの見出しの「すべて畳む／すべて開く」ボタン（ガント・リスト共通）。keys は、そのプロジェクトの見出しの foldKey（空なら出さない）。全部畳んであれば「すべて開く」 */
-export const foldAllHtml = (pid, keys, folded) => (keys.length ? `<button class="btn foldall" data-foldall="${esc(pid)}">${keys.every((k) => folded.has(k)) ? "すべて開く" : "すべて畳む"}</button>` : "");
+export const foldAllHtml = (pid, keys, folded, menu = false) => (keys.length ? `<button class="btn foldall" data-foldall="${esc(pid)}"${menu ? ' role="menuitem"' : ""}>${keys.every((k) => folded.has(k)) ? "すべて開く" : "すべて畳む"}</button>` : "");
 
 /** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
 /** タスクの削除の 2 度押しの注記（data-del2note）。次のタスクがあれば、前のタスクから外れることを添える */
@@ -104,3 +104,7 @@ export function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   if (!msg && !orphan) return "";
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
+
+/** プロジェクトの見出しの右端の「⋯」のメニュー（ガント・リスト共通）。ヘッダーの「＋ 追加」のメニューと同じ作り（.menu・.pop）。itemsHtml は、メニューの中身（button は role="menuitem"）。open は、開いているか（S.pmenu が、このプロジェクトか） */
+export const projMenuHtml = (pid, itemsHtml, open) =>
+  `<div class="menu pmenu${open ? " open" : ""}"><button class="btn" data-pmenu="${esc(pid)}" aria-haspopup="menu" aria-expanded="${!!open}" aria-label="その他の操作" title="その他の操作">⋯</button><div class="pop" role="menu">${itemsHtml}</div></div>`;
