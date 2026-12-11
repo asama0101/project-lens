@@ -1440,10 +1440,10 @@ test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読ん�
   const po = src.slice(src.indexOf("function planOrder(e)"), src.indexOf("function planCkOrder("));
   assert.ok(po.includes("s.dataset.mvrow") && po.includes("planOrderAt(S.data, drag.id, rows, i, upper)"), po);
   assert.match(po, /if \(drag\.kind === "secorder"\) \{[^\n]*\s*const plan = planSectionOrderAt\(S\.data, drag\.unit, rows, i, upper\);/);
-  assert.match(po, /const m = sectionDropMark\(rows, drag\.unit, plan\); return \{ \.\.\.plan, pos: m\.pos, row: sibs\[m\.i\] \};/, "線は、落とした行でなく、入る境目の見出し行（sectionDropMark）");
+  assert.match(po, /const m = sectionDropMark\(rows, plan\.unit \?\? drag\.unit, plan\); return \{ \.\.\.plan, pos: m\.pos, row: sibs\[m\.i\] \};/, "線は、落とした行でなく、入る境目の見出し行（sectionDropMark）");
   assert.match(body("dragover"), /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{/);
   const dr = body("drop");
-  assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
+  assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = p\?\.unit \?\? drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
 });
 
 test("theme.css: プロジェクトの状態の色。9 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
@@ -2303,3 +2303,4 @@ test("app.js: [data-foldall] の押下で、そのプロジェクトの見出し
 test("app.js: タスク・見出しの並べ替えのドラッグ中は、落とし先の説明（dropLabel）を、カーソルの近くに出す（落とせない・終わったら消す）", () => {
   assert.match(src, /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{\s*const p = planOrder\(e\);\s*clearOrderLine\(\);\s*if \(!p\) \{ hideTip\(\); return; \}\s*e\.preventDefault\(\);[^}]*showTip\(dropLabel\(S\.data, drag, p\), e\.clientX, e\.clientY\);/);
 });
+

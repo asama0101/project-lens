@@ -1697,7 +1697,7 @@ function planOrder(e) {
   if (drag.kind === "secorder") { // 線は、落とした行でなく、実際に入る境目の見出し行に出す
     const plan = planSectionOrderAt(S.data, drag.unit, rows, i, upper);
     if (!plan) return null;
-    const m = sectionDropMark(rows, drag.unit, plan); return { ...plan, pos: m.pos, row: sibs[m.i] };
+    const m = sectionDropMark(rows, plan.unit ?? drag.unit, plan); return { ...plan, pos: m.pos, row: sibs[m.i] };
   }
   const plan = planOrderAt(S.data, drag.id, rows, i, upper);
   return plan && { ...plan, row };
@@ -1787,7 +1787,7 @@ view.addEventListener("drop", (e) => {
   }
   if (drag?.kind === "secorder") {
     e.preventDefault();
-    const p = planOrder(e), unit = drag.unit;
+    const p = planOrder(e), unit = p?.unit ?? drag.unit;
     clearOrderLine();
     drag = null;
     if (p) apply((d) => moveSection(d, unit.pid, unit, { beforeGroup: p.beforeGroup, beforeSubgroup: p.beforeSubgroup }), "並べ替えました");
