@@ -72,14 +72,12 @@ test("renderWorkload: 内訳の横棒は合計に比例し、操作用の属性�
   assert.match(html, /class="wl-bar" style="width:100(\.0+)?%/, "最大の行は 100%");
 });
 
-test("プロジェクトの見出しが『稼働 …（タスク …・会議 …）』になる（リストとガント）", () => {
+test("プロジェクトの見出し（リスト・ガント）には、稼働を出さない（稼働は稼働の画面で見る）", () => {
   const d = JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
   d.events.find((e) => e.id === "m2").confirmed = true; // A に付いた会議 1h を確認済みにする
-  const h = projectHours(d, "AA");
-  const want = `稼働 ${(h.task + h.meeting).toFixed(1)}h（タスク ${h.task.toFixed(1)}h・会議 ${h.meeting.toFixed(1)}h）`;
-  assert.ok(h.meeting >= 1, "前提: 会議の時間が入っている");
-  assert.ok(renderProjects(d, D, { filter: "AA", view: "list" }).includes(want), "リスト");
-  assert.ok(renderGantt(d, ["AA"], D, {}).includes(want), "ガント");
+  assert.ok(projectHours(d, "AA").meeting >= 1, "前提: 会議の時間が入っている（出さないのは、時間がないからではない）");
+  assert.ok(!renderProjects(d, D, { filter: "AA", view: "list" }).includes("稼働 "), "リスト");
+  assert.ok(!renderGantt(d, ["AA"], D, {}).includes("稼働 "), "ガント");
 });
 
 import { shiftWorkloadDate } from "../plugins/project-lens/src/ui/views/workload.js";
