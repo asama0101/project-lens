@@ -3,10 +3,10 @@ import { addDays, diffDays } from "../../core/dates.js";
 import { ganttRows, ganttLayout, timeTicks, projectProgress, projectFlags, lateInfoOf } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
 import { restDayChecker } from "../../core/holidays.js";
-import { groupSections, filterTasks, sectionKinds, foldKey, foldSummary } from "../../core/groups.js";
+import { groupSections, filterTasks, sectionKinds, foldKey, foldSummary, projectFoldKeys } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
 import { isClosed, isTaskLocked, editLockReason, lockReasonOfProject, PROJECT_STATUS } from "../../core/schema.js";
-import { esc, fmtMD, overText, wdJa, delNote, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml, lockNoteHtml } from "../common.js";
+import { esc, fmtMD, overText, wdJa, delNote, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml, lockNoteHtml, foldAllHtml } from "../common.js";
 
 /** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
 const statusPick = (p) =>
@@ -159,8 +159,9 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       ? `<div class="g-row g-msrow"><div class="g-label"><span class="id"></span><span class="muted">マイルストーン</span>${msCtl}</div><div class="g-lane" style="width:var(--lanew);height:${msLaneHeight(levels)}px">${msItems}</div></div>`
       : "";
 
+    const foldBtn = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(data.tasks, p.id), folded); // 絞り込み中は、畳みを無視するので出さない
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button></div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button>${foldBtn}</div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span><span class="mono hrs">稼働 ${(hh.task + hh.meeting).toFixed(1)}h（タスク ${hh.task.toFixed(1)}h・会議 ${hh.meeting.toFixed(1)}h）</span>${flagPills(data, p.id, today, flags)}${foldBtn}</div></div><button class="btn" data-open="${esc(p.id)}">編集する</button></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);

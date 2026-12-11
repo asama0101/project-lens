@@ -5530,3 +5530,26 @@ test("折りたたみ（リスト）: 畳まなければ、全タスクの行が
   assert.equal(secfolds(f).length, 0);
   assert.doesNotMatch(f, /（Done \d+）/);
 });
+
+test("全部畳む・開く（ガント）: プロジェクトの見出しに 1 つのボタン。畳み具合で文字が変わり、絞り込み中・タスクのないプロジェクトには出さない", () => {
+  const d = foldData();
+  const btn = (html) => [...html.matchAll(/<button class="btn foldall"[^>]*>[^<]*<\/button>/g)].map((m) => m[0]);
+  const none = btn(gantt(d, ["AC"], { folded: new Set() }));
+  assert.equal(none.length, 1);
+  assert.ok(none[0].includes('data-foldall="AC"') && none[0].includes("すべて畳む"), none[0]);
+  assert.ok(btn(gantt(d, ["AC"], { folded: FX }))[0].includes("すべて畳む"), "一部だけ畳んでいる → まだ「すべて畳む」");
+  const all = new Set([foldKey("AC", "X", "a"), foldKey("AC", "Y", "b")]);
+  assert.ok(btn(gantt(d, ["AC"], { folded: all }))[0].includes("すべて開く"), "全部畳んでいる");
+  assert.equal(btn(gantt(d, ["AC"], { folded: FX, filtering: true, status: "Done" })).length, 0, "絞り込み中は出さない");
+  const empty = load(); empty.tasks = empty.tasks.filter((t) => t.projectId !== "AC");
+  assert.equal(btn(gantt(empty, ["AC"], { folded: new Set() })).length, 0, "タスクのないプロジェクトには出さない");
+});
+
+test("全部畳む・開く（リスト）: プロジェクトの見出しに同じボタンが出る", () => {
+  const d = foldData();
+  const html = foldList(d, { folded: new Set() });
+  assert.match(html, /<button class="btn foldall" data-foldall="AC"[^>]*>すべて畳む<\/button>/);
+  const all = new Set([foldKey("AC", "X", "a"), foldKey("AC", "Y", "b")]);
+  assert.match(foldList(d, { folded: all }), /data-foldall="AC"[^>]*>すべて開く</);
+  assert.doesNotMatch(foldList(d, { folded: FX, status: "Done" }), /data-foldall/);
+});

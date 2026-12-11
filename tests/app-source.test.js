@@ -2294,3 +2294,8 @@ test("app.js: 見出しの開閉（S.folded）。読み込み・読み直しの�
 test("app.js: 見出しの開閉ボタン（data-secfold）は、描き直しのあとも、キーボードのフォーカスを残す（focusSelector）", () => {
   assert.match(fnSource("focusSelector"), /d\.secfold !== undefined\) return q\("data-secfold", d\.secfold\) \+ q\("data-ag", d\.ag \?\? ""\) \+ q\("data-asg", d\.asg \?\? ""\)/);
 });
+
+test("app.js: [data-foldall] の押下で、そのプロジェクトの見出しを、toggleFolds で全部畳む／開くに切り替えて描き直す", () => {
+  assert.match(src, /const fa = q\("\[data-foldall\]"\);\s*if \(fa\) \{[^}]*S\.folded = toggleFolds\(S\.folded, projectFoldKeys\(S\.data\.tasks, fa\.dataset\.foldall\)\);\s*render\(\); return; \}/);
+  assert.match(fnSource("focusSelector"), /d\.foldall !== undefined\) return q\("data-foldall", d\.foldall\)/, "押したあとも、キーボードのフォーカスを残す");
+});

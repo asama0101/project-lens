@@ -219,6 +219,7 @@ function focusSelector(el) {
   if (d.f && d.id) return q("data-f", d.f) + q("data-id", d.id);
   if (d.pf && d.pid) return q("data-pf", d.pf) + q("data-pid", d.pid);
   if (d.mf && d.pid) return q("data-mf", d.mf) + q("data-pid", d.pid) + q("data-i", d.i);
+  if (d.foldall !== undefined) return q("data-foldall", d.foldall); // 「すべて畳む／開く」（押しても、キーボードのフォーカスを残す）
   if (d.secfold !== undefined) return q("data-secfold", d.secfold) + q("data-ag", d.ag ?? "") + q("data-asg", d.asg ?? ""); // 見出しの開閉ボタン（押しても、キーボードのフォーカスを残す）
   if (d.gadd) return q("data-gadd", d.gadd);
   if (d.msaddName) return q("data-msadd-name", d.msaddName);
@@ -778,6 +779,8 @@ view.addEventListener("click", (e) => {
     }
     return;
   }
+  const fa = q("[data-foldall]");
+  if (fa) { S.folded = toggleFolds(S.folded, projectFoldKeys(S.data.tasks, fa.dataset.foldall)); render(); return; }
   const sf = q("[data-secfold]");
   if (sf) { const k = foldKey(sf.dataset.secfold, sf.dataset.ag, sf.dataset.asg); if (!S.folded.delete(k)) S.folded.add(k); render(); return; }
   const go = q("[data-gopen]");

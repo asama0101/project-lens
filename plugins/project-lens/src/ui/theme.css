@@ -850,3 +850,4 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .secfold:hover{color:var(--ink)}
 #view .g-fold-n{font-size:12px;flex:none}
 #view .gbar.gsum.gfold{cursor:default}
+#view .btn.foldall{font-size:12px;padding:1px 9px;flex:none}

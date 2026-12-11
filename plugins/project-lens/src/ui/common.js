@@ -12,6 +12,9 @@ export const secHandleHtml = (pid, kind, sec) => {
   return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
 };
 
+/** プロジェクトの見出しの「すべて畳む／すべて開く」ボタン（ガント・リスト共通）。keys は、そのプロジェクトの見出しの foldKey（空なら出さない）。全部畳んであれば「すべて開く」 */
+export const foldAllHtml = (pid, keys, folded) => (keys.length ? `<button class="btn foldall" data-foldall="${esc(pid)}">${keys.every((k) => folded.has(k)) ? "すべて開く" : "すべて畳む"}</button>` : "");
+
 /** 完了したプロジェクトの入力欄・ボタンに付ける属性（why は lockReason・lockReasonOfProject の戻り値。null なら空） */
 /** タスクの削除の 2 度押しの注記（data-del2note）。次のタスクがあれば、前のタスクから外れることを添える */
 export const delNote = (dependents) => (dependents.length ? `次のタスク ${dependents.join(", ")} の前のタスクから外れます` : "このタスクと、予定の枠・実績を削除します");
