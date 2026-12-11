@@ -229,7 +229,7 @@ test("見出しの並び替え: ガント・リストの見出し行に「⠿」
   for (const view of ["gantt", "list"]) {
     const html = renderProjects(d, TODAY, { filter: "AA", view, window: "m6" });
     assert.deepEqual(secHandles(html), want, view);
-    assert.equal(count(html, /data-mvh="/g), proj.filter((t) => t.status !== "Done").length, `${view}: タスクの ⠿ は Done でないタスクの数のまま`);
+    assert.equal(count(html, /data-mvh="/g), proj.length, `${view}: タスクの ⠿ は、Done・Cancelled も含む全タスクに出る`);
     assert.match(html, /<span class="mv" draggable="true" data-mvsec="[^"]+"[^>]*>⠿<\/span>/, view);
   }
 });
@@ -1585,7 +1585,7 @@ test("タスクの並べ替え: 編集画面のリストとガントに「⠿」
   const edit = gantt(d, ["AA"]);
   const proj = d.tasks.filter((t) => t.projectId === "AA");
   for (const [name, html] of [["リスト", list], ["ガント", edit]]) {
-    assert.equal(count(html, /data-mvh="/g), proj.filter((t) => t.status !== "Done").length, `${name}: Done でないタスクごとに 1 つのハンドル`);
+    assert.equal(count(html, /data-mvh="/g), proj.length, `${name}: タスクごとに 1 つのハンドル（Done・Cancelled も並べ替えられる）`);
     assert.equal(count(html, /data-mvrow="/g), proj.length, `${name}: 行の落とし先`);
     assert.ok(count(html, /data-mvgrp="AA"/g) >= 4, `${name}: セクションの見出し（設計・調達・構築×2 と （なし））`);
   }
@@ -4889,22 +4889,23 @@ test("Done のタスクの窓（renderTaskPop）: メモ以外の入力欄・チ
   assert.ok(!isOff(tagsWith(pop, 'data-del="AA-0001"')[0]), "削除は押せる");
 });
 
-test("Done のタスクのリストの行: メモ・状態・削除・選択は使え、ほかは disabled（理由つき）。⠿ を出さない。進行中の行は変わらない", () => {
+test("Done のタスクのリストの行: メモ・状態・削除・選択は使え、ほかは disabled（理由つき）。⠿ は出す（並べ替えはできる）。進行中の行は変わらない", () => {
   const list = renderProjects(load(), TODAY, { view: "list", filter: "AA" });
   const row = (id) => list.slice(list.indexOf(`data-row="${id}"`), list.indexOf("</tr>", list.indexOf(`data-row="${id}"`)));
   const r = row("AA-0001");
   for (const a of ['data-f="memo"', 'data-f="status"', 'data-del="AA-0001"', 'data-bksel="AA-0001"']) assert.ok(!isOff(tagsWith(r, a)[0]), a);
   for (const a of ['data-f="title"', 'data-f="due"', 'data-f="group"', 'data-f="projectId"', 'data-f="repeat"', 'data-f="start"']) assert.ok(isOff(tagsWith(r, a)[0]) && tagsWith(r, a)[0].includes(LOCK_D), a);
-  assert.ok(!r.includes("data-mvh="));
+  assert.ok(r.includes("data-mvh="), "Done の行にも ⠿ が出る");
   const o = row("AA-0005");
   assert.ok(o.includes("data-mvh=") && !tagsWith(o, "data-f=").some((t) => isOff(t) && !/data-f="(party|expected)"/.test(t)), o);
 });
 
-test("Done のタスクのガント: バーに gdrag・つまみ・⠿ を付けず、削除の × とクリックで窓は残す。進行中のバーは変わらない", () => {
+test("Done のタスクのガント: バーに gdrag・つまみを付けず（⠿ は出す）、削除の × とクリックで窓は残す。進行中のバーは変わらない", () => {
   const html = gantt(load(), ["AA"]);
   const row = (id) => html.split('<div class="g-row">').find((r) => r.includes(`data-gt="${id}"`)).split('<div class="g-row g-grp">')[0];
   const r = row("AA-0001");
-  for (const s of ["gdrag", "data-gh=", "data-mvh=", "ドラッグで"]) assert.ok(!r.includes(s), s);
+  for (const s of ["gdrag", "data-gh=", "ドラッグで移動", "ドラッグで期限"]) assert.ok(!r.includes(s), s); // 「ドラッグで並べ替え」（⠿ の説明）は残る
+  assert.ok(r.includes("data-mvh="), "Done の行にも ⠿ が出る");
   assert.ok(r.includes('data-del="AA-0001"') && r.includes('data-gedit="AA-0001"'));
   const o = row("AA-0005");
   for (const s of ["gdrag", "data-gh=", "data-mvh="]) assert.ok(o.includes(s), s);

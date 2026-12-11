@@ -106,7 +106,7 @@ test("Done: 催促・前のタスク・期限のドラッグ・並べ替え・�
   refused(d, () => markChased(d, ID, 3, TODAY));
   refused(d, () => addPredecessor(d, ID, "AB-0005", TODAY));
   refusedR(d, moveTaskDates(d, ID, "due", 1));
-  refused(d, () => moveTask(d, ID, { beforeId: "AB-0004" }));
+  assert.doesNotThrow(() => moveTask(d, ID, { beforeId: "AB-0004" }), "並べ替え（見出し・順）は、Done でもできる");
   refused(d, () => moveToProject(d, "AB-0002", null));
 });
 

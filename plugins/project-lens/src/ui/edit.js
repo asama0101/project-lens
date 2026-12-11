@@ -310,7 +310,7 @@ export function moveTask(data, id, { beforeId = null, group = "", subgroup = "" 
   const before = shown.flatMap((s) => s.tasks);
   const same = order.every((x, i) => x.id === before[i].id) && (t.group ?? "") === g && (t.subgroup ?? "") === sg;
   if (same) return data;
-  refuse(editLockReason(data, t));
+  refuse(lockReason(data, t)); // 閉じたプロジェクトだけ断る（Done・Cancelled の並べ替え・見出しの付け替えはできる）
   return putBack(data, t.projectId, order);
 }
 

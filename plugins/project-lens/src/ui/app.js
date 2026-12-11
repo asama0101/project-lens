@@ -148,7 +148,8 @@ function render() {
   // 描き直しの間、ページが縮んで scrollY が飛ばないよう、#view の高さを保つ
   const prevCount = view.querySelectorAll(".gscroll").length;
   const calTop = S.screen === "schedule" ? view.querySelector("#calslot")?.getBoundingClientRect().top : null; // スケジュールは、カレンダーの画面上の位置を保つ（上の入力欄が開閉しても、押した枠が動かない）
-  const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY;
+  const prevLeft = view.querySelector(".gscroll")?.scrollLeft ?? 0, prevY = window.scrollY, prevX = window.scrollX;
+  const tblLeft = [...view.querySelectorAll(".tscroll")].map((c) => c.scrollLeft); // リストの表の横の位置（描き直しても保つ。削除・繰り返しなどの編集で頭に戻らない）
   const wkTop = view.querySelector(".cal.wk")?.scrollTop; // 週表示のカレンダーの枠の中の縦の位置（描き直しても保つ。ブロックを動かしても戻らない）
   const tlLeft = view.querySelector(".tl-scroll")?.scrollLeft; // 日表示の時間軸の横の位置（重なる枠の列が多い日。開始・終了・ドラッグで描き直しても戻らない）
   view.style.minHeight = `${view.offsetHeight}px`;
@@ -181,7 +182,8 @@ function render() {
     S.focusSel = null;
     if (el) { el.focus(); el.select?.(); }
   }
-  window.scrollTo(0, prevY); view.style.minHeight = "";
+  view.querySelectorAll(".tscroll").forEach((c, i) => { c.scrollLeft = tblLeft[i] ?? 0; });
+  window.scrollTo(prevX, prevY); view.style.minHeight = "";
   syncSticky();
   const wk = view.querySelector(".cal.wk"), morning = reset || (wkTop == null) !== !wk; // 画面を開いたときと、日表示・週表示を切り替えたとき（枠の有無が変わる）は、08:00 へ
   if (wk && wkTop != null) wk.scrollTop = wkTop;
@@ -1685,7 +1687,7 @@ function planOrder(e) {
   if (drag.kind === "secorder") { // 線は、落とした行でなく、実際に入る境目の見出し行に出す
     const plan = planSectionOrderAt(S.data, drag.unit, rows, i, upper);
     if (!plan) return null;
-    const m = sectionDropMark(rows, drag.unit, plan); return { ...plan, pos: m.pos, row: sibs[m.i] };
+    const m = sectionDropMark(rows, plan.unit ?? drag.unit, plan); return { ...plan, pos: m.pos, row: sibs[m.i] };
   }
   const plan = planOrderAt(S.data, drag.id, rows, i, upper);
   return plan && { ...plan, row };
@@ -1731,9 +1733,10 @@ view.addEventListener("dragover", (e) => {
   if (drag?.kind === "order" || drag?.kind === "secorder") {
     const p = planOrder(e);
     clearOrderLine();
-    if (!p) return;
+    if (!p) { hideTip(); return; }
     e.preventDefault();
     p.row.classList.add(p.pos === "before" ? "drop-before" : "drop-after");
+    showTip(dropLabel(S.data, drag, p), e.clientX, e.clientY); // 落とすとどこへ入るかを、文字でも示す
     return;
   }
   const dz = e.target.closest(".dz");
@@ -1774,7 +1777,7 @@ view.addEventListener("drop", (e) => {
   }
   if (drag?.kind === "secorder") {
     e.preventDefault();
-    const p = planOrder(e), unit = drag.unit;
+    const p = planOrder(e), unit = p?.unit ?? drag.unit;
     clearOrderLine();
     drag = null;
     if (p) apply((d) => moveSection(d, unit.pid, unit, { beforeGroup: p.beforeGroup, beforeSubgroup: p.beforeSubgroup }), "並べ替えました");

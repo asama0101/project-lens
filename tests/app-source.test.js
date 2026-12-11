@@ -1417,10 +1417,10 @@ test("見出しの並び替え: dragstart は「⠿」の data-mvsec を読ん�
   const po = src.slice(src.indexOf("function planOrder(e)"), src.indexOf("function planCkOrder("));
   assert.ok(po.includes("s.dataset.mvrow") && po.includes("planOrderAt(S.data, drag.id, rows, i, upper)"), po);
   assert.match(po, /if \(drag\.kind === "secorder"\) \{[^\n]*\s*const plan = planSectionOrderAt\(S\.data, drag\.unit, rows, i, upper\);/);
-  assert.match(po, /const m = sectionDropMark\(rows, drag\.unit, plan\); return \{ \.\.\.plan, pos: m\.pos, row: sibs\[m\.i\] \};/, "線は、落とした行でなく、入る境目の見出し行（sectionDropMark）");
+  assert.match(po, /const m = sectionDropMark\(rows, plan\.unit \?\? drag\.unit, plan\); return \{ \.\.\.plan, pos: m\.pos, row: sibs\[m\.i\] \};/, "線は、落とした行でなく、入る境目の見出し行（sectionDropMark）");
   assert.match(body("dragover"), /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{/);
   const dr = body("drop");
-  assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
+  assert.match(dr, /if \(drag\?\.kind === "secorder"\) \{\s*e\.preventDefault\(\);\s*const p = planOrder\(e\), unit = p\?\.unit \?\? drag\.unit;\s*clearOrderLine\(\);\s*drag = null;\s*if \(p\) apply\(\(d\) => moveSection\(d, unit\.pid, unit, \{ beforeGroup: p\.beforeGroup, beforeSubgroup: p\.beforeSubgroup \}\), "並べ替えました"\);/);
 });
 
 test("theme.css: プロジェクトの状態の色。9 の変数が、ライト・ダーク（OS）・ダーク（指定）の 3 か所にある。バッジ・▾・見出し・バー・配下の行を薄くする規則を持つ", () => {
@@ -2275,6 +2275,18 @@ test("app.js: 見出しの開閉ボタン（data-secfold）は、描き直しの
 test("app.js: [data-foldall] の押下で、そのプロジェクトの見出しを、toggleFolds で全部畳む／開くに切り替えて描き直す", () => {
   assert.match(src, /const fa = q\("\[data-foldall\]"\);\s*if \(fa\) \{[^}]*S\.folded = toggleFolds\(S\.folded, projectFoldKeys\(S\.data\.tasks, fa\.dataset\.foldall\)\);\s*render\(\); return; \}/);
   assert.match(fnSource("focusSelector"), /d\.foldall !== undefined\) return q\("data-foldall", d\.foldall\)/, "押したあとも、キーボードのフォーカスを残す");
+});
+
+test("app.js: タスク・見出しの並べ替えのドラッグ中は、落とし先の説明（dropLabel）を、カーソルの近くに出す（落とせない・終わったら消す）", () => {
+  assert.match(src, /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{\s*const p = planOrder\(e\);\s*clearOrderLine\(\);\s*if \(!p\) \{ hideTip\(\); return; \}\s*e\.preventDefault\(\);[^}]*showTip\(dropLabel\(S\.data, drag, p\), e\.clientX, e\.clientY\);/);
+});
+
+test("app.js: 描き直しで、リストの表の横位置（.tscroll を順番に）とページの横位置（scrollX）を保つ（削除・繰り返しなどの編集で頭に戻らない）", () => {
+  const fn = src.slice(src.indexOf("function render()"), src.indexOf("function focusSelector"));
+  assert.match(fn, /const tblLeft = \[\.\.\.view\.querySelectorAll\("\.tscroll"\)\]\.map\(\(c\) => c\.scrollLeft\)/);
+  assert.match(fn, /view\.querySelectorAll\("\.tscroll"\)\.forEach\(\(c, i\) => \{ c\.scrollLeft = tblLeft\[i\] \?\? 0; \}\)/);
+  assert.match(fn, /prevX = window\.scrollX/);
+  assert.match(fn, /window\.scrollTo\(prevX, prevY\)/);
 });
 
 test("theme.css: ガントの固定の帯（.gtop）は、道具と凡例を 1 行に並べる（凡例は右端・小さめで、足りなければ凡例の中で折り返す。1100px 以下は、凡例を次の行へ）", () => {

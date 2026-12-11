@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { groupSections, sectionKinds } from "../plugins/project-lens/src/core/groups.js";
-import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt, blockPressKind, BLOCK_BTN } from "../plugins/project-lens/src/ui/dnd.js";
+import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt, blockPressKind, BLOCK_BTN, dropLabel } from "../plugins/project-lens/src/ui/dnd.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-11-24", time: "10:15" };
@@ -128,6 +128,16 @@ test("planSectionOrderAt: 大項目は、上半分ならその大項目の前、
   assert.equal(planSectionOrderAt(d, g2, secRows, 1, false), null, "G1 の下半分 = 次の大項目の前 = G2 自身の前 = 今の並び");
 });
 
+test("planSectionOrderAt: 大項目の最初の行の ⠿ を、同じ大項目の行に落とすと、その最初の中項目だけを動かす（別の大項目の行なら大項目ごと）", () => {
+  const d = secData(), u = { kind: "group", group: "G1", subgroup: "s1", pid: "AA" };
+  assert.deepEqual(planSectionOrderAt(d, u, secRows, 2, false), { beforeGroup: "G1", beforeSubgroup: null, unit: { ...u, kind: "subgroup" } }, "G1 の s2 の下半分 → s1 を G1 の末尾へ（中項目だけ）");
+  assert.equal(planSectionOrderAt(d, u, secRows, 0, true), null, "自分の前 = 今の並び");
+  assert.deepEqual(planSectionOrderAt(d, u, secRows, 4, false), { beforeGroup: null, beforeSubgroup: null }, "別の大項目の行 → 大項目ごと（unit なし）");
+  const one = { tasks: [T("a1", "AA", "G1", "s1"), T("a3", "AA", "G2", "s1")], projects: [{ id: "AA" }] };
+  const rows1 = [{ pid: "AA", g: "G1", sg: "s1" }, { id: "a1", pid: "AA" }, { pid: "AA", g: "G2", sg: "s1" }, { id: "a3", pid: "AA" }];
+  assert.equal(planSectionOrderAt(one, u, rows1, 1, false), null, "中項目が 1 つの大項目は、自分の行では動かない");
+});
+
 test("planSectionOrderAt: 中項目は、上半分ならその中項目の前、下半分なら次の中項目の前（なければ大項目の末尾）。別の大項目は null", () => {
   const d = secData(), u = { kind: "subgroup", group: "G2", subgroup: "s2", pid: "AA" };
   assert.deepEqual(planSectionOrderAt(d, u, secRows, 4, true), { beforeGroup: "G2", beforeSubgroup: "s1" });
@@ -204,4 +214,27 @@ test("planDropAt(sess): 週表示の別の日の列へ落とすと、落とし�
   const q = planDropAt(done, { kind: "sess", id: "s1" }, { date: "2026-11-26", at: 14 * 60 }, NOW);
   assert.ok(q.error, "Done のタスクの枠は動かせない");
   assert.throws(() => q.next(done));
+});
+
+test("dropLabel: タスクの並べ替え — 行の前へ・見出しの末尾へ（別の見出しへ動くときは、見出しも示す）", () => {
+  const d = load();
+  const t = (id) => d.tasks.find((x) => x.id === id);
+  const b = t("AA-0002");
+  const same = dropLabel(d, { kind: "order", id: b.id === "AA-0002" ? "AA-0003" : "AA-0002" }, { beforeId: "AA-0002" });
+  assert.ok(same.includes(`「${b.title}」の前へ移動`), same);
+  const other = dropLabel(d, { kind: "order", id: "AA-0001" }, { beforeId: "AA-0005" });
+  assert.ok(other.startsWith(`「${t("AA-0005").title}」の前へ移動`) && other.includes("へ）"), other);
+  assert.equal(dropLabel(d, { kind: "order", id: "AA-0001" }, { beforeId: null, group: "調達", subgroup: "機器選定" }), "「調達 ▸ 機器選定」の末尾へ移動");
+  assert.equal(dropLabel(d, { kind: "order", id: "AA-0001" }, { beforeId: null, group: "", subgroup: "" }), "「（なし）」の末尾へ移動");
+});
+
+test("dropLabel: 見出しの並べ替え — 大項目・中項目を、どの見出しの前・どこの末尾へ動かすか", () => {
+  const d0 = load();
+  assert.equal(dropLabel(d0, { kind: "secorder", unit: { kind: "group", group: "構築", subgroup: "検証環境" } }, { beforeGroup: "構築", beforeSubgroup: null, unit: { kind: "subgroup", group: "構築", subgroup: "検証環境" } }), "「構築 ▸ 検証環境」を「構築」の末尾へ移動", "plan.unit があれば、中項目として示す");
+  const d = load();
+  const g = { kind: "group", group: "設計", subgroup: "要件整理" }, sg = { kind: "subgroup", group: "構築", subgroup: "切替準備" };
+  assert.equal(dropLabel(d, { kind: "secorder", unit: g }, { beforeGroup: "構築", beforeSubgroup: null }), "「設計」を「構築」の前へ移動");
+  assert.equal(dropLabel(d, { kind: "secorder", unit: g }, { beforeGroup: null, beforeSubgroup: null }), "「設計」を末尾へ移動");
+  assert.equal(dropLabel(d, { kind: "secorder", unit: sg }, { beforeGroup: "構築", beforeSubgroup: "検証環境" }), "「構築 ▸ 切替準備」を「構築 ▸ 検証環境」の前へ移動");
+  assert.equal(dropLabel(d, { kind: "secorder", unit: sg }, { beforeGroup: "構築", beforeSubgroup: null }), "「構築 ▸ 切替準備」を「構築」の末尾へ移動");
 });

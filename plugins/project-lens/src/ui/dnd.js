@@ -66,9 +66,23 @@ export function planOrderAt(data, dragId, rows, i, upper) {
   return plan;
 }
 
+/** 並べ替えのドラッグ中に、カーソルの近くへ出す、落とし先の説明。drag は { kind: "order", id } か { kind: "secorder", unit }、plan は planOrderAt・planSectionOrderAt の戻り値 */
+export function dropLabel(data, drag, plan) {
+  const sec = (g, sg) => `${g || "（なし）"}${sg ? ` ▸ ${sg}` : ""}`;
+  if (drag.kind === "secorder") {
+    const u = plan.unit ?? drag.unit, name = u.kind === "group" ? u.group : sec(u.group, u.subgroup);
+    if (u.kind === "subgroup") return plan.beforeSubgroup != null ? `「${name}」を「${sec(plan.beforeGroup, plan.beforeSubgroup)}」の前へ移動` : `「${name}」を「${plan.beforeGroup}」の末尾へ移動`;
+    return plan.beforeGroup ? `「${name}」を「${plan.beforeGroup}」の前へ移動` : `「${name}」を末尾へ移動`;
+  }
+  const t = data.tasks.find((x) => x.id === drag.id), b = plan.beforeId ? data.tasks.find((x) => x.id === plan.beforeId) : null;
+  if (!b) return `「${sec(plan.group, plan.subgroup)}」の末尾へ移動`;
+  const moved = t && ((t.group ?? "") !== (b.group ?? "") || (t.subgroup ?? "") !== (b.subgroup ?? ""));
+  return `「${b.title}」の前へ移動${moved ? `（${sec(b.group, b.subgroup)} へ）` : ""}`;
+}
+
 /**
  * 見出しの並び替えの落とし先。unit: { kind, group, subgroup, pid }（pid は動かす見出しのプロジェクト。落とした行のプロジェクトと違えば null）、rows・i・upper は planOrderAt と同じ（落とした行から、プロジェクトと落とし先の大項目・中項目を読む）。
- * moveSection に渡す { beforeGroup, beforeSubgroup }（null は末尾）を返す。動かせない・動かないときは null
+ * moveSection に渡す { beforeGroup, beforeSubgroup }（null は末尾）を返す（大項目の最初の行の ⠿ を同じ大項目の行へ落としたときは、中項目として動かすので、unit（kind が "subgroup"）も含める）。動かせない・動かないときは null
  */
 export function planSectionOrderAt(data, unit, rows, i, upper) {
   const here = rows[i];
@@ -77,6 +91,11 @@ export function planSectionOrderAt(data, unit, rows, i, upper) {
   const g = target ? (target.group ?? "") : here.g, sg = target ? (target.subgroup ?? "") : here.sg;
   if (!pid || !unit.pid || pid !== unit.pid || !unit.group) return null;
   const secs = groupSections(data.tasks.filter((t) => t.projectId === pid));
+  // 大項目の最初の行の ⠿（unit.subgroup はその行の中項目）を、同じ大項目の行に落としたときは、その中項目だけを動かす（別の大項目の行なら大項目ごと）
+  if (unit.kind === "group" && unit.subgroup && g === unit.group && secs.filter((s) => s.group === g).length > 1) {
+    const sub = { ...unit, kind: "subgroup" }, p = planSectionOrderAt(data, sub, rows, i, upper);
+    return p && { ...p, unit: sub };
+  }
   const at = secs.findIndex((s) => s.group === g && s.subgroup === sg);
   if (at < 0) return null;
   let plan;
