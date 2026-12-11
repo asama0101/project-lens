@@ -1606,7 +1606,7 @@ test("renderProjects（リスト）: 名前と状態は .pstick にあり、開�
   }
 });
 
-test("renderProjects（リスト）: .phead（開始・期限・進捗・稼働・注意の印）も .pstick の中にあり、名前・状態の行（.prow）の次に並ぶ。固定する範囲に、プロジェクトの見出し全体が入る", () => {
+test("renderProjects（リスト）: .phead（開始・期限・進捗・注意の印）も .pstick の中にあり、名前・状態の行（.prow）の次に並ぶ。固定する範囲に、プロジェクトの見出し全体が入る", () => {
   const html = renderProjects(load(), TODAY, { filter: "AA", view: "list" });
   const start = html.indexOf('<div class="pstick">');
   // .pstick の閉じ（最初の <div の深さが 0 に戻る位置）を探す
@@ -1617,7 +1617,7 @@ test("renderProjects（リスト）: .phead（開始・期限・進捗・稼働�
   assert.ok(stick.startsWith('<div class="pstick"><div class="prow">'), "最初が名前・状態の行（.prow）");
   assert.ok(stick.indexOf('data-pf="name"') < stick.indexOf('<div class="phead">') && stick.indexOf('data-pf="status"') < stick.indexOf('<div class="phead">'), "名前・状態は .phead の前");
   for (const f of ["start", "due"]) assert.ok(stick.includes(`data-pf="${f}"`), `.pstick の中に ${f}`);
-  assert.ok(stick.includes("稼働") && stick.includes("pm-info"), "稼働も .pstick の中（「⋯」のメニューの中）");
+  assert.ok(!stick.includes("稼働"), "稼働は出さない");
   assert.ok(html.slice(end).trimStart().startsWith('<div class="twrap"><div class="thstrip" aria-hidden="true"></div><div class="tscroll tlist">'), ".pstick の直後が、列見出しの複製(.thstrip)と表の枠を包む .twrap");
 });
 
@@ -5531,45 +5531,28 @@ test("全部畳む・開く（リスト）: プロジェクトの見出しに同
   assert.doesNotMatch(foldList(d, { folded: FX, status: "Done" }), /data-foldall/);
 });
 
-// ---- プロジェクトの見出しの「⋯」のメニュー ----
-const popSplit = (h) => { const i = h.indexOf('<div class="pop" role="menu">'); if (i < 0) return ["", h]; const e = h.indexOf("</div>", i); return [h.slice(i, e), h.slice(0, i) + h.slice(e)]; };
+// ---- プロジェクトの見出し: 稼働・編集するは出さず、すべて畳む／開くのボタンを、見出しに直接置く ----
 const ganttHead = (html) => html.slice(html.indexOf('<div class="pgstick">'), html.indexOf('<div class="gwrap">'));
 const listHead = (html) => html.slice(html.indexOf('<div class="pstick">'), html.indexOf('<div class="twrap">'));
 
-test("見出しの「⋯」（ガント）: 稼働・すべて畳む・編集するは .pop の中だけ。名前・状態・期間・進捗は見出しに残る。data-pmenu のボタンが 1 つ", () => {
+test("見出し（ガント）: すべて畳む／開くのボタンが、見出しにそのまま出る。稼働・編集する・「⋯」のメニューはない", () => {
   const h = ganttHead(gantt(load(), ["AA"]));
-  const [pop, rest] = popSplit(h);
-  for (const k of ['class="proj-name" data-filter="AA"', "proj-term", "Done (", 'data-pf="status"']) assert.ok(rest.includes(k), k);
-  for (const k of ["稼働", "data-foldall", 'data-open="AA"']) assert.ok(!rest.includes(k) && pop.includes(k), `${k} は .pop の中だけ`);
-  assert.equal(count(h, /data-pmenu="AA"/g), 1);
-  assert.ok(pop.includes('role="menuitem" data-open="AA"') && pop.includes('class="btn foldall"'));
-  assert.ok(h.includes('aria-expanded="false"') && !h.includes("menu pmenu open"));
-  const open = ganttHead(gantt(load(), ["AA"], { pmenu: "AA" }));
-  assert.ok(open.includes('class="menu pmenu open"') && open.includes('aria-expanded="true"'));
-  assert.ok(!ganttHead(gantt(load(), ["AA", "AB"], { pmenu: "AB" })).includes("menu pmenu open"), "ほかのプロジェクトのメニューが開いているときは、閉じたまま");
+  assert.ok(h.includes('class="btn foldall" data-foldall="AA"'), "すべて畳む／開く");
+  for (const k of ["稼働", "data-open", "data-pmenu", "pmenu", "編集する", "⋯"]) assert.ok(!h.includes(k), `${k} は出さない`);
+  for (const k of ['class="proj-name" data-filter="AA"', "proj-term", "Done (", 'data-pf="status"']) assert.ok(h.includes(k), k);
 });
 
-test("見出しの「⋯」（リスト）: 稼働・すべて畳むは .pop の中だけ。名前・状態・開始・期限・消化率の欄は見出しに残る。「編集する」はない", () => {
+test("見出し（リスト）: すべて畳む／開くのボタンが、名前・状態の行（.prow）にそのまま出る。稼働・「⋯」のメニューはない", () => {
   const h = listHead(listOf(load(), "AA"));
-  const [pop, rest] = popSplit(h);
-  for (const k of ['data-pf="name"', 'data-pf="status"', 'data-pf="start"', 'data-pf="due"', "全体の消化率"]) assert.ok(rest.includes(k), k);
-  for (const k of ["稼働", "data-foldall"]) assert.ok(!rest.includes(k) && pop.includes(k), `${k} は .pop の中だけ`);
-  assert.ok(!h.includes("data-open="), "リストには、編集するがない");
-  assert.equal(count(h, /data-pmenu="AA"/g), 1);
-  assert.ok(listHead(listOf(load(), "AA", { pmenu: "AA" })).includes('class="menu pmenu open"'));
+  assert.ok(h.includes('class="btn foldall" data-foldall="AA"'));
+  for (const k of ["稼働", "data-open", "data-pmenu", "pmenu", "⋯"]) assert.ok(!h.includes(k), `${k} は出さない`);
+  for (const k of ['data-pf="name"', 'data-pf="status"', 'data-pf="start"', 'data-pf="due"', "全体の消化率"]) assert.ok(h.includes(k), k);
 });
 
-test("見出しの「⋯」: プロジェクトなしの見出しは「⋯」にせず、すべて畳むのボタンのまま。完了したプロジェクトにも「⋯」が出て、すべて畳むが使える", () => {
+test("見出し: プロジェクトなしにも、完了したプロジェクトにも、すべて畳む／開くのボタンが出る。絞り込み中は出さない", () => {
   const g = gantt(load(), [null]), l = renderProjects(load(), TODAY, { filter: "none", view: "list" });
-  for (const html of [g, l]) assert.ok(!html.includes("data-pmenu") && html.includes('class="btn foldall"'));
+  for (const html of [g, l]) assert.ok(html.includes('class="btn foldall"'));
   const d = load(); d.projects.find((p) => p.id === "AA").status = "完了";
-  for (const h of [ganttHead(gantt(d, ["AA"])), listHead(listOf(d, "AA"))]) {
-    const [pop] = popSplit(h);
-    assert.ok(h.includes('data-pmenu="AA"') && pop.includes("data-foldall"), h.slice(0, 200));
-  }
-});
-
-test("見出しの「⋯」: 絞り込み中は、すべて畳むを出さない（稼働・編集するだけ）", () => {
-  const [pop] = popSplit(ganttHead(gantt(load(), ["AA"], { filtering: true })));
-  assert.ok(pop.includes("稼働") && pop.includes("data-open") && !pop.includes("data-foldall"), pop);
+  for (const h of [ganttHead(gantt(d, ["AA"])), listHead(listOf(d, "AA"))]) assert.ok(h.includes('data-foldall="AA"'), h.slice(0, 200));
+  assert.ok(!ganttHead(gantt(load(), ["AA"], { filtering: true })).includes("data-foldall"));
 });

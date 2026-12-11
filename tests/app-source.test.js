@@ -2284,27 +2284,8 @@ test("theme.css: ガントの固定の帯（.gtop）は、道具と凡例を 1 �
   assert.match(css, /@media \(max-width:1100px\)\{\.gtop\{flex-wrap:wrap\}\.gtop \.legend\{flex:1 1 100%;justify-content:flex-start\}\}/);
 });
 
-test("app.js: 見出しの「⋯」のメニュー（S.pmenu）は、押すと開閉し（同時に 1 つ）、外を押す・Esc・すべて畳む・編集するで閉じる。ガント・リスト以外の画面では閉じる", () => {
-  assert.match(src, /pmenu: null/);
-  assert.match(src, /const pmn = q\("\[data-pmenu\]"\);\s*if \(pmn\) \{ S\.pmenu = S\.pmenu === pmn\.dataset\.pmenu \? null : pmn\.dataset\.pmenu; render\(\); return; \}/);
-  assert.match(src, /if \(S\.pmenu && !q\("\.pmenu \.pop"\)\) \{ S\.pmenu = null; closePmenuDom\(\); \}/, "画面の中を押したときは、描き直さずに DOM の上で閉じる（描き直すと、押した要素が外れて、続く処理が落ちる）");
-  assert.match(src, /function closePmenuDom\(\) \{[^}]*classList\.remove\("open"\)[^}]*aria-expanded", "false"/);
-  assert.match(src, /if \(S\.pmenu && !e\.target\.closest\("#view"\)\) \{ S\.pmenu = null; render\(\); \}/, "画面の外（ヘッダー・余白）のクリックでも閉じる");
-  assert.match(src, /if \(fa\) \{ S\.pmenu = null; S\.folded = toggleFolds/);
-  assert.match(src, /const o = q\("\[data-open\]"\); if \(o\) \{ S\.pmenu = null; S\.filter = o\.dataset\.open;/);
-  assert.match(src, /if \(e\.key === "Escape" && S\.pmenu\) \{ const id = S\.pmenu; S\.pmenu = null; S\.focusSel = `\[data-pmenu="\$\{CSS\.escape\(id\)\}"\]`; render\(\); return; \}/);
-  assert.match(src, /if \(S\.pmenu && S\.screen !== "gantt" && S\.screen !== "list"\) S\.pmenu = null;/);
-  assert.match(src, /folded: S\.folded, pmenu: S\.pmenu,/);
-  assert.match(src, /if \(d\.pmenu !== undefined\) return q\("data-pmenu", d\.pmenu\);/);
-});
-
-test("theme.css: 見出しの「⋯」のメニューは、右そろえ（右端からはみ出さない）で、稼働の行（.pm-info）は押せない文字として出す", () => {
-  assert.match(css, /#view \.pmenu\{[^}]*margin-left:auto[^}]*flex:none/);
-  assert.match(css, /#view \.pmenu \.pop\{[^}]*left:auto[^}]*right:0/);
-  assert.match(css, /#view \.pmenu \.pop \.pm-info\{[^}]*white-space:nowrap/);
-  assert.match(css, /#view \.pmenu \.pop \.btn\{[^}]*font-size:13px[^}]*padding:7px 14px/, "すべて畳む（.btn.foldall）も、ほかの項目と同じ大きさ");
-});
-
-test("theme.css: 「⋯」を開いている見出しは、次のプロジェクトの見出しより前へ出す（メニューが、次の見出しの下に隠れない）", () => {
-  assert.match(css, /#view \.pgstick:has\(\.pmenu\.open\),#view \.pstick:has\(\.pmenu\.open\)\{z-index:9\}/);
+test("app.js・theme.css: 見出しの「⋯」のメニューと「編集する」は、なくした（S.pmenu・closePmenuDom・data-pmenu・.pmenu・見出しの data-open の処理）", () => {
+  for (const gone of ["S.pmenu", "pmenu", "closePmenuDom", "data-pmenu"]) assert.ok(!src.includes(gone), `app.js に ${gone} が残っている`);
+  assert.ok(!css.includes("pmenu") && !css.includes("pm-info"), "theme.css に「⋯」のメニューの規則が残っている");
+  assert.ok(!/const o = q\("\[data-open\]"\)/.test(src), "見出しの「編集する」の処理が残っている");
 });
