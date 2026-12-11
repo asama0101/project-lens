@@ -2,7 +2,7 @@
 import { projectProgress, projectFlags, lateInfoOf, ganttRows } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
 import { TASK_STATUS, PROJECT_STATUS, isProjectClosed, lockReason, editLockReason, lockReasonOfProject } from "../../core/schema.js";
-import { esc, fmtMD, overText, flagPills, delNote, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, foldAllHtml } from "../common.js";
+import { esc, fmtMD, overText, flagPills, delNote, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandlesHtml, lockAttr, lockNoteHtml, openProjects, projectChoices, foldAllHtml } from "../common.js";
 import { groupLabels, groupSections, filterTasks, sectionKinds, foldKey, foldSummary, projectFoldKeys } from "../../core/groups.js";
 import { renderGantt, CLOSED_HIDDEN } from "./gantt.js";
 import { doneAskHtml } from "./prio.js";
@@ -98,7 +98,7 @@ function renderList(data, p, today, opts) {
     const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
     const toggle = opts.filtering ? "" : `<button class="secfold" data-secfold="${esc(p.id)}" ${at} aria-expanded="${!fold}" aria-label="${esc(name)} を${fold ? "開く" : "畳む"}">${fold ? "▸" : "▾"}</button>`;
     const note = sum ? ` <span class="muted">${sum.count} 件（Done ${sum.done}）${sum.start ? `　${fmtMD(sum.start)}〜${fmtMD(sum.end)}` : ""}</span>` : "";
-    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${fixed || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
+    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${fixed || !kinds[i] ? "" : secHandlesHtml(p.id, kinds[i], sec, secs)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
   }).join("");
 
   const projTaskIds = new Set(allTasks.map((t) => t.id));

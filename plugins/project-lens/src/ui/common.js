@@ -9,8 +9,12 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 /** 見出し行の「⠿」（ガント・リスト）。kind は sectionKinds の値（"group" は大項目ごと、"subgroup" はその中項目だけ動かす）。値は { pid, kind, group, subgroup } の JSON */
 export const secHandleHtml = (pid, kind, sec) => {
   const what = kind === "group" ? sec.group : `${sec.group} ▸ ${sec.subgroup}`;
-  return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
+  return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え（${kind === "group" ? "大項目ごと" : "中項目だけ"}）" aria-label="${esc(what)} を並べ替え（${kind === "group" ? "大項目ごと" : "中項目だけ"}）">⠿</span>`;
 };
+
+/** 見出し行の「⠿」を、行の位置に応じて 1 つか 2 つ返す。大項目の最初の行（kind が "group"）で、その大項目に中項目が 2 つ以上あるときは、大項目用に続けて、その行の中項目用も返す（最初の中項目も動かせるように）。secs: groupSections の出力 */
+export const secHandlesHtml = (pid, kind, sec, secs) =>
+  secHandleHtml(pid, kind, sec) + (kind === "group" && sec.subgroup && secs.filter((s) => s.group === sec.group).length > 1 ? secHandleHtml(pid, "subgroup", sec) : "");
 
 /** プロジェクトの見出しの「すべて畳む／すべて開く」ボタン（ガント・リスト共通）。keys は、そのプロジェクトの見出しの foldKey（空なら出さない）。全部畳んであれば「すべて開く」 */
 export const foldAllHtml = (pid, keys, folded) => (keys.length ? `<button class="btn foldall" data-foldall="${esc(pid)}">${keys.every((k) => folded.has(k)) ? "すべて開く" : "すべて畳む"}</button>` : "");

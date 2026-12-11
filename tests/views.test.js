@@ -217,13 +217,14 @@ test("ガント: 完了したタスクを隠す中でも、グループの見出
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const secHandles = (html) => [...html.matchAll(/data-mvsec="([^"]+)"/g)].map((m) => JSON.parse(unesc(m[1])));
 
-test("見出しの並び替え: ガント・リストの見出し行に「⠿」（data-mvsec）が 1 つずつ出る。大項目の最初の行は group、ほかは subgroup。「大項目なし」には出ない。タスクの ⠿（data-mvh）の数は変わらない", () => {
+test("見出しの並び替え: ガント・リストの見出し行に「⠿」（data-mvsec）が出る。大項目の最初の行は group（中項目が 2 つ以上あれば、中項目用の subgroup も続けて出る）、ほかは subgroup。「大項目なし」には出ない。タスクの ⠿（data-mvh）の数は変わらない", () => {
   const d = load();
   const proj = d.tasks.filter((t) => t.projectId === "AA");
   const want = [
     { pid: "AA", kind: "group", group: "設計", subgroup: "要件整理" },
     { pid: "AA", kind: "group", group: "調達", subgroup: "機器選定" },
     { pid: "AA", kind: "group", group: "構築", subgroup: "検証環境" },
+    { pid: "AA", kind: "subgroup", group: "構築", subgroup: "検証環境" }, // 中項目が 2 つ以上ある大項目の最初の行には、中項目用の ⠿ も出る
     { pid: "AA", kind: "subgroup", group: "構築", subgroup: "切替準備" },
   ];
   for (const view of ["gantt", "list"]) {
@@ -251,10 +252,10 @@ test("見出しの並び替え: プロジェクトなしの見出しには「⠿
 test("見出しの並び替え: ガントの完了したタスクを隠す中、隠れた行があるプロジェクトには「⠿」を出さない（隠れた行がなければ出す）", () => {
   const d = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Done"], ["AC-0003", "X", "c"]]);
   assert.equal(count(gantt(d, ["AC"], { hideDone: true }), /data-mvsec=/g), 0, "隠れた行あり");
-  assert.equal(count(gantt(d, ["AC"]), /data-mvsec=/g), 3, "隠していなければ出る");
+  assert.equal(count(gantt(d, ["AC"]), /data-mvsec=/g), 4, "隠していなければ出る（X は 2 つの中項目があるので、最初の行に ⠿ が 2 つ）");
   const e = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b"], ["AC-0003", "X", "c"]]);
   assert.ok(!e.tasks.some((t) => t.projectId === "AC" && t.status === "Done"));
-  assert.equal(count(gantt(e, ["AC"], { hideDone: true }), /data-mvsec=/g), 3, "隠れた行がなければ出る");
+  assert.equal(count(gantt(e, ["AC"], { hideDone: true }), /data-mvsec=/g), 4, "隠れた行がなければ出る");
   // Done の行が隠れるので、⠿ は出ない
   const c = setC(load(), [["AC-0001", "X", "a"], ["AC-0002", "Y", "b", "Done"], ["AC-0003", "X", "c"]]);
   const ch = gantt(c, ["AC"], { hideDone: true });
