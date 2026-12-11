@@ -5501,3 +5501,32 @@ test("折りたたみ（ガント）: プロジェクトなしの見出しも畳
   assert.ok(!html.includes('data-gt="AC-0003"'));
   assert.ok(secfolds(html).some((b) => b.includes('data-secfold=""') && b.includes('aria-expanded="false"')));
 });
+
+const foldList = (d, extra = {}) => renderProjects(d, TODAY, { filter: "AC", view: "list", window: "m6", ...extra });
+
+test("折りたたみ（リスト）: 畳んだ見出しは、タスクの行を出さず、N 件（Done M）と期間の文字を出す", () => {
+  const html = foldList(foldData(), { folded: FX });
+  assert.ok(!html.includes('data-row="AC-0001"') && !html.includes('data-row="AC-0002"'));
+  assert.ok(html.includes('data-row="AC-0003"'));
+  assert.match(html, /2 件（Done 1）　10\/19〜10\/28/);
+});
+
+test("折りたたみ（リスト）: すべての見出しに開閉ボタンが出る。畳んだ見出しは data-mvgrp なし・⠿ なし", () => {
+  const html = foldList(foldData(), { folded: FX });
+  const bs = secfolds(html);
+  assert.equal(bs.length, count(html, /class="grp-tr"/g));
+  assert.equal(bs.filter((b) => b.includes('aria-expanded="false"')).length, 1);
+  assert.ok(bs.some((b) => b.includes('data-secfold="AC"') && b.includes('data-ag="X"') && b.includes('data-asg="a"')));
+  assert.ok(!html.includes('data-mvg="X"'));
+  assert.equal(count(html, /data-mvsec=/g), 0);
+});
+
+test("折りたたみ（リスト）: 畳まなければ、全タスクの行が出る。絞り込み中は、畳みを無視して行を出し、ボタンを出さない", () => {
+  const open = foldList(foldData(), { folded: new Set() });
+  for (const id of ["AC-0001", "AC-0002", "AC-0003"]) assert.ok(open.includes(`data-row="${id}"`), id);
+  assert.ok(secfolds(open).length > 0 && secfolds(open).every((b) => b.includes('aria-expanded="true"')));
+  const f = foldList(foldData(), { folded: FX, status: "Done" });
+  assert.ok(f.includes('data-row="AC-0001"'));
+  assert.equal(secfolds(f).length, 0);
+  assert.doesNotMatch(f, /（Done \d+）/);
+});

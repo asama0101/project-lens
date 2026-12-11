@@ -1,9 +1,9 @@
 // プロジェクト画面: 絞り込み × ガント／リスト、右に「今日のタスク」「この週のタスク候補」
-import { projectProgress, projectFlags, lateInfoOf } from "../../core/metrics.js";
+import { projectProgress, projectFlags, lateInfoOf, ganttRows } from "../../core/metrics.js";
 import { projectHours } from "../../core/workload.js";
 import { TASK_STATUS, PROJECT_STATUS, isProjectClosed, lockReason, editLockReason, lockReasonOfProject } from "../../core/schema.js";
 import { esc, fmtMD, overText, flagPills, delNote, NO_PROJECT, dateInputHtml, suggestWaitHtml, secHandleHtml, lockAttr, lockNoteHtml, openProjects, projectChoices } from "../common.js";
-import { groupLabels, groupSections, filterTasks, sectionKinds } from "../../core/groups.js";
+import { groupLabels, groupSections, filterTasks, sectionKinds, foldKey, foldSummary } from "../../core/groups.js";
 import { renderGantt, CLOSED_HIDDEN } from "./gantt.js";
 import { doneAskHtml } from "./prio.js";
 import { renderTaskPop, predEditHtml, startInputHtml, taskFieldHtml } from "./taskpop.js";
@@ -86,9 +86,19 @@ function renderList(data, p, today, opts) {
   const kinds = sectionKinds(secs); // 見出しの ⠿（大項目なし・プロジェクトなし・絞り込み中は出さない）
   const plock = none ? null : lockReasonOfProject(p), poff = lockAttr(plock); // 完了したプロジェクト: 見出しの ⠿・＋、マイルストーンの追加を出さず、プロジェクトの項目は disabled（状態の選択だけ有効）
   const fixed = none || opts.filtering || !!plock; // 見出しの ⠿・＋ を出さない
+  const folded = opts.folded ?? new Set();
+  const isFolded = (sec) => !opts.filtering && folded.has(foldKey(p.id, sec.group, sec.subgroup)); // 絞り込み中は、畳みを無視する
+  const noHandle = fixed || secs.some(isFolded); // 畳んだ見出しがあるときも、隠れた行をまたいで動かさないよう ⠿ を出さない（＋ は出す）
+  const spans = new Map();
+  const spanOf = (t) => { if (!spans.size) for (const r of ganttRows(data, p.id).rows) spans.set(r.taskId, r); return spans.get(t.id); }; // 畳んだ見出しがあるときだけ測る
   const rows = secs.map((sec, i) => {
     const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
-    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${fixed || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}" aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${sec.tasks.map(rowOf).join("")}`;
+    const fold = isFolded(sec);
+    const sum = fold ? foldSummary(sec.tasks, spanOf, () => false) : null;
+    const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
+    const toggle = opts.filtering ? "" : `<button class="secfold" data-secfold="${esc(p.id)}" ${at} aria-expanded="${!fold}" aria-label="${esc(name)} を${fold ? "開く" : "畳む"}">${fold ? "▸" : "▾"}</button>`;
+    const note = sum ? ` <span class="muted">${sum.count} 件（Done ${sum.done}）${sum.start ? `　${fmtMD(sum.start)}〜${fmtMD(sum.end)}` : ""}</span>` : "";
+    return `<tr class="grp-tr"${opts.filtering || fold ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${noHandle || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
   }).join("");
 
   const projTaskIds = new Set(allTasks.map((t) => t.id));
