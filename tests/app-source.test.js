@@ -2280,3 +2280,13 @@ test("削除の 2 度押し: 削除のボタン（data-del・data-pdel・data-ms
   assert.ok(!/render\(\)/.test(armFn), "1 度目は描き直さない（並びが動かない）");
   assert.match(fnSource("render"), /disarmDel\(\);/);
 });
+
+test("app.js: 見出しの開閉（S.folded）。読み込み・読み直しの成功時に既定を作り、押すと切り替え、追加で開く", () => {
+  assert.match(src, /folded: new Set\(\)/, "S に持つ");
+  assert.match(src, /folded: S\.folded/, "renderProjects へ渡す");
+  assert.match(fnSource("loaded"), /S\.folded = initialFolded\(data\.tasks\)/);
+  assert.match(fnSource("reloadFile"), /S\.data = await store\.reload\(\);\s*S\.folded = initialFolded\(S\.data\.tasks\);/, "読み直しに成功したときだけ作り直す（失敗したら触らない）");
+  assert.match(src, /const sf = q\("\[data-secfold\]"\);\s*if \(sf\) \{[^}]*foldKey\(sf\.dataset\.secfold, sf\.dataset\.ag, sf\.dataset\.asg\)[^}]*S\.folded\.(has|delete|add)[\s\S]*?render\(\); return; \}/, "押すと切り替えて描き直す");
+  assert.match(src, /const go = q\("\[data-gopen\]"\);\s*if \(go\) \{[^}]*S\.folded\.delete\(foldKey\(go\.dataset\.gopen, go\.dataset\.ag \?\? "", go\.dataset\.asg \?\? ""\)\)/, "ガントの「＋」は、畳んだ見出しを開く");
+  assert.match(fnSource("apply"), /addedFoldKeys\(before\.tasks, next\.tasks\)[\s\S]*S\.folded\.delete/, "追加したタスクの見出しを開く");
+});
