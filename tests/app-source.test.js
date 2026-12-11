@@ -2276,3 +2276,10 @@ test("app.js: [data-foldall] の押下で、そのプロジェクトの見出し
   assert.match(src, /const fa = q\("\[data-foldall\]"\);\s*if \(fa\) \{[^}]*S\.folded = toggleFolds\(S\.folded, projectFoldKeys\(S\.data\.tasks, fa\.dataset\.foldall\)\);\s*render\(\); return; \}/);
   assert.match(fnSource("focusSelector"), /d\.foldall !== undefined\) return q\("data-foldall", d\.foldall\)/, "押したあとも、キーボードのフォーカスを残す");
 });
+
+test("theme.css: ガントの固定の帯（.gtop）は、道具と凡例を 1 行に並べる（凡例は右端・小さめで、足りなければ凡例の中で折り返す。1100px 以下は、凡例を次の行へ）", () => {
+  assert.match(css, /\.gtop\{[^}]*display:flex[^}]*flex-wrap:nowrap[^}]*align-items:center/);
+  assert.match(css, /\.gtop \.gtools\{[^}]*margin-bottom:0/);
+  assert.match(css, /\.gtop \.legend\{[^}]*flex:1 1 0[^}]*min-width:0[^}]*margin:0 0 0 auto[^}]*font-size:11px[^}]*justify-content:flex-end/);
+  assert.match(css, /@media \(max-width:1100px\)\{\.gtop\{flex-wrap:wrap\}\.gtop \.legend\{flex:1 1 100%;justify-content:flex-start\}\}/);
+});

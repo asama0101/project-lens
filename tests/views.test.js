@@ -680,6 +680,13 @@ test("ガント: 編集画面の凡例は上端（固定の帯）にある", () 
   assert.equal(count(top, /class="legend"/g), 1);
 });
 
+test("ガント: 固定の帯（.gtop）は、道具（.gtools）と凡例（.legend）の 2 つの子を、この順に持つ（1 行にまとめるのは CSS）。リストには出ない", () => {
+  const top = gantt(load(), ["AA"]);
+  const band = top.slice(top.indexOf('<div class="gtop">'), top.indexOf('class="gscroll"'));
+  assert.ok(band.startsWith('<div class="gtop"><div class="gtools">') && band.indexOf('<div class="legend">') > band.indexOf('data-gotoday'), band.slice(0, 200));
+  assert.ok(!renderProjects(load(), TODAY, { filter: "AA", view: "list" }).includes('class="gtop"'));
+});
+
 test("この週のタスク候補のパネルは、固定表示のための prio クラスを持つ（スケジュール画面）", () => {
   assert.match(sched(load()), /<section class="panel prio[ "]/, "スケジュールの右の列（完全版）の候補も prio");
 });
