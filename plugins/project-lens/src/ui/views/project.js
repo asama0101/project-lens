@@ -150,7 +150,7 @@ export function renderProjects(data, today, opts = {}) {
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, opts, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) })) : "";
-  const sortBtn = `<button class="chip-btn" data-projsort aria-pressed="${!!opts.projSort}" title="プロジェクトの並び順を変えます">並べ替え</button>`;
+  const sortBtn = `<button class="chip-btn" data-projsort aria-pressed="${!!opts.projSort}" title="プロジェクトの並び順を変えます">プロジェクトの並べ替え</button>`;
   const closedChk = `<label class="pfilter"><input type="checkbox" data-showclosed${opts.showClosed ? " checked" : ""}> 完了を表示</label>`; // 「すべて」のとき、完了したプロジェクトも並べるか（プルダウンからは、完了したプロジェクトも選べる）
   return `<div class="toolbar ptool"><div class="ptool-row">${pick}${find}${closedChk}${sortBtn}${addBtn}</div></div>
     ${body}${pop}${opts.projSort ? renderProjSort(data) : ""}`;

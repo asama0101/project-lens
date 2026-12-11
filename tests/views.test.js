@@ -3596,6 +3596,7 @@ test("renderProjects: 「完了を表示」の次に「並べ替え」のボタ�
     const html = renderProjects(d, TODAY, { filter: "all", view, window: "m6" });
     const end = html.slice(html.indexOf('<div class="ptool-row">'));
     assert.match(end, /data-showclosed[\s\S]*?<\/label><button class="chip-btn" data-projsort/, `${view}: 完了を表示のすぐ後ろ`);
+    assert.match(end, /data-projsort[^>]*>プロジェクトの並べ替え<\/button>/, `${view}: 文字は「プロジェクトの並べ替え」（見出しの ⠿ の並べ替えと区別する）`);
     assert.ok(!html.includes("data-projsortpop"), `${view}: 閉じているときは窓を出さない`);
     assert.ok(renderProjects(d, TODAY, { filter: "all", view, window: "m6", projSort: true }).includes("data-projsortpop"), `${view}: 開いているときは窓を出す`);
   }
