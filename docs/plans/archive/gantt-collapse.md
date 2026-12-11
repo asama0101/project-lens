@@ -1,4 +1,4 @@
-状態: 進行中
+状態: 完了
 
 # ガント・リストの折りたたみ Implementation Plan
 
