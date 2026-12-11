@@ -88,7 +88,6 @@ function renderList(data, p, today, opts) {
   const fixed = none || opts.filtering || !!plock; // 見出しの ⠿・＋ を出さない
   const folded = opts.folded ?? new Set();
   const isFolded = (sec) => !opts.filtering && folded.has(foldKey(p.id, sec.group, sec.subgroup)); // 絞り込み中は、畳みを無視する
-  const noHandle = fixed || secs.some(isFolded); // 畳んだ見出しがあるときも、隠れた行をまたいで動かさないよう ⠿ を出さない（＋ は出す）
   const spans = new Map();
   const spanOf = (t) => { if (!spans.size) for (const r of ganttRows(data, p.id).rows) spans.set(r.taskId, r); return spans.get(t.id); }; // 畳んだ見出しがあるときだけ測る
   const foldBtn = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(allTasks, p.id), folded); // 絞り込み中は、畳みを無視するので出さない
@@ -99,7 +98,7 @@ function renderList(data, p, today, opts) {
     const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
     const toggle = opts.filtering ? "" : `<button class="secfold" data-secfold="${esc(p.id)}" ${at} aria-expanded="${!fold}" aria-label="${esc(name)} を${fold ? "開く" : "畳む"}">${fold ? "▸" : "▾"}</button>`;
     const note = sum ? ` <span class="muted">${sum.count} 件（Done ${sum.done}）${sum.start ? `　${fmtMD(sum.start)}〜${fmtMD(sum.end)}` : ""}</span>` : "";
-    return `<tr class="grp-tr"${opts.filtering || fold ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${noHandle || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
+    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${fixed || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
   }).join("");
 
   const projTaskIds = new Set(allTasks.map((t) => t.id));
