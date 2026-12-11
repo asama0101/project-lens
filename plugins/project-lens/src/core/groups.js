@@ -78,3 +78,17 @@ export function addedFoldKeys(before, after) {
   const had = new Set(before.map((t) => t.id));
   return [...new Set(after.filter((t) => !had.has(t.id)).map((t) => foldKey(t.projectId, t.group ?? "", t.subgroup ?? "")))];
 }
+
+/** プロジェクトの、タスクが 1 件以上ある見出しのキー（重複なし）。projectId は、null も空文字もプロジェクトなし */
+export function projectFoldKeys(tasks, projectId) {
+  const pid = projectId ?? "";
+  return [...new Set(tasks.filter((t) => (t.projectId ?? "") === pid).map((t) => foldKey(t.projectId, t.group ?? "", t.subgroup ?? "")))];
+}
+
+/** 「すべて畳む／開く」の 1 つのボタン: keys が全部畳んであれば全部開き、そうでなければ全部畳む。新しい Set を返す（ほかのキーは触らない） */
+export function toggleFolds(folded, keys) {
+  const next = new Set(folded);
+  if (keys.length && keys.every((k) => folded.has(k))) for (const k of keys) next.delete(k);
+  else for (const k of keys) next.add(k);
+  return next;
+}

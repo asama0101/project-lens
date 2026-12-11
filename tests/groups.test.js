@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { groupLabels, groupSections, filterTasks, foldKey, initialFolded, foldSummary, addedFoldKeys } from "../plugins/project-lens/src/core/groups.js";
+import { groupLabels, groupSections, filterTasks, foldKey, initialFolded, foldSummary, addedFoldKeys, projectFoldKeys, toggleFolds } from "../plugins/project-lens/src/core/groups.js";
 
 const t = (id, group, subgroup) => ({ id, group, subgroup });
 
@@ -88,4 +88,22 @@ test("addedFoldKeys: 新しい ID のタスクのキーだけ、重複なし", (
 test("foldKey: ソースに生の NUL バイトを置かない（git がバイナリ扱いにし、差分が読めなくなる。区切りは \u0000 の書き方）", () => {
   const src = readFileSync(new URL("../plugins/project-lens/src/core/groups.js", import.meta.url), "utf8");
   assert.ok(!src.includes("\0"));
+});
+
+test("projectFoldKeys: そのプロジェクトの、タスクが 1 件以上ある見出しのキーだけ（重複なし。プロジェクトなしは null と空文字のどちらでも）", () => {
+  const tasks = [ft("1", "Done", "A", "a"), ft("2", "To Do", "A", "a"), ft("3", "To Do", "A", "b"), ft("4", "To Do", "B", "", "Q"), ft("5", "To Do", undefined, undefined, null)];
+  assert.deepEqual(projectFoldKeys(tasks, "P"), [foldKey("P", "A", "a"), foldKey("P", "A", "b")]);
+  assert.deepEqual(projectFoldKeys(tasks, null), [foldKey(null, "", "")]);
+  assert.deepEqual(projectFoldKeys(tasks, ""), [foldKey(null, "", "")]);
+  assert.deepEqual(projectFoldKeys(tasks, "ZZ"), []);
+});
+
+test("toggleFolds: 1 つでも開いていれば全部畳む。全部畳んでいれば全部開く（ほかのキーは触らない。元の Set は変えない）", () => {
+  const keys = ["a", "b"];
+  assert.deepEqual([...toggleFolds(new Set(["a", "x"]), keys)].sort(), ["a", "b", "x"], "一部畳んでいる → 全部畳む");
+  assert.deepEqual([...toggleFolds(new Set(), keys)].sort(), ["a", "b"], "全部開いている → 全部畳む");
+  const all = new Set(["a", "b", "x"]);
+  assert.deepEqual([...toggleFolds(all, keys)], ["x"], "全部畳んでいる → 全部開く");
+  assert.equal(all.size, 3, "元の Set は変えない");
+  assert.deepEqual([...toggleFolds(new Set(["x"]), [])], ["x"], "キーがなければ何もしない");
 });
