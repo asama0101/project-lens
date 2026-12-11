@@ -2290,3 +2290,7 @@ test("app.js: 見出しの開閉（S.folded）。読み込み・読み直しの�
   assert.match(src, /const go = q\("\[data-gopen\]"\);\s*if \(go\) \{[^}]*S\.folded\.delete\(foldKey\(go\.dataset\.gopen, go\.dataset\.ag \?\? "", go\.dataset\.asg \?\? ""\)\)/, "ガントの「＋」は、畳んだ見出しを開く");
   assert.match(fnSource("apply"), /addedFoldKeys\(before\.tasks, next\.tasks\)[\s\S]*S\.folded\.delete/, "追加したタスクの見出しを開く");
 });
+
+test("app.js: 見出しの開閉ボタン（data-secfold）は、描き直しのあとも、キーボードのフォーカスを残す（focusSelector）", () => {
+  assert.match(fnSource("focusSelector"), /d\.secfold !== undefined\) return q\("data-secfold", d\.secfold\) \+ q\("data-ag", d\.ag \?\? ""\) \+ q\("data-asg", d\.asg \?\? ""\)/);
+});

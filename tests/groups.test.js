@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { groupLabels, groupSections, filterTasks, foldKey, initialFolded, foldSummary, addedFoldKeys } from "../plugins/project-lens/src/core/groups.js";
 
 const t = (id, group, subgroup) => ({ id, group, subgroup });
@@ -82,4 +83,9 @@ test("addedFoldKeys: 新しい ID のタスクのキーだけ、重複なし", (
   const after = [...before, ft("2", "To Do", "A", "a"), ft("3", "To Do", "A", "a"), ft("4", "To Do", "B", "")];
   assert.deepEqual(addedFoldKeys(before, after), [foldKey("P", "A", "a"), foldKey("P", "B", "")]);
   assert.deepEqual(addedFoldKeys(after, after), []);
+});
+
+test("foldKey: ソースに生の NUL バイトを置かない（git がバイナリ扱いにし、差分が読めなくなる。区切りは \u0000 の書き方）", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/core/groups.js", import.meta.url), "utf8");
+  assert.ok(!src.includes("\0"));
 });
