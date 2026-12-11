@@ -6,7 +6,7 @@ import { restDayChecker } from "../../core/holidays.js";
 import { groupSections, filterTasks, sectionKinds, foldKey, foldSummary, projectFoldKeys } from "../../core/groups.js";
 import { checklistCount } from "../../core/checklist.js";
 import { isClosed, isTaskLocked, editLockReason, lockReasonOfProject, PROJECT_STATUS } from "../../core/schema.js";
-import { esc, fmtMD, overText, wdJa, delNote, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandlesHtml, lockNoteHtml, foldAllHtml } from "../common.js";
+import { esc, fmtMD, overText, wdJa, delNote, STATUS_UI, flagPills, checkMeterHtml, NO_PROJECT, PROJECT_STATUS_CLASS, dateInputHtml, secHandleHtml, lockNoteHtml, foldAllHtml } from "../common.js";
 
 /** 見出しの状態: バッジの形の選択（右に ▾）。選ぶと、リストの状態の欄と同じく onChange の data-pf で保存する */
 const statusPick = (p) =>
@@ -231,7 +231,7 @@ export function renderGantt(data, projectIds, today, opts = {}) {
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
       const ctl = none || opts.filtering || plock ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
-      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${toggle}${secLocked || !kind ? "" : secHandlesHtml(p.id, kind, sec, secs)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${count}${ctl}</div><div class="g-lane" ${laneStyle}>${bar}</div></div>`;
+      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${toggle}${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${count}${ctl}</div><div class="g-lane" ${laneStyle}>${bar}</div></div>`;
     };
     // 絞り込み中は、該当する行が 0 件のグループの見出しを出さない。プロジェクトに 1 件も無ければ、見出しだけ残して「該当なし」を出す
     const rows = secs

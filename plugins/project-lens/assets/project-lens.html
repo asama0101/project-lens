@@ -3228,7 +3228,7 @@ return { DEFAULT_PREFS, loadPrefs, savePrefs, SCREENS, loadScreen, saveScreen, l
 })();
 
 /* src/ui/common.js */
-const { esc, secHandleHtml, secHandlesHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
+const { esc, secHandleHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml } = (() => {
 // 画面共通の小さな道具（HTML エスケープ、日付・時刻の表示、状態の見た目）。DOM には触れない。
 
 
@@ -3240,12 +3240,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 /** 見出し行の「⠿」（ガント・リスト）。kind は sectionKinds の値（"group" は大項目ごと、"subgroup" はその中項目だけ動かす）。値は { pid, kind, group, subgroup } の JSON */
 const secHandleHtml = (pid, kind, sec) => {
   const what = kind === "group" ? sec.group : `${sec.group} ▸ ${sec.subgroup}`;
-  return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え（${kind === "group" ? "大項目ごと" : "中項目だけ"}）" aria-label="${esc(what)} を並べ替え（${kind === "group" ? "大項目ごと" : "中項目だけ"}）">⠿</span>`;
+  return `<span class="mv" draggable="true" data-mvsec="${esc(JSON.stringify({ pid, kind, group: sec.group, subgroup: sec.subgroup }))}" title="ドラッグで並べ替え" aria-label="${esc(what)} を並べ替え">⠿</span>`;
 };
-
-/** 見出し行の「⠿」を、行の位置に応じて 1 つか 2 つ返す。大項目の最初の行（kind が "group"）で、その大項目に中項目が 2 つ以上あるときは、大項目用に続けて、その行の中項目用も返す（最初の中項目も動かせるように）。secs: groupSections の出力 */
-const secHandlesHtml = (pid, kind, sec, secs) =>
-  secHandleHtml(pid, kind, sec) + (kind === "group" && sec.subgroup && secs.filter((s) => s.group === sec.group).length > 1 ? secHandleHtml(pid, "subgroup", sec) : "");
 
 /** プロジェクトの見出しの「すべて畳む／すべて開く」ボタン（ガント・リスト共通）。keys は、そのプロジェクトの見出しの foldKey（空なら出さない）。全部畳んであれば「すべて開く」 */
 const foldAllHtml = (pid, keys, folded) => (keys.length ? `<button class="btn foldall" data-foldall="${esc(pid)}">${keys.every((k) => folded.has(k)) ? "すべて開く" : "すべて畳む"}</button>` : "");
@@ -3340,7 +3336,7 @@ function bannerHtml(msg, actions = {}, orphans = 0, pending = false) {
   return `<div class="banner">${esc(msg)}${actions.reload ? ` <button class="btn" data-reload>再読込(画面の未保存の変更は破棄)</button>` : ""}${actions.download ? ` <button class="btn" data-download>変更を JSON で書き出す</button>` : ""}${orphan}</div>`;
 }
 
-return { esc, secHandleHtml, secHandlesHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
+return { esc, secHandleHtml, foldAllHtml, delNote, lockAttr, lockNoteHtml, openProjects, projectChoices, PROJECT_STATUS_CLASS, overText, fmtMD, wdJa, hm, dateInputHtml, STATUS_UI, flagPills, checkMeterHtml, suggestWaitHtml, NO_PROJECT, bannerHtml };
 })();
 
 /* src/ui/timefield.js */
@@ -5140,7 +5136,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
       const ctl = none || opts.filtering || plock ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
-      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${toggle}${secLocked || !kind ? "" : secHandlesHtml(p.id, kind, sec, secs)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${count}${ctl}</div><div class="g-lane" ${laneStyle}>${bar}</div></div>`;
+      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${toggle}${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${count}${ctl}</div><div class="g-lane" ${laneStyle}>${bar}</div></div>`;
     };
     // 絞り込み中は、該当する行が 0 件のグループの見出しを出さない。プロジェクトに 1 件も無ければ、見出しだけ残して「該当なし」を出す
     const rows = secs
@@ -5695,7 +5691,7 @@ function renderList(data, p, today, opts) {
     const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
     const toggle = opts.filtering ? "" : `<button class="secfold" data-secfold="${esc(p.id)}" ${at} aria-expanded="${!fold}" aria-label="${esc(name)} を${fold ? "開く" : "畳む"}">${fold ? "▸" : "▾"}</button>`;
     const note = sum ? ` <span class="muted">${sum.count} 件（Done ${sum.done}）${sum.start ? `　${fmtMD(sum.start)}〜${fmtMD(sum.end)}` : ""}</span>` : "";
-    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${fixed || !kinds[i] ? "" : secHandlesHtml(p.id, kinds[i], sec, secs)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
+    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${fixed || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
   }).join("");
 
   const projTaskIds = new Set(allTasks.map((t) => t.id));
