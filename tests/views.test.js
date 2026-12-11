@@ -5479,12 +5479,12 @@ test("折りたたみ（ガント）: すべての見出しに開閉ボタンが
   assert.ok(secfolds(gantt(foldData(), ["AC"], { folded: new Set() })).every((b) => b.includes('aria-expanded="true"')), "畳まなければ全部開いている（0 件の（なし）も開いている）");
 });
 
-test("折りたたみ（ガント）: 畳んだ見出しは data-mvgrp を持たず、畳んだ見出しのあるプロジェクトでは ⠿（data-mvsec）が出ない", () => {
+test("折りたたみ（ガント）: 畳んでも、見出しの並べ替え（⠿ と落とし先 data-mvgrp）は、畳まないときと同じに残る", () => {
   const folded = gantt(foldData(), ["AC"], { folded: FX });
-  assert.ok(!folded.includes('data-mvg="X"'), "畳んだ見出しは落とし先にしない");
-  assert.ok(folded.includes('data-mvg="Y"'));
-  assert.equal(count(folded, /data-mvsec=/g), 0);
-  assert.ok(count(gantt(foldData(), ["AC"], { folded: new Set() }), /data-mvsec=/g) > 0, "畳んでいなければ出る");
+  const open = gantt(foldData(), ["AC"], { folded: new Set() });
+  assert.ok(folded.includes('data-mvg="X"') && folded.includes('data-mvg="Y"'), "畳んだ見出しも落とし先になる");
+  assert.ok(count(open, /data-mvsec=/g) > 0);
+  assert.equal(count(folded, /data-mvsec=/g), count(open, /data-mvsec=/g));
 });
 
 test("折りたたみ（ガント）: 絞り込み中は、畳みを無視して該当行を出し、ボタン・件数・バーを出さない", () => {
@@ -5511,14 +5511,15 @@ test("折りたたみ（リスト）: 畳んだ見出しは、タスクの行を
   assert.match(html, /2 件（Done 1）　10\/19〜10\/28/);
 });
 
-test("折りたたみ（リスト）: すべての見出しに開閉ボタンが出る。畳んだ見出しは data-mvgrp なし・⠿ なし", () => {
+test("折りたたみ（リスト）: すべての見出しに開閉ボタンが出る。畳んでも、見出しの ⠿ と落とし先（data-mvgrp）は残る", () => {
   const html = foldList(foldData(), { folded: FX });
   const bs = secfolds(html);
   assert.equal(bs.length, count(html, /class="grp-tr"/g));
   assert.equal(bs.filter((b) => b.includes('aria-expanded="false"')).length, 1);
   assert.ok(bs.some((b) => b.includes('data-secfold="AC"') && b.includes('data-ag="X"') && b.includes('data-asg="a"')));
-  assert.ok(!html.includes('data-mvg="X"'));
-  assert.equal(count(html, /data-mvsec=/g), 0);
+  assert.ok(html.includes('data-mvg="X"'), "畳んだ見出しも落とし先になる");
+  assert.equal(count(html, /data-mvsec=/g), count(foldList(foldData(), { folded: new Set() }), /data-mvsec=/g));
+  assert.ok(count(html, /data-mvsec=/g) > 0);
 });
 
 test("折りたたみ（リスト）: 畳まなければ、全タスクの行が出る。絞り込み中は、畳みを無視して行を出し、ボタンを出さない", () => {
