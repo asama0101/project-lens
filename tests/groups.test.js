@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupLabels, groupSections, filterTasks } from "../plugins/project-lens/src/core/groups.js";
+import { readFileSync } from "node:fs";
+import { groupLabels, groupSections, filterTasks, foldKey, initialFolded, foldSummary, addedFoldKeys } from "../plugins/project-lens/src/core/groups.js";
 
 const t = (id, group, subgroup) => ({ id, group, subgroup });
 
@@ -44,4 +45,47 @@ test("filterTasks: 件名・待ち先・状態で絞り込む。大文字小文�
   assert.deepEqual(ids({ q: "ZZ-0003" }), [], "ID は見ない");
   assert.deepEqual(ids({ q: "AA" }), [], "ID にだけ含まれる文字");
   for (const o of [{}, { q: "", status: "" }, { q: "   " }, undefined]) assert.deepEqual(ids(o), ["AA-0001", "AA-0002", "ZZ-0003"], "空の条件は全件");
+});
+
+const ft = (id, status, group, subgroup, projectId = "P") => ({ id, status, group, subgroup, projectId });
+
+test("foldKey: プロジェクトなし（null と空文字）は同じキー、大項目・中項目が違えば別のキー", () => {
+  assert.equal(foldKey(null, "A", "a"), foldKey("", "A", "a"));
+  assert.notEqual(foldKey("P", "A", "a"), foldKey("P", "A", "b"));
+  assert.notEqual(foldKey("P", "A", "a"), foldKey("Q", "A", "a"));
+  assert.notEqual(foldKey("P", "A", ""), foldKey("P", "", "A"));
+});
+
+test("initialFolded: 配下がすべて Done・Cancelled の見出しだけ畳む", () => {
+  const tasks = [
+    ft("1", "Done", "A", "a"), ft("2", "Cancelled", "A", "a"),
+    ft("3", "Done", "A", "b"), ft("4", "To Do", "A", "b"),
+    ft("5", "Done", undefined, undefined, null),
+  ];
+  const f = initialFolded(tasks);
+  assert.deepEqual([...f].sort(), [foldKey("P", "A", "a"), foldKey(null, "", "")].sort());
+});
+
+test("initialFolded: 0 件のとき空の Set", () => {
+  assert.equal(initialFolded([]).size, 0);
+});
+
+test("foldSummary: 件数・Done の件数・最も早い開始と最も遅い終了・遅れ", () => {
+  const ts = [{ id: "1", status: "Done" }, { id: "2", status: "Cancelled" }, { id: "3", status: "To Do" }, { id: "4", status: "To Do" }];
+  const span = { 1: { start: "2026-10-05", end: "2026-10-10" }, 2: { start: "2026-10-01", end: "2026-10-02" }, 3: { start: "2026-10-08", end: "2026-10-20" } };
+  const r = foldSummary(ts, (x) => span[x.id], (x) => x.id === "3");
+  assert.deepEqual(r, { count: 4, done: 1, start: "2026-10-01", end: "2026-10-20", late: true });
+  assert.deepEqual(foldSummary(ts, () => undefined, () => false), { count: 4, done: 1, start: null, end: null, late: false });
+});
+
+test("addedFoldKeys: 新しい ID のタスクのキーだけ、重複なし", () => {
+  const before = [ft("1", "Done", "A", "a")];
+  const after = [...before, ft("2", "To Do", "A", "a"), ft("3", "To Do", "A", "a"), ft("4", "To Do", "B", "")];
+  assert.deepEqual(addedFoldKeys(before, after), [foldKey("P", "A", "a"), foldKey("P", "B", "")]);
+  assert.deepEqual(addedFoldKeys(after, after), []);
+});
+
+test("foldKey: ソースに生の NUL バイトを置かない（git がバイナリ扱いにし、差分が読めなくなる。区切りは \u0000 の書き方）", () => {
+  const src = readFileSync(new URL("../plugins/project-lens/src/core/groups.js", import.meta.url), "utf8");
+  assert.ok(!src.includes("\0"));
 });

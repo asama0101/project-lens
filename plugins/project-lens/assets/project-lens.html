@@ -851,6 +851,12 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 #view .bulk .btn,#view .bulk .in,#view .bulk .dpick{color:var(--ink)}
 #view .bulk .in{background:var(--surface)}
 #view .tbl.edit td.bksel{width:2em}
+
+/* 見出しの折りたたみ（ガント・リスト）: 開閉のボタンと、畳んだ見出しの件数・まとめバー */
+#view .secfold{font:inherit;font-size:12px;line-height:1;border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px;flex:none}
+#view .secfold:hover{color:var(--ink)}
+#view .g-fold-n{font-size:12px;flex:none}
+#view .gbar.gsum.gfold{cursor:default}
 </style>
 </head>
 <body>
@@ -2443,8 +2449,9 @@ return { hours, periodMeetings, periodActuals, projectHours, workload, periodRan
 })();
 
 /* src/core/groups.js */
-const { groupLabels, groupSections, sectionKinds, filterTasks } = (() => {
+const { groupLabels, groupSections, sectionKinds, filterTasks, foldKey, initialFolded, foldSummary, addedFoldKeys } = (() => {
 // 大項目（group）・中項目（subgroup）の扱い（純関数）。階層の集計はせず、見出しに使う文字列として持つ。
+
 
 const DEFAULT_LABELS = { group: "大項目", subgroup: "中項目" };
 
@@ -2493,7 +2500,38 @@ function filterTasks(tasks, { q = "", status = "" } = {}) {
   return tasks.filter((t) => (!status || t.status === status) && (!needle || has(t.title) || has(t.waitingOn?.party)));
 }
 
-return { groupLabels, groupSections, sectionKinds, filterTasks };
+/** 見出しの開閉の状態のキー。プロジェクトなし（null）は空文字。大項目・中項目は未設定なら空文字 */
+const foldKey = (projectId, group, subgroup) => `${projectId ?? ""}\u0000${group}\u0000${subgroup}`;
+
+/** 既定で畳む見出しのキー。配下が 1 件以上で、すべて Done・Cancelled（isClosed）の見出しだけ（0 件の見出しは含めない） */
+function initialFolded(tasks) {
+  const allClosed = new Map();
+  for (const t of tasks) {
+    const k = foldKey(t.projectId, t.group ?? "", t.subgroup ?? "");
+    allClosed.set(k, (allClosed.get(k) ?? true) && isClosed(t));
+  }
+  return new Set([...allClosed].filter(([, v]) => v).map(([k]) => k));
+}
+
+/** 畳んだ見出しのまとめ。spanOf(t) は { start, end }（なければ undefined）、isLate(t) は期限超過か。start・end は YYYY-MM-DD の文字列比較 */
+function foldSummary(tasks, spanOf, isLate) {
+  let start = null, end = null;
+  for (const t of tasks) {
+    const s = spanOf(t);
+    if (!s) continue;
+    if (start === null || s.start < start) start = s.start;
+    if (end === null || s.end > end) end = s.end;
+  }
+  return { count: tasks.length, done: tasks.filter((t) => t.status === "Done").length, start, end, late: tasks.some(isLate) };
+}
+
+/** after にあって before に ID がないタスクの見出しのキー（重複なし。追加した先の見出しを開くため） */
+function addedFoldKeys(before, after) {
+  const had = new Set(before.map((t) => t.id));
+  return [...new Set(after.filter((t) => !had.has(t.id)).map((t) => foldKey(t.projectId, t.group ?? "", t.subgroup ?? "")))];
+}
+
+return { groupLabels, groupSections, sectionKinds, filterTasks, foldKey, initialFolded, foldSummary, addedFoldKeys };
 })();
 
 /* src/core/inbox.js */
@@ -4944,11 +4982,12 @@ function layoutWaitLabels(gbodies) {
  * @param opts.hideDone  Done の行を隠す（全体バーの進捗には影響しない）。隠れた行があるプロジェクトは、見出しの ⠿ を出さない。プロジェクトは隠さない（出すプロジェクトは呼び手が projectIds で決める）
  * @param opts.filtering / opts.q / opts.status  文字・状態の絞り込み（filterTasks）。「完了したタスクを隠す」とは AND。行を隠すだけで、進捗・全体バーは全タスクのまま。絞り込み中は ⠿ を出さない
 
+ * @param opts.folded    畳んだ見出しの foldKey の Set。絞り込み中は無視する（畳んだ見出しの該当行も出す）
  * @param opts.addAt     名前入力を開いている見出し { pid, group, subgroup }（なければ null）
  * @param opts.msAdd     マイルストーンの追加欄を開いているプロジェクト { pid }（なければ null）
  */
 function renderGantt(data, projectIds, today, opts = {}) {
-  const { window: win = "m6", hideDone = false, addAt = null, msAdd = null } = opts;
+  const { window: win = "m6", hideDone = false, addAt = null, msAdd = null, folded = new Set() } = opts;
   const ps = projectIds.map((id) => (id === null ? NO_PROJECT : data.projects.find((p) => p.id === id))); // null は「プロジェクトなし」
   // 編集画面は、道具と凡例を上端の固定の帯に置く（タスクが多くても、スクロール中に色の意味を見失わない）
   const top = `<div class="gtop">${tools(win, hideDone)}${legend()}</div>`;
@@ -5061,21 +5100,28 @@ function renderGantt(data, projectIds, today, opts = {}) {
     // (大項目, 中項目) ごとに見出し行を入れて並べる。追加の入口になるので、大項目がなくても「（なし）」の見出しを常に出す。
     // 見出しは完了したタスクを隠していても残す（そのグループへ追加できるように）
     const base = g.rows;
-    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了したプロジェクト・完了したタスクを隠して隠れた行があるときは出さない（隠れた行をまたいで動かさない）
-    const secLocked = none || opts.filtering || !!plock || base.some((r) => !shown(r));
+    const secs = groupSections(base.map((r) => ({ ...taskOf(r), row: r })), { ensureNone: !none && !opts.filtering });
+    const kinds = sectionKinds(secs);
+    const isFolded = (sec) => !opts.filtering && folded.has(foldKey(p.id, sec.group, sec.subgroup)); // 絞り込み中は、畳みを無視する
+    // 見出しの ⠿ は、プロジェクトなし・絞り込み中・完了したプロジェクト・完了したタスクを隠して隠れた行があるとき・畳んだ見出しがあるときは出さない（隠れた行をまたいで動かさない）
+    const secLocked = none || opts.filtering || !!plock || base.some((r) => !shown(r)) || secs.some(isFolded);
     const heading = (sec, kind) => {
       const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
       const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
+      const fold = isFolded(sec);
+      const sum = fold ? foldSummary(sec.tasks, (t) => t.row, (t) => lateInfoOf(data, t, today).overdue > 0) : null;
+      const toggle = opts.filtering ? "" : `<button class="secfold" data-secfold="${esc(p.id)}" ${at} aria-expanded="${!fold}" aria-label="${esc(name)} を${fold ? "開く" : "畳む"}">${fold ? "▸" : "▾"}</button>`;
+      const count = sum ? `<span class="g-fold-n muted">${sum.count} 件（Done ${sum.done}）</span>` : "";
+      // 畳んだ見出しのまとめバー: 配下の最も早い開始〜最も遅い終了。位置と幅は gsum と同じ。Done の割合（Cancelled も分母）の分を濃くする。ドラッグはできない
+      const bar = sum?.start ? `<i class="gbar gsum gfold${sum.late ? " is-late" : ""}" style="left:${x(sum.start)};width:${(((diffDays(sum.end, sum.start) + 1) / total) * 100).toFixed(3)}%;min-width:4px" title="${fmtMD(sum.start)}〜${fmtMD(sum.end)}"><u style="width:${Math.round((sum.done / sum.count) * 100)}%"></u></i>` : "";
       const opening = addAt && addAt.pid === p.id && addAt.group === sec.group && addAt.subgroup === sec.subgroup;
       const ctl = none || opts.filtering || plock ? "" : opening ? `<input class="in" data-gadd="${esc(p.id)}" data-enter="gadd" ${at} placeholder="タスク名を入力して Enter" aria-label="${esc(name)} に追加するタスク名"><button class="plus" data-gaddok="${esc(p.id)}">追加</button><button class="plus" data-gaddno>やめる</button>`
         : `<button class="plus" data-gopen="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`;
-      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${ctl}</div><div class="g-lane" ${laneStyle}></div></div>`;
+      return `<div class="g-row g-grp"><div class="g-label"${opts.filtering || fold ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}>${toggle}${secLocked || !kind ? "" : secHandleHtml(p.id, kind, sec)}<span class="g-grp-t"><b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}</span>${count}${ctl}</div><div class="g-lane" ${laneStyle}>${bar}</div></div>`;
     };
-    const secs = groupSections(base.map((r) => ({ ...taskOf(r), row: r })), { ensureNone: !none && !opts.filtering });
-    const kinds = sectionKinds(secs);
     // 絞り込み中は、該当する行が 0 件のグループの見出しを出さない。プロジェクトに 1 件も無ければ、見出しだけ残して「該当なし」を出す
     const rows = secs
-      .map((sec, i) => { const body = sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec, kinds[i])}${body}`; }).join("")
+      .map((sec, i) => { const body = isFolded(sec) ? "" : sec.tasks.filter((x) => shown(x.row)).map((x) => rowHtml(x.row)).join(""); return opts.filtering && !body ? "" : `${heading(sec, kinds[i])}${body}`; }).join("")
       || (opts.filtering ? `<div class="g-row"><div class="g-label muted">該当なし</div><div class="g-lane" ${laneStyle}></div></div>` : "");
 
     const headRow = `<div class="g-row g-head"><div class="g-label"></div><div class="g-lane g-axis ${dayScale ? "day" : ""}" ${laneStyle}>${dayScale ? "" : `<span class="todaytag" style="left:${x(today)}">今日</span>`}${axis}</div></div>`;
@@ -5614,9 +5660,19 @@ function renderList(data, p, today, opts) {
   const kinds = sectionKinds(secs); // 見出しの ⠿（大項目なし・プロジェクトなし・絞り込み中は出さない）
   const plock = none ? null : lockReasonOfProject(p), poff = lockAttr(plock); // 完了したプロジェクト: 見出しの ⠿・＋、マイルストーンの追加を出さず、プロジェクトの項目は disabled（状態の選択だけ有効）
   const fixed = none || opts.filtering || !!plock; // 見出しの ⠿・＋ を出さない
+  const folded = opts.folded ?? new Set();
+  const isFolded = (sec) => !opts.filtering && folded.has(foldKey(p.id, sec.group, sec.subgroup)); // 絞り込み中は、畳みを無視する
+  const noHandle = fixed || secs.some(isFolded); // 畳んだ見出しがあるときも、隠れた行をまたいで動かさないよう ⠿ を出さない（＋ は出す）
+  const spans = new Map();
+  const spanOf = (t) => { if (!spans.size) for (const r of ganttRows(data, p.id).rows) spans.set(r.taskId, r); return spans.get(t.id); }; // 畳んだ見出しがあるときだけ測る
   const rows = secs.map((sec, i) => {
     const name = `${sec.group || "（なし）"}${sec.subgroup ? ` ▸ ${sec.subgroup}` : ""}`;
-    return `<tr class="grp-tr"${opts.filtering ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${fixed || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}" aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${sec.tasks.map(rowOf).join("")}`;
+    const fold = isFolded(sec);
+    const sum = fold ? foldSummary(sec.tasks, spanOf, () => false) : null;
+    const at = `data-ag="${esc(sec.group)}" data-asg="${esc(sec.subgroup)}"`;
+    const toggle = opts.filtering ? "" : `<button class="secfold" data-secfold="${esc(p.id)}" ${at} aria-expanded="${!fold}" aria-label="${esc(name)} を${fold ? "開く" : "畳む"}">${fold ? "▸" : "▾"}</button>`;
+    const note = sum ? ` <span class="muted">${sum.count} 件（Done ${sum.done}）${sum.start ? `　${fmtMD(sum.start)}〜${fmtMD(sum.end)}` : ""}</span>` : "";
+    return `<tr class="grp-tr"${opts.filtering || fold ? "" : ` data-mvgrp="${esc(p.id)}" data-mvg="${esc(sec.group)}" data-mvsg="${esc(sec.subgroup)}"`}><td colspan="${cols}">${toggle}${noHandle || !kinds[i] ? "" : secHandleHtml(p.id, kinds[i], sec)}<b>${esc(sec.group || "（なし）")}</b>${sec.subgroup ? ` <span class="muted">▸ ${esc(sec.subgroup)}</span>` : ""}${note}${fixed ? "" : ` <button class="plus" data-addat="${esc(p.id)}" ${at} aria-label="${esc(name)} にタスクを追加">＋</button>`}</td></tr>${fold ? "" : sec.tasks.map(rowOf).join("")}`;
   }).join("");
 
   const projTaskIds = new Set(allTasks.map((t) => t.id));
@@ -5670,7 +5726,7 @@ function renderProjects(data, today, opts = {}) {
   const q = opts.q ?? "", status = opts.status ?? "", filtering = !!(String(q).trim() || status); // 文字・状態の絞り込み中か（メモリのみの状態。⠿ の並べ替えは、隠れた行をまたいで別の位置へ入らないよう、絞り込み中は出さない）
   const find = `<input class="in sm" data-tq value="${esc(q)}" placeholder="件名・待ち先を検索" aria-label="件名・待ち先で検索"><select class="in sm" data-tstatus aria-label="状態で絞り込み"><option value=""${status ? "" : " selected"}>状態すべて</option>${TASK_STATUS.map((o) => `<option value="${o}"${o === status ? " selected" : ""}>${o}</option>`).join("")}</select>${filtering ? `<button class="gx" data-tclear title="絞り込みを解除します（絞り込み中は並べ替えできません）" aria-label="絞り込みを解除" style="opacity:1">×</button>` : ""}`;
   const body = view === "gantt"
-    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status })}</section>`
+    ? `<section class="panel"><h2 class="sr">ガントチャート</h2>${renderGantt(data, ids, today, { window: opts.window, hideDone, addAt: opts.addAt, msAdd: opts.msAdd, filtering, q: opts.q, status: opts.status, folded: opts.folded })}</section>`
     : !ids.length ? `<section class="panel"><p class="muted" style="margin:0">${CLOSED_HIDDEN}</p></section>`
     : `<div style="display:flex;flex-direction:column;gap:16px">${opts.sel?.size ? bulkBarHtml(data, opts.sel.size, opts.bk) : ""}${ids.map((id) => renderList(data, id === null ? NO_PROJECT : data.projects.find((p) => p.id === id), today, { ...opts, filtering })).join("")}</div>`;
   const pt = view === "gantt" && opts.tpop ? data.tasks.find((t) => t.id === opts.tpop.id) : null;
@@ -7068,7 +7124,8 @@ const S = {
   pendingWait: null, pendingDone: null, ckKept: new Set(), pendingClose: [], closeNew: false, // pendingClose: プロジェクトの完了の確認の待ち行列（[{ projectId, to }]。先頭だけを出す。画面の中だけ）
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "day", sdate: clock().date, fileInfo: null, chosenFiles: null,
-  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, last: null, ruleError: "",
+  prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, folded: new Set(), // folded: 畳んだ見出しの foldKey（メモリのみ。ガントとリストで共有。読み込み・読み直しで既定から作り直す）
+   last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date, wlEdit: wlInit(), // wlEdit: 稼働の「タスク」の表の、▸ で開いているタスクの ID（open）と、実績の編集の途中の状態（メモリのみ。期間・日を動かす・稼働を離れると初期値へ）
   todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), askSwitch: null, wkDay: null, wkPlanOff: false, cgOpen: new Map(), dueMore: false, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
@@ -7132,7 +7189,7 @@ function renderBody() {
     const key = S.screen === "list" ? [S.filter, S.tq, S.tstatus].join("|") : "";
     if (S.selKey !== key) { S.sel.clear(); S.selKey = key; }
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
-    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
+    return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, folded: S.folded, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
   }
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock(), wl: S.wlEdit });
@@ -7274,6 +7331,7 @@ function focusSelector(el) {
   if (d.f && d.id) return q("data-f", d.f) + q("data-id", d.id);
   if (d.pf && d.pid) return q("data-pf", d.pf) + q("data-pid", d.pid);
   if (d.mf && d.pid) return q("data-mf", d.mf) + q("data-pid", d.pid) + q("data-i", d.i);
+  if (d.secfold !== undefined) return q("data-secfold", d.secfold) + q("data-ag", d.ag ?? "") + q("data-asg", d.asg ?? ""); // 見出しの開閉ボタン（押しても、キーボードのフォーカスを残す）
   if (d.gadd) return q("data-gadd", d.gadd);
   if (d.msaddName) return q("data-msadd-name", d.msaddName);
   if (d.msaddDate) return q("data-msadd-date", d.msaddDate);
@@ -7411,7 +7469,9 @@ const sync = createSync({
 function apply(edit, msg, { quiet = false, ms, rows = false } = {}) {
   let next;
   try { next = edit(S.data); } catch (e) { toast(e.message); render(); return false; }
+  const before = S.data;
   S.data = next;
+  if (next.tasks.length > before.tasks.length) for (const k of addedFoldKeys(before.tasks, next.tasks)) S.folded.delete(k); // 足したタスクの見出しが畳まれていれば開く（足した行が隠れないため）
   if (!quiet) { patchRowsOnce = rows; render(); }
   if (msg) toast(msg, ms);
   sync.persist(edit);
@@ -7422,6 +7482,7 @@ function apply(edit, msg, { quiet = false, ms, rows = false } = {}) {
 function loaded(data) {
   checkShape(data); // ファイルの読み込みは store が検査済み。ここは、ドロップしたファイルの経路のため
   S.data = data;
+  S.folded = initialFolded(data.tasks);
   S.tpop = null;
   S.checkOpen = new Set();
   S.pendingClose = []; S.closeNew = false;
@@ -7616,7 +7677,8 @@ function togglePref(key) {
  *  捨てると伝えた編集を残すと、次の保存で、最新のファイルに当て直されてしまう。失敗したときは、再読込のボタンつきのバナーを出す */
 async function reloadFile(okMsg) {
   let err = null;
-  try { S.data = await store.reload(); } catch (e) { err = e; }
+  // 読み直しに成功したときだけ、見出しの開閉を既定から作り直す
+  try { S.data = await store.reload(); S.folded = initialFolded(S.data.tasks); } catch (e) { err = e; }
   sync.reset();
   S.ruleError = "";
   S.mtgSkipped = new Set(); // 「参加しない」を押した直後の行は、読み直すと消える
@@ -7828,8 +7890,10 @@ view.addEventListener("click", (e) => {
     }
     return;
   }
+  const sf = q("[data-secfold]");
+  if (sf) { const k = foldKey(sf.dataset.secfold, sf.dataset.ag, sf.dataset.asg); if (!S.folded.delete(k)) S.folded.add(k); render(); return; }
   const go = q("[data-gopen]");
-  if (go) { S.msAdd = null; S.addAt = { pid: go.dataset.gopen, ...placeOf(go) }; S.focusSel = `[data-gadd="${go.dataset.gopen}"]`; render(); return; }
+  if (go) { S.msAdd = null; S.folded.delete(foldKey(go.dataset.gopen, go.dataset.ag ?? "", go.dataset.asg ?? "")); S.addAt = { pid: go.dataset.gopen, ...placeOf(go) }; S.focusSel = `[data-gadd="${go.dataset.gopen}"]`; render(); return; }
   const gok = q("[data-gaddok]");
   if (gok) { submitGAdd(view.querySelector(`[data-gadd="${CSS.escape(gok.dataset.gaddok)}"]`)); return; }
   if (q("[data-gaddno]")) { S.addAt = null; render(); return; }

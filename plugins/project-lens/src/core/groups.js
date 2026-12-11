@@ -1,4 +1,5 @@
 // 大項目（group）・中項目（subgroup）の扱い（純関数）。階層の集計はせず、見出しに使う文字列として持つ。
+import { isClosed } from "./schema.js";
 
 const DEFAULT_LABELS = { group: "大項目", subgroup: "中項目" };
 
@@ -45,4 +46,35 @@ export function filterTasks(tasks, { q = "", status = "" } = {}) {
   if (!needle && !status) return tasks;
   const has = (v) => String(v ?? "").toLowerCase().includes(needle);
   return tasks.filter((t) => (!status || t.status === status) && (!needle || has(t.title) || has(t.waitingOn?.party)));
+}
+
+/** 見出しの開閉の状態のキー。プロジェクトなし（null）は空文字。大項目・中項目は未設定なら空文字 */
+export const foldKey = (projectId, group, subgroup) => `${projectId ?? ""}\u0000${group}\u0000${subgroup}`;
+
+/** 既定で畳む見出しのキー。配下が 1 件以上で、すべて Done・Cancelled（isClosed）の見出しだけ（0 件の見出しは含めない） */
+export function initialFolded(tasks) {
+  const allClosed = new Map();
+  for (const t of tasks) {
+    const k = foldKey(t.projectId, t.group ?? "", t.subgroup ?? "");
+    allClosed.set(k, (allClosed.get(k) ?? true) && isClosed(t));
+  }
+  return new Set([...allClosed].filter(([, v]) => v).map(([k]) => k));
+}
+
+/** 畳んだ見出しのまとめ。spanOf(t) は { start, end }（なければ undefined）、isLate(t) は期限超過か。start・end は YYYY-MM-DD の文字列比較 */
+export function foldSummary(tasks, spanOf, isLate) {
+  let start = null, end = null;
+  for (const t of tasks) {
+    const s = spanOf(t);
+    if (!s) continue;
+    if (start === null || s.start < start) start = s.start;
+    if (end === null || s.end > end) end = s.end;
+  }
+  return { count: tasks.length, done: tasks.filter((t) => t.status === "Done").length, start, end, late: tasks.some(isLate) };
+}
+
+/** after にあって before に ID がないタスクの見出しのキー（重複なし。追加した先の見出しを開くため） */
+export function addedFoldKeys(before, after) {
+  const had = new Set(before.map((t) => t.id));
+  return [...new Set(after.filter((t) => !had.has(t.id)).map((t) => foldKey(t.projectId, t.group ?? "", t.subgroup ?? "")))];
 }
