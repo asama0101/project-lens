@@ -2299,3 +2299,7 @@ test("app.js: [data-foldall] の押下で、そのプロジェクトの見出し
   assert.match(src, /const fa = q\("\[data-foldall\]"\);\s*if \(fa\) \{[^}]*S\.folded = toggleFolds\(S\.folded, projectFoldKeys\(S\.data\.tasks, fa\.dataset\.foldall\)\);\s*render\(\); return; \}/);
   assert.match(fnSource("focusSelector"), /d\.foldall !== undefined\) return q\("data-foldall", d\.foldall\)/, "押したあとも、キーボードのフォーカスを残す");
 });
+
+test("app.js: タスク・見出しの並べ替えのドラッグ中は、落とし先の説明（dropLabel）を、カーソルの近くに出す（落とせない・終わったら消す）", () => {
+  assert.match(src, /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{\s*const p = planOrder\(e\);\s*clearOrderLine\(\);\s*if \(!p\) \{ hideTip\(\); return; \}\s*e\.preventDefault\(\);[^}]*showTip\(dropLabel\(S\.data, drag, p\), e\.clientX, e\.clientY\);/);
+});

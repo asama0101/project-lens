@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { groupSections, sectionKinds } from "../plugins/project-lens/src/core/groups.js";
-import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt, blockPressKind, BLOCK_BTN } from "../plugins/project-lens/src/ui/dnd.js";
+import { planDropAt, planOrderAt, planCkOrderAt, planSectionOrderAt, sectionDropMark, planProjOrderAt, blockPressKind, BLOCK_BTN, dropLabel } from "../plugins/project-lens/src/ui/dnd.js";
 
 const load = () => JSON.parse(readFileSync(new URL("../plugins/project-lens/data/sample.json", import.meta.url), "utf8"));
 const NOW = { date: "2026-11-24", time: "10:15" };
@@ -204,4 +204,25 @@ test("planDropAt(sess): 週表示の別の日の列へ落とすと、落とし�
   const q = planDropAt(done, { kind: "sess", id: "s1" }, { date: "2026-11-26", at: 14 * 60 }, NOW);
   assert.ok(q.error, "Done のタスクの枠は動かせない");
   assert.throws(() => q.next(done));
+});
+
+test("dropLabel: タスクの並べ替え — 行の前へ・見出しの末尾へ（別の見出しへ動くときは、見出しも示す）", () => {
+  const d = load();
+  const t = (id) => d.tasks.find((x) => x.id === id);
+  const b = t("AA-0002");
+  const same = dropLabel(d, { kind: "order", id: b.id === "AA-0002" ? "AA-0003" : "AA-0002" }, { beforeId: "AA-0002" });
+  assert.ok(same.includes(`「${b.title}」の前へ移動`), same);
+  const other = dropLabel(d, { kind: "order", id: "AA-0001" }, { beforeId: "AA-0005" });
+  assert.ok(other.startsWith(`「${t("AA-0005").title}」の前へ移動`) && other.includes("へ）"), other);
+  assert.equal(dropLabel(d, { kind: "order", id: "AA-0001" }, { beforeId: null, group: "調達", subgroup: "機器選定" }), "「調達 ▸ 機器選定」の末尾へ移動");
+  assert.equal(dropLabel(d, { kind: "order", id: "AA-0001" }, { beforeId: null, group: "", subgroup: "" }), "「（なし）」の末尾へ移動");
+});
+
+test("dropLabel: 見出しの並べ替え — 大項目・中項目を、どの見出しの前・どこの末尾へ動かすか", () => {
+  const d = load();
+  const g = { kind: "group", group: "設計", subgroup: "要件整理" }, sg = { kind: "subgroup", group: "構築", subgroup: "切替準備" };
+  assert.equal(dropLabel(d, { kind: "secorder", unit: g }, { beforeGroup: "構築", beforeSubgroup: null }), "「設計」を「構築」の前へ移動");
+  assert.equal(dropLabel(d, { kind: "secorder", unit: g }, { beforeGroup: null, beforeSubgroup: null }), "「設計」を末尾へ移動");
+  assert.equal(dropLabel(d, { kind: "secorder", unit: sg }, { beforeGroup: "構築", beforeSubgroup: "検証環境" }), "「構築 ▸ 切替準備」を「構築 ▸ 検証環境」の前へ移動");
+  assert.equal(dropLabel(d, { kind: "secorder", unit: sg }, { beforeGroup: "構築", beforeSubgroup: null }), "「構築 ▸ 切替準備」を「構築」の末尾へ移動");
 });

@@ -1743,9 +1743,10 @@ view.addEventListener("dragover", (e) => {
   if (drag?.kind === "order" || drag?.kind === "secorder") {
     const p = planOrder(e);
     clearOrderLine();
-    if (!p) return;
+    if (!p) { hideTip(); return; }
     e.preventDefault();
     p.row.classList.add(p.pos === "before" ? "drop-before" : "drop-after");
+    showTip(dropLabel(S.data, drag, p), e.clientX, e.clientY); // 落とすとどこへ入るかを、文字でも示す
     return;
   }
   const dz = e.target.closest(".dz");

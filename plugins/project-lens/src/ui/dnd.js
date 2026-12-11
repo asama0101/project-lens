@@ -66,6 +66,20 @@ export function planOrderAt(data, dragId, rows, i, upper) {
   return plan;
 }
 
+/** 並べ替えのドラッグ中に、カーソルの近くへ出す、落とし先の説明。drag は { kind: "order", id } か { kind: "secorder", unit }、plan は planOrderAt・planSectionOrderAt の戻り値 */
+export function dropLabel(data, drag, plan) {
+  const sec = (g, sg) => `${g || "（なし）"}${sg ? ` ▸ ${sg}` : ""}`;
+  if (drag.kind === "secorder") {
+    const u = drag.unit, name = u.kind === "group" ? u.group : sec(u.group, u.subgroup);
+    if (u.kind === "subgroup") return plan.beforeSubgroup != null ? `「${name}」を「${sec(plan.beforeGroup, plan.beforeSubgroup)}」の前へ移動` : `「${name}」を「${plan.beforeGroup}」の末尾へ移動`;
+    return plan.beforeGroup ? `「${name}」を「${plan.beforeGroup}」の前へ移動` : `「${name}」を末尾へ移動`;
+  }
+  const t = data.tasks.find((x) => x.id === drag.id), b = plan.beforeId ? data.tasks.find((x) => x.id === plan.beforeId) : null;
+  if (!b) return `「${sec(plan.group, plan.subgroup)}」の末尾へ移動`;
+  const moved = t && ((t.group ?? "") !== (b.group ?? "") || (t.subgroup ?? "") !== (b.subgroup ?? ""));
+  return `「${b.title}」の前へ移動${moved ? `（${sec(b.group, b.subgroup)} へ）` : ""}`;
+}
+
 /**
  * 見出しの並び替えの落とし先。unit: { kind, group, subgroup, pid }（pid は動かす見出しのプロジェクト。落とした行のプロジェクトと違えば null）、rows・i・upper は planOrderAt と同じ（落とした行から、プロジェクトと落とし先の大項目・中項目を読む）。
  * moveSection に渡す { beforeGroup, beforeSubgroup }（null は末尾）を返す。動かせない・動かないときは null

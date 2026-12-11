@@ -234,8 +234,8 @@ label{font-size:13px}
 .g-row>.g-label{padding-left:9px}
 .mv{cursor:grab;color:var(--muted);user-select:none;margin-right:4px}
 .mv:hover{color:var(--ink)}
-tr.drop-before>td,.g-row.drop-before>.g-label,.g-row.drop-before>.g-lane{box-shadow:inset 0 2px 0 var(--accent)}
-tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow:inset 0 -2px 0 var(--accent)}
+tr.drop-before>td,.g-row.drop-before>.g-label,.g-row.drop-before>.g-lane{box-shadow:inset 0 4px 0 var(--accent)}
+tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow:inset 0 -4px 0 var(--accent)}
 .g-head{border-bottom:1px solid var(--line);position:relative;z-index:6;background:var(--surface)} /* 日付軸は、下の「固定表示」の節で、枠の外の複製（.gstrip）を sticky にして固定する */
 .g-axis{height:24px;position:relative}
 .g-axis span.yr{font-weight:700;color:var(--ink);border-left-color:var(--ink)}
@@ -3846,7 +3846,7 @@ function moveTask(data, id, { beforeId = null, group = "", subgroup = "" } = {})
   const before = shown.flatMap((s) => s.tasks);
   const same = order.every((x, i) => x.id === before[i].id) && (t.group ?? "") === g && (t.subgroup ?? "") === sg;
   if (same) return data;
-  refuse(editLockReason(data, t));
+  refuse(lockReason(data, t)); // 閉じたプロジェクトだけ断る（Done・Cancelled の並べ替え・見出しの付け替えはできる）
   return putBack(data, t.projectId, order);
 }
 
@@ -5112,7 +5112,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
         const name = `<button class="g-name" data-gedit="${esc(t.id)}" title="クリックで編集">${esc(t.title)}</button>`;
         const del = isTaskLocked(data, t) ? "" : `<button class="gx" data-del="${esc(t.id)}" data-del2note="${esc(delNote(dependents))}" aria-label="${esc(t.id)} を削除">×</button>`;
         const li = lateInfoOf(data, t, today), lateLab = li.overdue || li.lapsed ? " late-lab" : ""; // 遅れ（期限超過・回答予定日の超過）は赤の帯と背景。完了したタスクには付けない
-        lab = `<div class="g-label${lateLab}" data-mvrow="${esc(t.id)}">${opts.filtering || locked ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
+        lab = `<div class="g-label${lateLab}" data-mvrow="${esc(t.id)}">${opts.filtering || isTaskLocked(data, t) ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}<span class="id">${esc(t.id)}</span>${name}${del}<span class="g-pre">${hasPre ? "← " + esc(t.predecessors.join(", ")) : ""}</span>${checkMeterHtml(t)}</div>`;
       }
       return `<div class="g-row">${lab}<div class="g-lane" ${laneStyle}>${bar}<span class="g-due mono${lateInfoOf(data, t, today).overdue ? " lt" : ""}" style="left:${x(addDays(r.end, 1))}">${fmtMD(t.due)}${lateInfoOf(data, t, today).overdue ? ` ▲ ${lateInfoOf(data, t, today).overdue} 日超過` : ""}</span>${wait}</div></div>`;
     };
@@ -5659,7 +5659,7 @@ function renderList(data, p, today, opts) {
     const delCell = `<button class="btn" data-del="${esc(t.id)}" data-del2note="${esc(delNote(dependents))}" aria-label="${esc(t.id)} を削除"${toff}>削除</button>`; // 2 度押し（app.js の armDel）。注記はボタンの下に重ねて出す
     const li = lateInfoOf(data, t, today), late = li.overdue > 0;
     const rowCls = li.overdue || li.lapsed ? "late" : "";
-    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"${toff}></td><td class="id" data-l="ID">${opts.filtering || lock ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
+    return `<tr${rowCls ? ` class="${rowCls}"` : ""} data-row="${esc(t.id)}" data-mvrow="${esc(t.id)}"><td class="bksel" data-l="選択"><input type="checkbox" data-bksel="${esc(t.id)}" ${opts.sel?.has(t.id) ? "checked" : ""} aria-label="${esc(t.id)} を選ぶ"${toff}></td><td class="id" data-l="ID">${opts.filtering || tlock ? "" : `<span class="mv" draggable="true" data-mvh="${esc(t.id)}" title="ドラッグで並べ替え" aria-label="${esc(t.id)} を並べ替え">⠿</span>`}${esc(t.id)}</td>
       <td data-l="${esc(labels.group)}"><input class="in gi" data-f="group" data-id="${esc(t.id)}" value="${esc(t.group ?? "")}" aria-label="${esc(t.id)} の${esc(labels.group)}"${off}></td>
       <td data-l="${esc(labels.subgroup)}"><input class="in gi" data-f="subgroup" data-id="${esc(t.id)}" value="${esc(t.subgroup ?? "")}" aria-label="${esc(t.id)} の${esc(labels.subgroup)}"${off}></td>
       <td data-l="件名"><input class="in" id="f-${esc(t.id)}-t" data-f="title" data-id="${esc(t.id)}" value="${esc(t.title)}" aria-label="${esc(t.id)} の件名"${off}></td>
@@ -6830,7 +6830,7 @@ return { taskDialogHtml, taskAddError, projectDialogHtml };
 })();
 
 /* src/ui/dnd.js */
-const { asEdit, BLOCK_BTN, blockPressKind, planDropAt, planOrderAt, planSectionOrderAt, sectionDropMark, planCkOrderAt, planProjOrderAt } = (() => {
+const { asEdit, BLOCK_BTN, blockPressKind, planDropAt, planOrderAt, dropLabel, planSectionOrderAt, sectionDropMark, planCkOrderAt, planProjOrderAt } = (() => {
 // ドラッグ&ドロップの「どこへ落とすと何が起きるか」の判断。DOM には触れない（落とし先の読み取りは app.js）。データは変えない。
 
 
@@ -6899,6 +6899,20 @@ function planOrderAt(data, dragId, rows, i, upper) {
   return plan;
 }
 
+/** 並べ替えのドラッグ中に、カーソルの近くへ出す、落とし先の説明。drag は { kind: "order", id } か { kind: "secorder", unit }、plan は planOrderAt・planSectionOrderAt の戻り値 */
+function dropLabel(data, drag, plan) {
+  const sec = (g, sg) => `${g || "（なし）"}${sg ? ` ▸ ${sg}` : ""}`;
+  if (drag.kind === "secorder") {
+    const u = drag.unit, name = u.kind === "group" ? u.group : sec(u.group, u.subgroup);
+    if (u.kind === "subgroup") return plan.beforeSubgroup != null ? `「${name}」を「${sec(plan.beforeGroup, plan.beforeSubgroup)}」の前へ移動` : `「${name}」を「${plan.beforeGroup}」の末尾へ移動`;
+    return plan.beforeGroup ? `「${name}」を「${plan.beforeGroup}」の前へ移動` : `「${name}」を末尾へ移動`;
+  }
+  const t = data.tasks.find((x) => x.id === drag.id), b = plan.beforeId ? data.tasks.find((x) => x.id === plan.beforeId) : null;
+  if (!b) return `「${sec(plan.group, plan.subgroup)}」の末尾へ移動`;
+  const moved = t && ((t.group ?? "") !== (b.group ?? "") || (t.subgroup ?? "") !== (b.subgroup ?? ""));
+  return `「${b.title}」の前へ移動${moved ? `（${sec(b.group, b.subgroup)} へ）` : ""}`;
+}
+
 /**
  * 見出しの並び替えの落とし先。unit: { kind, group, subgroup, pid }（pid は動かす見出しのプロジェクト。落とした行のプロジェクトと違えば null）、rows・i・upper は planOrderAt と同じ（落とした行から、プロジェクトと落とし先の大項目・中項目を読む）。
  * moveSection に渡す { beforeGroup, beforeSubgroup }（null は末尾）を返す。動かせない・動かないときは null
@@ -6960,7 +6974,7 @@ function planProjOrderAt(data, pid, ids, i, upper) {
 }
 
 
-return { asEdit, BLOCK_BTN, blockPressKind, planDropAt, planOrderAt, planSectionOrderAt, sectionDropMark, planCkOrderAt, planProjOrderAt };
+return { asEdit, BLOCK_BTN, blockPressKind, planDropAt, planOrderAt, dropLabel, planSectionOrderAt, sectionDropMark, planCkOrderAt, planProjOrderAt };
 })();
 
 /* src/ui/sticky.js */
@@ -8874,9 +8888,10 @@ view.addEventListener("dragover", (e) => {
   if (drag?.kind === "order" || drag?.kind === "secorder") {
     const p = planOrder(e);
     clearOrderLine();
-    if (!p) return;
+    if (!p) { hideTip(); return; }
     e.preventDefault();
     p.row.classList.add(p.pos === "before" ? "drop-before" : "drop-after");
+    showTip(dropLabel(S.data, drag, p), e.clientX, e.clientY); // 落とすとどこへ入るかを、文字でも示す
     return;
   }
   const dz = e.target.closest(".dz");
