@@ -2304,3 +2304,10 @@ test("app.js: タスク・見出しの並べ替えのドラッグ中は、落と
   assert.match(src, /if \(drag\?\.kind === "order" \|\| drag\?\.kind === "secorder"\) \{\s*const p = planOrder\(e\);\s*clearOrderLine\(\);\s*if \(!p\) \{ hideTip\(\); return; \}\s*e\.preventDefault\(\);[^}]*showTip\(dropLabel\(S\.data, drag, p\), e\.clientX, e\.clientY\);/);
 });
 
+test("app.js: 描き直しで、リストの表の横位置（.tscroll を順番に）とページの横位置（scrollX）を保つ（削除・繰り返しなどの編集で頭に戻らない）", () => {
+  const fn = src.slice(src.indexOf("function render()"), src.indexOf("function focusSelector"));
+  assert.match(fn, /const tblLeft = \[\.\.\.view\.querySelectorAll\("\.tscroll"\)\]\.map\(\(c\) => c\.scrollLeft\)/);
+  assert.match(fn, /view\.querySelectorAll\("\.tscroll"\)\.forEach\(\(c, i\) => \{ c\.scrollLeft = tblLeft\[i\] \?\? 0; \}\)/);
+  assert.match(fn, /prevX = window\.scrollX/);
+  assert.match(fn, /window\.scrollTo\(prevX, prevY\)/);
+});
