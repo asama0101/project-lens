@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 334" font-family="'Yu Gothic','Meiryo','Hiragino Sans',sans-serif" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 334" font-family="'Yu Gothic','Meiryo','Hiragino Sans',sans-serif" role="img" aria-labelledby="t d">
   <title id="t">project-lens の機能</title>
-  <desc id="d">5 つの機能。一覧と優先は、消化率を見て、今日やる順を点数で並べ、重要の印を付けられる。スケジュール画面の右の列には、今日の枠があるタスクと今週の候補を並べ、回答予定日を過ぎた Waiting の催促も出す。日程の調整は、バーのドラッグか依頼の帯で行う。タスク追加は、画面上部の「＋ 追加」から、今いる画面の上に開く窓で、件名・プロジェクト・開始日・期限を入れて、タスクを作る（プロジェクトなしなら、Claude Code が候補を提案する）。取り込みは、Excel の WBS と予定表の会議を入れる。スケジュールと稼働は、タスクをドラッグで時間枠に置き、「実績を保存」で記録し、日・週・月の稼働と、タスクの完了・消化率を集計し、稼働の画面で、期間の実績をその場で足す・直す・外せる。データは、全員で使う共有ファイル（data.json）と、各自の個人ファイル（personal.json）の 2 つ。</desc>
+  <desc id="d">6 つの機能。一覧と優先は、消化率を見て、今日やる順を点数で並べ、重要の印を付けられる。スケジュール画面の右の列には、今日の枠があるタスクと今週の候補を並べ、回答予定日を過ぎた Waiting の催促も出す。日程の調整は、バーのドラッグか依頼の帯で行う。タスク追加は、画面上部の「＋ 追加」から、今いる画面の上に開く窓で、件名・プロジェクト・開始日・期限を入れて、タスクを作る（プロジェクトなしなら、Claude Code が候補を提案する）。取り込みは、Excel の WBS と予定表の会議を入れる。スケジュールと稼働は、タスクをドラッグで時間枠に置き、「実績を保存」で記録し、日・週・月の稼働と、タスクの完了・消化率を集計し、稼働の画面で、期間の実績をその場で足す・直す・外せる。かんばんは、To Do・In Progress・Waiting・Done の 4 列にタスクを並べ、別の列へドラッグして状態を変える。クリティカルパスは、プロジェクトの日数の合計が最長の経路を、赤い図で示す。データは、全員で使う共有ファイル（data.json）と、各自の個人ファイル（personal.json）の 2 つ。</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
     </marker>
   </defs>
-  <rect width="800" height="334" fill="#ffffff"/>
+  <rect width="960" height="334" fill="#ffffff"/>
 
   <rect x="7" y="10" width="146" height="230" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
   <rect x="30" y="34" width="4" height="20" fill="#b91c1c"/>
@@ -58,13 +58,25 @@
   <text x="720" y="186" text-anchor="middle" font-size="14" fill="#1e293b">実績を入れる・直す</text>
   <text x="720" y="206" text-anchor="middle" font-size="14" fill="#1e293b">稼働を日・週・月で</text>
   <text x="720" y="226" text-anchor="middle" font-size="14" fill="#1e293b">消化率も集計</text>
-  <rect x="7" y="254" width="786" height="72" rx="10" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+  <rect x="807" y="10" width="146" height="230" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+  <rect x="829" y="34" width="24" height="56" rx="3" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+  <rect x="857" y="34" width="24" height="56" rx="3" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+  <rect x="885" y="34" width="24" height="56" rx="3" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+  <rect x="913" y="34" width="24" height="56" rx="3" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+  <rect x="832" y="42" width="18" height="10" rx="2" fill="#0369a1"/><rect x="832" y="56" width="18" height="10" rx="2" fill="#0369a1"/>
+  <rect x="860" y="42" width="18" height="10" rx="2" fill="#0369a1"/><rect x="916" y="42" width="18" height="10" rx="2" fill="#0369a1" opacity="0.5"/>
+  <line x1="840" y1="100" x2="880" y2="100" stroke="#b91c1c" stroke-width="3"/><line x1="880" y1="100" x2="920" y2="100" stroke="#b91c1c" stroke-width="3" marker-end="url(#a)"/>
+  <text x="880" y="140" text-anchor="middle" font-size="17" font-weight="bold" fill="#0c4a6e">かんばん</text>
+  <text x="880" y="170" text-anchor="middle" font-size="14" fill="#0c4a6e">4 列で状態を見る</text>
+  <text x="880" y="192" text-anchor="middle" font-size="14" fill="#0c4a6e">ドラッグで状態変更</text>
+  <text x="880" y="214" text-anchor="middle" font-size="14" fill="#0c4a6e">クリティカルパス図</text>
+  <rect x="7" y="254" width="946" height="72" rx="10" fill="#ffffff" stroke="#475569" stroke-width="2"/>
   <text x="80" y="286" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">データは</text>
   <text x="80" y="306" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">2 つのファイル</text>
-  <rect x="160" y="264" width="306" height="52" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
-  <text x="313" y="286" text-anchor="middle" font-size="14" font-weight="bold" fill="#713f12">共有: data.json（全員で 1 つ）</text>
-  <text x="313" y="306" text-anchor="middle" font-size="13" fill="#713f12">プロジェクト・タスク・日程変更の履歴</text>
-  <rect x="478" y="264" width="306" height="52" rx="8" fill="#fce7f3" stroke="#be185d" stroke-width="2" stroke-dasharray="9 4"/>
-  <text x="631" y="286" text-anchor="middle" font-size="14" font-weight="bold" fill="#831843">個人: personal.json（各自で 1 つ）</text>
-  <text x="631" y="306" text-anchor="middle" font-size="13" fill="#831843">作業枠・会議・休み・依頼</text>
+  <rect x="160" y="264" width="380" height="52" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+  <text x="350" y="286" text-anchor="middle" font-size="14" font-weight="bold" fill="#713f12">共有: data.json（全員で 1 つ）</text>
+  <text x="350" y="306" text-anchor="middle" font-size="13" fill="#713f12">プロジェクト・タスク・日程変更の履歴</text>
+  <rect x="566" y="264" width="380" height="52" rx="8" fill="#fce7f3" stroke="#be185d" stroke-width="2" stroke-dasharray="9 4"/>
+  <text x="756" y="286" text-anchor="middle" font-size="14" font-weight="bold" fill="#831843">個人: personal.json（各自で 1 つ）</text>
+  <text x="756" y="306" text-anchor="middle" font-size="13" fill="#831843">作業枠・会議・休み・依頼</text>
 </svg>
