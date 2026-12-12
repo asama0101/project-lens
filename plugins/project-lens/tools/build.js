@@ -15,6 +15,7 @@ export const MODULES = [
   "src/core/schema.js",
   "src/core/checklist.js",
   "src/core/metrics.js",
+  "src/core/critical.js",
   "src/core/sessions.js",
   "src/core/timefield.js",
   "src/core/week.js",
