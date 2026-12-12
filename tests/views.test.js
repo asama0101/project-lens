@@ -19,6 +19,7 @@ import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { todayTasks } from "../plugins/project-lens/src/core/week.js";
 import { memoDialogHtml } from "../plugins/project-lens/src/ui/views/memopop.js";
+import { renderKanban } from "../plugins/project-lens/src/ui/views/kanban.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
 import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart } from "../plugins/project-lens/src/ui/views/todo.js";
@@ -5580,4 +5581,25 @@ test("メモのボタン: ガント・リストのプロジェクトの見出し
   assert.ok(!gantt(d, [null]).includes("data-memoopen"), "プロジェクトなしの見出しには出さない");
   const dlg = memoDialogHtml({ id: "AA", name: "本社", memo: "a<b" });
   assert.ok(dlg.includes("a&lt;b") && !dlg.includes("a<b") && dlg.includes("本社") && dlg.includes("data-memosave") && dlg.includes("data-memocancel"));
+});
+
+test("かんばん: 4 列（Cancelled なし）、カードの札（チェック・待ち先・前のタスク待ち・期限超過）、プロジェクトの絞り込み、編集の窓", () => {
+  const d = load();
+  const html = renderKanban(d, TODAY, { proj: "all" });
+  for (const s of ["To Do", "In Progress", "Waiting", "Done"]) assert.equal(count(html, new RegExp(`data-kbcol="${s}"`, "g")), 1, s);
+  assert.ok(!html.includes('data-kbcol="Cancelled"'));
+  const card = (h, id) => { const i = h.indexOf(`data-kbcard="${id}"`); return i < 0 ? "" : h.slice(i, h.indexOf("</article>", i)); };
+  assert.ok(card(html, "AA-0005").includes("チェック 2/4"));
+  assert.ok(card(html, "AA-0003").includes("待ち: ベンダーX"));
+  assert.ok(card(html, "AA-0004").includes("前のタスク待ち"));
+  assert.ok(card(html, "AA-0003").includes("late") && card(html, "AA-0003").includes("期限超過"), "期限が今日より前の未完了");
+  assert.ok(!card(html, "AA-0004").includes("期限超過"));
+  assert.ok(html.includes('draggable="true" data-kbcard="AA-0004"') && html.includes('data-gedit="AA-0004"') && !html.includes("data-dragtask"));
+  assert.ok(html.includes("select") && html.includes("data-kbproj") && html.includes('value="none"'));
+  const ab = renderKanban(d, TODAY, { proj: "AB" });
+  assert.ok(!ab.includes('data-kbcard="AA-0001"') && !ab.includes('data-kbcard="AA-0004"') && ab.includes('data-kbcard="AB-0002"'));
+  assert.ok(!html.includes("data-tpop"));
+  assert.ok(renderKanban(d, TODAY, { proj: "all", tpop: { id: "AA-0003", x: 10, y: 10 } }).includes("data-tpop"));
+  const dn = renderKanban(d, TODAY, { proj: "all", tpop: { id: "AA-0004", x: 0, y: 0 }, pendingDone: { id: "AA-0004", status: "Done", n: 1, future: ["s1"], open: [], stage: "future", checkAll: false } });
+  assert.ok(dn.slice(dn.indexOf('class="tpop"')).includes('data-doneok="AA-0004"'), "確認は編集の窓の中に出す");
 });

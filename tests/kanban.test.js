@@ -56,3 +56,7 @@ test("状態ごとに振り分ける", () => {
   assert.deepEqual(idsOf(cols, "Waiting"), ["W"]);
   assert.deepEqual(idsOf(cols, "To Do"), []);
 });
+test("doneAt が今日より後の Done は出さない", () => {
+  const d = mk([task("A", { status: "Done", doneAt: addDays(TODAY, 1) })]);
+  assert.deepEqual(idsOf(kanbanColumns(d, TODAY), "Done"), []);
+});

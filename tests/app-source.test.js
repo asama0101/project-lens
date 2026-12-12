@@ -206,12 +206,22 @@ test("app.js: ガントのドラッグ中のバーの幅は、期限日のマス
   assert.match(src, /tg\.style\.left = pct\(ns\); tg\.style\.width = pct\(ne - ns \+ 1\);/);
 });
 
-test("index.html: タブは スケジュール・ガントチャート・リスト・稼働・設定 の順で、「プロジェクト」「ToDo」「ボード」はない", () => {
+test("index.html: タブは スケジュール・ガントチャート・リスト・かんばん・稼働・設定 の順で、「プロジェクト」「ToDo」「ボード」はない", () => {
   const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
   const tabs = [...html.matchAll(/<button role="tab" id="tab-([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(tabs, ["schedule:スケジュール", "gantt:ガントチャート", "list:リスト", "workload:稼働", "settings:設定"]);
+  assert.deepEqual(tabs, ["schedule:スケジュール", "gantt:ガントチャート", "list:リスト", "kanban:かんばん", "workload:稼働", "settings:設定"]);
   assert.ok(!html.includes("tab-todo") && !html.includes("ToDo"));
   assert.ok(!html.includes("tab-board") && !html.includes("ボード"));
+});
+
+test("かんばん: タブ・描画・カードのドラッグ（drag.kind kb）・dropToColumn は changeStatus を通す。タブの切り替えで確認（pendingWait・pendingDone）を捨てる", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes('id="tab-kanban"'));
+  for (const k of ['screen === "kanban"', "data-kbcard", "data-kbcol", "function dropToColumn("]) assert.ok(src.includes(k), k);
+  const i = src.indexOf('document.querySelector("nav").addEventListener("click"');
+  const tab = src.slice(i, src.indexOf("});", i));
+  assert.match(tab, /S\.pendingWait = null/);
+  assert.match(fnSource("dropToColumn"), /changeStatus\(/);
 });
 
 test("ボードタブをなくした: app.js はボード画面とカードのドラッグを持たず、ボードの部品（views/board.js・planStatusAt・data-bcard・data-bcol）が残っていない", () => {

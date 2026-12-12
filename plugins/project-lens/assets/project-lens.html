@@ -255,6 +255,17 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .wrap{max-width:none}
 .cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}
 .toolbar{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+/* かんばん（views/kanban.js） */
+.kb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.kb-col{background:var(--line-soft);border-radius:10px;padding:8px;min-height:120px;display:flex;flex-direction:column;gap:8px}
+.kb-col h2{margin:0;font-size:13px}
+.kb-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;cursor:grab;display:flex;flex-direction:column;gap:4px}
+.kb-card.late{border-color:var(--bad)}
+.kb-proj{font-size:11px;color:var(--muted)}
+.kb-title{font:inherit;font-size:13px;font-weight:700;text-align:left;border:0;background:none;color:var(--ink);padding:0;cursor:pointer}
+.kb-title:hover{color:var(--accent)}
+.kb-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--muted)}
+.kb-meta .late{color:var(--bad);font-weight:700}
 .cols>.panel>.toolbar{margin-bottom:10px}
 .gscroll{container-type:inline-size;--lw:230px;overflow-x:auto;padding-bottom:6px}
 @media(max-width:640px){.gscroll{--lw:150px;--idw:40px}.g-label{font-size:12px}.g-label .id{font-size:9px}}
@@ -871,6 +882,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
       <button role="tab" id="tab-schedule" aria-selected="false">スケジュール</button>
       <button role="tab" id="tab-gantt" aria-selected="true">ガントチャート</button>
       <button role="tab" id="tab-list" aria-selected="false">リスト</button>
+      <button role="tab" id="tab-kanban" aria-selected="false">かんばん</button>
       <button role="tab" id="tab-workload" aria-selected="false">稼働</button>
       <button role="tab" id="tab-settings" aria-selected="false">設定</button>
     </nav>
@@ -3231,7 +3243,7 @@ const savePrefs = (prefs, storage = browserStorage()) => write(storage, KEY, JSO
 
 // 前回開いていたタブ。文字列なので、好み（真偽値だけ）とは別の保存先にする。一覧に無い値（なくした ToDo タブの "todo"・ボードタブの "board" を含む）は、既定の gantt にする。
 const SCREEN_KEY = "project-lens.screen";
-const SCREENS = ["schedule", "gantt", "list", "workload", "settings"];
+const SCREENS = ["schedule", "gantt", "list", "kanban", "workload", "settings"];
 
 function loadScreen(storage = browserStorage()) {
   try { const v = storage?.getItem(SCREEN_KEY); return SCREENS.includes(v) ? v : "gantt"; } catch { return "gantt"; }
@@ -5827,6 +5839,47 @@ function renderProjSort(data) {
 return { statusCellHtml, renderProjects, renderProjSort };
 })();
 
+/* src/ui/views/kanban.js */
+const { renderKanban } = (() => {
+// タブ「かんばん」: 状態ごとの 4 列（列の計算は core/kanban.js）。カードのドラッグで状態を変える（app.js の dropToColumn）。
+// 列: section.kb-col[data-kbcol] / カード: article.kb-card[data-kbcard]（data-dragtask は付けない。予定の枠を置く処理に流れるため）/ 件名: data-gedit（編集の窓）
+
+
+
+
+
+
+
+
+function cardHtml(data, t, today, byId) {
+  const p = data.projects.find((o) => o.id === t.projectId);
+  const late = !!t.due && t.due < today && t.status !== "Done";
+  const ck = checklistCount(t);
+  const predWait = (t.predecessors ?? []).some((id) => byId.has(id) && !isClosed(byId.get(id)));
+  const meta = [
+    t.due ? `<span${late ? ' class="late"' : ""}>期限 ${fmtMD(t.due)}${late ? " 期限超過" : ""}</span>` : "",
+    t.start ? `<span>開始 ${fmtMD(t.start)}</span>` : "",
+    ck.total ? `<span>チェック ${ck.done}/${ck.total}</span>` : "",
+    t.status === "Waiting" && t.waitingOn?.party ? `<span>待ち: ${esc(t.waitingOn.party)}</span>` : "",
+  ].filter(Boolean).join("");
+  return `<article class="kb-card${late ? " late" : ""}" draggable="true" data-kbcard="${esc(t.id)}"><div class="kb-proj">${esc(p?.name ?? NO_PROJECT.name)}</div><button class="kb-title" data-gedit="${esc(t.id)}">${esc(t.title)}</button><div class="kb-meta">${meta}${predWait ? `<span class="pill wait">前のタスク待ち</span>` : ""}</div></article>`;
+}
+
+/** @param opts.proj  "all"・プロジェクト ID・"none"（プロジェクトなし）。一覧に無い ID は "all" */
+function renderKanban(data, today, opts = {}) {
+  const proj = opts.proj === "none" || data.projects.some((p) => p.id === opts.proj) ? opts.proj : "all";
+  const opt = (v, l) => `<option value="${esc(v)}"${v === proj ? " selected" : ""}>${esc(l)}</option>`;
+  const pick = `<label class="pfilter">プロジェクト <select class="in sm" data-kbproj aria-label="プロジェクトで絞り込み">${opt("all", "すべて")}${data.projects.map((p) => opt(p.id, `${p.name}（${p.status}）`)).join("")}${opt("none", NO_PROJECT.name)}</select></label>`;
+  const byId = new Map(data.tasks.map((t) => [t.id, t]));
+  const cols = kanbanColumns(data, today, proj).map((c) => `<section class="kb-col" data-kbcol="${esc(c.status)}" aria-label="${esc(c.status)}"><h2>${esc(c.status)} <span class="muted">${c.tasks.length}</span></h2>${c.tasks.map((t) => cardHtml(data, t, today, byId)).join("")}</section>`).join("");
+  const pt = opts.tpop ? byId.get(opts.tpop.id) : null;
+  const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { pendingWait: opts.pendingWait, pendingDone: opts.pendingDone }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
+  return `<div class="toolbar">${pick}<span class="note">カードを別の列へドラッグすると、状態が変わります。Done の列は、直近 ${DONE_DAYS} 日に完了したものだけです。</span></div><div class="kb">${cols}</div>${pop}`;
+}
+
+return { renderKanban };
+})();
+
 /* src/ui/views/todo.js */
 const { urgentDefaultStart, inlHtml, retimeForm, actualFixForm, planDefault, runText, dayActions, meetingSetForm, dayPlanHtml, runBandHtml, dueBandsHtml, renderSideFull, renderWeekSide } = (() => {
 // スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
@@ -7221,7 +7274,7 @@ const S = {
   checkOpen: new Set(), sel: new Set(), selKey: "", bk: { status: "Done", days: "3", date: "", project: "" },
   sview: "day", sdate: clock().date, fileInfo: null, chosenFiles: null,
   prefs: loadPrefs(), settingsClosed: loadSettingsClosed(), tpop: null, projSort: false, addAt: null, msAdd: null, folded: new Set(), // folded: 畳んだ見出しの foldKey（メモリのみ。ガントとリストで共有。読み込み・読み直しで既定から作り直す）
-   last: null, ruleError: "",
+   last: null, ruleError: "", kbProj: "all", // kbProj: かんばんのプロジェクトの絞り込み（"all"・プロジェクト ID・"none"。メモリのみ）
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date, wlEdit: wlInit(), // wlEdit: 稼働の「タスク」の表の、▸ で開いているタスクの ID（open）と、実績の編集の途中の状態（メモリのみ。期間・日を動かす・稼働を離れると初期値へ）
   todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), askSwitch: null, wkDay: null, wkPlanOff: false, cgOpen: new Map(), dueMore: false, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"start"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
@@ -7288,6 +7341,7 @@ function renderBody() {
     for (const id of [...S.sel]) if (!S.data.tasks.some((t) => t.id === id)) S.sel.delete(id);
     return renderProjects(S.data, today, { filter: S.filter, view: S.screen, window: S.gwin, hideDone: S.prefs.hideDone, showClosed: S.prefs.showClosed, q: S.tq, status: S.tstatus, pendingWait: S.pendingWait, pendingDone: S.pendingDone, checkOpen: S.checkOpen, addAt: S.addAt, msAdd: S.msAdd, folded: S.folded, tpop: S.screen === "gantt" ? S.tpop : null, projSort: S.projSort, now: clock(), sel: S.sel, bk: S.bk });
   }
+  if (S.screen === "kanban") return renderKanban(S.data, today, { proj: S.kbProj, tpop: S.tpop, pendingWait: S.pendingWait, pendingDone: S.pendingDone });
   if (S.screen === "settings") return renderSettings(S.data, today, { ruleError: S.ruleError, closed: S.settingsClosed, startup: S.startup });
   if (S.screen === "workload") return renderWorkload(S.data, today, { period: S.wperiod, date: S.wdate, now: clock(), wl: S.wlEdit });
   return renderSchedule(S.data, today, scheduleOpts());
@@ -7305,6 +7359,13 @@ function openTaskPop(id, x, y) {
   S.tpop = { id, x, y };
   S.focusSel = '[data-tpop] [data-f="title"]';
   render();
+}
+/** 編集の窓を閉じる。窓の中に出していた、そのタスクの確認（待ち先の入力・Done の確認）も捨てる（かんばんのドラッグで開いた窓を閉じたら、カードは元の列のまま） */
+function closeTaskPop() {
+  const id = S.tpop?.id;
+  S.tpop = null;
+  if (S.pendingWait === id) S.pendingWait = null;
+  if (S.pendingDone?.id === id) S.pendingDone = null;
 }
 
 /** マイルストーンの段と、待ちラベルの折り返しを決め直してから（行の高さが変わるため）、前のタスクの線を、画面にあるすべてのガント本体に引き直す */
@@ -7326,7 +7387,7 @@ function render() {
   disarmDel();
   if (S.screen !== savedScreen) { savedScreen = S.screen; saveScreen(S.screen); }
   sync.rendered(); // 読み直しで待たせた描き直しは、この描き直しで済む
-  if (S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)) S.tpop = null; // 読み直しで対象のタスクが消えたら、窓も閉じる
+  if (S.tpop && !S.data.tasks.some((t) => t.id === S.tpop.id)) closeTaskPop(); // 読み直しで対象のタスクが消えたら、窓も閉じる
   if (S.projSort && S.screen !== "gantt" && S.screen !== "list") S.projSort = false; // プロジェクトの並べ替えの窓は、ガント・リストにだけ出す（メモリのみ）
   if (S.screen !== "workload") S.wlEdit = wlInit(); // 稼働の実績の編集の状態は、稼働を離れたら初期値へ
   if (S.screen === "workload" && S.data) { // 読み直し・実績を外したあとで、開いている一覧・編集の対象が表から消えたら外す（自分の保存・外すは wlAfterEdit が先に直す）。編集中の実績・足す対象が見つからなくなったときだけ知らせる
@@ -7785,6 +7846,7 @@ document.querySelector("nav").addEventListener("click", (e) => {
   closeFileInfo();
   S.tpop = null;
   S.pendingDone = null;
+  S.pendingWait = null;
   S.pendingClose = [];
   S.ruleError = "";
   clearSel();
@@ -7793,7 +7855,7 @@ document.querySelector("nav").addEventListener("click", (e) => {
 });
 /** 「＋ 追加」の窓（dialog）を開く。タブは移さない。開く前に、右の列の欄などを閉じる */
 function openAddPop(kind) {
-  clearSel(); S.tpop = null; S.projSort = false; S.pendingDone = null; S.ruleError = "";
+  clearSel(); S.tpop = null; S.projSort = false; S.pendingDone = null; S.pendingWait = null; S.ruleError = "";
   addpop.dataset.kind = kind;
   const { date: today } = clock();
   addpop.innerHTML = kind === "task" ? taskDialogHtml(S.data, {}, today) : projectDialogHtml({}, today);
@@ -7905,7 +7967,7 @@ document.addEventListener("click", (e) => {
   if (S.fileInfo && !e.target.closest(".fileinfo,[data-fileinfo]")) closeFileInfo(); // 札の詳細は、外のクリックで閉じる（以降の処理は、そのまま続ける）
   if (armedDel && !e.target.closest(".del2-armed")) disarmDel(); // 2 度押しは、ほかの場所を押すと元に戻る
   if (S.projSort && !e.target.closest(".psort,[data-projsort]")) { S.projSort = false; render(); return; } // 並べ替えの窓は、窓と「並べ替え」の外のクリックで閉じる（↑↓で描き直しても、キャプチャ段階なので中の判定を誤らない）
-  if (S.tpop && !view.contains(e.target)) { S.tpop = null; render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
+  if (S.tpop && !view.contains(e.target)) { closeTaskPop(); render(); return; } // ガントの編集の窓は、画面の外のクリックでも閉じる
 }, true);
 
 /* ---------- 削除の 2 度押し ----------
@@ -7943,7 +8005,7 @@ view.addEventListener("click", (e) => {
   const q = (sel) => e.target.closest(sel);
   const dbtn = q("[data-del],[data-pdel],[data-msdel],[data-delsess]");
   if (dbtn && !dbtn.disabled) { if (!dbtn.classList.contains("del2-armed")) { armDel(dbtn); return; } disarmDel(); }
-  if (q("[data-tpopclose]")) { S.tpop = null; render(); return; }
+  if (q("[data-tpopclose]")) { closeTaskPop(); render(); return; }
   if (q("[data-projsort]")) { S.projSort = !S.projSort; render(); return; } // プロジェクトの並べ替えの窓を開閉する
   const pm = q("[data-projmv]");
   if (pm) { const [pid, dl] = pm.dataset.projmv.split(":"); apply((d) => moveProjectOrder(d, pid, Number(dl))); return; } // 1 回押すごとに保存する。窓は開いたまま
@@ -7960,7 +8022,7 @@ view.addEventListener("click", (e) => {
   const ge = q("[data-gedit]") ?? (press ? q(".blk")?.querySelector("[data-gedit]") : null); // タスクの枠は、件名を押したときと同じ（編集の窓。週表示・日表示）
   if (ge) { const r = ge.getBoundingClientRect(); openTaskPop(ge.dataset.gedit, e.detail ? e.clientX : r.left, e.detail ? e.clientY : r.bottom); return; } // キーボード(detail 0)は、ボタンの位置に出す
   // 編集の窓の外(バー・タスク名以外)のクリックで閉じる
-  if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { S.tpop = null; render(); } // 閉じたあと、押したものの操作もそのまま行う
+  if (S.tpop && !q(".tpop,[data-gt],[data-gh]")) { closeTaskPop(); render(); } // 閉じたあと、押したものの操作もそのまま行う
   let cleared = daySel;
   const { date: today, time } = clock();
   const now = clock();
@@ -8020,13 +8082,13 @@ view.addEventListener("click", (e) => {
   if (mok) { submitMsAdd(view.querySelector(`[data-msadd-name="${CSS.escape(mok.dataset.msgok)}"]`)); return; }
   if (q("[data-msgno]")) { S.msAdd = null; render(); return; }
   const gn = q("[data-goto]");
-  if (gn) { S.tpop = null; const t = S.data.tasks.find((x) => x.id === gn.dataset.goto); S.filter = t.projectId ?? "none"; S.screen = "list"; S.hlId = t.id; S.focusSel = `#f-${t.id}-t`; S.resetScroll = true; render(); return; }
+  if (gn) { closeTaskPop(); const t = S.data.tasks.find((x) => x.id === gn.dataset.goto); S.filter = t.projectId ?? "none"; S.screen = "list"; S.hlId = t.id; S.focusSel = `#f-${t.id}-t`; S.resetScroll = true; render(); return; }
   const ma = q("[data-msadd]");
   if (ma) { const p = S.data.projects.find((x) => x.id === ma.dataset.msadd); apply((d) => addMilestone(d, p.id, { name: "新しいマイルストーン", date: p.due }), "マイルストーンを追加しました"); return; }
   const md = q("[data-msdel]");
   if (md) { const [pid, i] = md.dataset.msdel.split("|"); const ms = msKey(pid, +i); apply((d) => deleteMilestone(d, pid, +i, ms), "マイルストーンを削除しました"); return; }
   const dl = q("[data-del]"); // 削除（2 度目の押下。1 度目は上の armDel）
-  if (dl) { const id = dl.dataset.del, name = taskTitle(id); S.tpop = null; apply((d) => deleteTask(d, id), `${name} を削除しました`); return; }
+  if (dl) { const id = dl.dataset.del, name = taskTitle(id); closeTaskPop(); apply((d) => deleteTask(d, id), `${name} を削除しました`); return; }
   const pd = q("[data-pdel]");
   if (pd) { const id = pd.dataset.pdel; if (S.filter === id) S.filter = "all"; apply((d) => deleteProject(d, id), "プロジェクトを削除しました"); return; }
 
@@ -8569,6 +8631,15 @@ function changeStatus(id, status) {
   setStatus(id, status, []);
 }
 
+/** かんばんのカードを列へ落とした。確認（待ち先・Done の警告・未来の予定枠）が要るときは、落とした位置に編集の窓を開いて、その中で確定するまで状態を変えない。要らなければ、窓を開かずにすぐ変える */
+function dropToColumn(id, status, x, y) {
+  const t = S.data.tasks.find((o) => o.id === id);
+  if (!t || t.status === status) return;
+  S.tpop = { id, x, y };
+  changeStatus(id, status);
+  if (!S.pendingWait && !S.pendingDone) { S.tpop = null; render(); }
+}
+
 function setStatus(id, status, future, checkAll = false) {
   const kept = status === "Done" || status === "Cancelled" ? runningPlanned(S.data, id, clock()).length : 0; // 完了にしても進行中の枠は残る
   const keptMsg = kept ? `。進行中の枠 ${kept} 件は残しました（終わったら、スケジュールで実績を入れます）` : "";
@@ -8803,6 +8874,7 @@ function onChange(el) {
     S.wlEdit = { ...S.wlEdit, other: { projectId, taskId, date: v("date"), start: v("start"), end: v("end") } }; S.focusSel = `[data-${el.dataset.wlotherproj !== undefined ? "wlotherproj" : "wlothertask"}]`; render(); return;
   }
   if (el.dataset.projectpick !== undefined) { S.filter = el.value; S.resetScroll = true; render(); return; }
+  if (el.dataset.kbproj !== undefined) { S.kbProj = el.value; render(); return; }
   if (el.dataset.pf) {
     const k = el.dataset.pf, pid = el.dataset.pid, p = S.data.projects.find((x) => x.id === pid);
     const closing = k === "status" && p && !isProjectClosed(p) && isProjectClosed({ status: el.value }); // 閉じた状態へ変えたときだけ、戻し方を知らせる（閉じたものどうし・戻すときは出さない）
@@ -8904,6 +8976,13 @@ view.addEventListener("dragstart", (e) => {
     e.dataTransfer.effectAllowed = "move";
     return;
   }
+  const kb = e.target.closest("[data-kbcard]");
+  if (kb) { // かんばんのカード（落とした列の状態にする。dropToColumn）
+    drag = { kind: "kb", id: kb.dataset.kbcard };
+    e.dataTransfer.setData("text/plain", drag.id);
+    e.dataTransfer.effectAllowed = "move";
+    return;
+  }
   const li = e.target.closest("[data-dragtask]"), bl = e.target.closest("[data-dragsess]"), mv = e.target.closest("[data-mvh]");
   if (bl && sessLocked(bl.dataset.dragsess)) { e.preventDefault(); return; } // 完了したプロジェクトのタスクの枠は動かさない（描画で draggable を付けないが、念のため）
   drag = li ? { kind: "task", id: li.dataset.dragtask } : bl ? { kind: "sess", id: bl.dataset.dragsess } : mv ? { kind: "order", id: mv.dataset.mvh } : null;
@@ -8975,6 +9054,7 @@ view.addEventListener("dragover", (e) => {
     showTip(dropLabel(S.data, drag, p), e.clientX, e.clientY); // 落とすとどこへ入るかを、文字でも示す
     return;
   }
+  if (drag?.kind === "kb") { if (e.target.closest("[data-kbcol]")) e.preventDefault(); return; }
   const dz = e.target.closest(".dz");
   if (!dz || !drag) return;
   e.preventDefault();
@@ -9017,6 +9097,12 @@ view.addEventListener("drop", (e) => {
     clearOrderLine();
     drag = null;
     if (p) apply((d) => moveSection(d, unit.pid, unit, { beforeGroup: p.beforeGroup, beforeSubgroup: p.beforeSubgroup }), "並べ替えました");
+    return;
+  }
+  if (drag?.kind === "kb") {
+    const col = e.target.closest("[data-kbcol]"), id = drag.id;
+    drag = null;
+    if (col) { e.preventDefault(); dropToColumn(id, col.dataset.kbcol, e.clientX, e.clientY); }
     return;
   }
   const dz = e.target.closest(".dz");
@@ -9182,7 +9268,7 @@ document.addEventListener("keydown", (e) => {
   if ($("memopop")?.open) return; // メモの窓も同じ
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
-  if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }
+  if (e.key === "Escape" && S.tpop) { closeTaskPop(); render(); return; }
   if (e.key === "Escape" && S.projSort) { S.projSort = false; render(); return; }
   if (e.key === "Escape" && imeActive(e)) return; // 日本語入力の変換中の Esc は、変換の取り消し（欄・浮かぶカードを閉じない）
   // 右の列の欄・確認は、開いている 1 つを閉じる（確認なら確認だけ）

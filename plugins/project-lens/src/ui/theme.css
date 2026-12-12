@@ -248,6 +248,17 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .wrap{max-width:none}
 .cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}
 .toolbar{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+/* かんばん（views/kanban.js） */
+.kb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.kb-col{background:var(--line-soft);border-radius:10px;padding:8px;min-height:120px;display:flex;flex-direction:column;gap:8px}
+.kb-col h2{margin:0;font-size:13px}
+.kb-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;cursor:grab;display:flex;flex-direction:column;gap:4px}
+.kb-card.late{border-color:var(--bad)}
+.kb-proj{font-size:11px;color:var(--muted)}
+.kb-title{font:inherit;font-size:13px;font-weight:700;text-align:left;border:0;background:none;color:var(--ink);padding:0;cursor:pointer}
+.kb-title:hover{color:var(--accent)}
+.kb-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--muted)}
+.kb-meta .late{color:var(--bad);font-weight:700}
 .cols>.panel>.toolbar{margin-bottom:10px}
 .gscroll{container-type:inline-size;--lw:230px;overflow-x:auto;padding-bottom:6px}
 @media(max-width:640px){.gscroll{--lw:150px;--idw:40px}.g-label{font-size:12px}.g-label .id{font-size:9px}}
