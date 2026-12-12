@@ -5628,7 +5628,30 @@ test("クリティカルパスの窓: サンプル AA の赤い経路・Done の
 
 test("helpDialogHtml: 3 つの見出し・分け方の目安・開始日の規則・クリティカルパスの見方・閉じるボタンが入る", () => {
   const h = helpDialogHtml();
-  for (const w of ["タスクの分け方の目安", "開始日（実施したい日）と週の候補", "かんばんとクリティカルパスの見方", "別のタスク", "チェックリスト", "企画会議", "準備", "当日", "承認", "Waiting", "待ち先", "今週に開始", "開始日を過ぎています", "クリティカル", "data-helpclose", 'id="helppop-title"']) assert.ok(h.includes(w), w);
+  for (const w of ["タスクの分け方の目安", "開始日（実施したい日）と週の候補", "かんばんとクリティカルパスの見方", "別のタスク", "チェックリスト", "提案書", "作成", "提出", "返事後", "Waiting", "待ち先", "今週に開始", "開始日を過ぎています", "クリティカル", "data-helpclose", 'id="helppop-title"']) assert.ok(h.includes(w), w);
+});
+
+test("helpDialogHtml: 4 つの図（分け方・開始日・かんばん・クリティカルパス）が、説明文つきで入り、各節の見出しの後ろにある", () => {
+  const h = helpDialogHtml();
+  assert.equal(count(h, /<svg class="hf" role="img" aria-label="[^"]{10,}"/g), 4);
+  assert.equal(count(h, /<\/svg>/g), 4);
+  const at = (s) => h.indexOf(s);
+  assert.ok(at("<h3>タスクの分け方の目安</h3><svg") > 0 && at("<h3>開始日（実施したい日）と週の候補</h3><svg") > 0 && at("<h3>かんばんとクリティカルパスの見方</h3><svg") > 0);
+  for (const w of ["返事後の修正", "今週に開始", "開始日を過ぎています", "Waiting と Done", "A→B→D = 38 日"]) assert.ok(h.includes(w), w);
+  assert.ok(h.includes('marker-end="url(#hf-ah-red)"'));
+});
+
+test("helpDialogHtml: 分け方の基準は、返事を待つ・成果物や完了の時点が別・期限が別。「別の日にやる」は基準に入れない", () => {
+  const h = helpDialogHtml();
+  assert.ok(h.includes("返事を待つ") && h.includes("期限が別"));
+  assert.ok(!h.includes("別の日にやる・誰かを待つ"), "旧い基準を残さない");
+});
+
+test("かんばん: フィルタ行は固定表示（ptool）で、列の状態名は同じ高さの列の中で固定する", () => {
+  assert.ok(renderKanban(load(), TODAY, {}).includes('<div class="toolbar ptool"><div class="ptool-row">'));
+  const css = readFileSync(new URL("../plugins/project-lens/src/ui/theme.css", import.meta.url), "utf8");
+  assert.match(css, /\.kb\{[^}]*align-items:stretch/, "短い列の見出しも、スクロール中に残る");
+  assert.match(css, /\.kb-col h2\{[^}]*position:sticky[^}]*var\(--th/);
 });
 
 test("メモのボタン: 空白だけのメモには、印（メモあり）を付けない", () => {
