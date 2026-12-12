@@ -31,5 +31,5 @@ export function renderKanban(data, today, opts = {}) {
   const cols = kanbanColumns(data, today, proj).map((c) => `<section class="kb-col" data-kbcol="${esc(c.status)}" aria-label="${esc(c.status)}"><h2>${esc(c.status)} <span class="muted">${c.tasks.length}</span></h2>${c.tasks.map((t) => cardHtml(data, t, today, byId)).join("")}</section>`).join("");
   const pt = opts.tpop ? byId.get(opts.tpop.id) : null;
   const pop = pt ? renderTaskPop(data, opts.tpop, statusCellHtml(pt, { pendingWait: opts.pendingWait, pendingDone: opts.pendingDone }, lateInfoOf(data, pt, today).overdue > 0, { lock: lockReason(data, pt) }), { ids: false }) : "";
-  return `<div class="toolbar">${pick}<span class="note">カードを別の列へドラッグすると、状態が変わります。Done の列は、直近 ${DONE_DAYS} 日に完了したものだけです。</span></div><div class="kb">${cols}</div>${pop}`;
+  return `<div class="toolbar ptool"><div class="ptool-row">${pick}<span class="note">カードを別の列へドラッグすると、状態が変わります。Done の列は、直近 ${DONE_DAYS} 日に完了したものだけです。</span></div></div><div class="kb">${cols}</div>${pop}`;
 }
