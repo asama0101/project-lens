@@ -18,6 +18,10 @@ import * as scheduleMod from "../plugins/project-lens/src/ui/views/schedule.js";
 import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { todayTasks } from "../plugins/project-lens/src/core/week.js";
+import { helpDialogHtml } from "../plugins/project-lens/src/ui/views/help.js";
+import { memoBtnHtml, memoDialogHtml } from "../plugins/project-lens/src/ui/views/memopop.js";
+import { renderKanban } from "../plugins/project-lens/src/ui/views/kanban.js";
+import { criticalDialogHtml } from "../plugins/project-lens/src/ui/views/critical.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
 import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart } from "../plugins/project-lens/src/ui/views/todo.js";
@@ -5557,4 +5561,77 @@ test("見出し: プロジェクトなしにも、完了したプロジェクト
   const d = load(); d.projects.find((p) => p.id === "AA").status = "完了";
   for (const h of [ganttHead(gantt(d, ["AA"])), listHead(listOf(d, "AA"))]) assert.ok(h.includes('data-foldall="AA"'), h.slice(0, 200));
   assert.ok(!ganttHead(gantt(load(), ["AA"], { filtering: true })).includes("data-foldall"));
+});
+
+test("右の列: 開始日が週の中のタスクは「今週に開始」の組に「開始 10/22」。過去なら「開始日を過ぎています」", () => {
+  const d = load(); const t = d.tasks.find((x) => x.id === "AA-0004"); t.status = "To Do"; t.start = "2026-10-22";
+  const o = { week: "2026-10-19", day: "2026-10-20", now: TD_NOW, cgOpen: new Map([...cgAll, ["start", true]]) };
+  const h = renderSideFull(d, TODAY, o);
+  assert.ok(h.includes("今週に開始") && h.includes("開始 10/22"));
+  t.start = "2026-10-01";
+  assert.ok(renderSideFull(d, TODAY, o).includes("開始日を過ぎています"));
+});
+
+test("メモのボタン: ガント・リストのプロジェクトの見出しに出す（メモがあれば●。プロジェクトなしには出さない）。窓の中身は esc する", () => {
+  const d = load();
+  for (const html of [gantt(d, ["AA", "AB"]), renderProjects(d, TODAY, { filter: "all", view: "list", window: "m6" })]) {
+    assert.ok(html.includes('data-memoopen="AA"') && html.includes('data-memoopen="AB"'));
+    const btn = (id) => html.match(new RegExp(`<button[^>]*data-memoopen="${id}"[^>]*>[^<]*</button>`))[0];
+    assert.ok(btn("AB").includes("●") && btn("AB").includes("メモあり"));
+    assert.ok(!btn("AA").includes("●"));
+  }
+  assert.ok(!gantt(d, [null]).includes("data-memoopen"), "プロジェクトなしの見出しには出さない");
+  const dlg = memoDialogHtml({ id: "AA", name: "本社", memo: "a<b" });
+  assert.ok(dlg.includes("a&lt;b") && !dlg.includes("a<b") && dlg.includes("本社") && dlg.includes("data-memosave") && dlg.includes("data-memocancel"));
+});
+
+test("かんばん: 4 列（Cancelled なし）、カードの札（チェック・待ち先・前のタスク待ち・期限超過）、プロジェクトの絞り込み、編集の窓", () => {
+  const d = load();
+  const html = renderKanban(d, TODAY, { proj: "all" });
+  for (const s of ["To Do", "In Progress", "Waiting", "Done"]) assert.equal(count(html, new RegExp(`data-kbcol="${s}"`, "g")), 1, s);
+  assert.ok(!html.includes('data-kbcol="Cancelled"'));
+  const card = (h, id) => { const i = h.indexOf(`data-kbcard="${id}"`); return i < 0 ? "" : h.slice(i, h.indexOf("</article>", i)); };
+  assert.ok(card(html, "AA-0005").includes("チェック 2/4"));
+  assert.ok(card(html, "AA-0003").includes("待ち: ベンダーX"));
+  assert.ok(card(html, "AA-0004").includes("前のタスク待ち"));
+  assert.ok(card(html, "AA-0003").includes("late") && card(html, "AA-0003").includes("期限超過"), "期限が今日より前の未完了");
+  assert.ok(!card(html, "AA-0004").includes("期限超過"));
+  assert.ok(html.includes('draggable="true" data-kbcard="AA-0004"') && html.includes('data-gedit="AA-0004"') && !html.includes("data-dragtask"));
+  assert.ok(html.includes("select") && html.includes("data-kbproj") && html.includes('value="none"'));
+  const ab = renderKanban(d, TODAY, { proj: "AB" });
+  assert.ok(!ab.includes('data-kbcard="AA-0001"') && !ab.includes('data-kbcard="AA-0004"') && ab.includes('data-kbcard="AB-0002"'));
+  assert.ok(!html.includes("data-tpop"));
+  assert.ok(renderKanban(d, TODAY, { proj: "all", tpop: { id: "AA-0003", x: 10, y: 10 } }).includes("data-tpop"));
+  const dn = renderKanban(d, TODAY, { proj: "all", tpop: { id: "AA-0004", x: 0, y: 0 }, pendingDone: { id: "AA-0004", status: "Done", n: 1, future: ["s1"], open: [], stage: "future", checkAll: false } });
+  assert.ok(dn.slice(dn.indexOf('class="tpop"')).includes('data-doneok="AA-0004"'), "確認は編集の窓の中に出す");
+});
+
+test("クリティカルパスの窓: サンプル AA の赤い経路・Done の破線・「完了・中止を隠す」・つながるタスクがないプロジェクト・ガントのボタン", () => {
+  const d = load();
+  const node = (h, id) => (h.match(new RegExp(`<g class="[^"]*" data-cpnode="${id}"`)) ?? [""])[0];
+  const html = criticalDialogHtml(d, { pid: "AA", hide: false });
+  assert.ok(html.includes('data-cpnode="AA-0001"') && html.includes("242 日") && html.includes("viewBox"));
+  assert.ok(!node(html, "AA-0005").includes("cp-crit"));
+  assert.ok(node(html, "AA-0006").includes("cp-crit"));
+  assert.ok(node(html, "AA-0001").includes("cp-done"));
+  assert.ok(/<path class="[^"]*cp-crit[^"]*" data-cpedge="AA-0004&gt;AA-0006"/.test(html));
+  assert.ok(!/<path class="[^"]*cp-crit[^"]*" data-cpedge="AA-0005&gt;AA-0006"/.test(html));
+  assert.ok(html.includes("data-critproj") && html.includes("data-crithide") && html.includes("完了・中止を隠す") && html.includes("data-critclose"));
+  const hid = criticalDialogHtml(d, { pid: "AA", hide: true });
+  assert.ok(!hid.includes('data-cpnode="AA-0001"') && !hid.includes("AA-0001&gt;"));
+  assert.ok(node(hid, "AA-0003").includes("cp-crit") && hid.includes("242 日"));
+  d.tasks = d.tasks.map((t) => (t.projectId === "AC" ? { ...t, predecessors: [] } : t));
+  const none = criticalDialogHtml(d, { pid: "AC", hide: false });
+  assert.ok(none.includes("前のタスクでつながるタスクがありません。") && !none.includes("<svg"));
+  assert.ok(gantt(load(), ["AA"]).includes("data-critopen"));
+});
+
+test("helpDialogHtml: 3 つの見出し・分け方の目安・開始日の規則・クリティカルパスの見方・閉じるボタンが入る", () => {
+  const h = helpDialogHtml();
+  for (const w of ["タスクの分け方の目安", "開始日（実施したい日）と週の候補", "かんばんとクリティカルパスの見方", "別のタスク", "チェックリスト", "企画会議", "準備", "当日", "承認", "Waiting", "待ち先", "今週に開始", "開始日を過ぎています", "クリティカル", "data-helpclose", 'id="helppop-title"']) assert.ok(h.includes(w), w);
+});
+
+test("メモのボタン: 空白だけのメモには、印（メモあり）を付けない", () => {
+  assert.ok(!memoBtnHtml({ id: "P", name: "P", memo: "   " }).includes("メモあり"));
+  assert.ok(memoBtnHtml({ id: "P", name: "P", memo: "x" }).includes("メモあり"));
 });

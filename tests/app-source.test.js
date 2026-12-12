@@ -206,12 +206,22 @@ test("app.js: ガントのドラッグ中のバーの幅は、期限日のマス
   assert.match(src, /tg\.style\.left = pct\(ns\); tg\.style\.width = pct\(ne - ns \+ 1\);/);
 });
 
-test("index.html: タブは スケジュール・ガントチャート・リスト・稼働・設定 の順で、「プロジェクト」「ToDo」「ボード」はない", () => {
+test("index.html: タブは スケジュール・ガントチャート・リスト・かんばん・稼働・設定 の順で、「プロジェクト」「ToDo」「ボード」はない", () => {
   const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
   const tabs = [...html.matchAll(/<button role="tab" id="tab-([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(tabs, ["schedule:スケジュール", "gantt:ガントチャート", "list:リスト", "workload:稼働", "settings:設定"]);
+  assert.deepEqual(tabs, ["schedule:スケジュール", "gantt:ガントチャート", "list:リスト", "kanban:かんばん", "workload:稼働", "settings:設定"]);
   assert.ok(!html.includes("tab-todo") && !html.includes("ToDo"));
   assert.ok(!html.includes("tab-board") && !html.includes("ボード"));
+});
+
+test("かんばん: タブ・描画・カードのドラッグ（drag.kind kb）・dropToColumn は changeStatus を通す。タブの切り替えで確認（pendingWait・pendingDone）を捨てる", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes('id="tab-kanban"'));
+  for (const k of ['screen === "kanban"', "data-kbcard", "data-kbcol", "function dropToColumn("]) assert.ok(src.includes(k), k);
+  const i = src.indexOf('document.querySelector("nav").addEventListener("click"');
+  const tab = src.slice(i, src.indexOf("});", i));
+  assert.match(tab, /S\.pendingWait = null/);
+  assert.match(fnSource("dropToColumn"), /changeStatus\(/);
 });
 
 test("ボードタブをなくした: app.js はボード画面とカードのドラッグを持たず、ボードの部品（views/board.js・planStatusAt・data-bcard・data-bcol）が残っていない", () => {
@@ -1029,7 +1039,7 @@ test("app.js: data-fileinfo のクリックで S.fileInfo を開閉する（同�
 
 test("app.js: Escape・画面の移動・data-open（ファイルを選ぶ）で S.fileInfo を閉じる", () => {
   const esc = src.slice(src.indexOf("/* ---------- キーボード"));
-  assert.match(esc.slice(0, 800), /Escape" && S\.fileInfo\) \{ closeFileInfo\(\); return; \}/, "札の詳細を閉じたら return する（下書きを消す clearSel へ続けない）");
+  assert.match(esc.slice(0, 900), /Escape" && S\.fileInfo\) \{ closeFileInfo\(\); return; \}/, "札の詳細を閉じたら return する（下書きを消す clearSel へ続けない）");
   const nav = src.slice(src.indexOf('document.querySelector("nav").addEventListener'), src.indexOf("function openAddPop"));
   assert.match(nav, /closeFileInfo\(\)/);
   const bar = src.slice(src.indexOf('$("filebar").addEventListener'), src.indexOf('$("banner").addEventListener'));
@@ -2300,4 +2310,28 @@ test("app.js・theme.css: 見出しの「⋯」のメニューと「編集する
   for (const gone of ["S.pmenu", "pmenu", "closePmenuDom", "data-pmenu"]) assert.ok(!src.includes(gone), `app.js に ${gone} が残っている`);
   assert.ok(!css.includes("pmenu") && !css.includes("pm-info"), "theme.css に「⋯」のメニューの規則が残っている");
   assert.ok(!/const o = q\("\[data-open\]"\)/.test(src), "見出しの「編集する」の処理が残っている");
+});
+
+test("メモの窓: index.html に <dialog id=\"memopop\"> が 1 つ。app.js が、保存（{ memo）と memopop の click を結ぶ", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.equal((html.match(/<dialog id="memopop"/g) ?? []).length, 1);
+  assert.ok(src.includes('memopop.addEventListener("click"') && src.includes("{ memo"));
+});
+
+test("クリティカルパスの窓: index.html に <dialog id=\"critpop\"> が 1 つ。app.js が critpop の click・change を結ぶ", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.equal((html.match(/<dialog id="critpop"/g) ?? []).length, 1);
+  assert.ok(src.includes('critpop.addEventListener("click"') && src.includes('critpop.addEventListener("change"'));
+});
+
+test("使い方の窓: index.html に data-helpopen のボタンと <dialog id=\"helppop\"> が 1 つ。app.js が helppop の click を結び、document の Esc の早期 return に入れる", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.equal((html.match(/<dialog id="helppop"/g) ?? []).length, 1);
+  assert.ok(html.includes("data-helpopen"));
+  assert.ok(src.includes('helppop.addEventListener("click"') && src.includes('$("helppop")?.open'));
+});
+
+test("openTaskPop は、別のタスクへ切り替えるとき、先頭で closeTaskPop を呼ぶ。メモの保存は、apply が成功したときだけ窓を閉じる", () => {
+  assert.ok(fnSource("openTaskPop").includes("S.tpop && S.tpop.id !== id) closeTaskPop();"));
+  assert.ok(src.includes('if (apply((d) => updateProject(d, pid, { memo: ta.value })') && src.includes("closeMemoPop(); // 失敗"));
 });

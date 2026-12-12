@@ -1,4 +1,4 @@
-// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
+// スケジュール画面の日表示の右の列（renderSideFull）: Waiting の催促の組、表示中の週のタスク候補（weekTasks のうち未完了を、理由の組（期限超過・今週の期限・今週に開始・今週に予定あり。candidateGroups）に分け、組の中は優先順位 rankTasks の順、理由つき。この日に登録済み・完了は、閉じた 1 行。開閉は opts.cgOpen）、行の「今日へ」・催促・編集の入力欄。週の見返しは稼働画面（views/workload.js）。操作の結線は app.js（data-td*・data-tp*）。
 // 日表示の時間軸の上の作業中の帯（runBandHtml。今日の日表示で作業中のときだけ。置き場は schedule.js の #runband）も、ここに置く。
 // タスク追加の入力欄と、予定変更（retimeForm）・実績修正（actualFixForm）のその場入力（.inl）も、ここに置く。ファイル名は、なくした ToDo タブの名残（改名はしない）。
 // 週表示の「選んだ日の予定」（dayPlanHtml。見ている日のタスクの行（todayTasks）と会議の行を時刻順に）の行のボタン・欄の属性（結線は app.js）:
@@ -313,10 +313,10 @@ function todoParts(data, today, opts) {
   const trows = todayTasks(data, day);
   const inToday = new Set(trows.map((r) => r.task.id)); // この日に登録済み（見ている日に枠がある）のタスク
   const fresh = plain ? todo : todo.filter((r) => !inToday.has(r.task.id)), regd = plain ? [] : todo.filter((r) => inToday.has(r.task.id));
-  const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
+  const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...(r.group === "start" ? [r.start === "in" ? `開始 ${fmtMD(r.task.start)}` : "開始日を過ぎています"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
   const open = (key, dflt) => (opts.cgOpen?.has(key) ? opts.cgOpen.get(key) : dflt); // 組の開閉。覚えが無ければ、先頭の組だけ開く（登録済み・完了は閉じる）
   const cgSection = (key, label, body, isOpen) => `<section class="cg" data-cg="${key}"><h3><button class="cg-h" data-cgtoggle="${key}" aria-expanded="${isOpen}">${label} ${isOpen ? "▾" : "▸"}</button></h3>${isOpen ? body : ""}</section>`;
-  const dayList = () => { // 日表示: 候補を理由の組（期限超過・今週の期限・今週に予定あり）に分け、登録済み・完了は閉じた 1 行
+  const dayList = () => { // 日表示: 候補を理由の組（期限超過・今週の期限・今週に開始・今週に予定あり）に分け、登録済み・完了は閉じた 1 行
     const groups = candidateGroups(fresh, rank);
     return groups.map((g, i) => cgSection(g.key, `${g.label}（${g.rows.length} 件）`, `<ul class="tdlist">${g.rows.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>`, open(g.key, i === 0))).join("")
       + (regd.length ? cgSection("regd", `この日に登録済み ${regd.length} 件`, `<ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>`, open("regd", false)) : "")

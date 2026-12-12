@@ -65,6 +65,20 @@ try {
     const len = await page.evaluate(() => document.getElementById("view").innerText.trim().length);
     if (!len) errors.push(`${label}: 本文が空`);
   }
+  // かんばん（4 列）と、ガントの「クリティカルパス」・ヘッダーの「使い方」・リストのプロジェクトのメモの窓が開く
+  await page.click("#tab-kanban");
+  if ((await page.locator(".kb-col").count()) !== 4) errors.push("かんばん: 列が 4 つ出ていない");
+  await page.click("#tab-gantt");
+  await page.click("[data-critopen]");
+  if (!(await page.locator("#critpop[open]").count())) errors.push("クリティカルパス: 窓が開かない");
+  await page.click("[data-critclose]");
+  await page.click("[data-helpopen]");
+  if (!(await page.locator("#helppop[open]").count())) errors.push("使い方: 窓が開かない");
+  await page.keyboard.press("Escape");
+  await page.click("#tab-list");
+  await page.locator("[data-memoopen]").first().click();
+  if (!(await page.locator("#memopop[open]").count())) errors.push("プロジェクトのメモ: 窓が開かない");
+  await page.keyboard.press("Escape");
   // 保存の流れ: タスクを追加すると、書き込まれた data.json（共有）に入る。personal.json（個人）には入らない
   const TITLE = "smoke 追加タスク";
   await page.click("[data-addmenu]");
@@ -177,7 +191,7 @@ try {
     await pg.close();
   }
 
-  if (!errors.length) console.log(`PASS: ${tabs.map(([, l]) => l).join("・")} の ${tabs.length} タブを開き、タスクを追加して保存した（共有ファイルの tasks に入る）。稼働タブの誤りの案内・リストの 1 件の編集・保存失敗中の破棄の警告・ファイルを選び直したあとの確認の持ち越しも確認した。エラーなし`);
+  if (!errors.length) console.log(`PASS: ${tabs.map(([, l]) => l).join("・")} の ${tabs.length} タブを開き、タスクを追加して保存した（共有ファイルの tasks に入る）。かんばん 4 列・クリティカルパス・使い方・メモの窓・稼働タブの誤りの案内・リストの 1 件の編集・保存失敗中の破棄の警告・ファイルを選び直したあとの確認の持ち越しも確認した。エラーなし`);
 } finally {
   await browser.close();
 }

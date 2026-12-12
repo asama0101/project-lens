@@ -191,9 +191,10 @@ export const checkAllChecklist = (data, taskId, { allowDone = false } = {}) => m
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 export const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
 
-/** patch: name / status / start / due。完了したプロジェクトは、状態だけのパッチ（再開）なら直せる */
+/** patch: name / status / start / due / memo。完了したプロジェクトは、status と memo だけのパッチ（再開・メモ）なら直せる */
 export function updateProject(data, projectId, patch) {
-  const statusOnly = Object.keys(patch).length === 1 && "status" in patch;
+  const keys = Object.keys(patch);
+  const openable = keys.length > 0 && keys.every((k) => k === "status" || k === "memo");
   return mapProject(data, projectId, (p) => {
     const n = { ...p };
     if ("name" in patch) {
@@ -202,6 +203,7 @@ export function updateProject(data, projectId, patch) {
       n.name = name;
     }
     if ("status" in patch) n.status = patch.status;
+    if ("memo" in patch) n.memo = String(patch.memo ?? "");
     for (const k of ["start", "due"]) {
       if (k in patch) {
         if (!isDate(patch[k])) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
@@ -210,7 +212,7 @@ export function updateProject(data, projectId, patch) {
     }
     if (n.start > n.due) throw new Error("開始日は期限以前にしてください");
     return n;
-  }, !statusOnly);
+  }, !openable);
 }
 
 // ---- マイルストーン（日付昇順を保つ） ----

@@ -401,3 +401,66 @@ for (const status of ["保留"]) {
     assert.equal(rows.find((r) => r.task.id === "U").planned, 60);
   });
 }
+
+test("開始日が週の中にある未完了は start の組（start は in）", () => {
+  const d = mk([task("A", { start: "2026-11-27", due: "2026-12-20" })]);
+  assert.equal(groupOf(d, "A"), "start");
+  assert.equal(rowOf(d, "A").start, "in");
+});
+
+test("開始日が今日より前の To Do は start の組（past）。In Progress と Waiting は出ない", () => {
+  const d = mk([
+    task("B", { start: "2026-11-10", due: "2026-12-20" }),
+    task("P", { start: "2026-11-10", due: "2026-12-20", status: "In Progress" }),
+    task("W", { start: "2026-11-10", due: "2026-12-20", status: "Waiting" }),
+  ]);
+  assert.equal(groupOf(d, "B"), "start");
+  assert.equal(rowOf(d, "B").start, "past");
+  assert.equal(rowOf(d, "P"), undefined);
+  assert.equal(rowOf(d, "W"), undefined);
+});
+
+test("past は今日を含む週と先の週だけ。過去の週には出ない", () => {
+  const d = mk([task("C", { start: "2026-11-02", due: "2026-12-20" })]);
+  assert.equal(weekTasks(d, "2026-12-07", TODAY).find((r) => r.task.id === "C")?.group, "start");
+  assert.equal(weekTasks(d, "2026-11-09", TODAY).find((r) => r.task.id === "C"), undefined);
+});
+
+test("start より、ほかの組が優先", () => {
+  const d = mk([
+    task("O", { start: "2026-11-24", due: "2026-11-20" }),
+    task("S", { start: "2026-11-24", due: "2026-12-20", sessions: [plan("s1", "2026-11-26", "10:00", "11:00")] }),
+    task("U", { start: "2026-11-24", due: "2026-11-28" }),
+    task("D", { start: "2026-11-24", due: "2026-11-28", status: "Done", doneAt: "2026-11-24" }),
+  ]);
+  assert.equal(groupOf(d, "O"), "overdue");
+  assert.equal(groupOf(d, "S"), "scheduled");
+  assert.equal(groupOf(d, "U"), "due");
+  assert.equal(groupOf(d, "D"), "done");
+});
+
+test("開始日が null・進行中でないプロジェクト・Cancelled は start に出ない", () => {
+  const d = mk([
+    task("N", { start: null, due: "2026-12-20" }),
+    task("H", { start: "2026-11-27", due: "2026-12-20" }),
+    task("X", { start: "2026-11-27", due: "2026-12-20", status: "Cancelled" }),
+  ], { projects: [{ id: "P1", status: "保留" }] });
+  assert.equal(rowOf(d, "N"), undefined);
+  assert.equal(rowOf(d, "H"), undefined);
+  const d2 = mk([task("X", { start: "2026-11-27", due: "2026-12-20", status: "Cancelled" })]);
+  assert.equal(rowOf(d2, "X"), undefined);
+});
+
+test("rangeTasks は withStart なしでは start の組を返さない", () => {
+  const d = mk([task("A", { start: "2026-11-27", due: "2026-12-20" })]);
+  assert.equal(rangeTasks(d, { start: WS, end: "2026-11-29" }, TODAY).find((r) => r.task.id === "A"), undefined);
+  assert.equal(rangeTasks(d, { start: WS, end: "2026-11-29" }, TODAY, { withStart: true }).find((r) => r.task.id === "A")?.group, "start");
+});
+
+test("開始日が週の中なら、In Progress・Waiting でも start の組（in）", () => {
+  const d = mk([
+    task("P", { start: "2026-11-27", due: "2026-12-20", status: "In Progress" }),
+    task("W", { start: "2026-11-27", due: "2026-12-20", status: "Waiting" }),
+  ]);
+  for (const id of ["P", "W"]) { assert.equal(groupOf(d, id), "start"); assert.equal(rowOf(d, id).start, "in"); }
+});

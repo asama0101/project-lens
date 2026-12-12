@@ -349,3 +349,8 @@ test("theme.css: 作業中の帯のチェックリストは、約 5 行（168px�
   const l = css.split("\n").find((x) => x.startsWith("#view #runband .rb-r2 .ckedit{"));
   assert.ok(l.includes("max-height:168px") && l.includes("overflow-y:auto"), l);
 });
+
+test("candidateGroups: 組の並びに 今週に開始 が入る（期限超過 → 今週の期限 → 今週に開始 → 今週に予定あり）", () => {
+  const g = candidateGroups([row("S", "scheduled"), row("T", "start"), row("A", "due"), row("B", "overdue")], new Map());
+  assert.deepEqual(g.map((x) => x.label), ["期限超過", "今週の期限", "今週に開始", "今週に予定あり"]);
+});

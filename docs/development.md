@@ -5,8 +5,9 @@ project-lens の開発者向けの情報です。利用者向けの説明は、�
 | 変えるもの | 読むファイル |
 |---|---|
 | 設計判断・実装の前提 | [development/design-decisions.md](development/design-decisions.md) |
-| 優先順位・日程変更・状態と進捗の計算 | [development/calculation.md](development/calculation.md) |
+| 優先順位・日程変更・状態と進捗・クリティカルパスの計算 | [development/calculation.md](development/calculation.md) |
 | 全体の画面構造、ガントチャート、リスト | [development/ui-gantt-list.md](development/ui-gantt-list.md) |
+| かんばん（列・カード・絞り込み・ドラッグでの状態の変更）、クリティカルパスの窓 | [development/ui-kanban.md](development/ui-kanban.md) |
 | スケジュール（日表示の時間軸と枠）、開始と終了、作業中の帯、右の列（催促・今日へ・この週のタスク候補）、週表示の選んだ日の予定、タスク追加、会議と稼働 | [development/ui-today-todo.md](development/ui-today-todo.md) |
 | ファイルを開く、設定、祝日、共有・個人ファイル、保存と競合 | [development/ui-files.md](development/ui-files.md) |
 | Excel の WBS・会議の取り込み（intake） | [development/intake.md](development/intake.md) |

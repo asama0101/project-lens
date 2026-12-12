@@ -248,6 +248,17 @@ tr.drop-after>td,.g-row.drop-after>.g-label,.g-row.drop-after>.g-lane{box-shadow
 .wrap{max-width:none}
 .cols{grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px)}
 .toolbar{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+/* かんばん（views/kanban.js） */
+.kb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.kb-col{background:var(--line-soft);border-radius:10px;padding:8px;min-height:120px;display:flex;flex-direction:column;gap:8px}
+.kb-col h2{margin:0;font-size:13px}
+.kb-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;cursor:grab;display:flex;flex-direction:column;gap:4px}
+.kb-card.late{border-color:var(--bad)}
+.kb-proj{font-size:11px;color:var(--muted)}
+.kb-title{font:inherit;font-size:13px;font-weight:700;text-align:left;border:0;background:none;color:var(--ink);padding:0;cursor:pointer}
+.kb-title:hover{color:var(--accent)}
+.kb-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--muted)}
+.kb-meta .late{color:var(--bad);font-weight:700}
 .cols>.panel>.toolbar{margin-bottom:10px}
 .gscroll{container-type:inline-size;--lw:230px;overflow-x:auto;padding-bottom:6px}
 @media(max-width:640px){.gscroll{--lw:150px;--idw:40px}.g-label{font-size:12px}.g-label .id{font-size:9px}}
@@ -614,6 +625,40 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 「＋ 追加」の窓（タブを移さずに開く dialog） */
 #addpop{width:min(480px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
 #addpop::backdrop{background:rgba(20,30,50,.45)}
+#memopop{width:min(560px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
+#memopop::backdrop{background:rgba(20,30,50,.45)}
+#memopop h2{margin:0 0 10px;font-size:16px}
+#memopop textarea{display:block;width:100%;box-sizing:border-box;resize:vertical}
+#memopop .ap-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+/* 「使い方」の窓（views/help.js）。#view の外の <dialog> */
+#helppop{width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
+#helppop::backdrop{background:rgba(20,30,50,.45)}
+#helppop h2{margin:0 0 10px;font-size:16px}
+#helppop h3{margin:14px 0 4px;font-size:14px}
+#helppop ul{margin:0;padding-left:20px;line-height:1.6}
+#helppop .help-body{max-height:calc(100vh - 160px);overflow:auto}
+#helppop .ap-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+/* クリティカルパスの窓（views/critical.js）。#view の外の <dialog> なので、#addpop・#memopop と同じく、末尾の #view の節に入れない */
+#critpop{width:min(1100px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
+#critpop::backdrop{background:rgba(20,30,50,.45)}
+#critpop h2{margin:0 0 10px;font-size:16px}
+#critpop .cp-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#critpop .cp-bar .btn{margin-left:auto}
+#critpop .cp-bar select{width:auto}
+#critpop .cp-scroll{overflow:auto;max-height:calc(100vh - 200px);margin-top:8px}
+#critpop .cp-svg{display:block;font-size:12px}
+#critpop .cp-node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+#critpop .cp-node text{fill:var(--ink)}
+#critpop .cp-node .cp-title{fill:var(--muted)}
+#critpop .cp-node.cp-crit rect{stroke:var(--bad);stroke-width:3}
+#critpop .cp-node.cp-done rect{stroke-dasharray:5 3}
+#critpop .cp-node.cp-done{opacity:.5}
+#critpop .cp-node.cp-done .cp-title{text-decoration:line-through}
+#critpop path.cp-edge{fill:none;stroke:var(--muted);stroke-width:1.5}
+#critpop polygon.cp-edge{fill:var(--muted)}
+#critpop path.cp-edge.cp-crit{stroke:var(--bad);stroke-width:3}
+#critpop polygon.cp-edge.cp-crit{fill:var(--bad)}
+#critpop .cp-edge.cp-done{stroke-dasharray:5 3;opacity:.5}
 #addpop h2{margin:0 0 10px;font-size:16px}
 #addpop [data-ap-alert]{color:var(--bad-ink);background:var(--bad-soft);border-radius:6px;padding:6px 10px;margin:8px 0}
 #addpop [data-ap-status]{color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:6px 10px;margin:8px 0}

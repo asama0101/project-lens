@@ -143,6 +143,7 @@ export function validate(data, now = nowLocal()) {
     if (!isDate(p.due)) err(`プロジェクト ${p.id}: 期限の形式が不正です (${p.due})`);
     else if (Math.abs(diffDays(p.due, now.date)) > FAR_DAYS) warn(`プロジェクト ${p.id}: 期限 ${p.due} が今日から 10 年以上離れています（年の打ち間違いではありませんか。ガントが極端に広くなります）`);
     if (isDate(p.start) && isDate(p.due) && p.start > p.due) err(`プロジェクト ${p.id}: 開始日が期限より後です`);
+    if (p.memo != null && typeof p.memo !== "string") err(`プロジェクト ${p.id}: メモ (memo) は文字列にしてください`);
     for (const m of p.milestones ?? []) {
       if (!isDate(m.date)) err(`プロジェクト ${p.id}: マイルストーン "${m.name}" の日付が不正です`);
     }

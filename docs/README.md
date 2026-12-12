@@ -21,6 +21,7 @@
 | spec/calendar-filter-settings.md | 予定表の取り込みの除外設定（自分のメールアドレス・名前・会議室の言葉・除外する件名の言葉）を、設定タブで管理する（個人ファイルの設定へ移す。`server`・`listTool` は `/project-lens:mcp` のまま） |
 | spec/gantt-collapse.md | ガント・リストの見出し（大項目 ▸ 中項目）の折りたたみ（畳んだガントの行に期間のまとめバー・配下がすべて Done・Cancelled の見出しは読み込み時に畳む・状態は画面だけ） |
 | spec/toolbar-tidy.md | ガント・リストの上の帯（チップをなくし 1 行に）・ガントの表示の設定（表の上の 1 行）・プロジェクトの見出し（稼働・すべて畳む・編集するを「⋯」へ）の整理 |
+| spec/kanban-critical-path-memo.md | 開始日を「実施したい日」として週の候補に載せる（今週に開始）・タブ「かんばん」・クリティカルパスの図・プロジェクトのメモ・「使い方」の窓（完了条件の欄は足さない） |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |
@@ -29,6 +30,7 @@
 | adr/0002-merge-todo-into-schedule.md | ToDo タブをなくし、スケジュール画面の右の列へ集約する |
 | adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 | adr/0004-restore-task-cancelled.md | タスクの Cancelled を状態として復活させる（プロジェクトの「中止」は復活しない） |
+| adr/0005-start-date-as-planned-day.md | 開始日を「実施したい日」として使い、完了条件の欄は足さない |
 
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
