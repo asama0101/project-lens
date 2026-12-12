@@ -1,0 +1,265 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 2350" font-family="'Yu Gothic UI', Meiryo, system-ui, sans-serif">
+<title>設計の図と画面案（完了条件・実施したい日・かんばん・クリティカルパス）</title>
+<style>
+:root{--bg:#d9e1de;--panel:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--sel:#0e6657;--sel-weak:#d2ebe5;--crit:#c0392b;}
+.f1-t{font-size:14px;fill:var(--text)} .f1-m{font-size:12px;fill:var(--muted)} .f1-h{font-size:16px;font-weight:bold;fill:var(--text)}
+.f1-bar{fill:#9db3ad} .f1-crit{fill:var(--crit)} .f1-box{fill:#fff;stroke:var(--line);stroke-width:1.5}
+.f1-cbox{fill:#fff;stroke:var(--crit);stroke-width:3} .f1-ln{stroke:var(--line);stroke-width:1.5;fill:none}
+.f1-cln{stroke:var(--crit);stroke-width:3;fill:none} .f1-frame{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.f1-recf{fill:var(--panel);stroke:var(--sel);stroke-width:3}
+
+:root{--bg:#d9e1de;--panel:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--sel:#0e6657;--sel-weak:#d2ebe5;--warn:#a65500;--crit:#c0392b;}
+.f2-t{font-size:14px;fill:var(--text)} .f2-m{font-size:12px;fill:var(--muted)} .f2-h{font-size:15px;font-weight:bold;fill:var(--text)}
+.f2-col{fill:var(--panel);stroke:var(--line);stroke-width:1.5} .f2-card{fill:#fff;stroke:var(--line);stroke-width:1.5}
+.f2-late{fill:var(--crit);font-size:12px;font-weight:bold} .f2-tag{font-size:11px;fill:#fff}
+.f2-note{font-size:12px;fill:var(--sel);font-weight:bold}
+
+:root{--bg:#d9e1de;--panel:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--sel:#0e6657;--crit:#c0392b;}
+.f3-t{font-size:13px;fill:var(--text)} .f3-m{font-size:12px;fill:var(--muted)} .f3-h{font-size:16px;font-weight:bold;fill:var(--text)}
+.f3-box{fill:#fff;stroke:var(--line);stroke-width:1.5} .f3-cbox{fill:#fff;stroke:var(--crit);stroke-width:3}
+.f3-dbox{fill:#e6ecea;stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 3}
+.f3-ln{stroke:var(--line);stroke-width:1.5;fill:none} .f3-cln{stroke:var(--crit);stroke-width:3;fill:none}
+.f3-frame{fill:var(--panel);stroke:var(--line);stroke-width:1.5} .f3-recf{fill:var(--panel);stroke:var(--sel);stroke-width:3}
+.f3-dt{font-size:13px;fill:#7a8c88;text-decoration:line-through}
+
+:root{--bg:#d9e1de;--panel:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--sel:#0e6657;--crit:#c0392b;}
+.f4-t{font-size:13px;fill:var(--text)} .f4-m{font-size:12px;fill:var(--muted)} .f4-h{font-size:16px;font-weight:bold;fill:var(--text)}
+.f4-frame{fill:var(--panel);stroke:var(--line);stroke-width:1.5} .f4-recf{fill:var(--panel);stroke:var(--sel);stroke-width:3}
+.f4-b{fill:#9db3ad} .f4-c{fill:var(--crit)} .f4-w{fill:#fff;font-size:12px}
+.f4-tot{font-size:14px;font-weight:bold;fill:var(--crit)}
+
+:root{--bg:#d9e1de;--panel:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--sel:#0e6657;--sel-weak:#d2ebe5;}
+.f5-t{font-size:13px;fill:var(--text)} .f5-m{font-size:12px;fill:var(--muted)} .f5-h{font-size:14px;font-weight:bold;fill:var(--text)}
+.f5-cell{fill:#fff;stroke:var(--line);stroke-width:1.5} .f5-on{fill:var(--sel);stroke:var(--sel)} .f5-now{fill:var(--sel-weak);stroke:var(--sel);stroke-width:2.5}
+.f5-w{fill:#fff;font-size:12px;font-weight:bold}
+</style>
+<rect width="1200" height="2350" fill="#d9e1de"/>
+<text x="16" y="48" font-size="18" font-weight="bold" fill="#12201d">Q6 画面案: クリティカルパスの図示場所（B を採用）</text>
+<g transform="translate(0 60)">
+
+
+<defs>
+<marker id="f1-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b4c2be"/></marker>
+<marker id="f1-arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker>
+</defs>
+<rect width="1200" height="400" fill="#d9e1de"/>
+
+<g transform="translate(10 10)">
+<rect class="f1-recf" width="380" height="380" rx="8"/>
+<text class="f1-h" x="14" y="28">A ガントに重ねて強調（推奨）</text>
+<text class="f1-m" x="14" y="48">「クリティカル経路」トグルで赤く表示</text>
+<text class="f1-m" x="14" y="82">本社コアSW更改</text>
+<rect class="f1-bar" x="14" y="96" width="70" height="18" rx="3"/><text class="f1-m" x="90" y="110">要件整理</text>
+<rect class="f1-crit" x="60" y="128" width="100" height="18" rx="3"/><text class="f1-m" x="166" y="142">機器発注</text>
+<rect class="f1-bar" x="110" y="160" width="60" height="18" rx="3"/><text class="f1-m" x="176" y="174">調査（余裕あり）</text>
+<rect class="f1-crit" x="170" y="192" width="110" height="18" rx="3"/><text class="f1-m" x="286" y="206">検証環境</text>
+<rect class="f1-crit" x="270" y="224" width="90" height="18" rx="3"/><text class="f1-m" x="14" y="238" >切替手順書</text>
+<path class="f1-cln" d="M160,146 H165 V201 H170" marker-end="url(#f1-arc)"/>
+<path class="f1-cln" d="M280,210 H285 V233 H270" marker-end="url(#f1-arc)"/>
+<path class="f1-ln" d="M84,114 H90 V137 H60" marker-end="url(#f1-ar)"/>
+<rect x="14" y="280" width="352" height="86" rx="6" fill="#fff" stroke="#b4c2be"/>
+<rect class="f1-crit" x="26" y="296" width="30" height="10" rx="2"/><text class="f1-m" x="64" y="306">赤＝クリティカル（遅れると全体が遅れる）</text>
+<rect class="f1-bar" x="26" y="320" width="30" height="10" rx="2"/><text class="f1-m" x="64" y="330">灰＝余裕あり</text>
+<text class="f1-m" x="26" y="354">日程の位置と一緒に見える。新しい画面は不要</text>
+</g>
+
+<g transform="translate(410 10)">
+<rect class="f1-frame" width="380" height="380" rx="8"/>
+<text class="f1-h" x="14" y="28">B 専用のネットワーク図</text>
+<text class="f1-m" x="14" y="48">タブ／窓で、前のタスクの矢印をつないで表示</text>
+<rect class="f1-cbox" x="20" y="90" width="90" height="40" rx="6"/><text class="f1-t" x="30" y="115">要件整理</text>
+<rect class="f1-cbox" x="140" y="90" width="90" height="40" rx="6"/><text class="f1-t" x="150" y="115">機器発注</text>
+<rect class="f1-cbox" x="260" y="90" width="90" height="40" rx="6"/><text class="f1-t" x="270" y="115">検証環境</text>
+<rect class="f1-box" x="140" y="170" width="90" height="40" rx="6"/><text class="f1-t" x="150" y="195">調査</text>
+<rect class="f1-cbox" x="260" y="170" width="90" height="40" rx="6"/><text class="f1-t" x="270" y="195">手順書</text>
+<path class="f1-cln" d="M110,110 H140" marker-end="url(#f1-arc)"/>
+<path class="f1-cln" d="M230,110 H260" marker-end="url(#f1-arc)"/>
+<path class="f1-cln" d="M305,130 V170" marker-end="url(#f1-arc)"/>
+<path class="f1-ln" d="M110,125 L140,185" marker-end="url(#f1-ar)"/>
+<rect x="14" y="280" width="352" height="86" rx="6" fill="#fff" stroke="#b4c2be"/>
+<text class="f1-m" x="26" y="304">太い赤枠・赤矢印＝クリティカル経路</text>
+<text class="f1-m" x="26" y="326">細い灰枠・灰矢印＝余裕あり</text>
+<text class="f1-m" x="26" y="354">経路の形は分かるが、日程の位置は見えない</text>
+</g>
+
+<g transform="translate(810 10)">
+<rect class="f1-frame" width="380" height="380" rx="8"/>
+<text class="f1-h" x="14" y="28">C リストの行に札を付ける</text>
+<text class="f1-m" x="14" y="48">行ごとに「クリティカル」の札だけ</text>
+<rect class="f1-box" x="14" y="70" width="352" height="34"/><text class="f1-t" x="24" y="92">要件整理</text><text class="f1-m" x="260" y="92">07/31</text>
+<rect class="f1-box" x="14" y="104" width="352" height="34"/><text class="f1-t" x="24" y="126">機器の発注</text><rect x="180" y="112" width="74" height="18" rx="9" fill="#c0392b"/><text x="190" y="125" font-size="12" fill="#fff">クリティカル</text><text class="f1-m" x="260" y="126">10/16</text>
+<rect class="f1-box" x="14" y="138" width="352" height="34"/><text class="f1-t" x="24" y="160">調査</text><text class="f1-m" x="260" y="160">10/22</text>
+<rect class="f1-box" x="14" y="172" width="352" height="34"/><text class="f1-t" x="24" y="194">検証環境の構築</text><rect x="180" y="180" width="74" height="18" rx="9" fill="#c0392b"/><text x="190" y="193" font-size="12" fill="#fff">クリティカル</text><text class="f1-m" x="260" y="194">11/27</text>
+<rect x="14" y="280" width="352" height="86" rx="6" fill="#fff" stroke="#b4c2be"/>
+<text class="f1-m" x="26" y="310">実装がいちばん小さい</text>
+<text class="f1-m" x="26" y="334">どことつながっているかは見えない</text>
+</g>
+</g>
+<text x="16" y="498" font-size="18" font-weight="bold" fill="#12201d">Q9 画面案: かんばんのカード（A・B・C・D を採用）</text>
+<g transform="translate(0 510)">
+
+
+<rect width="1200" height="460" fill="#d9e1de"/>
+<text class="f2-h" x="16" y="26">かんばん（プロジェクト絞り込み: すべて ▾）</text>
+
+<g transform="translate(10 40)">
+<rect class="f2-col" width="285" height="330" rx="8"/><text class="f2-h" x="12" y="24">To Do（2）</text>
+<rect class="f2-card" x="10" y="36" width="265" height="86" rx="6"/>
+<text class="f2-m" x="20" y="56">本社コアSW更改</text>
+<text class="f2-t" x="20" y="78">検証環境の構築</text>
+<text class="f2-m" x="20" y="100">開始 12/14 → 期限 12/25</text>
+<text class="f2-m" x="20" y="114">前のタスク待ち</text>
+<rect class="f2-card" x="10" y="132" width="265" height="86" rx="6"/>
+<text class="f2-m" x="20" y="152">VPN 断続切断の対処</text>
+<text class="f2-t" x="20" y="174">恒久対策の適用</text>
+<text class="f2-late" x="20" y="196">期限 12/10（2 日超過）</text>
+</g>
+
+<g transform="translate(305 40)">
+<rect class="f2-col" width="285" height="330" rx="8"/><text class="f2-h" x="12" y="24">In Progress（1）</text>
+<rect class="f2-card" x="10" y="36" width="265" height="104" rx="6"/>
+<text class="f2-m" x="20" y="56">本社コアSW更改</text>
+<text class="f2-t" x="20" y="78">切替手順書の作成</text>
+<text class="f2-m" x="20" y="100">開始 10/12 → 期限 12/25</text>
+<rect x="20" y="112" width="140" height="8" rx="4" fill="#d0dad7"/><rect x="20" y="112" width="70" height="8" rx="4" fill="#0e6657"/>
+<text class="f2-m" x="170" y="120">チェック 2/4</text>
+</g>
+
+<g transform="translate(600 40)">
+<rect class="f2-col" width="285" height="330" rx="8"/><text class="f2-h" x="12" y="24">Waiting（1）</text>
+<rect class="f2-card" x="10" y="36" width="265" height="104" rx="6"/>
+<text class="f2-m" x="20" y="56">本社コアSW更改</text>
+<text class="f2-t" x="20" y="78">機器の発注（ベンダーX）</text>
+<text class="f2-m" x="20" y="100">期限 10/16</text>
+<text class="f2-m" x="20" y="120">待ち: ベンダーX（10/09 から）</text>
+</g>
+
+<g transform="translate(895 40)">
+<rect class="f2-col" width="285" height="330" rx="8"/><text class="f2-h" x="12" y="24">Done（直近 14 日）</text>
+<rect class="f2-card" x="10" y="36" width="265" height="70" rx="6"/>
+<text class="f2-m" x="20" y="56">拠点B 回線増設</text>
+<text class="f2-t" x="20" y="78">回線図の更新</text>
+<text class="f2-m" x="20" y="96">12/08 完了</text>
+</g>
+
+<text class="f2-note" x="16" y="396">カードに出す案: A 件名・プロジェクト名 / B 期限（超過は赤）・開始日 / C チェックの進み / D 待ち先・前のタスク待ち（E のクリティカルの印は、この図では出していません）</text>
+<text class="f2-m" x="16" y="420">ドラッグで列を移すと状態が変わります（Done へは、未チェック・予定枠の確認を通ります）。カードを押すと編集の窓が開きます。</text>
+</g>
+<text x="16" y="1008" font-size="18" font-weight="bold" fill="#12201d">Q15 画面案: クリティカルパスの図の範囲（B を採用）</text>
+<g transform="translate(0 1020)">
+
+
+<defs>
+<marker id="f3-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b4c2be"/></marker>
+<marker id="f3-arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker>
+</defs>
+<rect width="1200" height="420" fill="#d9e1de"/>
+
+<g transform="translate(10 10)">
+<rect class="f3-recf" width="380" height="400" rx="8"/>
+<text class="f3-h" x="14" y="28">A 未完了だけ（推奨）</text>
+<text class="f3-m" x="14" y="48">本社コアSW更改（残り 約 70 日）</text>
+<rect class="f3-cbox" x="14" y="80" width="100" height="44" rx="6"/><text class="f3-t" x="22" y="100">機器の発注</text><text class="f3-m" x="22" y="116">10/09〜10/16</text>
+<rect class="f3-cbox" x="140" y="80" width="100" height="44" rx="6"/><text class="f3-t" x="148" y="100">検証環境</text><text class="f3-m" x="148" y="116">〜11/27</text>
+<rect class="f3-cbox" x="266" y="80" width="100" height="44" rx="6"/><text class="f3-t" x="274" y="100">切替リハ</text><text class="f3-m" x="274" y="116">〜02/05</text>
+<rect class="f3-box" x="140" y="170" width="100" height="44" rx="6"/><text class="f3-t" x="148" y="190">手順書</text><text class="f3-m" x="148" y="206">余裕あり</text>
+<path class="f3-cln" d="M114,102 H140" marker-end="url(#f3-arc)"/><path class="f3-cln" d="M240,102 H266" marker-end="url(#f3-arc)"/>
+<path class="f3-ln" d="M240,192 H300 V124" marker-end="url(#f3-ar)"/>
+<text class="f3-m" x="14" y="250">Done のタスクは出さない。前後がないタスクも出さない。</text>
+<text class="f3-m" x="14" y="272">赤＝クリティカル、灰＝余裕あり</text>
+</g>
+
+<g transform="translate(410 10)">
+<rect class="f3-frame" width="380" height="400" rx="8"/>
+<text class="f3-h" x="14" y="28">B Done も含めて全部</text>
+<text class="f3-m" x="14" y="48">完了済みは破線・淡色・取り消し線</text>
+<rect class="f3-dbox" x="14" y="80" width="80" height="44" rx="6"/><text class="f3-dt" x="20" y="106">要件整理</text>
+<rect class="f3-dbox" x="108" y="80" width="80" height="44" rx="6"/><text class="f3-dt" x="114" y="106">機器選定</text>
+<rect class="f3-cbox" x="202" y="80" width="80" height="44" rx="6"/><text class="f3-t" x="208" y="106">機器発注</text>
+<rect class="f3-cbox" x="296" y="80" width="76" height="44" rx="6"/><text class="f3-t" x="302" y="106">検証環境</text>
+<path class="f3-ln" d="M94,102 H108" marker-end="url(#f3-ar)"/><path class="f3-ln" d="M188,102 H202" marker-end="url(#f3-ar)"/>
+<path class="f3-cln" d="M282,102 H296" marker-end="url(#f3-arc)"/>
+<text class="f3-m" x="14" y="170">最初から最後まで全体が見える。図が横に長くなり、窓の中でスクロールする。</text>
+</g>
+
+<g transform="translate(810 10)">
+<rect class="f3-frame" width="380" height="400" rx="8"/>
+<text class="f3-h" x="14" y="28">C 全プロジェクトを 1 つの図に</text>
+<text class="f3-m" x="14" y="48">プロジェクトごとの塊が縦に並ぶ</text>
+<rect x="14" y="64" width="352" height="64" rx="6" fill="#fff" stroke="#b4c2be"/><text class="f3-t" x="24" y="84">本社コアSW更改</text><path class="f3-cln" d="M24,104 H100 M110,104 H180" /><text class="f3-m" x="200" y="108">… 経路</text>
+<rect x="14" y="140" width="352" height="64" rx="6" fill="#fff" stroke="#b4c2be"/><text class="f3-t" x="24" y="160">拠点B 回線増設</text><path class="f3-cln" d="M24,180 H100" /><text class="f3-m" x="200" y="184">… 経路</text>
+<rect x="14" y="216" width="352" height="64" rx="6" fill="#fff" stroke="#b4c2be"/><text class="f3-t" x="24" y="236">VPN 断続切断の対処</text><path class="f3-cln" d="M24,256 H140" /><text class="f3-m" x="200" y="260">… 経路</text>
+<text class="f3-m" x="14" y="310">プロジェクト間の前後はないため、</text>
+<text class="f3-m" x="14" y="330">A を 3 つ並べただけの図になる。</text>
+</g>
+</g>
+<text x="16" y="1478" font-size="18" font-weight="bold" fill="#12201d">Q16 図: 所要日数の数え方（B を採用）</text>
+<g transform="translate(0 1490)">
+
+
+<rect width="1200" height="430" fill="#d9e1de"/>
+
+<g transform="translate(10 10)">
+<rect class="f4-recf" width="590" height="410" rx="8"/>
+<text class="f4-h" x="14" y="28">B ガントのバーの長さの合計（推奨）</text>
+<text class="f4-m" x="14" y="48">バーの長さ（日）。幅は日数に比例（1 日 ≒ 1.9px）</text>
+<text class="f4-t" x="14" y="86">経路 ① AA-0001 → 0002 → 0003 → 0004 → 0006 → 0007</text>
+<rect class="f4-c" x="14" y="96" width="116" height="22"/><text class="f4-w" x="18" y="112">0001: 61</text>
+<rect class="f4-c" x="130" y="96" width="40" height="22" stroke="#fff"/><text class="f4-w" x="132" y="112">21</text>
+<rect class="f4-c" x="170" y="96" width="110" height="22" stroke="#fff"/><text class="f4-w" x="174" y="112">0003: 58</text>
+<rect class="f4-c" x="280" y="96" width="82" height="22" stroke="#fff"/><text class="f4-w" x="284" y="112">0004: 43</text>
+<rect class="f4-c" x="362" y="96" width="82" height="22" stroke="#fff"/><text class="f4-w" x="366" y="112">0006: 43</text>
+<rect class="f4-c" x="444" y="96" width="30" height="22" stroke="#fff"/><text class="f4-w" x="446" y="112">16</text>
+<text class="f4-tot" x="14" y="144">合計 242 日 → クリティカル（赤）</text>
+<text class="f4-t" x="14" y="190">経路 ② AA-0005 → 0006 → 0007</text>
+<rect class="f4-b" x="14" y="200" width="142" height="22"/><text class="f4-t" x="18" y="216">0005: 75</text>
+<rect class="f4-b" x="156" y="200" width="82" height="22" stroke="#fff"/><text class="f4-t" x="160" y="216">0006: 43</text>
+<rect class="f4-b" x="238" y="200" width="30" height="22" stroke="#fff"/><text class="f4-t" x="240" y="216">16</text>
+<text class="f4-t" x="14" y="248">合計 134 日</text>
+<text class="f4-m" x="14" y="290">開始日がないタスク（0002・0003・0004・0006・0007）も、ガントのバーと同じ長さで数える。</text>
+<text class="f4-m" x="14" y="312">前のタスクの期限の日を、前後で 1 日ずつ重ねて数える（連鎖が長いほど少し長め）。</text>
+<text class="f4-m" x="14" y="334">画面のガントで長く見える連鎖が、そのまま赤になる。</text>
+</g>
+
+<g transform="translate(610 10)">
+<rect class="f4-frame" width="580" height="410" rx="8"/>
+<text class="f4-h" x="14" y="28">A 開始日から期限まで。開始日なしは 1 日</text>
+<text class="f4-m" x="14" y="48">（前のとおり）</text>
+<text class="f4-t" x="14" y="86">経路 ① AA-0001 → 0002 → 0003 → 0004 → 0006 → 0007</text>
+<rect class="f4-b" x="14" y="96" width="116" height="22"/><text class="f4-t" x="18" y="112">0001: 61</text>
+<rect class="f4-b" x="130" y="96" width="6" height="22" stroke="#fff"/><rect class="f4-b" x="136" y="96" width="6" height="22" stroke="#fff"/><rect class="f4-b" x="142" y="96" width="6" height="22" stroke="#fff"/><rect class="f4-b" x="148" y="96" width="6" height="22" stroke="#fff"/><rect class="f4-b" x="154" y="96" width="6" height="22" stroke="#fff"/>
+<text class="f4-t" x="14" y="144">合計 66 日（開始日なしの 5 件は各 1 日）</text>
+<text class="f4-t" x="14" y="190">経路 ② AA-0005 → 0006 → 0007</text>
+<rect class="f4-c" x="14" y="200" width="142" height="22"/><text class="f4-w" x="18" y="216">0005: 75</text>
+<rect class="f4-c" x="156" y="200" width="6" height="22" stroke="#fff"/><rect class="f4-c" x="162" y="200" width="6" height="22" stroke="#fff"/>
+<text class="f4-tot" x="14" y="248">合計 77 日 → クリティカル（赤）</text>
+<text class="f4-m" x="14" y="290">開始日を入れたタスクだけが長さを持つ。</text>
+<text class="f4-m" x="14" y="312">ガントでは 0003 のバーが 58 日に見えるのに、計算では 1 日になり、食い違う。</text>
+<text class="f4-m" x="14" y="334">計算は単純で、重ねて数えない。</text>
+</g>
+</g>
+<text x="16" y="1958" font-size="18" font-weight="bold" fill="#12201d">Q18 図: 開始日を過ぎた To Do が出る週（B を採用）</text>
+<g transform="translate(0 1970)">
+
+
+<rect width="1000" height="330" fill="#d9e1de"/>
+<text class="f5-h" x="16" y="26">例: 開始日が 12/01 の To Do（まだ着手していない）。今日は 12/12（週 12/08〜12/14）</text>
+<text class="f5-m" x="16" y="46">濃い緑の四角＝その週の「今週に開始」に出る。薄い緑の枠＝今日を含む週</text>
+
+<g font-size="13">
+<text class="f5-m" x="230" y="80">11/24〜</text><text class="f5-m" x="350" y="80">12/01〜</text><text class="f5-m" x="470" y="80">12/08〜（今週）</text><text class="f5-m" x="610" y="80">12/15〜</text><text class="f5-m" x="730" y="80">12/22〜</text>
+</g>
+
+<text class="f5-h" x="16" y="116">A 今日を含む週だけ（推奨）</text>
+<rect class="f5-cell" x="230" y="92" width="110" height="36"/><rect class="f5-on" x="350" y="92" width="110" height="36"/><text class="f5-w" x="380" y="115">出る</text><rect class="f5-on" x="470" y="92" width="130" height="36"/><text class="f5-w" x="500" y="115">出る</text><rect class="f5-cell" x="610" y="92" width="110" height="36"/><rect class="f5-cell" x="730" y="92" width="110" height="36"/>
+
+<text class="f5-h" x="16" y="176">B 今日を含む週と、先の週</text>
+<rect class="f5-cell" x="230" y="152" width="110" height="36"/><rect class="f5-on" x="350" y="152" width="110" height="36"/><text class="f5-w" x="380" y="175">出る</text><rect class="f5-on" x="470" y="152" width="130" height="36"/><text class="f5-w" x="500" y="175">出る</text><rect class="f5-on" x="610" y="152" width="110" height="36"/><text class="f5-w" x="640" y="175">出る</text><rect class="f5-on" x="730" y="152" width="110" height="36"/><text class="f5-w" x="760" y="175">出る</text>
+
+<text class="f5-h" x="16" y="236">C どの週にも（期限超過と同じ）</text>
+<rect class="f5-cell" x="230" y="212" width="110" height="36"/><text class="f5-m" x="250" y="235">（開始前）</text><rect class="f5-on" x="350" y="212" width="110" height="36"/><text class="f5-w" x="380" y="235">出る</text><rect class="f5-on" x="470" y="212" width="130" height="36"/><text class="f5-w" x="500" y="235">出る</text><rect class="f5-on" x="610" y="212" width="110" height="36"/><text class="f5-w" x="640" y="235">出る</text><rect class="f5-on" x="730" y="212" width="110" height="36"/><text class="f5-w" x="760" y="235">出る</text>
+
+<text class="f5-m" x="16" y="286">A は、見返しの週・来週の見え方を変えない。B は、来週以降も「まだ着手していない」が見える。C は、過去の週にも、今の状態で出る（見返しの週が長くなる）。</text>
+<text class="f5-m" x="16" y="308">開始日の週（12/01〜）は、どの案でも出る（開始日が週の中にあるため）。案の違いは、それ以外の週だけ。</text>
+</g>
+</svg>
