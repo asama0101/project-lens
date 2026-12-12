@@ -5558,3 +5558,12 @@ test("見出し: プロジェクトなしにも、完了したプロジェクト
   for (const h of [ganttHead(gantt(d, ["AA"])), listHead(listOf(d, "AA"))]) assert.ok(h.includes('data-foldall="AA"'), h.slice(0, 200));
   assert.ok(!ganttHead(gantt(load(), ["AA"], { filtering: true })).includes("data-foldall"));
 });
+
+test("右の列: 開始日が週の中のタスクは「今週に開始」の組に「開始 10/22」。過去なら「開始日を過ぎています」", () => {
+  const d = load(); const t = d.tasks.find((x) => x.id === "AA-0004"); t.status = "To Do"; t.start = "2026-10-22";
+  const o = { week: "2026-10-19", day: "2026-10-20", now: TD_NOW, cgOpen: new Map([...cgAll, ["start", true]]) };
+  const h = renderSideFull(d, TODAY, o);
+  assert.ok(h.includes("今週に開始") && h.includes("開始 10/22"));
+  t.start = "2026-10-01";
+  assert.ok(renderSideFull(d, TODAY, o).includes("開始日を過ぎています"));
+});

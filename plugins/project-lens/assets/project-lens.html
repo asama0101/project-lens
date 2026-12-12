@@ -1872,10 +1872,11 @@ return { parseClock, parseLength, stepLength, relink };
 const { mondayOf, weekTasks, rangeTasks, progressByProject, todayTasks, chaseTasks, candidateGroups } = (() => {
 // 週のタスクの一覧と見返しの計算。保存せず、タスクと枠から、その場で求める純関数。
 // 週は weekStart（月曜）〜 weekStart + 6 日（日曜）。日付は文字列のまま比べる。
-// - 1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
+// - 1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > start > done。
 // - overdue: 未完了で、期限が today より前。
 // - scheduled: 未完了で、期限超過でなく、週の日付の予定の枠か実績の区間がある（期限は週より後でもよい）。
 // - due: 未完了で、期限超過でも scheduled でもなく、期限が週の終わり以前。
+// - start（withStart のときだけ）: 未完了で、上のどれでもなく、開始日が期間の中（start "in"）、または開始日が今日より前の To Do で期間の終わりが today 以降（start "past"）。
 // - done: Done で、doneAt が週の中、または週の日付の予定の枠か実績の区間がある。
 // - waiting: 前のタスクのうち、data.tasks にあって、完了していないものが 1 つでもある。
 // - planned: 自身の予定の枠（actual を持つ枠も数える）の、週の日付の分。actual: 自身の実績の区間の、週の日付の分。
@@ -1886,18 +1887,18 @@ const { mondayOf, weekTasks, rangeTasks, progressByProject, todayTasks, chaseTas
 
 
 
-const ORDER = ["overdue", "scheduled", "due", "done"];
+const ORDER = ["overdue", "scheduled", "due", "start", "done"];
 
 /** その日を含む週の月曜日 */
 const mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
 
 const minutes = (x) => toMin(x.end) - toMin(x.start);
 
-/** 今週の行（task・group・waiting・planned・actual・checked）。組の順・期限・ID の順 */
-const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => r.task.status !== "Cancelled" && !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスク・やめたタスクは出さない（やめたタスクは稼働の表にだけ、実績があるとき出る）
+/** 今週の行（task・group・start・waiting・planned・actual・checked）。組の順・期限・ID の順 */
+const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today, { withStart: true }).filter((r) => r.task.status !== "Cancelled" && !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスク・やめたタスクは出さない（やめたタスクは稼働の表にだけ、実績があるとき出る）
 
-/** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準） */
-function rangeTasks(data, range, today) {
+/** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準）。start の組は withStart のときだけ */
+function rangeTasks(data, range, today, { withStart = false } = {}) {
   const inRange = (date) => date >= range.start && date <= range.end;
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const spans = actualSpans(data);
@@ -1907,6 +1908,8 @@ function rangeTasks(data, range, today) {
     const actuals = spans.filter((a) => a.taskId === task.id && inRange(a.date));
     const touched = planned.length > 0 || actuals.length > 0;
     let group = null;
+    let start = null; // 開始日が期間の中なら "in"、今日より前で To Do（期間の終わりが今日以降）なら "past"
+    if (task.start && task.start <= range.end) start = inRange(task.start) ? "in" : task.start < today && task.status === "To Do" && range.end >= today ? "past" : null;
     if (task.status === "Cancelled") {
       if (actuals.length) group = "done"; // やめたタスクは、過去の実績があるときだけ（稼働に数える）。予定の枠・期限では出さない
     } else if (task.status === "Done") {
@@ -1914,11 +1917,13 @@ function rangeTasks(data, range, today) {
     } else if (task.due && task.due < today) group = "overdue";
     else if (touched) group = "scheduled";
     else if (task.due && task.due <= range.end) group = "due";
+    else if (withStart && start) group = "start";
     if (!group) continue;
     const { total, done } = checklistCount(task);
     rows.push({
       task,
       group,
+      start,
       waiting: (task.predecessors ?? []).some((id) => byId.has(id) && !isClosed(byId.get(id))),
       planned: task.status === "Cancelled" || isTaskInactive(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 進行中でないプロジェクトの予定は、稼働に数えない
       actual: actuals.reduce((n, a) => n + minutes(a), 0),
@@ -2006,15 +2011,15 @@ function chaseTasks(data, today) {
   return rows.sort((a, b) => (b.lapsedDays ?? -1) - (a.lapsedDays ?? -1) || (a.lapsedDays == null ? b.waitedDays - a.waitedDays : 0) || a.task.id.localeCompare(b.task.id));
 }
 
-const GROUP_LABEL = { overdue: "期限超過", due: "今週の期限", scheduled: "今週に予定あり" };
+const GROUP_LABEL = { overdue: "期限超過", due: "今週の期限", start: "今週に開始", scheduled: "今週に予定あり" };
 
 /**
  * 右の列の候補の組。rows は weekTasks の行から、完了（group "done"）と「この日に登録済み」を除いたもの。rankIndex は Map<taskId, 順位>（無いタスクは末尾）。
- * 組の順は overdue → due → scheduled。組の中は順位の昇順（同じなら渡された順）。件数 0 の組は入れない
+ * 組の順は overdue → due → start → scheduled。組の中は順位の昇順（同じなら渡された順）。件数 0 の組は入れない
  */
 function candidateGroups(rows, rankIndex) {
   const rank = (r) => rankIndex.get(r.task.id) ?? Infinity;
-  return ["overdue", "due", "scheduled"]
+  return ["overdue", "due", "start", "scheduled"]
     .map((key) => ({ key, label: GROUP_LABEL[key], rows: rows.filter((r) => r.group === key).sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1)) }))
     .filter((g) => g.rows.length);
 }
@@ -6074,7 +6079,7 @@ function todoParts(data, today, opts) {
   const trows = todayTasks(data, day);
   const inToday = new Set(trows.map((r) => r.task.id)); // この日に登録済み（見ている日に枠がある）のタスク
   const fresh = plain ? todo : todo.filter((r) => !inToday.has(r.task.id)), regd = plain ? [] : todo.filter((r) => inToday.has(r.task.id));
-  const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
+  const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...(r.group === "start" ? [r.start === "in" ? `開始 ${fmtMD(r.task.start)}` : "開始日を過ぎています"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
   const open = (key, dflt) => (opts.cgOpen?.has(key) ? opts.cgOpen.get(key) : dflt); // 組の開閉。覚えが無ければ、先頭の組だけ開く（登録済み・完了は閉じる）
   const cgSection = (key, label, body, isOpen) => `<section class="cg" data-cg="${key}"><h3><button class="cg-h" data-cgtoggle="${key}" aria-expanded="${isOpen}">${label} ${isOpen ? "▾" : "▸"}</button></h3>${isOpen ? body : ""}</section>`;
   const dayList = () => { // 日表示: 候補を理由の組（期限超過・今週の期限・今週に予定あり）に分け、登録済み・完了は閉じた 1 行
@@ -7154,7 +7159,7 @@ const S = {
    last: null, ruleError: "",
   ib: { open: false, text: loadInboxDraft(), projectId: "", replies: {}, reasons: {}, causes: {}, picks: {} },
   wperiod: "day", wdate: clock().date, wlEdit: wlInit(), // wlEdit: 稼働の「タスク」の表の、▸ で開いているタスクの ID（open）と、実績の編集の途中の状態（メモリのみ。期間・日を動かす・稼働を離れると初期値へ）
-  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), askSwitch: null, wkDay: null, wkPlanOff: false, cgOpen: new Map(), dueMore: false, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
+  todoWeek: mondayOf(clock().date), tdPlan: null, tdChase: null, rtOpen: null, bulkAct: false, actFix: null, mtgSet: null, mtgSkipped: new Set(), askSwitch: null, wkDay: null, wkPlanOff: false, cgOpen: new Map(), dueMore: false, cardDraft: null, cardFrom: null, // cardDraft: 日表示の浮かぶカードの入力途中の値 { key, date, start, len, end }（描き直しをまたいで保つ。key はカードの data-cardfor）。cardFrom: カードを開いたボタンのセレクタ（閉じたらフォーカスを戻す。週表示は null）。actFix: 「実績修正」を開いている枠の id か "m:<会議 ID>"。mtgSet: 「会議の設定」を開いている会議 ID。mtgSkipped: 「参加しない」を押した直後の会議 ID（設定が切でも行を残す。日付の移動・読み直しで消す）（いずれもメモリのみ）。スケジュールの右の列の候補の週（月曜日。カレンダーの表示週が変わると、その週に付いて動く）・「今日へ」の入力欄（{ key: タスクの id, start, minutes }）・催促の入力欄 tdChase（{ key, mode, days, party, expected }。「今日へ」とは同時に開かない）。rtOpen は「予定変更」の入力欄（週表示は行の中、日表示は浮かぶカード）を開いている枠の id（メモリのみ）。askSwitch: 切り替えの確認 { target, slotId, floored }（上の固定の段の、操作の行の下に出す。メモリのみ）。cgOpen: 日表示の右の列の候補の組・登録済み・完了の開閉（Map<"overdue"|"due"|"start"|"scheduled"|"regd"|"done", boolean>。覚えが無い組は、先頭の組だけ開く。日・週を移しても保ち、ファイルを開き直すと戻る。personal.json には書かない。メモリのみ）。wkDay: 週表示で選んだ日（カレンダーのブロックを押した日。clearSel には入れない。メモリのみ）
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");

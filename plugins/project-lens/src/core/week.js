@@ -1,9 +1,10 @@
 // 週のタスクの一覧と見返しの計算。保存せず、タスクと枠から、その場で求める純関数。
 // 週は weekStart（月曜）〜 weekStart + 6 日（日曜）。日付は文字列のまま比べる。
-// - 1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > done。
+// - 1 つのタスクは 1 行だけで、組の優先は overdue > scheduled > due > start > done。
 // - overdue: 未完了で、期限が today より前。
 // - scheduled: 未完了で、期限超過でなく、週の日付の予定の枠か実績の区間がある（期限は週より後でもよい）。
 // - due: 未完了で、期限超過でも scheduled でもなく、期限が週の終わり以前。
+// - start（withStart のときだけ）: 未完了で、上のどれでもなく、開始日が期間の中（start "in"）、または開始日が今日より前の To Do で期間の終わりが today 以降（start "past"）。
 // - done: Done で、doneAt が週の中、または週の日付の予定の枠か実績の区間がある。
 // - waiting: 前のタスクのうち、data.tasks にあって、完了していないものが 1 つでもある。
 // - planned: 自身の予定の枠（actual を持つ枠も数える）の、週の日付の分。actual: 自身の実績の区間の、週の日付の分。
@@ -14,18 +15,18 @@ import { checklistCount } from "./checklist.js";
 import { actualSpans } from "./sessions.js";
 import { addDays, diffDays, isDate, toMin, weekday } from "./dates.js";
 
-const ORDER = ["overdue", "scheduled", "due", "done"];
+const ORDER = ["overdue", "scheduled", "due", "start", "done"];
 
 /** その日を含む週の月曜日 */
 export const mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
 
 const minutes = (x) => toMin(x.end) - toMin(x.start);
 
-/** 今週の行（task・group・waiting・planned・actual・checked）。組の順・期限・ID の順 */
-export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today).filter((r) => r.task.status !== "Cancelled" && !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスク・やめたタスクは出さない（やめたタスクは稼働の表にだけ、実績があるとき出る）
+/** 今週の行（task・group・start・waiting・planned・actual・checked）。組の順・期限・ID の順 */
+export const weekTasks = (data, weekStart, today) => rangeTasks(data, { start: weekStart, end: addDays(weekStart, 6) }, today, { withStart: true }).filter((r) => r.task.status !== "Cancelled" && !isTaskInactive(data, r.task)); // 進行中でないプロジェクトのタスク・やめたタスクは出さない（やめたタスクは稼働の表にだけ、実績があるとき出る）
 
-/** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準） */
-export function rangeTasks(data, range, today) {
+/** 期間 { start, end }（両端を含む）の行。規則と並びは weekTasks と同じ（週を期間に読み替える。期限超過だけは today 基準）。start の組は withStart のときだけ */
+export function rangeTasks(data, range, today, { withStart = false } = {}) {
   const inRange = (date) => date >= range.start && date <= range.end;
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const spans = actualSpans(data);
@@ -35,6 +36,8 @@ export function rangeTasks(data, range, today) {
     const actuals = spans.filter((a) => a.taskId === task.id && inRange(a.date));
     const touched = planned.length > 0 || actuals.length > 0;
     let group = null;
+    let start = null; // 開始日が期間の中なら "in"、今日より前で To Do（期間の終わりが今日以降）なら "past"
+    if (task.start && task.start <= range.end) start = inRange(task.start) ? "in" : task.start < today && task.status === "To Do" && range.end >= today ? "past" : null;
     if (task.status === "Cancelled") {
       if (actuals.length) group = "done"; // やめたタスクは、過去の実績があるときだけ（稼働に数える）。予定の枠・期限では出さない
     } else if (task.status === "Done") {
@@ -42,11 +45,13 @@ export function rangeTasks(data, range, today) {
     } else if (task.due && task.due < today) group = "overdue";
     else if (touched) group = "scheduled";
     else if (task.due && task.due <= range.end) group = "due";
+    else if (withStart && start) group = "start";
     if (!group) continue;
     const { total, done } = checklistCount(task);
     rows.push({
       task,
       group,
+      start,
       waiting: (task.predecessors ?? []).some((id) => byId.has(id) && !isClosed(byId.get(id))),
       planned: task.status === "Cancelled" || isTaskInactive(data, task) ? 0 : planned.reduce((n, s) => n + minutes(s), 0), // 進行中でないプロジェクトの予定は、稼働に数えない
       actual: actuals.reduce((n, a) => n + minutes(a), 0),
@@ -134,15 +139,15 @@ export function chaseTasks(data, today) {
   return rows.sort((a, b) => (b.lapsedDays ?? -1) - (a.lapsedDays ?? -1) || (a.lapsedDays == null ? b.waitedDays - a.waitedDays : 0) || a.task.id.localeCompare(b.task.id));
 }
 
-const GROUP_LABEL = { overdue: "期限超過", due: "今週の期限", scheduled: "今週に予定あり" };
+const GROUP_LABEL = { overdue: "期限超過", due: "今週の期限", start: "今週に開始", scheduled: "今週に予定あり" };
 
 /**
  * 右の列の候補の組。rows は weekTasks の行から、完了（group "done"）と「この日に登録済み」を除いたもの。rankIndex は Map<taskId, 順位>（無いタスクは末尾）。
- * 組の順は overdue → due → scheduled。組の中は順位の昇順（同じなら渡された順）。件数 0 の組は入れない
+ * 組の順は overdue → due → start → scheduled。組の中は順位の昇順（同じなら渡された順）。件数 0 の組は入れない
  */
 export function candidateGroups(rows, rankIndex) {
   const rank = (r) => rankIndex.get(r.task.id) ?? Infinity;
-  return ["overdue", "due", "scheduled"]
+  return ["overdue", "due", "start", "scheduled"]
     .map((key) => ({ key, label: GROUP_LABEL[key], rows: rows.filter((r) => r.group === key).sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1)) }))
     .filter((g) => g.rows.length);
 }
