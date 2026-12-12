@@ -97,6 +97,7 @@ function placeTaskPop() {
   pop.style.top = `${Math.max(8, Math.min(S.tpop.y + 10, innerHeight - r.height - 64))}px`; // 下端の「Claude Code に依頼する」の帯に重ならないよう、下を空ける
 }
 function openTaskPop(id, x, y) {
+  if (S.tpop && S.tpop.id !== id) closeTaskPop(); // 別のタスクの窓へ切り替えるとき、前のタスクの確認を捨てる
   S.tpop = { id, x, y };
   S.focusSel = '[data-tpop] [data-f="title"]';
   render();
@@ -637,8 +638,7 @@ memopop.addEventListener("click", (e) => {
   if (e.target.closest("[data-memocancel]")) { closeMemoPop(); return; }
   if (!e.target.closest("[data-memosave]")) return;
   const pid = memopop.dataset.pid, ta = memopop.querySelector("[data-memotext]");
-  apply((d) => updateProject(d, pid, { memo: ta.value }), "メモを保存しました");
-  closeMemoPop();
+  if (apply((d) => updateProject(d, pid, { memo: ta.value }), "メモを保存しました")) closeMemoPop(); // 失敗したときは閉じない（入力を残す）
 });
 
 /** クリティカルパスの窓を開く。プロジェクトは、絞り込み中のプロジェクトがあればそれ、なければ先頭（プロジェクトがなければ何もしない） */

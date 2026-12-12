@@ -3,7 +3,7 @@ import { esc } from "../common.js";
 
 /** 見出しの「メモ」のボタン。メモがあれば、文字の終わりに ● を足す（aria-label にも「メモあり」） */
 export const memoBtnHtml = (p) => {
-  const has = String(p.memo ?? "") !== "";
+  const has = String(p.memo ?? "").trim() !== "";
   return `<button class="btn memo-btn" data-memoopen="${esc(p.id)}"${has ? ` aria-label="${esc(p.name)} のメモ（メモあり）"` : ""} title="プロジェクトのメモを開きます">メモ${has ? "●" : ""}</button>`;
 };
 

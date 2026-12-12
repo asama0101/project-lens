@@ -2330,3 +2330,8 @@ test("使い方の窓: index.html に data-helpopen のボタンと <dialog id=\
   assert.ok(html.includes("data-helpopen"));
   assert.ok(src.includes('helppop.addEventListener("click"') && src.includes('$("helppop")?.open'));
 });
+
+test("openTaskPop は、別のタスクへ切り替えるとき、先頭で closeTaskPop を呼ぶ。メモの保存は、apply が成功したときだけ窓を閉じる", () => {
+  assert.ok(fnSource("openTaskPop").includes("S.tpop && S.tpop.id !== id) closeTaskPop();"));
+  assert.ok(src.includes('if (apply((d) => updateProject(d, pid, { memo: ta.value })') && src.includes("closeMemoPop(); // 失敗"));
+});
