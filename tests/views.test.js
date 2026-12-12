@@ -20,6 +20,7 @@ import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { todayTasks } from "../plugins/project-lens/src/core/week.js";
 import { memoDialogHtml } from "../plugins/project-lens/src/ui/views/memopop.js";
 import { renderKanban } from "../plugins/project-lens/src/ui/views/kanban.js";
+import { criticalDialogHtml } from "../plugins/project-lens/src/ui/views/critical.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
 import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart } from "../plugins/project-lens/src/ui/views/todo.js";
@@ -5602,4 +5603,24 @@ test("かんばん: 4 列（Cancelled なし）、カードの札（チェック
   assert.ok(renderKanban(d, TODAY, { proj: "all", tpop: { id: "AA-0003", x: 10, y: 10 } }).includes("data-tpop"));
   const dn = renderKanban(d, TODAY, { proj: "all", tpop: { id: "AA-0004", x: 0, y: 0 }, pendingDone: { id: "AA-0004", status: "Done", n: 1, future: ["s1"], open: [], stage: "future", checkAll: false } });
   assert.ok(dn.slice(dn.indexOf('class="tpop"')).includes('data-doneok="AA-0004"'), "確認は編集の窓の中に出す");
+});
+
+test("クリティカルパスの窓: サンプル AA の赤い経路・Done の破線・「完了・中止を隠す」・つながるタスクがないプロジェクト・ガントのボタン", () => {
+  const d = load();
+  const node = (h, id) => (h.match(new RegExp(`<g class="[^"]*" data-cpnode="${id}"`)) ?? [""])[0];
+  const html = criticalDialogHtml(d, { pid: "AA", hide: false });
+  assert.ok(html.includes('data-cpnode="AA-0001"') && html.includes("242 日") && html.includes("viewBox"));
+  assert.ok(!node(html, "AA-0005").includes("cp-crit"));
+  assert.ok(node(html, "AA-0006").includes("cp-crit"));
+  assert.ok(node(html, "AA-0001").includes("cp-done"));
+  assert.ok(/<path class="[^"]*cp-crit[^"]*" data-cpedge="AA-0004&gt;AA-0006"/.test(html));
+  assert.ok(!/<path class="[^"]*cp-crit[^"]*" data-cpedge="AA-0005&gt;AA-0006"/.test(html));
+  assert.ok(html.includes("data-critproj") && html.includes("data-crithide") && html.includes("完了・中止を隠す") && html.includes("data-critclose"));
+  const hid = criticalDialogHtml(d, { pid: "AA", hide: true });
+  assert.ok(!hid.includes('data-cpnode="AA-0001"') && !hid.includes("AA-0001&gt;"));
+  assert.ok(node(hid, "AA-0003").includes("cp-crit") && hid.includes("242 日"));
+  d.tasks = d.tasks.map((t) => (t.projectId === "AC" ? { ...t, predecessors: [] } : t));
+  const none = criticalDialogHtml(d, { pid: "AC", hide: false });
+  assert.ok(none.includes("前のタスクでつながるタスクがありません。") && !none.includes("<svg"));
+  assert.ok(gantt(load(), ["AA"]).includes("data-critopen"));
 });

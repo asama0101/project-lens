@@ -21,7 +21,7 @@ const legend = () => `<div class="legend"><span><i class="gbar b-todo" style="po
 
 function tools(win, hideDone) {
   const seg = GANTT_WINDOWS.map(([k, l]) => `<button data-gwin="${k}" aria-pressed="${win === k}">${l}</button>`).join("");
-  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了したタスクを隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button></div>`;
+  return `<div class="gtools"><span class="note">表示期間</span><div class="seg" role="group" aria-label="表示期間">${seg}</div><button class="chip-btn" data-hidedone aria-pressed="${hideDone}">完了したタスクを隠す</button><button class="chip-btn" data-gotoday>今日へ移動</button><button class="chip-btn" data-critopen>クリティカルパス</button></div>`;
 }
 
 /**

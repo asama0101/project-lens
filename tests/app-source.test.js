@@ -2317,3 +2317,9 @@ test("メモの窓: index.html に <dialog id=\"memopop\"> が 1 つ。app.js �
   assert.equal((html.match(/<dialog id="memopop"/g) ?? []).length, 1);
   assert.ok(src.includes('memopop.addEventListener("click"') && src.includes("{ memo"));
 });
+
+test("クリティカルパスの窓: index.html に <dialog id=\"critpop\"> が 1 つ。app.js が critpop の click・change を結ぶ", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.equal((html.match(/<dialog id="critpop"/g) ?? []).length, 1);
+  assert.ok(src.includes('critpop.addEventListener("click"') && src.includes('critpop.addEventListener("change"'));
+});

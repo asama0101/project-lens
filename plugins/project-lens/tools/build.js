@@ -45,6 +45,7 @@ export const MODULES = [
   "src/ui/views/inboxpanel.js",
   "src/ui/views/filechips.js",
   "src/ui/views/taskpop.js",
+  "src/ui/views/critical.js",
   "src/ui/views/project.js",
   "src/ui/views/kanban.js",
   "src/ui/views/todo.js",

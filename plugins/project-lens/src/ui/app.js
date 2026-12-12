@@ -21,6 +21,7 @@ const S = {
 const $ = (id) => document.getElementById(id);
 const view = $("view");
 const memopop = $("memopop"); // プロジェクトのメモの窓（addpop と同じく #view の外）
+const critpop = $("critpop"); // クリティカルパスの窓（#view の外）。状態は S.crit = { pid, hide }
 const addpop = $("addpop"); // 「＋ 追加」の窓。#view の外にあるので、view にだけ付けた入力の処理は、同じ関数を addpop にも付ける
 
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
@@ -639,6 +640,30 @@ memopop.addEventListener("click", (e) => {
   closeMemoPop();
 });
 
+/** クリティカルパスの窓を開く。プロジェクトは、絞り込み中のプロジェクトがあればそれ、なければ先頭（プロジェクトがなければ何もしない） */
+function openCritPop() {
+  const ps = S.data.projects;
+  if (!ps.length) return;
+  S.crit = { pid: ps.some((p) => p.id === S.filter) ? S.filter : ps[0].id, hide: false };
+  critpop.innerHTML = criticalDialogHtml(S.data, S.crit);
+  if (!critpop.open) critpop.showModal();
+  critpop.querySelector("[data-critproj]")?.focus();
+}
+/** 窓を閉じて、「クリティカルパス」のボタンへフォーカスを戻す */
+function closeCritPop() {
+  if (critpop.open) critpop.close();
+  view.querySelector("[data-critopen]")?.focus();
+}
+critpop.addEventListener("cancel", (e) => { e.preventDefault(); if (!imeActive(e)) closeCritPop(); }); // Esc。背景を押しても閉じない
+critpop.addEventListener("click", (e) => { if (e.target.closest("[data-critclose]")) closeCritPop(); });
+critpop.addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-critproj]"), hd = e.target.closest("[data-crithide]");
+  if (!sel && !hd) return;
+  S.crit = sel ? { ...S.crit, pid: sel.value } : { ...S.crit, hide: hd.checked };
+  critpop.innerHTML = criticalDialogHtml(S.data, S.crit);
+  critpop.querySelector(sel ? "[data-critproj]" : "[data-crithide]")?.focus(); // 作り直した欄へフォーカスを戻す
+});
+
 /** 「＋ 追加」のメニューを閉じる（描き直しで filebar が作り直されたときも閉じた状態に戻る） */
 function closeAddMenu() {
   const m = $("addmenu");
@@ -791,6 +816,7 @@ view.addEventListener("click", (e) => {
   if (q("[data-hidedone]")) { S.prefs = { ...S.prefs, hideDone: !S.prefs.hideDone }; savePrefs(S.prefs); render(); return; }
   if (q("[data-showclosed]")) { S.prefs = { ...S.prefs, showClosed: !S.prefs.showClosed }; savePrefs(S.prefs); render(); return; }
   if (q("[data-gotoday]")) { scrollToday(true); return; }
+  if (q("[data-critopen]")) { openCritPop(); return; }
   const f = q("[data-filter]"); if (f) { S.filter = f.dataset.filter; S.resetScroll = true; render(); return; }
   if (q("[data-addproject]")) { addProjectNow(); return; }
   const rp = q("[data-rmpre]");
@@ -2005,6 +2031,7 @@ view.addEventListener("keydown", (e) => {
 document.addEventListener("keydown", (e) => {
   if ($("addpop")?.open) return; // 窓が開いている間の Esc は、窓の cancel が受ける（下の画面の窓・入力欄は閉じない）
   if ($("memopop")?.open) return; // メモの窓も同じ
+  if ($("critpop")?.open) return; // クリティカルパスの窓も同じ
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { closeTaskPop(); render(); return; }
