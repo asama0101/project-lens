@@ -18,6 +18,7 @@ import * as scheduleMod from "../plugins/project-lens/src/ui/views/schedule.js";
 import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { todayTasks } from "../plugins/project-lens/src/core/week.js";
+import { helpDialogHtml } from "../plugins/project-lens/src/ui/views/help.js";
 import { memoDialogHtml } from "../plugins/project-lens/src/ui/views/memopop.js";
 import { renderKanban } from "../plugins/project-lens/src/ui/views/kanban.js";
 import { criticalDialogHtml } from "../plugins/project-lens/src/ui/views/critical.js";
@@ -5623,4 +5624,9 @@ test("クリティカルパスの窓: サンプル AA の赤い経路・Done の
   const none = criticalDialogHtml(d, { pid: "AC", hide: false });
   assert.ok(none.includes("前のタスクでつながるタスクがありません。") && !none.includes("<svg"));
   assert.ok(gantt(load(), ["AA"]).includes("data-critopen"));
+});
+
+test("helpDialogHtml: 3 つの見出し・分け方の目安・開始日の規則・クリティカルパスの見方・閉じるボタンが入る", () => {
+  const h = helpDialogHtml();
+  for (const w of ["タスクの分け方の目安", "開始日（実施したい日）と週の候補", "かんばんとクリティカルパスの見方", "別のタスク", "チェックリスト", "企画会議", "準備", "当日", "承認", "Waiting", "待ち先", "今週に開始", "開始日を過ぎています", "クリティカル", "data-helpclose", 'id="helppop-title"']) assert.ok(h.includes(w), w);
 });

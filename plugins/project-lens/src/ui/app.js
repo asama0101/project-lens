@@ -21,6 +21,7 @@ const S = {
 const $ = (id) => document.getElementById(id);
 const view = $("view");
 const memopop = $("memopop"); // プロジェクトのメモの窓（addpop と同じく #view の外）
+const helppop = $("helppop"); // 「使い方」の窓（#view の外）
 const critpop = $("critpop"); // クリティカルパスの窓（#view の外）。状態は S.crit = { pid, hide }
 const addpop = $("addpop"); // 「＋ 追加」の窓。#view の外にあるので、view にだけ付けた入力の処理は、同じ関数を addpop にも付ける
 
@@ -663,6 +664,21 @@ critpop.addEventListener("change", (e) => {
   critpop.innerHTML = criticalDialogHtml(S.data, S.crit);
   critpop.querySelector(sel ? "[data-critproj]" : "[data-crithide]")?.focus(); // 作り直した欄へフォーカスを戻す
 });
+
+/** 「使い方」の窓を開く */
+function openHelpPop() {
+  helppop.innerHTML = helpDialogHtml();
+  if (!helppop.open) helppop.showModal();
+  helppop.querySelector("[data-helpclose]")?.focus();
+}
+/** 窓を閉じて、ヘッダーの「使い方」のボタンへフォーカスを戻す */
+function closeHelpPop() {
+  if (helppop.open) helppop.close();
+  document.querySelector("[data-helpopen]")?.focus();
+}
+helppop.addEventListener("cancel", (e) => { e.preventDefault(); if (!imeActive(e)) closeHelpPop(); }); // Esc。背景を押しても閉じない
+helppop.addEventListener("click", (e) => { if (e.target.closest("[data-helpclose]")) closeHelpPop(); });
+document.querySelector("[data-helpopen]").addEventListener("click", openHelpPop);
 
 /** 「＋ 追加」のメニューを閉じる（描き直しで filebar が作り直されたときも閉じた状態に戻る） */
 function closeAddMenu() {
@@ -2032,6 +2048,7 @@ document.addEventListener("keydown", (e) => {
   if ($("addpop")?.open) return; // 窓が開いている間の Esc は、窓の cancel が受ける（下の画面の窓・入力欄は閉じない）
   if ($("memopop")?.open) return; // メモの窓も同じ
   if ($("critpop")?.open) return; // クリティカルパスの窓も同じ
+  if ($("helppop")?.open) return; // 「使い方」の窓も同じ
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { closeTaskPop(); render(); return; }

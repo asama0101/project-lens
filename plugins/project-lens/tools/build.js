@@ -52,6 +52,7 @@ export const MODULES = [
   "src/ui/views/workload.js",
   "src/ui/views/schedule.js",
   "src/ui/views/addpop.js",
+  "src/ui/views/help.js",
   "src/ui/dnd.js",
   "src/ui/sticky.js",
   "src/ui/patchrows.js",

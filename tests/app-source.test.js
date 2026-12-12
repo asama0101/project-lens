@@ -1039,7 +1039,7 @@ test("app.js: data-fileinfo のクリックで S.fileInfo を開閉する（同�
 
 test("app.js: Escape・画面の移動・data-open（ファイルを選ぶ）で S.fileInfo を閉じる", () => {
   const esc = src.slice(src.indexOf("/* ---------- キーボード"));
-  assert.match(esc.slice(0, 800), /Escape" && S\.fileInfo\) \{ closeFileInfo\(\); return; \}/, "札の詳細を閉じたら return する（下書きを消す clearSel へ続けない）");
+  assert.match(esc.slice(0, 900), /Escape" && S\.fileInfo\) \{ closeFileInfo\(\); return; \}/, "札の詳細を閉じたら return する（下書きを消す clearSel へ続けない）");
   const nav = src.slice(src.indexOf('document.querySelector("nav").addEventListener'), src.indexOf("function openAddPop"));
   assert.match(nav, /closeFileInfo\(\)/);
   const bar = src.slice(src.indexOf('$("filebar").addEventListener'), src.indexOf('$("banner").addEventListener'));
@@ -2322,4 +2322,11 @@ test("クリティカルパスの窓: index.html に <dialog id=\"critpop\"> が
   const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
   assert.equal((html.match(/<dialog id="critpop"/g) ?? []).length, 1);
   assert.ok(src.includes('critpop.addEventListener("click"') && src.includes('critpop.addEventListener("change"'));
+});
+
+test("使い方の窓: index.html に data-helpopen のボタンと <dialog id=\"helppop\"> が 1 つ。app.js が helppop の click を結び、document の Esc の早期 return に入れる", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.equal((html.match(/<dialog id="helppop"/g) ?? []).length, 1);
+  assert.ok(html.includes("data-helpopen"));
+  assert.ok(src.includes('helppop.addEventListener("click"') && src.includes('$("helppop")?.open'));
 });
