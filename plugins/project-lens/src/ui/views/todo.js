@@ -316,7 +316,7 @@ function todoParts(data, today, opts) {
   const whyOf = (r) => [...(r.group === "scheduled" ? ["今週に予定あり"] : []), ...(r.group === "start" ? [r.start === "in" ? `開始 ${fmtMD(r.task.start)}` : "開始日を過ぎています"] : []), ...restReasons(ranked[rank.get(r.task.id)]?.reasons ?? [])];
   const open = (key, dflt) => (opts.cgOpen?.has(key) ? opts.cgOpen.get(key) : dflt); // 組の開閉。覚えが無ければ、先頭の組だけ開く（登録済み・完了は閉じる）
   const cgSection = (key, label, body, isOpen) => `<section class="cg" data-cg="${key}"><h3><button class="cg-h" data-cgtoggle="${key}" aria-expanded="${isOpen}">${label} ${isOpen ? "▾" : "▸"}</button></h3>${isOpen ? body : ""}</section>`;
-  const dayList = () => { // 日表示: 候補を理由の組（期限超過・今週の期限・今週に予定あり）に分け、登録済み・完了は閉じた 1 行
+  const dayList = () => { // 日表示: 候補を理由の組（期限超過・今週の期限・今週に開始・今週に予定あり）に分け、登録済み・完了は閉じた 1 行
     const groups = candidateGroups(fresh, rank);
     return groups.map((g, i) => cgSection(g.key, `${g.label}（${g.rows.length} 件）`, `<ul class="tdlist">${g.rows.map((r) => row(data, r, ctx, whyOf(r))).join("")}</ul>`, open(g.key, i === 0))).join("")
       + (regd.length ? cgSection("regd", `この日に登録済み ${regd.length} 件`, `<ul class="tdlist">${regd.map((r) => regdRow(data, r, ctx)).join("")}</ul>`, open("regd", false)) : "")

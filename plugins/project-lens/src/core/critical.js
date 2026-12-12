@@ -28,7 +28,7 @@ export function criticalPath(data, projectId) {
   };
   const F = memo((id) => edges.filter((e) => e.to === id).map((e) => e.from));
   const G = memo((id) => edges.filter((e) => e.from === id).map((e) => e.to));
-  const level = new Map();
+  const level = new Map(); // level は Cancelled も数える（F・G は除く）
   const levelOf = (id) => {
     if (!level.has(id)) level.set(id, Math.max(-1, ...edges.filter((e) => e.to === id).map((e) => levelOf(e.from))) + 1);
     return level.get(id);
