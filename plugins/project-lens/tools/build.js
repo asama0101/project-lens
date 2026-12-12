@@ -37,6 +37,7 @@ export const MODULES = [
   "src/ui/inboxops.js",
   "src/ui/views/checklist.js",
   "src/ui/views/prio.js",
+  "src/ui/views/memopop.js",
   "src/ui/views/gantt.js",
   "src/ui/views/settings.js",
   "src/ui/views/inboxpanel.js",

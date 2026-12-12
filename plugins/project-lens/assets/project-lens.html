@@ -621,6 +621,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 「＋ 追加」の窓（タブを移さずに開く dialog） */
 #addpop{width:min(480px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
 #addpop::backdrop{background:rgba(20,30,50,.45)}
+#memopop{width:min(560px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
+#memopop::backdrop{background:rgba(20,30,50,.45)}
+#memopop h2{margin:0 0 10px;font-size:16px}
+#memopop textarea{display:block;width:100%;box-sizing:border-box;resize:vertical}
+#memopop .ap-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 #addpop h2{margin:0 0 10px;font-size:16px}
 #addpop [data-ap-alert]{color:var(--bad-ink);background:var(--bad-soft);border-radius:6px;padding:6px 10px;margin:8px 0}
 #addpop [data-ap-status]{color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:6px 10px;margin:8px 0}
@@ -876,6 +881,7 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 </div>
 <div id="claudebar"></div>
 <dialog id="addpop" aria-labelledby="addpop-title"></dialog>
+<dialog id="memopop" aria-labelledby="memopop-title"></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 <script>/* src/core/dates.js */
 const { isDate, parseDateInput, isTime, addDays, dueAfter, diffDays, weekday, isWeekend, toMin, toHHMM, today, nowLocal, followEndDate, followEndTime } = (() => {
@@ -4907,9 +4913,28 @@ const projectCloseAskHtml = (ask, name) =>
 return { statusPill, lateBadgesHtml, dueLateHtml, restReasons, slotHtml, doneAskHtml, projectCloseAskHtml };
 })();
 
+/* src/ui/views/memopop.js */
+const { memoBtnHtml, memoDialogHtml } = (() => {
+// プロジェクトのメモの窓（<dialog id="memopop">）の中身と、見出しの「メモ」のボタン。<dialog> 自身は index.html にある。
+
+
+/** 見出しの「メモ」のボタン。メモがあれば、文字の終わりに ● を足す（aria-label にも「メモあり」） */
+const memoBtnHtml = (p) => {
+  const has = String(p.memo ?? "") !== "";
+  return `<button class="btn memo-btn" data-memoopen="${esc(p.id)}"${has ? ` aria-label="${esc(p.name)} のメモ（メモあり）"` : ""} title="プロジェクトのメモを開きます">メモ${has ? "●" : ""}</button>`;
+};
+
+/** メモの窓の中身。値は esc する */
+const memoDialogHtml = (p) =>
+  `<h2 id="memopop-title">${esc(p.name)} のメモ</h2><textarea class="in" data-memotext rows="10" aria-label="メモ">${esc(p.memo ?? "")}</textarea><div class="ap-btns"><button class="btn primary" data-memosave>保存</button><button class="btn" data-memocancel>キャンセル</button></div>`;
+
+return { memoBtnHtml, memoDialogHtml };
+})();
+
 /* src/ui/views/gantt.js */
 const { CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, layoutWaitLabels, renderGantt } = (() => {
 // ガントチャート。位置と幅はすべて範囲全体に対する % で表し、画面幅に追従させる。
+
 
 
 
@@ -5070,7 +5095,7 @@ function renderGantt(data, projectIds, today, opts = {}) {
 
     const foldBtn = opts.filtering ? "" : foldAllHtml(p.id, projectFoldKeys(data.tasks, p.id), folded); // 絞り込み中は、畳みを無視するので出さない
     const months = none ? 0 : Math.max(1, Math.round(diffDays(p.due, p.start) / 30.4));
-    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button>${foldBtn}</div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span>${flagPills(data, p.id, today, flags)}${foldBtn}</div></div></div>`;
+    const head = none ? `<div class="pg-head"><div><button class="proj-name" data-filter="none">${esc(p.name)}</button>${foldBtn}</div></div>` : `<div class="pg-head"><div><button class="proj-name" data-filter="${esc(p.id)}">${esc(p.name)}</button><div class="proj-meta">${statusPick(p)}${lockNoteHtml(plock)}<span class="mono proj-term">${fmtMD(p.start)}〜${fmtMD(p.due)}(${months}か月)</span><span class="mono" title="全体の消化率" aria-label="全体の消化率 ${prog.done}/${prog.total} Done (${pct}%)">${prog.done}/${prog.total} Done (${pct}%)</span>${flagPills(data, p.id, today, flags)}${memoBtnHtml(p)}${foldBtn}</div></div></div>`;
 
     // バーは、開始日のマスから期限日のマスの右端まで（期限の日を含む）。期限の表示は、その右に付ける
     const sumW = none ? 0 : Math.max(0, ((diffDays(p.due, p.start) + 1) / total) * 100).toFixed(3);
@@ -5606,6 +5631,7 @@ const { statusCellHtml, renderProjects, renderProjSort } = (() => {
 
 
 
+
 /** 状態の欄（選択。待ち先の入力・Done の確認が出ているときは、その表示）。リストとガントの編集の窓で共用。
  *  inline: false（リスト）では、確認を欄に入れず、select だけを返す（確認は行の直下の全幅の行に、askHtml で出す）。
  *  lock: 完了したプロジェクトのタスクの理由（lockReason）。あれば select を disabled にする */
@@ -5710,7 +5736,7 @@ function renderList(data, p, today, opts) {
   const table = `<div class="twrap"><div class="thstrip" aria-hidden="true"></div><div class="tscroll tlist"><table class="tbl edit"><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${cols}" class="muted">該当なし</td></tr>`}</tbody></table></div></div>`;
   if (none) return `<section class="panel" aria-label="${esc(p.name)}"><div class="pstick"><div class="prow"><h2>${esc(p.name)}</h2>${foldBtn}</div></div>${table}</section>`;
 
-  return `<section class="panel" aria-label="${esc(p.name)}" data-pst="${esc(p.status)}"><div class="pstick"><div class="prow"><h2><input class="in" data-pf="name" data-pid="${esc(p.id)}" value="${esc(p.name)}" style="font-size:17px;font-weight:700" aria-label="プロジェクト名"${poff}></h2><label>状態 <select class="in sm" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態">${PROJECT_STATUS.map((o) => `<option ${o === p.status ? "selected" : ""}>${o}</option>`).join("")}</select></label>${lockNoteHtml(plock)}${foldBtn}</div><div class="phead"><div><div class="kv" style="align-items:center">
+  return `<section class="panel" aria-label="${esc(p.name)}" data-pst="${esc(p.status)}"><div class="pstick"><div class="prow"><h2><input class="in" data-pf="name" data-pid="${esc(p.id)}" value="${esc(p.name)}" style="font-size:17px;font-weight:700" aria-label="プロジェクト名"${poff}></h2><label>状態 <select class="in sm" data-pf="status" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の状態">${PROJECT_STATUS.map((o) => `<option ${o === p.status ? "selected" : ""}>${o}</option>`).join("")}</select></label>${lockNoteHtml(plock)}${memoBtnHtml(p)}${foldBtn}</div><div class="phead"><div><div class="kv" style="align-items:center">
       <label>開始 ${dateInputHtml({ value: p.start, cls: "in sm", attrs: `data-pf="start" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の開始日"${poff}`, label: "開始日" })}</label>
       <label>期限 ${dateInputHtml({ value: p.due, cls: "in sm", attrs: `data-pf="due" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} の期限"${poff}`, label: "期限" })}</label>
       <span>全体の消化率 <b class="mono">${prog.done}/${prog.total}</b> (${Math.round(prog.rate * 100)}%)</span></div></div><div>${flagPills(data, p.id, today, projectFlags(data, p.id, today))}</div></div>
@@ -7166,6 +7192,7 @@ const S = {
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
+const memopop = $("memopop"); // プロジェクトのメモの窓（addpop と同じく #view の外）
 const addpop = $("addpop"); // 「＋ 追加」の窓。#view の外にあるので、view にだけ付けた入力の処理は、同じ関数を addpop にも付ける
 
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
@@ -7358,6 +7385,7 @@ function focusSelector(el) {
   if (d.mf && d.pid) return q("data-mf", d.mf) + q("data-pid", d.pid) + q("data-i", d.i);
   if (d.foldall !== undefined) return q("data-foldall", d.foldall); // 「すべて畳む／開く」（押しても、キーボードのフォーカスを残す）
   if (d.secfold !== undefined) return q("data-secfold", d.secfold) + q("data-ag", d.ag ?? "") + q("data-asg", d.asg ?? ""); // 見出しの開閉ボタン（押しても、キーボードのフォーカスを残す）
+  if (d.memoopen) return q("data-memoopen", d.memoopen);
   if (d.gadd) return q("data-gadd", d.gadd);
   if (d.msaddName) return q("data-msadd-name", d.msaddName);
   if (d.msaddDate) return q("data-msadd-date", d.msaddDate);
@@ -7750,6 +7778,30 @@ addpop.addEventListener("click", (e) => {
   else if (sb && addpop.dataset.kind === "project") submitProjectAdd();
 });
 
+/** プロジェクトのメモの窓を開く（完了したプロジェクトでも開ける） */
+function openMemoPop(pid) {
+  const p = S.data.projects.find((o) => o.id === pid);
+  if (!p) return;
+  memopop.dataset.pid = pid;
+  memopop.innerHTML = memoDialogHtml(p);
+  if (!memopop.open) memopop.showModal();
+  memopop.querySelector("[data-memotext]")?.focus();
+}
+/** 窓を閉じて、「メモ」のボタンへフォーカスを戻す */
+function closeMemoPop() {
+  const pid = memopop.dataset.pid;
+  if (memopop.open) memopop.close();
+  if (pid) view.querySelector(`[data-memoopen="${CSS.escape(pid)}"]`)?.focus();
+}
+memopop.addEventListener("cancel", (e) => { e.preventDefault(); if (!imeActive(e)) closeMemoPop(); }); // Esc。背景を押しても閉じない
+memopop.addEventListener("click", (e) => {
+  if (e.target.closest("[data-memocancel]")) { closeMemoPop(); return; }
+  if (!e.target.closest("[data-memosave]")) return;
+  const pid = memopop.dataset.pid, ta = memopop.querySelector("[data-memotext]");
+  apply((d) => updateProject(d, pid, { memo: ta.value }), "メモを保存しました");
+  closeMemoPop();
+});
+
 /** 「＋ 追加」のメニューを閉じる（描き直しで filebar が作り直されたときも閉じた状態に戻る） */
 function closeAddMenu() {
   const m = $("addmenu");
@@ -7915,6 +7967,8 @@ view.addEventListener("click", (e) => {
     }
     return;
   }
+  const mpo = q("[data-memoopen]");
+  if (mpo) { openMemoPop(mpo.dataset.memoopen); return; }
   const fa = q("[data-foldall]");
   if (fa) { S.folded = toggleFolds(S.folded, projectFoldKeys(S.data.tasks, fa.dataset.foldall)); render(); return; }
   const sf = q("[data-secfold]");
@@ -9089,6 +9143,7 @@ view.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if ($("addpop")?.open) return; // 窓が開いている間の Esc は、窓の cancel が受ける（下の画面の窓・入力欄は閉じない）
+  if ($("memopop")?.open) return; // メモの窓も同じ
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }

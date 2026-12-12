@@ -18,6 +18,7 @@ import * as scheduleMod from "../plugins/project-lens/src/ui/views/schedule.js";
 import { rankTasks } from "../plugins/project-lens/src/core/schedule.js";
 import { bannerHtml } from "../plugins/project-lens/src/ui/common.js";
 import { todayTasks } from "../plugins/project-lens/src/core/week.js";
+import { memoDialogHtml } from "../plugins/project-lens/src/ui/views/memopop.js";
 import { validate, isClosed } from "../plugins/project-lens/src/core/schema.js";
 import { renderWorkload } from "../plugins/project-lens/src/ui/views/workload.js";
 import { retimeForm, actualFixForm, dayActions, dayPlanHtml, planDefault, renderSideFull, renderWeekSide, urgentDefaultStart } from "../plugins/project-lens/src/ui/views/todo.js";
@@ -5566,4 +5567,17 @@ test("右の列: 開始日が週の中のタスクは「今週に開始」の組
   assert.ok(h.includes("今週に開始") && h.includes("開始 10/22"));
   t.start = "2026-10-01";
   assert.ok(renderSideFull(d, TODAY, o).includes("開始日を過ぎています"));
+});
+
+test("メモのボタン: ガント・リストのプロジェクトの見出しに出す（メモがあれば●。プロジェクトなしには出さない）。窓の中身は esc する", () => {
+  const d = load();
+  for (const html of [gantt(d, ["AA", "AB"]), renderProjects(d, TODAY, { filter: "all", view: "list", window: "m6" })]) {
+    assert.ok(html.includes('data-memoopen="AA"') && html.includes('data-memoopen="AB"'));
+    const btn = (id) => html.match(new RegExp(`<button[^>]*data-memoopen="${id}"[^>]*>[^<]*</button>`))[0];
+    assert.ok(btn("AB").includes("●") && btn("AB").includes("メモあり"));
+    assert.ok(!btn("AA").includes("●"));
+  }
+  assert.ok(!gantt(d, [null]).includes("data-memoopen"), "プロジェクトなしの見出しには出さない");
+  const dlg = memoDialogHtml({ id: "AA", name: "本社", memo: "a<b" });
+  assert.ok(dlg.includes("a&lt;b") && !dlg.includes("a<b") && dlg.includes("本社") && dlg.includes("data-memosave") && dlg.includes("data-memocancel"));
 });

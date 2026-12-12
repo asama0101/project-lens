@@ -20,6 +20,7 @@ const S = {
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view");
+const memopop = $("memopop"); // プロジェクトのメモの窓（addpop と同じく #view の外）
 const addpop = $("addpop"); // 「＋ 追加」の窓。#view の外にあるので、view にだけ付けた入力の処理は、同じ関数を addpop にも付ける
 
 /** 通知で言うタスクの名前（件名）。スケジュールでも出る通知は、ID でなく件名で言う */
@@ -212,6 +213,7 @@ function focusSelector(el) {
   if (d.mf && d.pid) return q("data-mf", d.mf) + q("data-pid", d.pid) + q("data-i", d.i);
   if (d.foldall !== undefined) return q("data-foldall", d.foldall); // 「すべて畳む／開く」（押しても、キーボードのフォーカスを残す）
   if (d.secfold !== undefined) return q("data-secfold", d.secfold) + q("data-ag", d.ag ?? "") + q("data-asg", d.asg ?? ""); // 見出しの開閉ボタン（押しても、キーボードのフォーカスを残す）
+  if (d.memoopen) return q("data-memoopen", d.memoopen);
   if (d.gadd) return q("data-gadd", d.gadd);
   if (d.msaddName) return q("data-msadd-name", d.msaddName);
   if (d.msaddDate) return q("data-msadd-date", d.msaddDate);
@@ -604,6 +606,30 @@ addpop.addEventListener("click", (e) => {
   else if (sb && addpop.dataset.kind === "project") submitProjectAdd();
 });
 
+/** プロジェクトのメモの窓を開く（完了したプロジェクトでも開ける） */
+function openMemoPop(pid) {
+  const p = S.data.projects.find((o) => o.id === pid);
+  if (!p) return;
+  memopop.dataset.pid = pid;
+  memopop.innerHTML = memoDialogHtml(p);
+  if (!memopop.open) memopop.showModal();
+  memopop.querySelector("[data-memotext]")?.focus();
+}
+/** 窓を閉じて、「メモ」のボタンへフォーカスを戻す */
+function closeMemoPop() {
+  const pid = memopop.dataset.pid;
+  if (memopop.open) memopop.close();
+  if (pid) view.querySelector(`[data-memoopen="${CSS.escape(pid)}"]`)?.focus();
+}
+memopop.addEventListener("cancel", (e) => { e.preventDefault(); if (!imeActive(e)) closeMemoPop(); }); // Esc。背景を押しても閉じない
+memopop.addEventListener("click", (e) => {
+  if (e.target.closest("[data-memocancel]")) { closeMemoPop(); return; }
+  if (!e.target.closest("[data-memosave]")) return;
+  const pid = memopop.dataset.pid, ta = memopop.querySelector("[data-memotext]");
+  apply((d) => updateProject(d, pid, { memo: ta.value }), "メモを保存しました");
+  closeMemoPop();
+});
+
 /** 「＋ 追加」のメニューを閉じる（描き直しで filebar が作り直されたときも閉じた状態に戻る） */
 function closeAddMenu() {
   const m = $("addmenu");
@@ -769,6 +795,8 @@ view.addEventListener("click", (e) => {
     }
     return;
   }
+  const mpo = q("[data-memoopen]");
+  if (mpo) { openMemoPop(mpo.dataset.memoopen); return; }
   const fa = q("[data-foldall]");
   if (fa) { S.folded = toggleFolds(S.folded, projectFoldKeys(S.data.tasks, fa.dataset.foldall)); render(); return; }
   const sf = q("[data-secfold]");
@@ -1943,6 +1971,7 @@ view.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if ($("addpop")?.open) return; // 窓が開いている間の Esc は、窓の cancel が受ける（下の画面の窓・入力欄は閉じない）
+  if ($("memopop")?.open) return; // メモの窓も同じ
   if (e.key === "Escape" && $("addmenu")?.classList.contains("open")) { closeAddMenu(); return; } // 「＋ 追加」のメニューだけを閉じる
   if (e.key === "Escape" && S.fileInfo) { closeFileInfo(); return; } // 札の詳細だけを閉じる（開いている入力欄の下書きは、次の Escape まで残す）
   if (e.key === "Escape" && S.tpop) { S.tpop = null; render(); return; }

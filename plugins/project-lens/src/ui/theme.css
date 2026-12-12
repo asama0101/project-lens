@@ -614,6 +614,11 @@ body{padding-block:8px 76px} /* 上の 8px は、ヘッダーの負の margin（
 /* 「＋ 追加」の窓（タブを移さずに開く dialog） */
 #addpop{width:min(480px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
 #addpop::backdrop{background:rgba(20,30,50,.45)}
+#memopop{width:min(560px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 10px 30px rgba(20,30,50,.28)}
+#memopop::backdrop{background:rgba(20,30,50,.45)}
+#memopop h2{margin:0 0 10px;font-size:16px}
+#memopop textarea{display:block;width:100%;box-sizing:border-box;resize:vertical}
+#memopop .ap-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 #addpop h2{margin:0 0 10px;font-size:16px}
 #addpop [data-ap-alert]{color:var(--bad-ink);background:var(--bad-soft);border-radius:6px;padding:6px 10px;margin:8px 0}
 #addpop [data-ap-status]{color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:6px 10px;margin:8px 0}

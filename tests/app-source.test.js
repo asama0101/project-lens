@@ -2301,3 +2301,9 @@ test("app.js・theme.css: 見出しの「⋯」のメニューと「編集する
   assert.ok(!css.includes("pmenu") && !css.includes("pm-info"), "theme.css に「⋯」のメニューの規則が残っている");
   assert.ok(!/const o = q\("\[data-open\]"\)/.test(src), "見出しの「編集する」の処理が残っている");
 });
+
+test("メモの窓: index.html に <dialog id=\"memopop\"> が 1 つ。app.js が、保存（{ memo）と memopop の click を結ぶ", () => {
+  const html = readFileSync(new URL("../plugins/project-lens/src/ui/index.html", import.meta.url), "utf8");
+  assert.equal((html.match(/<dialog id="memopop"/g) ?? []).length, 1);
+  assert.ok(src.includes('memopop.addEventListener("click"') && src.includes("{ memo"));
+});
