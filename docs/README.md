@@ -30,11 +30,12 @@
 | adr/0002-merge-todo-into-schedule.md | ToDo タブをなくし、スケジュール画面の右の列へ集約する |
 | adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 | adr/0004-restore-task-cancelled.md | タスクの Cancelled を状態として復活させる（プロジェクトの「中止」は復活しない） |
+| adr/0005-start-date-as-planned-day.md | 開始日を「実施したい日」として使い、完了条件の欄は足さない |
 
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
-| plans/kanban-critical-path-memo.md | かんばん・クリティカルパス・今週に開始・プロジェクトのメモ・使い方の窓（全 9 タスク） |
+| （進行中の計画はありません） | |
 
 完了した計画は `plans/archive/` にある（台帳には載せない）。
 
