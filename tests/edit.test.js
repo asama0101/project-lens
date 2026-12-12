@@ -1383,3 +1383,17 @@ test("updateSettings: 予定表の除外設定の 4 項目は、カンマ区切�
   assert.ok(!("excludeTitles" in updateSettings(d, { excludeTitles: " , ,　" }).settings), "全角空白だけの項目も空として捨てる");
   assert.deepEqual(updateSettings(d, { excludeTitles: "朝会、1on1，定例,週次" }).settings.excludeTitles, ["朝会", "1on1", "定例", "週次"], "全角の読点・コンマも区切りにする（日本語入力のまま打てるように）");
 });
+
+test("updateProject: memo を直せる。null は空文字。完了したプロジェクトでも memo だけ（と status）は通る", () => {
+  const d = load();
+  assert.equal(proj(updateProject(d, "AB", { memo: "連絡先: 〇〇" }), "AB").memo, "連絡先: 〇〇");
+  assert.equal(proj(updateProject(d, "AB", { memo: null }), "AB").memo, "");
+  ok(updateProject(d, "AB", { memo: "x" }));
+  const c = load();
+  proj(c, "AB").status = "完了";
+  assert.equal(proj(updateProject(c, "AB", { memo: "x" }), "AB").memo, "x");
+  const r = proj(updateProject(c, "AB", { memo: "x", status: "進行中" }), "AB");
+  assert.equal(r.memo, "x");
+  assert.equal(r.status, "進行中");
+  assert.throws(() => updateProject(c, "AB", { memo: "x", name: "y" }));
+});

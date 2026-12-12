@@ -619,3 +619,14 @@ test("running: 正しい 2 形は error なし。不正は running を含む err
   ];
   for (const b of bads) assert.ok(hit(withRunning(b), "running"), JSON.stringify(b));
 });
+
+test("プロジェクトの memo: 数値は error。ない・空文字・文字列は error にしない", () => {
+  const d = load();
+  d.projects[0].memo = 5;
+  assert.ok(hit(v(d).errors, "メモ"));
+  for (const val of [undefined, "", "連絡先"]) {
+    const e = load();
+    if (val !== undefined) e.projects[0].memo = val;
+    assert.ok(!hit(v(e).errors, "メモ"), String(val));
+  }
+});

@@ -1252,6 +1252,7 @@ function validate(data, now = nowLocal()) {
     if (!isDate(p.due)) err(`プロジェクト ${p.id}: 期限の形式が不正です (${p.due})`);
     else if (Math.abs(diffDays(p.due, now.date)) > FAR_DAYS) warn(`プロジェクト ${p.id}: 期限 ${p.due} が今日から 10 年以上離れています（年の打ち間違いではありませんか。ガントが極端に広くなります）`);
     if (isDate(p.start) && isDate(p.due) && p.start > p.due) err(`プロジェクト ${p.id}: 開始日が期限より後です`);
+    if (p.memo != null && typeof p.memo !== "string") err(`プロジェクト ${p.id}: メモ (memo) は文字列にしてください`);
     for (const m of p.milestones ?? []) {
       if (!isDate(m.date)) err(`プロジェクト ${p.id}: マイルストーン "${m.name}" の日付が不正です`);
     }
@@ -3730,9 +3731,10 @@ const checkAllChecklist = (data, taskId, { allowDone = false } = {}) => mapCheck
 /** 文言の一覧から、c1 から採番した項目を作る（空は除く）。addTask に付ける項目用 */
 const newChecklist = (texts) => texts.map((s) => s.trim()).filter(Boolean).map((text, i) => ({ id: `c${i + 1}`, text, done: false }));
 
-/** patch: name / status / start / due。完了したプロジェクトは、状態だけのパッチ（再開）なら直せる */
+/** patch: name / status / start / due / memo。完了したプロジェクトは、status と memo だけのパッチ（再開・メモ）なら直せる */
 function updateProject(data, projectId, patch) {
-  const statusOnly = Object.keys(patch).length === 1 && "status" in patch;
+  const keys = Object.keys(patch);
+  const openable = keys.length > 0 && keys.every((k) => k === "status" || k === "memo");
   return mapProject(data, projectId, (p) => {
     const n = { ...p };
     if ("name" in patch) {
@@ -3741,6 +3743,7 @@ function updateProject(data, projectId, patch) {
       n.name = name;
     }
     if ("status" in patch) n.status = patch.status;
+    if ("memo" in patch) n.memo = String(patch.memo ?? "");
     for (const k of ["start", "due"]) {
       if (k in patch) {
         if (!isDate(patch[k])) throw new Error("日付は YYYY-MM-DD の形式で入力してください");
@@ -3749,7 +3752,7 @@ function updateProject(data, projectId, patch) {
     }
     if (n.start > n.due) throw new Error("開始日は期限以前にしてください");
     return n;
-  }, !statusOnly);
+  }, !openable);
 }
 
 // ---- マイルストーン（日付昇順を保つ） ----

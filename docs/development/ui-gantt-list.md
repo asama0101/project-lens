@@ -139,7 +139,7 @@
   - `{ data, error }` を返す: `moveTaskDates`・`moveProjectDates`（ガントのドラッグが `apply` の外で呼び、`error` を通知に出すため）、`core/sessions.js` の `addSession`・`addActual`・`setActual`・`clearActual`・`moveSession`・`resizeSession`（`data` は変えない）。
   - 投げる（`core/sessions.js`）: `retimeSession`・`removeSession`（もとから失敗を例外で返す関数・data を直接返す関数のため）。
   - 例外にしない: `spawnNextRepeat`（同じ data を返す。閉じている間は定例の次回を作らない）、`confirmSlotsAsPlanned`（閉じたタスクの枠を飛ばす）、`bulkUpdate`（1 件ずつの例外を、既存の `skipped` に理由つきで入れ、残りを続ける）。
-  - `updateProject` は、パッチのキーが `status` 1 つちょうどのときだけ、閉じていても通す（再開の経路。見出しの状態の選択）。
+  - `updateProject` は、パッチのキーが `status` と `memo` だけ（空でない）のときだけ、閉じていても通す（再開の経路は見出しの状態の選択。`memo` はメモの窓）。`memo` は `String(値 ?? "")` で保つ。
   - `deleteTask` は、開いたタスクを消すとき、閉じたプロジェクトのタスクの前のタスクからも、その ID を外す（別のプロジェクトのタスクを前のタスクにしたデータでだけ起きる。画面は同じプロジェクトのタスクしか前のタスクにできないので、画面からは起きない）。
   - `validate` は、閉じたプロジェクトのタスクを新しく拒否しない（既存のファイルを保存できなくしない）。
   - 保存の競合の当て直しで拒否されたときは、既存の「他の更新と重なったため、直前の操作は反映されませんでした」が出る（閉じたせいだとは、文言から分からない）。

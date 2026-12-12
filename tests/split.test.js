@@ -269,3 +269,12 @@ test("running: 個人ファイルにだけ入り、結合で残る。無いデ�
   assert.equal("running" in shared, false);
   assert.deepEqual(mergeData(shared, personal), d);
 });
+
+test("プロジェクトの memo は、分けて結合しても残り、共有ファイルにだけある", () => {
+  const d = sample();
+  d.projects[0].memo = "連絡先: 〇〇";
+  const { shared, personal } = splitData(d);
+  assert.equal(shared.projects[0].memo, "連絡先: 〇〇");
+  assert.ok(!JSON.stringify(personal).includes("連絡先: 〇〇"));
+  assert.equal(mergeData(shared, personal).projects[0].memo, "連絡先: 〇〇");
+});
