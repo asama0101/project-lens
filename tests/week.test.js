@@ -456,3 +456,11 @@ test("rangeTasks は withStart なしでは start の組を返さない", () => 
   assert.equal(rangeTasks(d, { start: WS, end: "2026-11-29" }, TODAY).find((r) => r.task.id === "A"), undefined);
   assert.equal(rangeTasks(d, { start: WS, end: "2026-11-29" }, TODAY, { withStart: true }).find((r) => r.task.id === "A")?.group, "start");
 });
+
+test("開始日が週の中なら、In Progress・Waiting でも start の組（in）", () => {
+  const d = mk([
+    task("P", { start: "2026-11-27", due: "2026-12-20", status: "In Progress" }),
+    task("W", { start: "2026-11-27", due: "2026-12-20", status: "Waiting" }),
+  ]);
+  for (const id of ["P", "W"]) { assert.equal(groupOf(d, id), "start"); assert.equal(rowOf(d, id).start, "in"); }
+});
