@@ -18,6 +18,7 @@ export const MODULES = [
   "src/core/sessions.js",
   "src/core/timefield.js",
   "src/core/week.js",
+  "src/core/kanban.js",
   "src/core/impact.js",
   "src/core/rules.js",
   "src/core/schedule.js",
