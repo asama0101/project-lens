@@ -5753,9 +5753,9 @@ function detailHtml(data, r, ui) {
     const reason = ui.reasons?.[r.id] ?? p.reason ?? "";
     const cause = ui.causes?.[r.id] ?? p.cause ?? "その他";
     const warns = (p.warnings ?? []).map((w) => `<div class="ib-warn">${esc(w)}</div>`).join("");
-    const onlyProject = p.sections.length > 0 && p.sections.every((s) => s.kind === "project"); // 候補を選ぶだけの提案。原因・理由は変更履歴に残らないので出さない
+    const noLog = p.sections.length > 0 && p.sections.every((s) => s.kind === "project" || s.kind === "rule"); // 候補を選ぶだけ・会議の規則を足すだけの提案。日程が動かず、原因・理由は変更履歴に残らないので出さない
     return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => (s.kind === "project" ? projectSectionHtml(data, s, r.id, ui.picks?.[r.id]) : sectionHtml(s, data))).join("")}${warns}
-      ${onlyProject ? "" : `<div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+      ${noLog ? "" : `<div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       <label style="flex:1 1 220px">変更履歴に残す理由<input class="in" data-ib-reason="${esc(r.id)}" value="${esc(reason)}" aria-label="変更履歴に残す理由"></label></div>`}
       <div class="ib-act"><button class="btn primary" data-ib-approve="${esc(r.id)}">承認して反映する</button><button class="btn" data-ib-reject="${esc(r.id)}">却下する</button></div>
       <div class="ib-ctl"><input class="in" data-ib-reply="${esc(r.id)}" value="${esc(ui.replies?.[r.id] ?? "")}" placeholder="修正の依頼（例: AA-0005 は 5 営業日にして）" aria-label="修正の依頼" style="flex:1 1 240px"><button class="btn warm" data-ib-replysend="${esc(r.id)}">修正を依頼する</button></div></div>`;

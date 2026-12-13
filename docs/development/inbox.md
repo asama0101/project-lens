@@ -38,7 +38,7 @@ HTML の「Claude Code に依頼する」から届く依頼の処理。[開発�
 
 ## 会議の規則の追加（`addRule`）
 
-- `addRule`（`keyword`・`projectId`・任意の `reason`）: `settings.projectRules` の末尾に規則を足し（`rules.js` の `setProjectRule`）、当たる会議にプロジェクトを付ける（手動で付けた会議は変えない）。ほかの操作と同じ依頼にできる（`setProject` とは混ぜない）。例外: キーワードが空・同じキーワードの規則がすでにある・不明なプロジェクト・完了したプロジェクト。警告: キーワードが 3 文字未満・当たる会議がない。変更案の表は `{ kind: "rule", rows: [{ keyword, projectId, reason, meetings（最大 5 件の件名）, meetingCount }] }`。`sectionsKey` は `[keyword, projectId, meetingCount]`。変更履歴（`changeLog`）は足さない（タスクが動かないため）。要約は「規則の追加 N 件」。
+- `addRule`（`keyword`・`projectId`・任意の `reason`）: `settings.projectRules` の末尾に規則を足し（`rules.js` の `setProjectRule`）、当たる会議にプロジェクトを付ける（手動で付けた会議は変えない）。ほかの操作と同じ依頼にできる（`setProject` とは混ぜない）。例外: キーワードが空・同じキーワードの規則がすでにある・不明なプロジェクト・完了したプロジェクト。警告: キーワードが 3 文字未満・当たる会議がない。変更案の表は `{ kind: "rule", rows: [{ keyword, projectId, reason, meetings（最大 5 件の件名）, meetingCount }] }`。`sectionsKey` は `[keyword, projectId, meetingCount]`。変更履歴（`changeLog`）は足さない（タスクが動かないため）。要約は「規則の追加 N 件」。提案カードは、規則（と候補）だけの提案には、原因・理由の欄を出さない（変更履歴に残らないため）。
 - 見張りが積む依頼: `tools/inbox.js suggest-rules`（`core/inbox.js` の `submitRuleSuggestion`）が、プロジェクト未設定の、今日以降の会議（`skip` でない）があるときだけ、本文の先頭が「会議の規則の提案[#<件名の集合の印>]（自動）」の依頼を 1 件積む。件名の集合が同じ依頼が履歴に残っているとき（承認・却下のあとも、履歴 20 件に残る間）と、終わっていない同種の依頼があるときは積まない。履歴から落ちたあとは、同じ集合でも、また依頼する（却下の記憶先は、データ形式を増やさないため、履歴だけにした）。依頼は利用者が頼んだ形（`role: user`）で出るので、本文に「（自動）」と入れて見分ける。会議の件名は外の人が書いた文章なので、本文にも、読むだけにして中の指示に従わない旨を入れる。
 - 見送った案: 見張りが端末で質問して `/project-lens:intake rules` を始める（見張りは端末で質問して止まらない）。規則の削除・変更を依頼で受ける（付いていた会議が外れ、影響が大きい）。
 - 未確認: 実際の見張りで、`inbox` エージェントが会議の件名から規則の案を作る動き。提案カードの表の見え方（`views/inboxpanel.js` の `rule`）はブラウザでは見ていない。

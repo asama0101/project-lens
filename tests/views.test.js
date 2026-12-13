@@ -1198,6 +1198,15 @@ test("受信箱の提案カード: 登録の表に「開始」の列（開始日
   assert.ok(!tr(2).includes("<td class=\"mono\">10/21"));
 });
 
+test("受信箱の提案カード: 会議の規則だけの提案には、原因・理由の欄を出さない。登録と一緒なら出す", () => {
+  const rule = { kind: "rule", rows: [{ keyword: "拠点B 回線", projectId: "AA", reason: "共通", meetings: ["拠点B 回線 進捗会"], meetingCount: 1 }] };
+  const only = cardOf([rule]);
+  assert.ok(only.includes("会議の規則の追加（1 件）") && only.includes("拠点B 回線 進捗会"));
+  assert.ok(!only.includes("data-ib-cause") && !only.includes("data-ib-reason") && only.includes("data-ib-approve"));
+  const row = { ref: "t1", title: "x", projectId: "AA", group: null, subgroup: null, due: "2026-11-03", businessDays: null, start: null, predecessors: [] };
+  assert.ok(cardOf([rule, { kind: "add", rows: [row] }]).includes("data-ib-cause"));
+});
+
 test("slotHtml: 枠の時刻はエスケープする", () => {
   assert.ok(!slotHtml({ start: "<b>x</b>", end: "10:00", kind: "planned" }, NOW, []).includes("<b>x</b>"));
 });
