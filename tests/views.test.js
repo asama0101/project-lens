@@ -7,7 +7,7 @@ import { renderGantt, CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, 
 import { slotHtml, doneAskHtml, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings, refreshFoldBadge } from "../plugins/project-lens/src/ui/views/settings.js";
-import { checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
+import { fmtMD, checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
 import { foldKey } from "../plugins/project-lens/src/core/groups.js";
 import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checklist.js";
 import { renderTaskPop, predEditHtml, predOptionsHtml, predPick } from "../plugins/project-lens/src/ui/views/taskpop.js";
@@ -1184,6 +1184,18 @@ test("受信箱の提案カード: 登録の表に「営業日」の列（無い
   assert.ok(tr(1).includes('<td class="mono">14</td>') && tr(2).includes('<td class="mono">—</td>'));
   assert.match(html, /<button class="btn warm" data-ib-replysend=/);
   assert.match(html, /<button class="btn primary" data-ib-approve=/);
+});
+
+test("受信箱の提案カード: 登録の表に「開始」の列（開始日がある行は日付、無い行は —）", () => {
+  const rows = [
+    { ref: "t1", title: "機器の発注", projectId: "AA", group: null, subgroup: null, due: "2026-11-03", businessDays: null, start: "2026-10-21", predecessors: [] },
+    { ref: "t2", title: "納品確認", projectId: "AA", group: null, subgroup: null, due: "2026-11-08", businessDays: null, start: null, predecessors: ["t1"] },
+  ];
+  const html = cardOf([{ kind: "add", rows }]);
+  assert.ok(html.includes("<th>開始</th>"));
+  const tr = (n) => html.match(new RegExp(`<tr data-row="${n}">[\\s\\S]*?</tr>`))[0];
+  assert.ok(tr(1).includes(`<td class="mono">${fmtMD("2026-10-21")}</td>`));
+  assert.ok(!tr(2).includes("<td class=\"mono\">10/21"));
 });
 
 test("slotHtml: 枠の時刻はエスケープする", () => {

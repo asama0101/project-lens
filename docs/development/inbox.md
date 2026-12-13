@@ -56,7 +56,7 @@ HTML の「Claude Code に依頼する」から届く依頼の処理。[開発�
   - `settings.countWeekendsAndHolidays` が `true` のときは、`calendarOf` が `off` を `holidays` だけにし、`countWeekends: true` を足す。`dueAfter` は `countWeekends` が `true` なら土日を飛ばさない。
 - 営業日の計算は受信箱の登録だけで、期限の移動（`moveDue`）とドラッグの期限変更は暦日のまま。
 - `propose` が `businessDays` を `due` に置き換えて提案の `ops` に保存するので、承認が翌日以降でも `stale` にならない（提案の表の `add` 行には `businessDays` が残る）。
-- HTML の提案カードの登録の表には、行番号（`data-row`）と営業日の列が出る。「修正を依頼する」は暖色（`btn warm`）。
+- HTML の提案カードの登録の表には、行番号（`data-row`）・営業日・開始の列が出る（開始は、書かれていないときの既定値（前のタスクがなければ今日。期限が過去なら無し）も含む。無い行は —）。「修正を依頼する」は暖色（`btn warm`）。
 
 ## 見張りと競合
 
