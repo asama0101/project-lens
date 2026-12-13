@@ -6,13 +6,14 @@ import { CAUSES } from "../src/core/schema.js";
 import { today } from "../src/core/dates.js";
 import { readJson, readData, saveData, takeMineOrExit, out } from "./cli.js";
 import {
-  submitRequest, claimRequest, askQuestion, setProposal, rejectRequest, markApplied, markFailed, touchWatching, getRequest,
+  submitRequest, submitRuleSuggestion, claimRequest, askQuestion, setProposal, rejectRequest, markApplied, markFailed, touchWatching, getRequest,
 } from "../src/core/inbox.js";
 import { planOps, applyProposal, summarizeSections, pickCandidate } from "../src/ui/inboxops.js";
 import { fetchHolidays, holidayStatus, needsHolidayUpdate } from "./holidays.js";
 
 const USAGE = `使い方: node tools/inbox.js <コマンド> <data.json> ...   （個人ファイルは同じフォルダの personal.json。別の場所なら --mine <ファイル> を付ける）
   submit  <data.json> <projectId|-> <text> [--working]   依頼を足す（--working は処理中として作る）
+  suggest-rules <data.json>                       プロジェクト未設定の会議があれば、規則の追加案の依頼を積む（見張りが、予定表の更新のあとに呼ぶ。積まなければ理由を出す）
   get     <data.json> <id>                        依頼 1 件（やりとり・提案つき）
   wait    <data.json> [--timeout <秒>]            依頼を待つ。1 行 1 イベントの JSON を出し続ける
   claim   <data.json> <id>                        受け取る（pending → working）
@@ -37,6 +38,11 @@ const COMMANDS = {
     const r = getRequest(d, id);
     if (!r) throw new Error(`依頼 ${id} がありません`);
     out(r);
+  }],
+  "suggest-rules": [1, (d, [path], o) => {
+    const r = submitRuleSuggestion(d, today(), now());
+    if (r.id) save(path, r.data, o);
+    out({ ok: true, id: r.id, reason: r.reason });
   }],
   claim: [2, (d, [path, id], o) => { save(path, claimRequest(d, id, now()), o); out(getRequest(readData(path, o.mine), id)); }],
   ask: [3, (d, [path, id, text], o) => { save(path, askQuestion(d, id, text, now()), o); out({ ok: true, id, status: "question" }); }],

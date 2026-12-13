@@ -1,14 +1,15 @@
-// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask・moveDue・setProject（PROPOSE_OPS）。
+// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask・mergeTasks・splitTask・moveDue・setProject・addRule（PROPOSE_OPS）。
 // setProject は、プロジェクトなしのタスク 1 つに付けるプロジェクトの候補（1〜3 件）で、ほかの操作と同じ依頼にしない。承認するときは、候補を 1 つ選ぶ（pickCandidate）。
 // 計画（planOps）は、操作を作業用のコピーに当てて、変更案の表・警告を作る。データは変えない。
 // 適用（applyProposal）は、いまのデータで同じ手順をもう一度計算して、提案の表と同じときだけ、変更履歴を足して返す。
-// 当てる順: addTask（前のタスクは足し終えてから結ぶ）→ moveDue（書かれた順）。次のタスクの動きは computeImpact の規則に合わせる。
+// 当てる順: addTask（前のタスクは足し終えてから結ぶ）→ mergeTasks → splitTask → moveDue（それぞれ書かれた順）。次のタスクの動きは computeImpact の規則に合わせる。
 import { diffDays, dueAfter } from "../core/dates.js";
 import { calendarOf, offDayChecker } from "../core/holidays.js";
+import { setProjectRule } from "../core/rules.js";
 import { computeImpact } from "../core/impact.js";
 import { CAUSES, PROPOSE_OPS, isClosed, isProjectClosed, validate } from "../core/schema.js";
 import { getRequest, markApplied, markFailed } from "../core/inbox.js";
-import { addTask, moveToProject, newChecklist, updateTask } from "./edit.js";
+import { addTask, deleteTask, moveToProject, newChecklist, updateTask } from "./edit.js";
 
 const max = (a, b) => (a > b ? a : b);
 
@@ -66,6 +67,10 @@ function simulate(data, ops, today) {
   const offDay = offDayChecker(data.settings);
   const inboxIds = new Set();   // source: inbox の記録に載せるタスク
   let addCount = 0;
+  let structCount = 0;          // 統合・分割の件数（変更履歴の「受信箱」の記録に載せる）
+  const mergeRows = [];
+  const splitRows = [];
+  const ruleRows = [];
 
   const setDue = (id, due, reason) => {
     const start = w.tasks.find((x) => x.id === id)?.start;
@@ -149,6 +154,125 @@ function simulate(data, ops, today) {
     }
   }
 
+  // ①-b mergeTasks（keepId に mergeIds を吸収し、吸収元は削除）
+  const checkEditable = (t, doing) => {
+    if (isClosed(t)) throw new Error(`タスク ${t.id} は完了しているので、${doing}`);
+    if (t.projectId == null) throw new Error(`タスク ${t.id} はプロジェクトがないので、${doing}`);
+    refuseClosed(w, t.projectId, `${t.id} を${doing}`);
+    if (w.running?.kind === "task" && w.running.taskId === t.id) throw new Error(`タスク ${t.id} は作業中なので、${doing}`);
+  };
+  for (const o of ops.filter((x) => x.op === "mergeTasks")) {
+    const ids = o.mergeIds;
+    if (!Array.isArray(ids) || !ids.length) throw new Error("mergeTasks には mergeIds（吸収するタスクの ID の配列）が必要です");
+    if (new Set([o.keepId, ...ids]).size !== ids.length + 1) throw new Error("mergeTasks の ID が重複しています");
+    const keep = need(o.keepId);
+    const gone = ids.map(need);
+    const all = [keep, ...gone];
+    for (const t of all) {
+      checkEditable(t, "統合できません");
+      if (t.projectId !== keep.projectId) throw new Error(`タスク ${t.id} は別のプロジェクトのタスクです`);
+    }
+    const title = o.title === undefined ? keep.title : String(o.title).trim();
+    if (!title) throw new Error("mergeTasks の title が空です");
+    const goneSet = new Set(ids);
+    const mergedDue = all.map((t) => t.due).reduce(max, "");
+    const starts = all.map((t) => t.start).filter(Boolean).sort();
+    const preds = [...new Set(all.flatMap((t) => t.predecessors ?? []))].filter((p) => p !== keep.id && !goneSet.has(p));
+    if (all.some((t) => t.status !== keep.status)) warnings.push(`統合: ${ids.join("・")} の状態は ${keep.id}（${keep.status}）に合わせます`);
+    // 吸収元の次のタスクは、残す側の次のタスクにする（先に付け替えるので、前のタスクの付け替えで循環すれば updateTask が断る）
+    w = { ...w, tasks: w.tasks.map((t) => (goneSet.has(t.id) || t.id === keep.id || !(t.predecessors ?? []).some((p) => goneSet.has(p)) ? t : { ...t, predecessors: [...new Set(t.predecessors.map((p) => (goneSet.has(p) ? keep.id : p)))] })) };
+    const memo = [keep.memo, ...gone.filter((t) => t.memo).map((t) => `【${t.id} ${t.title}】\n${t.memo}`)].filter(Boolean).join("\n\n");
+    w = updateTask(w, keep.id, { title, memo, predecessors: preds, ...(starts[0] ? { start: starts[0] } : {}) }, today);
+    // チェックリストの項目と作業枠は、残す側へ移す（項目は番号を振り直す。作業枠の ID は全タスクで一意）
+    const items = [...(T(keep.id).checklist ?? [])];
+    let n = items.reduce((m, c) => Math.max(m, Number(/^c(\d+)$/.exec(c.id)?.[1] ?? 0)), 0);
+    for (const t of gone) for (const c of t.checklist ?? []) items.push({ ...c, id: `c${++n}` });
+    w = { ...w, tasks: w.tasks.map((t) => (t.id === keep.id ? { ...t, ...(items.length ? { checklist: items } : {}), sessions: [...(t.sessions ?? []), ...gone.flatMap((g) => g.sessions ?? [])] } : t)) };
+    for (const t of gone) w = deleteTask(w, t.id);
+    if (mergedDue > T(keep.id).due) raise(keep.id, mergedDue, "統合したタスクの期限に合わせた", inboxIds);
+    inboxIds.add(keep.id);
+    structCount++;
+    mergeRows.push({ keepId: keep.id, title, oldTitle: keep.title, mergedIds: ids, mergedTitles: gone.map((t) => t.title), due: T(keep.id).due, checklist: items.length });
+  }
+
+  // ①-c splitTask（元のタスクを 1 つ目にし、2 つ目以降を足して、前のタスクで順に結ぶ。元の次のタスクは、最後の分割の次にする）
+  for (const o of ops.filter((x) => x.op === "splitTask")) {
+    const t = need(o.taskId);
+    checkEditable(t, "分割できません");
+    const parts = o.parts;
+    if (!Array.isArray(parts) || parts.length < 2 || parts.length > 10) throw new Error("splitTask の parts は 2〜10 件にしてください");
+    const used = new Set();
+    const given = parts.map((p, i) => {
+      if (!String(p?.title ?? "").trim()) throw new Error(`splitTask の ${i + 1} 件目に title が必要です`);
+      const hasDue = p.due !== undefined, hasDays = p.businessDays !== undefined;
+      if (i > 0 && hasDue === hasDays) throw new Error(`splitTask の ${i + 1} 件目には due か businessDays のどちらか一方が必要です`);
+      if (i === 0 && hasDays) throw new Error("splitTask の 1 件目（元のタスク）には businessDays は使えません。due で指定してください");
+      for (const c of p.items ?? []) {
+        if (!(t.checklist ?? []).some((x) => x.id === c)) throw new Error(`splitTask: チェックリストの項目 ${c} が ${t.id} にありません`);
+        if (used.has(c)) throw new Error(`splitTask: チェックリストの項目 ${c} が重複しています`);
+        used.add(c);
+      }
+      return p;
+    });
+    // 期限を決める（businessDays は、1 つ前の分割の期限から数える。前の分割より前になる期限は、前の分割に合わせる）
+    const dues = [];
+    given.forEach((p, i) => {
+      let d = i === 0 ? (p.due ?? t.due) : (p.due ?? dueAfter(dues[i - 1], p.businessDays, calendarOf(w.settings)));
+      if (i > 0 && d < dues[i - 1]) { warnings.push(`分割 ${i + 1} 件目「${p.title}」の期限は、前の分割より前なので ${dues[i - 1]} に合わせました`); d = dues[i - 1]; }
+      dues.push(d);
+    });
+    const lowerPred = (t.predecessors ?? []).map((x) => T(x)).filter((x) => x && !isClosed(x)).map((x) => x.due).reduce(max, "");
+    if (lowerPred > dues[0]) warnings.push(`分割 1 件目「${given[0].title}」の期限 ${dues[0]} は、前のタスクの期限 ${lowerPred} より前です`);
+    const lastDue = dues.at(-1);
+    const oldSucc = w.tasks.filter((x) => (x.predecessors ?? []).includes(t.id));
+    const moved = new Set(given.slice(1).flatMap((p) => p.items ?? []));
+    const checklist = (t.checklist ?? []).filter((c) => !moved.has(c.id));
+    // 1 つ目 = 元のタスク（件名と期限、チェックリストの項目の移った分だけ変わる）
+    if (dues[0] !== t.due) setDue(t.id, dues[0], "分割で期限を見直した");
+    w = updateTask(w, t.id, { title: String(given[0].title).trim() }, today);
+    w = { ...w, tasks: w.tasks.map((x) => { if (x.id !== t.id) return x; const { checklist: _, ...rest } = x; return checklist.length ? { ...rest, checklist } : rest; }) };
+    let prev = t.id;
+    const ids = [t.id];
+    const planParts = [{ ...given[0], due: dues[0] }];
+    for (let i = 1; i < given.length; i++) {
+      const p = given[i];
+      const mine = (t.checklist ?? []).filter((c) => (p.items ?? []).includes(c.id)).map((c, k) => ({ ...c, id: `c${k + 1}` }));
+      w = addTask(w, { projectId: t.projectId, title: String(p.title).trim(), due: dues[i], start: null, group: t.group ?? null, subgroup: t.subgroup ?? null, ...(mine.length ? { checklist: mine } : {}) });
+      const id = w.tasks.at(-1).id;
+      w = updateTask(w, id, { predecessors: [prev] }, today);
+      const rest = w.tasks.filter((x) => x.id !== id);
+      rest.splice(rest.findIndex((x) => x.id === prev) + 1, 0, w.tasks.find((x) => x.id === id)); // 直前の分割の直後に並べる
+      w = { ...w, tasks: rest };
+      ids.push(id);
+      prev = id;
+      const { businessDays: _b, ...fixed } = p;
+      planParts.push({ ...fixed, due: dues[i] });
+    }
+    // 元の次のタスクは、最後の分割の次にする。最後の分割の期限より前なら、引き上げる
+    w = { ...w, tasks: w.tasks.map((x) => (oldSucc.some((s2) => s2.id === x.id) ? { ...x, predecessors: [...new Set(x.predecessors.map((p) => (p === t.id ? prev : p)))] } : x)) };
+    for (const s2 of oldSucc) raise(s2.id, lastDue, `前のタスク ${prev} の遅れ`, inboxIds);
+    for (const id of ids) inboxIds.add(id);
+    structCount++;
+    planned.set(o, { ...o, parts: planParts });
+    splitRows.push({ taskId: t.id, oldTitle: t.title, parts: given.map((p, i) => ({ id: ids[i], title: String(p.title).trim(), due: dues[i], businessDays: p.businessDays ?? null, items: i === 0 ? checklist.length : (p.items ?? []).length })) });
+  }
+
+  // ①-d addRule（会議のプロジェクト規則の追加。当たる会議にも付く。手動で付けた会議は変えない）
+  for (const o of ops.filter((x) => x.op === "addRule")) {
+    const keyword = String(o.keyword ?? "").trim();
+    if (!keyword) throw new Error("addRule には keyword が必要です");
+    if (!w.projects.some((p) => p.id === o.projectId)) throw new Error(`プロジェクト ${o.projectId} がありません`);
+    refuseClosed(w, o.projectId, "規則を追加できません");
+    if ((w.settings?.projectRules ?? []).some((r) => String(r.keyword).trim().toLowerCase() === keyword.toLowerCase())) throw new Error(`キーワード「${keyword}」の規則はすでにあります`);
+    const prev = w.events;
+    w = setProjectRule(w, keyword, o.projectId);
+    const hit = [...new Set(w.events.filter((e, i) => e.projectBy === "rule" && e.projectId === o.projectId && !(prev[i].projectBy === "rule" && prev[i].projectId === o.projectId)).map((e) => e.title))];
+    const count = w.events.filter((e, i) => e.projectBy === "rule" && e.projectId === o.projectId && !(prev[i].projectBy === "rule" && prev[i].projectId === o.projectId)).length;
+    if (keyword.length < 3) warnings.push(`規則のキーワード「${keyword}」は短いので、ほかの会議にも当たることがあります`);
+    if (!count) warnings.push(`規則「${keyword}」に当たる会議は、いまありません`);
+    ruleRows.push({ keyword, projectId: o.projectId, reason: String(o.reason ?? ""), meetings: hit.slice(0, 5), meetingCount: count });
+  }
+
   // ② moveDue（日数は、その時点の期限から数える）
   for (const o of ops.filter((x) => x.op === "moveDue")) {
     const id = resolve(o.taskId);
@@ -203,14 +327,17 @@ function simulate(data, ops, today) {
   }
   const addRows = adds.map((o) => { const t = T(refs.get(String(o.ref).trim())); return { ref: String(o.ref).trim(), title: t.title, projectId: t.projectId, group: t.group ?? null, subgroup: t.subgroup ?? null, due: t.due, businessDays: o.businessDays ?? null, start: t.start ?? null, predecessors: o.predecessors ?? [], checklist: (t.checklist ?? []).map((c) => c.text) }; });
   const sections = [];
+  if (mergeRows.length) sections.push({ kind: "merge", rows: mergeRows });
+  if (splitRows.length) sections.push({ kind: "split", rows: splitRows });
+  if (ruleRows.length) sections.push({ kind: "rule", rows: ruleRows });
   if (addRows.length) sections.push({ kind: "add", rows: addRows });
   if (dueRows.length) sections.push({ kind: "due", rows: dueRows });
-  return { data: w, ops: ops.map((o) => planned.get(o) ?? o), sections, warnings, moves, inboxIds: [...inboxIds], addCount };
+  return { data: w, ops: ops.map((o) => planned.get(o) ?? o), sections, warnings, moves, inboxIds: [...inboxIds], addCount, structCount };
 }
 
 /** 変更案の表の同一性（提案と、いまのデータでの計算結果の比較用）。登録する開始日の既定（日付で変わる）と、理由の文は含めない */
 const sectionsKey = (sections) => JSON.stringify(sections.map((s) => [s.kind, s.rows.map((r) =>
-  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : s.kind === "project" ? [r.taskId, r.projectId] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
+  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : s.kind === "project" ? [r.taskId, r.projectId] : s.kind === "merge" ? [r.keepId, r.title, r.mergedIds] : s.kind === "split" ? [r.taskId, r.parts.map((p) => [p.title, p.due, p.items])] : s.kind === "rule" ? [r.keyword, r.projectId, r.meetingCount] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
 
 const count = (sections, kind) => sections.find((s) => s.kind === kind)?.rows.length ?? 0;
 
@@ -218,7 +345,10 @@ const count = (sections, kind) => sections.find((s) => s.kind === kind)?.rows.le
 export function summarizeSections(sections) {
   const n = count(sections, "project");
   if (n) return n === 1 ? "プロジェクトの付与 1 件" : `プロジェクトの候補 ${n} 件`;
-  return `登録 ${count(sections, "add")} 件・期限の変更 ${count(sections, "due")} 件`;
+  const rules = count(sections, "rule");
+  if (rules && !["add", "due", "merge", "split"].some((k) => count(sections, k))) return `規則の追加 ${rules} 件`;
+  const extra = ["merge", "split", "rule"].filter((k) => count(sections, k)).map((k) => `${{ merge: "統合", split: "分割", rule: "規則の追加" }[k]} ${count(sections, k)} 件`);
+  return [`登録 ${count(sections, "add")} 件`, ...extra, `期限の変更 ${count(sections, "due")} 件`].join("・");
 }
 
 /** 操作の計画（データは変えない）。例外: 不明なタスク・プロジェクト、循環、別のプロジェクトの前のタスク、完了済みの moveDue、依頼で受けない op、など */
@@ -250,7 +380,7 @@ export function applyProposal(data, proposal, { reason, cause, today }) {
   if (sectionsKey(s.sections) !== sectionsKey(proposal.sections ?? [])) throw stale();
   const log = [...(s.data.changeLog ?? [])];
   for (const m of s.moves) log.push({ at: today, taskIds: m.taskIds, reason: why, cause, deltaDays: m.deltaDays });
-  if (s.addCount) {
+  if (s.addCount || s.structCount) {
     log.push({ at: today, taskIds: [...s.inboxIds], reason: `受信箱: ${summarizeSections(s.sections)}`, cause: null, deltaDays: 0, source: "inbox" });
   }
   const out = { ...s.data, changeLog: log };

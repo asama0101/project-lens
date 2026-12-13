@@ -539,3 +539,59 @@ test("2 ファイル: 個人ファイルの running は、承認の書き込み�
   assert.deepEqual(rdJson(pp).running, running);
   assert.equal("running" in rdJson(w.data), false);
 });
+
+test("suggest-rules: プロジェクト未設定のこれからの会議があれば規則の提案の依頼を積み、同じ集合・終わっていない同種の依頼があるときは積まない", () => {
+  const w = work();
+  const d = w.json();
+  d.events = d.events.map((e) => (e.projectId ? e : { ...e, date: "2099-01-01" }));
+  w.write(d);
+  const a = run("suggest-rules", w.data);
+  assert.equal(a.status, 0, a.err);
+  assert.equal(a.out.id, "R1");
+  const req = w.json().inbox.requests[0];
+  assert.equal(req.status, "pending");
+  assert.match(req.thread[0].text, /^会議の規則の提案\[#\w+\]（自動）/);
+  assert.match(req.thread[0].text, /部内会議/);
+  assert.equal(run("suggest-rules", w.data).out.id, null, "終わっていない同種の依頼がある");
+  assert.equal(run("reject", w.data, "R1").status, 0);
+  const again = run("suggest-rules", w.data);
+  assert.equal(again.out.id, null);
+  assert.match(again.out.reason, /すでに依頼/);
+});
+
+test("suggest-rules: 未設定の会議がなければ、何も積まない", () => {
+  const w = work();
+  const d = w.json();
+  d.events = d.events.map((e) => ({ ...e, projectId: "AA" }));
+  w.write(d);
+  const r = run("suggest-rules", w.data);
+  assert.equal(r.out.id, null);
+  assert.equal(w.json().inbox?.requests?.length ?? 0, 0);
+});
+
+const CHASE = join(REPO, "tools/chase.js");
+const chase = (input, ...args) => {
+  const r = spawnSync(process.execPath, [CHASE, ...args], { encoding: "utf8", input });
+  let out = null;
+  try { out = JSON.parse(r.stdout); } catch { /* JSON でない出力 */ }
+  return { status: r.status, out, err: r.stderr };
+};
+
+test("chase list / set: 催促の対象を出し、標準入力の文面を下書きとして個人ファイルに保存する。保存後は list から外れる。対象でないタスク・空は失敗", () => {
+  const w = work();
+  const d = w.json();
+  d.tasks = d.tasks.map((t) => (t.id === "AA-0003" ? { ...t, waitingOn: { party: "ベンダーX", since: addDays(today(), -10) } } : t));
+  w.write(d);
+  const l = chase("", "list", w.data);
+  assert.equal(l.status, 0, l.err);
+  assert.ok(l.out.length <= 5 && l.out.some((x) => x.taskId === "AA-0003"), "サンプルのほかの Waiting も、実際の今日では対象になりうる");
+  assert.equal(l.out.find((x) => x.taskId === "AA-0003").party, "ベンダーX");
+  assert.equal(chase("", "set", w.data, "AA-0003").status, 1, "空の文面");
+  assert.equal(chase("文面", "set", w.data, "AA-0004").status, 1, "催促の対象でない");
+  const s = chase("お世話になっております。納期のご回答をお願いします。", "set", w.data, "AA-0003");
+  assert.equal(s.status, 0, s.err);
+  assert.equal(w.json().chaseDrafts["AA-0003"].text, "お世話になっております。納期のご回答をお願いします。");
+  assert.equal(JSON.parse(readFileSync(join(w.dir, "personal.json"), "utf8")).chaseDrafts["AA-0003"].text.slice(0, 5), "お世話にな", "個人ファイルに入る");
+  assert.equal(JSON.parse(readFileSync(w.data, "utf8")).chaseDrafts, undefined, "共有ファイルには入らない");
+  assert.ok(!chase("", "list", w.data).out.some((x) => x.taskId === "AA-0003"));
+});

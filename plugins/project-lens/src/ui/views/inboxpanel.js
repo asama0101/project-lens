@@ -42,14 +42,27 @@ function projectSectionHtml(data, s, id, pick = 0) {
   return `<div class="ib-sec"><b>プロジェクトの候補（${esc(t.taskId)}「${esc(t.title)}」）</b><ul class="ib-picks">${items}</ul></div>`;
 }
 
-function sectionHtml(s) {
+function sectionHtml(s, data) {
+  if (s.kind === "rule") {
+    const name = (pid) => (data.projects ?? []).find((p) => p.id === pid)?.name ?? pid;
+    const rows = s.rows.map((r) => `<tr><td>${esc(r.keyword)}</td><td>${esc(name(r.projectId))}</td><td class="mono">${esc(r.meetingCount)}</td><td>${r.meetings.map(esc).join("<br>")}</td><td>${esc(r.reason)}</td></tr>`).join("");
+    return `<div class="ib-sec"><b>会議の規則の追加（${s.rows.length} 件）</b><table class="tbl"><thead><tr><th>キーワード</th><th>プロジェクト</th><th>当たる会議</th><th>会議の件名</th><th>理由</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  if (s.kind === "merge") {
+    const rows = s.rows.map((r) => `<tr><td class="id">${esc(r.keepId)}</td><td>${esc(r.title)}${r.oldTitle !== r.title ? ` <span class="muted">（旧: ${esc(r.oldTitle)}）</span>` : ""}</td><td>${r.mergedIds.map((id, i) => `<span class="mono">${esc(id)}</span> ${esc(r.mergedTitles[i])}`).join("<br>")}</td><td class="mono">${fmtMD(r.due)}</td><td class="mono">${esc(r.checklist)}</td></tr>`).join("");
+    return `<div class="ib-sec"><b>タスクの統合（${s.rows.length} 件。吸収元は削除されます）</b><table class="tbl"><thead><tr><th>残す ID</th><th>件名</th><th>吸収して削除</th><th>期限</th><th>項目</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  if (s.kind === "split") {
+    const rows = s.rows.flatMap((r) => r.parts.map((p, i) => `<tr><td class="id">${i === 0 ? esc(r.taskId) : "新規"}</td><td>${esc(p.title)}${i === 0 && r.oldTitle !== p.title ? ` <span class="muted">（旧: ${esc(r.oldTitle)}）</span>` : ""}</td><td class="mono">${esc(p.businessDays ?? "—")}</td><td class="mono">${fmtMD(p.due)}</td><td class="mono">${esc(p.items)}</td></tr>`)).join("");
+    return `<div class="ib-sec"><b>タスクの分割（${s.rows.length} 件。前のタスクで順に結びます）</b><table class="tbl"><thead><tr><th>ID</th><th>件名</th><th>営業日</th><th>期限</th><th>項目</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
   if (s.kind === "due") {
     const rows = s.rows.map((r) => `<tr><td class="id">${esc(r.taskId)}</td><td>${esc(r.title)}</td><td class="mono">${fmtMD(r.oldDue)}</td><td class="mono"><b>${fmtMD(r.newDue)}</b></td><td>${esc(r.reason)}</td></tr>`).join("");
     return `<div class="ib-sec"><b>期限の変更（${s.rows.length} 件）</b><table class="tbl"><thead><tr><th>ID</th><th>件名</th><th>旧期限</th><th>新期限</th><th>理由</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   if (s.kind === "add") {
-    const rows = s.rows.map((r, i) => `<tr data-row="${i + 1}"><td class="mono">${i + 1}</td><td>${esc(r.title)}${(r.checklist ?? []).length ? ` <span class="muted">（項目 ${r.checklist.length} 件）</span>` : ""}</td><td>${r.group ? esc(r.group) : "（なし）"}${r.subgroup ? ` ▸ ${esc(r.subgroup)}` : ""}</td><td class="mono">${esc(r.businessDays ?? "—")}</td><td class="mono">${fmtMD(r.due)}</td><td class="mono">${(r.predecessors ?? []).length ? esc(r.predecessors.join(", ")) : "—"}</td></tr>`).join("");
-    return `<div class="ib-sec"><b>タスクの登録（${s.rows.length} 件）</b><table class="tbl"><thead><tr><th>#</th><th>件名</th><th>大項目 ▸ 中項目</th><th>営業日</th><th>期限</th><th>前のタスク</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    const rows = s.rows.map((r, i) => `<tr data-row="${i + 1}"><td class="mono">${i + 1}</td><td>${esc(r.title)}${(r.checklist ?? []).length ? ` <span class="muted">（項目 ${r.checklist.length} 件）</span>` : ""}</td><td>${r.group ? esc(r.group) : "（なし）"}${r.subgroup ? ` ▸ ${esc(r.subgroup)}` : ""}</td><td class="mono">${esc(r.businessDays ?? "—")}</td><td class="mono">${r.start ? fmtMD(r.start) : "—"}</td><td class="mono">${fmtMD(r.due)}</td><td class="mono">${(r.predecessors ?? []).length ? esc(r.predecessors.join(", ")) : "—"}</td></tr>`).join("");
+    return `<div class="ib-sec"><b>タスクの登録（${s.rows.length} 件）</b><table class="tbl"><thead><tr><th>#</th><th>件名</th><th>大項目 ▸ 中項目</th><th>営業日</th><th>開始</th><th>期限</th><th>前のタスク</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   return "";
 }
@@ -62,9 +75,9 @@ function detailHtml(data, r, ui) {
     const reason = ui.reasons?.[r.id] ?? p.reason ?? "";
     const cause = ui.causes?.[r.id] ?? p.cause ?? "その他";
     const warns = (p.warnings ?? []).map((w) => `<div class="ib-warn">${esc(w)}</div>`).join("");
-    const onlyProject = p.sections.length > 0 && p.sections.every((s) => s.kind === "project"); // 候補を選ぶだけの提案。原因・理由は変更履歴に残らないので出さない
-    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => (s.kind === "project" ? projectSectionHtml(data, s, r.id, ui.picks?.[r.id]) : sectionHtml(s))).join("")}${warns}
-      ${onlyProject ? "" : `<div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+    const noLog = p.sections.length > 0 && p.sections.every((s) => s.kind === "project" || s.kind === "rule"); // 候補を選ぶだけ・会議の規則を足すだけの提案。日程が動かず、原因・理由は変更履歴に残らないので出さない
+    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => (s.kind === "project" ? projectSectionHtml(data, s, r.id, ui.picks?.[r.id]) : sectionHtml(s, data))).join("")}${warns}
+      ${noLog ? "" : `<div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       <label style="flex:1 1 220px">変更履歴に残す理由<input class="in" data-ib-reason="${esc(r.id)}" value="${esc(reason)}" aria-label="変更履歴に残す理由"></label></div>`}
       <div class="ib-act"><button class="btn primary" data-ib-approve="${esc(r.id)}">承認して反映する</button><button class="btn" data-ib-reject="${esc(r.id)}">却下する</button></div>
       <div class="ib-ctl"><input class="in" data-ib-reply="${esc(r.id)}" value="${esc(ui.replies?.[r.id] ?? "")}" placeholder="修正の依頼（例: AA-0005 は 5 営業日にして）" aria-label="修正の依頼" style="flex:1 1 240px"><button class="btn warm" data-ib-replysend="${esc(r.id)}">修正を依頼する</button></div></div>`;

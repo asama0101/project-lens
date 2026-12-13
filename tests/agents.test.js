@@ -105,10 +105,10 @@ test("inbox: addTask は businessDays（due と排他）で営業日を書き、
   assert.doesNotMatch(t, /期限が書かれていない/);
 });
 
-test("inbox: 依頼で受ける操作は addTask・moveDue・setProject の 3 種類で、ref を他の操作から指せることが書かれている。画面で行う操作は ask で案内する", () => {
+test("inbox: 依頼で受ける操作は addTask・mergeTasks・splitTask・moveDue・setProject・addRule の 6 種類で、ref を他の操作から指せることが書かれている。画面で行う操作は ask で案内する", () => {
   const t = read("agents/inbox.md");
-  assert.ok(t.includes("3 種類だけ"));
-  for (const op of ["moveDue", "addTask", "setProject"]) assert.ok(t.includes(`"op":"${op}"`), op);
+  assert.ok(t.includes("6 種類だけ"));
+  for (const op of ["moveDue", "addTask", "mergeTasks", "splitTask", "setProject", "addRule"]) assert.ok(t.includes(`"op":"${op}"`), op);
   for (const op of ["addPred", "addProject", "setStatus", "setImportance", "removeTask", "removeProject", "addMilestone", "addChecklistItem"]) assert.ok(!t.includes(`"op":"${op}"`), `${op} は書かない`);
   assert.ok(t.includes("3〜5 件"));
   assert.match(t, /ref.*moveDue|predecessors.*ref/);

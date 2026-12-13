@@ -13,9 +13,9 @@ export const HOLIDAY_KINDS = ["祝日", "有給", "その他"];
 /** 期限が今日からこれ以上（日）離れていたら、年の打ち間違いとして注意に出す */
 const FAR_DAYS = 3650;
 const REQUEST_STATUS = ["pending", "working", "question", "proposed", "applied", "rejected", "failed"];
-export const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem", "setProject"];
+export const OP_KINDS = ["moveDue", "addPred", "removePred", "addTask", "addProject", "setStatus", "setImportance", "updateProject", "removeTask", "removeProject", "addMilestone", "moveMilestone", "removeMilestone", "addChecklistItem", "setChecklistDone", "setChecklistText", "removeChecklistItem", "setProject", "mergeTasks", "splitTask", "addRule"];
 /** 新しい依頼（提案・承認）で受ける操作。OP_KINDS は、保存済みの proposal.ops の検証用に残す */
-export const PROPOSE_OPS = ["addTask", "moveDue", "setProject"];
+export const PROPOSE_OPS = ["addTask", "mergeTasks", "splitTask", "moveDue", "setProject", "addRule"];
 
 /** 終わったタスク（Done・Cancelled）か */
 export const isClosed = (t) => t.status === "Done" || t.status === "Cancelled";
@@ -301,6 +301,12 @@ export function validate(data, now = nowLocal()) {
         });
       }
     }
+  }
+
+  const cd = data.chaseDrafts;
+  if (cd != null) {
+    if (typeof cd !== "object" || Array.isArray(cd)) err("chaseDrafts: オブジェクトにしてください");
+    else for (const [id, d] of Object.entries(cd)) if (typeof d?.text !== "string" || !d.text || typeof d.party !== "string") err(`chaseDrafts.${id}: text と party（文字列）が必要です`);
   }
 
   const rn = data.running;

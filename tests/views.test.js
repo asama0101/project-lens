@@ -7,7 +7,7 @@ import { renderGantt, CLOSED_HIDDEN, assignLevels, layoutMilestones, needsWrap, 
 import { slotHtml, doneAskHtml, projectCloseAskHtml } from "../plugins/project-lens/src/ui/views/prio.js";
 import * as prioModule from "../plugins/project-lens/src/ui/views/prio.js";
 import { renderSettings, refreshFoldBadge } from "../plugins/project-lens/src/ui/views/settings.js";
-import { checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
+import { fmtMD, checkMeterHtml, dateInputHtml, PROJECT_STATUS_CLASS } from "../plugins/project-lens/src/ui/common.js";
 import { foldKey } from "../plugins/project-lens/src/core/groups.js";
 import { checklistEditorHtml } from "../plugins/project-lens/src/ui/views/checklist.js";
 import { renderTaskPop, predEditHtml, predOptionsHtml, predPick } from "../plugins/project-lens/src/ui/views/taskpop.js";
@@ -1184,6 +1184,27 @@ test("受信箱の提案カード: 登録の表に「営業日」の列（無い
   assert.ok(tr(1).includes('<td class="mono">14</td>') && tr(2).includes('<td class="mono">—</td>'));
   assert.match(html, /<button class="btn warm" data-ib-replysend=/);
   assert.match(html, /<button class="btn primary" data-ib-approve=/);
+});
+
+test("受信箱の提案カード: 登録の表に「開始」の列（開始日がある行は日付、無い行は —）", () => {
+  const rows = [
+    { ref: "t1", title: "機器の発注", projectId: "AA", group: null, subgroup: null, due: "2026-11-03", businessDays: null, start: "2026-10-21", predecessors: [] },
+    { ref: "t2", title: "納品確認", projectId: "AA", group: null, subgroup: null, due: "2026-11-08", businessDays: null, start: null, predecessors: ["t1"] },
+  ];
+  const html = cardOf([{ kind: "add", rows }]);
+  assert.ok(html.includes("<th>開始</th>"));
+  const tr = (n) => html.match(new RegExp(`<tr data-row="${n}">[\\s\\S]*?</tr>`))[0];
+  assert.ok(tr(1).includes(`<td class="mono">${fmtMD("2026-10-21")}</td>`));
+  assert.ok(!tr(2).includes("<td class=\"mono\">10/21"));
+});
+
+test("受信箱の提案カード: 会議の規則だけの提案には、原因・理由の欄を出さない。登録と一緒なら出す", () => {
+  const rule = { kind: "rule", rows: [{ keyword: "拠点B 回線", projectId: "AA", reason: "共通", meetings: ["拠点B 回線 進捗会"], meetingCount: 1 }] };
+  const only = cardOf([rule]);
+  assert.ok(only.includes("会議の規則の追加（1 件）") && only.includes("拠点B 回線 進捗会"));
+  assert.ok(!only.includes("data-ib-cause") && !only.includes("data-ib-reason") && only.includes("data-ib-approve"));
+  const row = { ref: "t1", title: "x", projectId: "AA", group: null, subgroup: null, due: "2026-11-03", businessDays: null, start: null, predecessors: [] };
+  assert.ok(cardOf([rule, { kind: "add", rows: [row] }]).includes("data-ib-cause"));
 });
 
 test("slotHtml: 枠の時刻はエスケープする", () => {
@@ -3097,6 +3118,17 @@ test("右の列: 催促の対象があるとき、『候補』の上に『催促
   assert.ok(p.includes('aria-label="催促"') && p.includes("<h2>催促（2 件）</h2>"), p);
   assert.ok(html.indexOf('class="panel tdchase"') >= 0 && html.indexOf('class="panel tdchase"') < html.indexOf('class="panel prio tdweek'));
   assert.ok(!tdHtml(tdData()).includes("tdchase"), "0 件");
+});
+
+test("右の列: 催促の下書きがあれば、行に折りたたみで文面（エスケープ済み）とコピーのボタンが出る。待ち先が変わって古くなった下書きは出ない", () => {
+  const d = chData();
+  const w = d.tasks.find((t) => t.id === "AA-0010").waitingOn;
+  d.chaseDrafts = { "AA-0010": { party: w.party, since: w.since, expected: w.expected, text: "お世話になっております。<b>ご回答</b>をお願いします。", at: "2026-10-21T01:00:00.000Z" } };
+  const a = chRow(tdHtml(d), "AA-0010");
+  assert.ok(a.includes("催促の文面の下書き") && a.includes('data-chasecopy="AA-0010"') && a.includes("&lt;b&gt;ご回答&lt;/b&gt;") && !a.includes("<b>ご回答</b>"));
+  d.chaseDrafts["AA-0010"].party = "別の会社";
+  assert.ok(!chRow(tdHtml(d), "AA-0010").includes("data-chasecopy"), "古い下書き");
+  assert.ok(!chRow(tdHtml(chData()), "AA-0011").includes("data-chasecopy"), "下書きなし");
 });
 
 test("右の列: 催促の行に、プロジェクト名・件名・待ち先と『N 日超過』／『回答待ち N 日』・2 つのボタン。待ち先が空は『待ち先: 未設定』。ID は出ない", () => {
