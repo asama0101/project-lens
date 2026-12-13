@@ -52,8 +52,10 @@ const COMMANDS = {
     const ops = readJson(opsFile);
     let plan = planOps(d, ops, { today: today() });
     // 営業日で期限を置く提案は、日本の祝日が未取得・古い・範囲外なら、提案の前に取得する（取れなくても提案は止めず、注意に書く）
-    if (ops.some((x) => x.op === "addTask" && x.businessDays !== undefined)) {
-      const lastDue = (s) => s.sections.flatMap((x) => x.rows).filter((r) => r.businessDays != null).map((r) => r.due).sort().at(-1);
+    // addTask の businessDays と、splitTask の parts の businessDays（どちらも営業日で期限を置く）
+    const usesBusinessDays = (x) => (x.op === "addTask" && x.businessDays !== undefined) || (x.op === "splitTask" && (x.parts ?? []).some((p) => p.businessDays !== undefined));
+    if (ops.some(usesBusinessDays)) {
+      const lastDue = (s) => s.sections.flatMap((x) => x.rows.flatMap((r) => (r.parts ?? [r]))).filter((r) => r.businessDays != null).map((r) => r.due).sort().at(-1);
       if (needsHolidayUpdate(d.settings, lastDue(plan)).need) {
         let nationalHolidays = null;
         try { nationalHolidays = await fetchHolidays(); } catch { /* 下で注意に書く */ }

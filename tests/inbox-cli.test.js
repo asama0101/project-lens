@@ -311,6 +311,16 @@ test("propose(businessDays): 祝日が未取得・取得から 30 日超・範�
   }
 });
 
+test("propose(splitTask の businessDays): addTask と同じく、祝日を取得してから営業日を数える（失敗したときは warnings）", async () => {
+  const w = ready(work());
+  const ops = [{ op: "splitTask", taskId: "AA-0005", parts: [{ title: "前半" }, { title: "後半", businessDays: 3 }] }];
+  const s = await holidayServer(500);
+  const r = await runWith(s.url, "propose", w.data, "R1", w.put("split.json", ops));
+  await s.close();
+  assert.equal(r.status, 0, r.err);
+  assert.ok(r.out.warnings.some((x) => x.includes("祝日を取得できませんでした")), JSON.stringify(r.out.warnings));
+});
+
 test("propose(businessDays): 取得に失敗しても提案は作られ、warnings に書かれ、祝日は保存されない", async () => {
   const w = ready(work());
   const s = await holidayServer(500);
