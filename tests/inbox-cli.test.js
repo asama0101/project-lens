@@ -539,3 +539,32 @@ test("2 ファイル: 個人ファイルの running は、承認の書き込み�
   assert.deepEqual(rdJson(pp).running, running);
   assert.equal("running" in rdJson(w.data), false);
 });
+
+test("suggest-rules: プロジェクト未設定のこれからの会議があれば規則の提案の依頼を積み、同じ集合・終わっていない同種の依頼があるときは積まない", () => {
+  const w = work();
+  const d = w.json();
+  d.events = d.events.map((e) => (e.projectId ? e : { ...e, date: "2099-01-01" }));
+  w.write(d);
+  const a = run("suggest-rules", w.data);
+  assert.equal(a.status, 0, a.err);
+  assert.equal(a.out.id, "R1");
+  const req = w.json().inbox.requests[0];
+  assert.equal(req.status, "pending");
+  assert.match(req.thread[0].text, /^会議の規則の提案\[#\w+\]（自動）/);
+  assert.match(req.thread[0].text, /部内会議/);
+  assert.equal(run("suggest-rules", w.data).out.id, null, "終わっていない同種の依頼がある");
+  assert.equal(run("reject", w.data, "R1").status, 0);
+  const again = run("suggest-rules", w.data);
+  assert.equal(again.out.id, null);
+  assert.match(again.out.reason, /すでに依頼/);
+});
+
+test("suggest-rules: 未設定の会議がなければ、何も積まない", () => {
+  const w = work();
+  const d = w.json();
+  d.events = d.events.map((e) => ({ ...e, projectId: "AA" }));
+  w.write(d);
+  const r = run("suggest-rules", w.data);
+  assert.equal(r.out.id, null);
+  assert.equal(w.json().inbox?.requests?.length ?? 0, 0);
+});

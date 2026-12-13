@@ -42,7 +42,12 @@ function projectSectionHtml(data, s, id, pick = 0) {
   return `<div class="ib-sec"><b>プロジェクトの候補（${esc(t.taskId)}「${esc(t.title)}」）</b><ul class="ib-picks">${items}</ul></div>`;
 }
 
-function sectionHtml(s) {
+function sectionHtml(s, data) {
+  if (s.kind === "rule") {
+    const name = (pid) => (data.projects ?? []).find((p) => p.id === pid)?.name ?? pid;
+    const rows = s.rows.map((r) => `<tr><td>${esc(r.keyword)}</td><td>${esc(name(r.projectId))}</td><td class="mono">${esc(r.meetingCount)}</td><td>${r.meetings.map(esc).join("<br>")}</td><td>${esc(r.reason)}</td></tr>`).join("");
+    return `<div class="ib-sec"><b>会議の規則の追加（${s.rows.length} 件）</b><table class="tbl"><thead><tr><th>キーワード</th><th>プロジェクト</th><th>当たる会議</th><th>会議の件名</th><th>理由</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
   if (s.kind === "merge") {
     const rows = s.rows.map((r) => `<tr><td class="id">${esc(r.keepId)}</td><td>${esc(r.title)}${r.oldTitle !== r.title ? ` <span class="muted">（旧: ${esc(r.oldTitle)}）</span>` : ""}</td><td>${r.mergedIds.map((id, i) => `<span class="mono">${esc(id)}</span> ${esc(r.mergedTitles[i])}`).join("<br>")}</td><td class="mono">${fmtMD(r.due)}</td><td class="mono">${esc(r.checklist)}</td></tr>`).join("");
     return `<div class="ib-sec"><b>タスクの統合（${s.rows.length} 件。吸収元は削除されます）</b><table class="tbl"><thead><tr><th>残す ID</th><th>件名</th><th>吸収して削除</th><th>期限</th><th>項目</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -71,7 +76,7 @@ function detailHtml(data, r, ui) {
     const cause = ui.causes?.[r.id] ?? p.cause ?? "その他";
     const warns = (p.warnings ?? []).map((w) => `<div class="ib-warn">${esc(w)}</div>`).join("");
     const onlyProject = p.sections.length > 0 && p.sections.every((s) => s.kind === "project"); // 候補を選ぶだけの提案。原因・理由は変更履歴に残らないので出さない
-    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => (s.kind === "project" ? projectSectionHtml(data, s, r.id, ui.picks?.[r.id]) : sectionHtml(s))).join("")}${warns}
+    return `<div class="ib-card">${threadHtml(r)}${p.sections.map((s) => (s.kind === "project" ? projectSectionHtml(data, s, r.id, ui.picks?.[r.id]) : sectionHtml(s, data))).join("")}${warns}
       ${onlyProject ? "" : `<div class="ib-ctl"><label>原因<select class="in" data-ib-cause="${esc(r.id)}" aria-label="原因">${CAUSES.map((c) => `<option${c === cause ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       <label style="flex:1 1 220px">変更履歴に残す理由<input class="in" data-ib-reason="${esc(r.id)}" value="${esc(reason)}" aria-label="変更履歴に残す理由"></label></div>`}
       <div class="ib-act"><button class="btn primary" data-ib-approve="${esc(r.id)}">承認して反映する</button><button class="btn" data-ib-reject="${esc(r.id)}">却下する</button></div>

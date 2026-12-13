@@ -1,10 +1,11 @@
-// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask・mergeTasks・splitTask・moveDue・setProject（PROPOSE_OPS）。
+// 受信箱の依頼の「変更の操作（ops）」の計画と適用。HTML と CLI（tools/inbox.js）が共有する。受ける操作は addTask・mergeTasks・splitTask・moveDue・setProject・addRule（PROPOSE_OPS）。
 // setProject は、プロジェクトなしのタスク 1 つに付けるプロジェクトの候補（1〜3 件）で、ほかの操作と同じ依頼にしない。承認するときは、候補を 1 つ選ぶ（pickCandidate）。
 // 計画（planOps）は、操作を作業用のコピーに当てて、変更案の表・警告を作る。データは変えない。
 // 適用（applyProposal）は、いまのデータで同じ手順をもう一度計算して、提案の表と同じときだけ、変更履歴を足して返す。
 // 当てる順: addTask（前のタスクは足し終えてから結ぶ）→ mergeTasks → splitTask → moveDue（それぞれ書かれた順）。次のタスクの動きは computeImpact の規則に合わせる。
 import { diffDays, dueAfter } from "../core/dates.js";
 import { calendarOf, offDayChecker } from "../core/holidays.js";
+import { setProjectRule } from "../core/rules.js";
 import { computeImpact } from "../core/impact.js";
 import { CAUSES, PROPOSE_OPS, isClosed, isProjectClosed, validate } from "../core/schema.js";
 import { getRequest, markApplied, markFailed } from "../core/inbox.js";
@@ -69,6 +70,7 @@ function simulate(data, ops, today) {
   let structCount = 0;          // 統合・分割の件数（変更履歴の「受信箱」の記録に載せる）
   const mergeRows = [];
   const splitRows = [];
+  const ruleRows = [];
 
   const setDue = (id, due, reason) => {
     const start = w.tasks.find((x) => x.id === id)?.start;
@@ -255,6 +257,22 @@ function simulate(data, ops, today) {
     splitRows.push({ taskId: t.id, oldTitle: t.title, parts: given.map((p, i) => ({ id: ids[i], title: String(p.title).trim(), due: dues[i], businessDays: p.businessDays ?? null, items: i === 0 ? checklist.length : (p.items ?? []).length })) });
   }
 
+  // ①-d addRule（会議のプロジェクト規則の追加。当たる会議にも付く。手動で付けた会議は変えない）
+  for (const o of ops.filter((x) => x.op === "addRule")) {
+    const keyword = String(o.keyword ?? "").trim();
+    if (!keyword) throw new Error("addRule には keyword が必要です");
+    if (!w.projects.some((p) => p.id === o.projectId)) throw new Error(`プロジェクト ${o.projectId} がありません`);
+    refuseClosed(w, o.projectId, "規則を追加できません");
+    if ((w.settings?.projectRules ?? []).some((r) => String(r.keyword).trim().toLowerCase() === keyword.toLowerCase())) throw new Error(`キーワード「${keyword}」の規則はすでにあります`);
+    const prev = w.events;
+    w = setProjectRule(w, keyword, o.projectId);
+    const hit = [...new Set(w.events.filter((e, i) => e.projectBy === "rule" && e.projectId === o.projectId && !(prev[i].projectBy === "rule" && prev[i].projectId === o.projectId)).map((e) => e.title))];
+    const count = w.events.filter((e, i) => e.projectBy === "rule" && e.projectId === o.projectId && !(prev[i].projectBy === "rule" && prev[i].projectId === o.projectId)).length;
+    if (keyword.length < 3) warnings.push(`規則のキーワード「${keyword}」は短いので、ほかの会議にも当たることがあります`);
+    if (!count) warnings.push(`規則「${keyword}」に当たる会議は、いまありません`);
+    ruleRows.push({ keyword, projectId: o.projectId, reason: String(o.reason ?? ""), meetings: hit.slice(0, 5), meetingCount: count });
+  }
+
   // ② moveDue（日数は、その時点の期限から数える）
   for (const o of ops.filter((x) => x.op === "moveDue")) {
     const id = resolve(o.taskId);
@@ -311,6 +329,7 @@ function simulate(data, ops, today) {
   const sections = [];
   if (mergeRows.length) sections.push({ kind: "merge", rows: mergeRows });
   if (splitRows.length) sections.push({ kind: "split", rows: splitRows });
+  if (ruleRows.length) sections.push({ kind: "rule", rows: ruleRows });
   if (addRows.length) sections.push({ kind: "add", rows: addRows });
   if (dueRows.length) sections.push({ kind: "due", rows: dueRows });
   return { data: w, ops: ops.map((o) => planned.get(o) ?? o), sections, warnings, moves, inboxIds: [...inboxIds], addCount, structCount };
@@ -318,7 +337,7 @@ function simulate(data, ops, today) {
 
 /** 変更案の表の同一性（提案と、いまのデータでの計算結果の比較用）。登録する開始日の既定（日付で変わる）と、理由の文は含めない */
 const sectionsKey = (sections) => JSON.stringify(sections.map((s) => [s.kind, s.rows.map((r) =>
-  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : s.kind === "project" ? [r.taskId, r.projectId] : s.kind === "merge" ? [r.keepId, r.title, r.mergedIds] : s.kind === "split" ? [r.taskId, r.parts.map((p) => [p.title, p.due, p.items])] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
+  s.kind === "due" ? [r.taskId, r.oldDue, r.newDue] : s.kind === "project" ? [r.taskId, r.projectId] : s.kind === "merge" ? [r.keepId, r.title, r.mergedIds] : s.kind === "split" ? [r.taskId, r.parts.map((p) => [p.title, p.due, p.items])] : s.kind === "rule" ? [r.keyword, r.projectId, r.meetingCount] : [r.ref, r.title, r.projectId, r.group, r.subgroup, r.due, r.predecessors, r.checklist])]));
 
 const count = (sections, kind) => sections.find((s) => s.kind === kind)?.rows.length ?? 0;
 
@@ -326,7 +345,9 @@ const count = (sections, kind) => sections.find((s) => s.kind === kind)?.rows.le
 export function summarizeSections(sections) {
   const n = count(sections, "project");
   if (n) return n === 1 ? "プロジェクトの付与 1 件" : `プロジェクトの候補 ${n} 件`;
-  const extra = ["merge", "split"].filter((k) => count(sections, k)).map((k) => `${k === "merge" ? "統合" : "分割"} ${count(sections, k)} 件`);
+  const rules = count(sections, "rule");
+  if (rules && !["add", "due", "merge", "split"].some((k) => count(sections, k))) return `規則の追加 ${rules} 件`;
+  const extra = ["merge", "split", "rule"].filter((k) => count(sections, k)).map((k) => `${{ merge: "統合", split: "分割", rule: "規則の追加" }[k]} ${count(sections, k)} 件`);
   return [`登録 ${count(sections, "add")} 件`, ...extra, `期限の変更 ${count(sections, "due")} 件`].join("・");
 }
 

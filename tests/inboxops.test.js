@@ -559,3 +559,28 @@ test("mergeTasks: 吸収元のメモは【ID 件名】つきで残す側のメ�
   const out = apply(load(), [{ op: "mergeTasks", keepId: "AA-0004", mergeIds: ["AA-0003"] }]);
   assert.equal(task(out, "AA-0004").memo, "【AA-0003 機器の発注（ベンダーX）】\n納期回答待ち");
 });
+
+test("addRule: 当たる会議（手動でないもの）にプロジェクトが付き、変更案の表に件数と件名が出る。承認で settings.projectRules に入る。変更履歴は足さない", () => {
+  const d = load();
+  const ops = [{ op: "addRule", keyword: "部内会議", projectId: "AA", reason: "件名に共通" }];
+  const p = planOps(d, ops, { today: TODAY });
+  const row = p.sections.find((s) => s.kind === "rule").rows[0];
+  assert.deepEqual([row.keyword, row.projectId, row.meetingCount, row.meetings], ["部内会議", "AA", 1, ["部内会議"]]);
+  assert.equal(summarizeSections(p.sections), "規則の追加 1 件");
+  const out = apply(d, ops);
+  assert.deepEqual(out.settings.projectRules.at(-1), { keyword: "部内会議", projectId: "AA" });
+  assert.equal(out.events.find((e) => e.title === "部内会議").projectId, "AA");
+  assert.equal(out.changeLog.length, d.changeLog.length);
+  assert.deepEqual(validate(out).errors, []);
+});
+
+test("addRule: 同じキーワード・不明なプロジェクト・空のキーワード・完了したプロジェクトは例外。短い語・当たる会議がないときは警告", () => {
+  const d = load();
+  const bad = (op, re) => assert.throws(() => planOps(d, [{ op: "addRule", ...op }], { today: TODAY }), re);
+  bad({ keyword: "ベンダーX", projectId: "AA" }, /すでに/);
+  bad({ keyword: "x会議", projectId: "ZZ" }, /ZZ/);
+  bad({ keyword: " ", projectId: "AA" }, /keyword/);
+  const w = planOps(d, [{ op: "addRule", keyword: "部内", projectId: "AA" }, { op: "addRule", keyword: "存在しない会議名", projectId: "AA" }], { today: TODAY }).warnings;
+  assert.ok(w.some((x) => /「部内」は短い/.test(x)));
+  assert.ok(w.some((x) => /「存在しない会議名」に当たる会議は、いまありません/.test(x)));
+});

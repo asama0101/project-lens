@@ -1,7 +1,7 @@
 ---
 name: watch
 description: HTML の「Claude Code に依頼する」から届く依頼を、見張って処理する。見張っている間、予定表の会議も最新に保つ。HTML に「Claude Code が見ています」と出る。「見張りをやめて」と言われたら止める。
-allowed-tools: 'Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" wait *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" get *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" reject *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/holidays.js" ensure *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/mcpconf.js" --data "${CLAUDE_PLUGIN_DATA}" show) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/intake.js" fetched-remove *)'
+allowed-tools: 'Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" wait *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" get *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" reject *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" suggest-rules *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/holidays.js" ensure *) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/mcpconf.js" --data "${CLAUDE_PLUGIN_DATA}" show) Bash(node "${CLAUDE_PLUGIN_ROOT}/tools/intake.js" fetched-remove *)'
 disable-model-invocation: true
 ---
 
@@ -33,6 +33,7 @@ HTML の「Claude Code に依頼する」の受信箱を見張ります。依頼
 | 0 | 祝日を更新する | 実行した（失敗しても続ける） |
 | 1 | Monitor で受信箱の見張りを始める | タスク ID を覚えた |
 | 1.5 | 予定表を取得し、取り込みをバックグラウンドで頼む | 頼んだ（または更新しないと伝えた） |
+| 1.6 | プロジェクト未設定の会議があれば、規則の追加案の依頼を積む | 実行した（積まなくてもよい） |
 | 2 | 届いた依頼を、`project-lens:inbox` に処理させる | 依頼ごとに頼んだ |
 | 3 | 端末での承認・却下を実行する | 実行した |
 | 4 | 30 分で見張りが終わったら、張り直す | 張り直した |
@@ -86,6 +87,17 @@ node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" wait ".project-lens/data.json"
    ```
 6. エージェントの報告が届いたら、`blocked`・`warnings`・保留（`held`）も含めて、**そのまま利用者に伝えます**。
 7. 予定表の MCP が未指定のとき、取得に失敗したときは、データは変わりません。どの場合も、見張りは続けます。
+
+### 手順1.6: 会議の規則の追加案を依頼する
+目的: プロジェクト未設定の会議を、規則（キーワード）で付けられるように、案を作らせる。手順 1.5 のあと（予定表を更新しなかったときも）、見張りの開始と張り直しのたびに 1 回実行する。
+
+```
+node "${CLAUDE_PLUGIN_ROOT}/tools/inbox.js" suggest-rules ".project-lens/data.json"
+```
+
+- プロジェクト未設定の、これからの会議があるときだけ、依頼（本文の先頭が「会議の規則の提案」）を 1 件積みます。積むと、手順 2 のイベントで届くので、そこで `project-lens:inbox` が処理します。出力の `id` が null のときは、積んでいません（`reason` に理由。伝えなくてよい）。
+- 同じ会議の集合は、二度は依頼しません。終わっていない同種の依頼があるときも、積みません。
+- 利用者には、積んだときだけ「会議の規則の提案を依頼しました（<ID>）」と 1 行で伝えます。
 
 ### 手順2: 届いた依頼を処理させる
 目的: イベントの種類を見分け、依頼を `project-lens:inbox` に渡す。
