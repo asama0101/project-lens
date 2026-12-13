@@ -1478,6 +1478,12 @@ function validate(data, now = nowLocal()) {
     }
   }
 
+  const cd = data.chaseDrafts;
+  if (cd != null) {
+    if (typeof cd !== "object" || Array.isArray(cd)) err("chaseDrafts: オブジェクトにしてください");
+    else for (const [id, d] of Object.entries(cd)) if (typeof d?.text !== "string" || !d.text || typeof d.party !== "string") err(`chaseDrafts.${id}: text と party（文字列）が必要です`);
+  }
+
   const rn = data.running;
   if (rn != null) {
     if (typeof rn !== "object" || Array.isArray(rn)) err("running: オブジェクトにしてください");
@@ -2143,6 +2149,46 @@ function candidateGroups(rows, rankIndex) {
 }
 
 return { mondayOf, weekTasks, rangeTasks, progressByProject, todayTasks, chaseTasks, candidateGroups };
+})();
+
+/* src/core/chase.js */
+const { MAX_DRAFT_TEXT, chaseDraftOf, chaseNeedingDraft, setChaseDraft } = (() => {
+// 催促の文面の下書き（Claude Code が作り、催促の欄に出す）。すべて不変更新の純関数。送信はしない。
+// 下書きは data.chaseDrafts[taskId] = { party, since, expected, text, at }（個人ファイルに入る）。
+// 待ち先・待ち始め・回答予定日のどれかが変わったら（「催促した」「待ち先・予定日を直す」）、その下書きは古いので出さない。
+
+
+const MAX_DRAFT_TEXT = 2000;
+const MAX_PER_ROUND = 5;
+
+const keyOf = (w) => ({ party: String(w?.party ?? ""), since: w?.since ?? null, expected: w?.expected ?? null });
+const sameKey = (d, k) => d.party === k.party && d.since === k.since && (d.expected ?? null) === k.expected;
+
+/** そのタスクの、いまの待ち先・待ち始め・回答予定日に合う下書きの文面。無い・古いときは null */
+function chaseDraftOf(data, task) {
+  const d = data.chaseDrafts?.[task.id];
+  return d && typeof d.text === "string" && d.text && sameKey(d, keyOf(task.waitingOn)) ? d.text : null;
+}
+
+/** 催促の対象のうち、下書きがまだ無い（古い）もの。1 回に最大 5 件（予定日を過ぎた日数の多い順） */
+function chaseNeedingDraft(data, today) {
+  return chaseTasks(data, today).filter((r) => !chaseDraftOf(data, r.task)).slice(0, MAX_PER_ROUND);
+}
+
+/** 下書きを保存する。催促の対象でないタスク・空・長すぎる文面は例外。いまの催促の対象でなくなった下書きは、ここで捨てる */
+function setChaseDraft(data, taskId, text, now, today) {
+  const rows = chaseTasks(data, today);
+  const r = rows.find((x) => x.task.id === taskId);
+  if (!r) throw new Error(`タスク ${taskId} は、催促の対象ではありません`);
+  const t = String(text ?? "").trim();
+  if (!t) throw new Error("下書きの文面がありません");
+  if (t.length > MAX_DRAFT_TEXT) throw new Error(`下書きは ${MAX_DRAFT_TEXT} 文字までにしてください`);
+  const live = new Set(rows.map((x) => x.task.id));
+  const kept = Object.fromEntries(Object.entries(data.chaseDrafts ?? {}).filter(([id]) => live.has(id) && id !== taskId));
+  return { ...data, chaseDrafts: { ...kept, [taskId]: { ...keyOf(r.task.waitingOn), text: t, at: now } } };
+}
+
+return { MAX_DRAFT_TEXT, chaseDraftOf, chaseNeedingDraft, setChaseDraft };
 })();
 
 /* src/core/kanban.js */
@@ -2857,7 +2903,7 @@ const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in obj).map(
 
 /** 共有ファイルと個人ファイルへ分ける。共有の設定は、個人の設定のキー以外すべて（未知のキーも共有）。入力に todos があっても、どちらにも書かない */
 function splitData(data) {
-  const { tasks, events, inbox, settings = {}, orphanSessions, todos, reviews, running, ...rest } = data; // todos（廃止した ToDo）は捨てる
+  const { tasks, events, inbox, settings = {}, orphanSessions, todos, reviews, running, chaseDrafts, ...rest } = data; // todos（廃止した ToDo）は捨てる
   const sessions = [];
   const sharedTasks = (tasks ?? []).map(({ sessions: ss, ...t }) => {
     for (const s of ss ?? []) sessions.push({ ...s, taskId: t.id });
@@ -2867,7 +2913,7 @@ function splitData(data) {
   const personalSettings = pick(settings, PERSONAL_SETTINGS);
   const sharedSettings = Object.fromEntries(Object.entries(settings).filter(([k]) => !PERSONAL_SETTINGS.includes(k)));
   const shared = { ...rest, tasks: sharedTasks, settings: sharedSettings };
-  const personal = { version: data.version, sessions, events: events ?? [], settings: personalSettings, ...(inbox !== undefined ? { inbox } : {}), ...(running !== undefined ? { running } : {}), ...(reviews && Object.keys(reviews).length ? { reviews } : {}) };
+  const personal = { version: data.version, sessions, events: events ?? [], settings: personalSettings, ...(inbox !== undefined ? { inbox } : {}), ...(running !== undefined ? { running } : {}), ...(reviews && Object.keys(reviews).length ? { reviews } : {}), ...(chaseDrafts && Object.keys(chaseDrafts).length ? { chaseDrafts } : {}) };
   return { shared, personal };
 }
 
@@ -2890,6 +2936,7 @@ function mergeData(shared, personal) {
     projects: shared.projects.map((p) => (Object.hasOwn(LEGACY_PROJECT_STATUS, p?.status) ? { ...p, status: LEGACY_PROJECT_STATUS[p.status] } : p)),
     tasks: shared.tasks.map(({ important: _, ...t }) => ({ ...t, sessions: byTask.get(t.id) ?? [] })),
     reviews: personal.reviews ?? {},
+    ...(personal.chaseDrafts && Object.keys(personal.chaseDrafts).length ? { chaseDrafts: personal.chaseDrafts } : {}),
     events: events ?? [],
     settings: { ...(shared.settings ?? {}), ...(personal.settings ?? {}) },
     ...(inbox !== undefined ? { inbox } : {}),
@@ -6236,6 +6283,7 @@ const { urgentDefaultStart, inlHtml, retimeForm, actualFixForm, planDefault, run
 
 
 
+
 const SLOT_STEP = 15;
 
 /** 「今日へ」の開始の初期値: 現在時刻を 15 分刻みに切り上げた時刻（23:30 まで。これより後は、最短の長さ 15 分が 23:59 に収まらない） */
@@ -6368,6 +6416,12 @@ function chaseForm(t, chase) {
   </div>`;
 }
 
+/** Claude Code が作った催促の文面の下書き（あれば）。送信はされない。コピーして、メールなどに貼る */
+function draftHtml(data, t) {
+  const text = chaseDraftOf(data, t);
+  return text ? `<details class="chasedraft"><summary>催促の文面の下書き（Claude Code が作成。送信はされません）</summary><pre style="white-space:pre-wrap;margin:6px 0">${esc(text)}</pre><button class="btn" data-chasecopy="${esc(t.id)}">コピー</button></details>` : "";
+}
+
 /** 催促の組の 1 行（chaseTasks の 1 件） */
 function chaseRow(data, r, chase) {
   const t = r.task, id = esc(t.id);
@@ -6378,6 +6432,7 @@ function chaseRow(data, r, chase) {
     <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}</div>
     <div class="td-meta"><span>${who} ・ ${when}</span></div>
     <div class="td-main"><button class="btn primary" data-chasedone="${id}">催促した</button><button class="btn" data-chaseedit="${id}">待ち先・予定日を直す</button></div>
+    ${draftHtml(data, t)}
     ${chase?.key === t.id ? chaseForm(t, chase) : ""}
   </li>`;
 }
@@ -8610,6 +8665,8 @@ view.addEventListener("click", (e) => {
   if (q("[data-tdplancancel]")) { S.tdPlan = null; render(); return; }
   const chd = q("[data-chasedone]"), che = q("[data-chaseedit]"); // 催促の組の「催促した」「待ち先・予定日を直す」。同じ行の同じ種類をもう一度押すと閉じる。ほかの入力欄は閉じる
   if (chd || che) { const b = chd ?? che, id = b.dataset.chasedone ?? b.dataset.chaseedit, mode = chd ? "done" : "edit"; if (S.tdChase?.key === id && S.tdChase.mode === mode) { S.tdChase = null; S.focusSel = null; render(); } else openChase(id, mode); return; }
+  const chc = q("[data-chasecopy]"); // 催促の下書きのコピー（クリップボードへ。失敗しても、文面は画面に出ている）
+  if (chc) { const text = chaseDraftOf(S.data, S.data.tasks.find((t) => t.id === chc.dataset.chasecopy) ?? {}); if (text) navigator.clipboard?.writeText(text).then(() => toast("下書きをコピーしました"), () => toast("コピーできませんでした。文面を選んでコピーしてください")); return; }
   const chs = q("[data-chasesave]"); // 記録する・保存。欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に S.tdChase へ写す
   if (chs) {
     const id = chs.dataset.chasesave;

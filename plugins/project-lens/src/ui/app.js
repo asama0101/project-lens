@@ -937,6 +937,8 @@ view.addEventListener("click", (e) => {
   if (q("[data-tdplancancel]")) { S.tdPlan = null; render(); return; }
   const chd = q("[data-chasedone]"), che = q("[data-chaseedit]"); // 催促の組の「催促した」「待ち先・予定日を直す」。同じ行の同じ種類をもう一度押すと閉じる。ほかの入力欄は閉じる
   if (chd || che) { const b = chd ?? che, id = b.dataset.chasedone ?? b.dataset.chaseedit, mode = chd ? "done" : "edit"; if (S.tdChase?.key === id && S.tdChase.mode === mode) { S.tdChase = null; S.focusSel = null; render(); } else openChase(id, mode); return; }
+  const chc = q("[data-chasecopy]"); // 催促の下書きのコピー（クリップボードへ。失敗しても、文面は画面に出ている）
+  if (chc) { const text = chaseDraftOf(S.data, S.data.tasks.find((t) => t.id === chc.dataset.chasecopy) ?? {}); if (text) navigator.clipboard?.writeText(text).then(() => toast("下書きをコピーしました"), () => toast("コピーできませんでした。文面を選んでコピーしてください")); return; }
   const chs = q("[data-chasesave]"); // 記録する・保存。欄の値は、押したときに読む。失敗しても打った値が消えないよう、先に S.tdChase へ写す
   if (chs) {
     const id = chs.dataset.chasesave;

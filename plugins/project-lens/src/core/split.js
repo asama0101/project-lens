@@ -8,7 +8,7 @@ const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in obj).map(
 
 /** 共有ファイルと個人ファイルへ分ける。共有の設定は、個人の設定のキー以外すべて（未知のキーも共有）。入力に todos があっても、どちらにも書かない */
 export function splitData(data) {
-  const { tasks, events, inbox, settings = {}, orphanSessions, todos, reviews, running, ...rest } = data; // todos（廃止した ToDo）は捨てる
+  const { tasks, events, inbox, settings = {}, orphanSessions, todos, reviews, running, chaseDrafts, ...rest } = data; // todos（廃止した ToDo）は捨てる
   const sessions = [];
   const sharedTasks = (tasks ?? []).map(({ sessions: ss, ...t }) => {
     for (const s of ss ?? []) sessions.push({ ...s, taskId: t.id });
@@ -18,7 +18,7 @@ export function splitData(data) {
   const personalSettings = pick(settings, PERSONAL_SETTINGS);
   const sharedSettings = Object.fromEntries(Object.entries(settings).filter(([k]) => !PERSONAL_SETTINGS.includes(k)));
   const shared = { ...rest, tasks: sharedTasks, settings: sharedSettings };
-  const personal = { version: data.version, sessions, events: events ?? [], settings: personalSettings, ...(inbox !== undefined ? { inbox } : {}), ...(running !== undefined ? { running } : {}), ...(reviews && Object.keys(reviews).length ? { reviews } : {}) };
+  const personal = { version: data.version, sessions, events: events ?? [], settings: personalSettings, ...(inbox !== undefined ? { inbox } : {}), ...(running !== undefined ? { running } : {}), ...(reviews && Object.keys(reviews).length ? { reviews } : {}), ...(chaseDrafts && Object.keys(chaseDrafts).length ? { chaseDrafts } : {}) };
   return { shared, personal };
 }
 
@@ -41,6 +41,7 @@ export function mergeData(shared, personal) {
     projects: shared.projects.map((p) => (Object.hasOwn(LEGACY_PROJECT_STATUS, p?.status) ? { ...p, status: LEGACY_PROJECT_STATUS[p.status] } : p)),
     tasks: shared.tasks.map(({ important: _, ...t }) => ({ ...t, sessions: byTask.get(t.id) ?? [] })),
     reviews: personal.reviews ?? {},
+    ...(personal.chaseDrafts && Object.keys(personal.chaseDrafts).length ? { chaseDrafts: personal.chaseDrafts } : {}),
     events: events ?? [],
     settings: { ...(shared.settings ?? {}), ...(personal.settings ?? {}) },
     ...(inbox !== undefined ? { inbox } : {}),

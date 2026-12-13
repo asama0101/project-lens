@@ -11,6 +11,7 @@
 import { addDays, toMin, toHHMM } from "../../core/dates.js";
 import { rankTasks, meetingActualSpan } from "../../core/schedule.js";
 import { matchProject } from "../../core/rules.js";
+import { chaseDraftOf } from "../../core/chase.js";
 import { weekTasks, todayTasks, chaseTasks, candidateGroups } from "../../core/week.js";
 import { actualSlots, ACTUAL_PLAN_FIXED, LAST_END, MIN_LEN } from "../../core/sessions.js";
 import { isClosed, lockReason, editLockReason } from "../../core/schema.js";
@@ -155,6 +156,12 @@ function chaseForm(t, chase) {
   </div>`;
 }
 
+/** Claude Code が作った催促の文面の下書き（あれば）。送信はされない。コピーして、メールなどに貼る */
+function draftHtml(data, t) {
+  const text = chaseDraftOf(data, t);
+  return text ? `<details class="chasedraft"><summary>催促の文面の下書き（Claude Code が作成。送信はされません）</summary><pre style="white-space:pre-wrap;margin:6px 0">${esc(text)}</pre><button class="btn" data-chasecopy="${esc(t.id)}">コピー</button></details>` : "";
+}
+
 /** 催促の組の 1 行（chaseTasks の 1 件） */
 function chaseRow(data, r, chase) {
   const t = r.task, id = esc(t.id);
@@ -165,6 +172,7 @@ function chaseRow(data, r, chase) {
     <div class="td-main"><span class="pj">${proj}</span><span class="td-title">${esc(t.title)}</span>${suggestWaitHtml(data, t)}</div>
     <div class="td-meta"><span>${who} ・ ${when}</span></div>
     <div class="td-main"><button class="btn primary" data-chasedone="${id}">催促した</button><button class="btn" data-chaseedit="${id}">待ち先・予定日を直す</button></div>
+    ${draftHtml(data, t)}
     ${chase?.key === t.id ? chaseForm(t, chase) : ""}
   </li>`;
 }

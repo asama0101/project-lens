@@ -303,6 +303,12 @@ export function validate(data, now = nowLocal()) {
     }
   }
 
+  const cd = data.chaseDrafts;
+  if (cd != null) {
+    if (typeof cd !== "object" || Array.isArray(cd)) err("chaseDrafts: オブジェクトにしてください");
+    else for (const [id, d] of Object.entries(cd)) if (typeof d?.text !== "string" || !d.text || typeof d.party !== "string") err(`chaseDrafts.${id}: text と party（文字列）が必要です`);
+  }
+
   const rn = data.running;
   if (rn != null) {
     if (typeof rn !== "object" || Array.isArray(rn)) err("running: オブジェクトにしてください");

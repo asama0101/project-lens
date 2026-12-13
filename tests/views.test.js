@@ -3111,6 +3111,17 @@ test("右の列: 催促の対象があるとき、『候補』の上に『催促
   assert.ok(!tdHtml(tdData()).includes("tdchase"), "0 件");
 });
 
+test("右の列: 催促の下書きがあれば、行に折りたたみで文面（エスケープ済み）とコピーのボタンが出る。待ち先が変わって古くなった下書きは出ない", () => {
+  const d = chData();
+  const w = d.tasks.find((t) => t.id === "AA-0010").waitingOn;
+  d.chaseDrafts = { "AA-0010": { party: w.party, since: w.since, expected: w.expected, text: "お世話になっております。<b>ご回答</b>をお願いします。", at: "2026-10-21T01:00:00.000Z" } };
+  const a = chRow(tdHtml(d), "AA-0010");
+  assert.ok(a.includes("催促の文面の下書き") && a.includes('data-chasecopy="AA-0010"') && a.includes("&lt;b&gt;ご回答&lt;/b&gt;") && !a.includes("<b>ご回答</b>"));
+  d.chaseDrafts["AA-0010"].party = "別の会社";
+  assert.ok(!chRow(tdHtml(d), "AA-0010").includes("data-chasecopy"), "古い下書き");
+  assert.ok(!chRow(tdHtml(chData()), "AA-0011").includes("data-chasecopy"), "下書きなし");
+});
+
 test("右の列: 催促の行に、プロジェクト名・件名・待ち先と『N 日超過』／『回答待ち N 日』・2 つのボタン。待ち先が空は『待ち先: 未設定』。ID は出ない", () => {
   const html = tdHtml(chData()), a = chRow(html, "AA-0010"), b = chRow(html, "AA-0011");
   assert.ok(a && b, "行がある");

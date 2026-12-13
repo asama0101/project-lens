@@ -568,3 +568,30 @@ test("suggest-rules: 未設定の会議がなければ、何も積まない", ()
   assert.equal(r.out.id, null);
   assert.equal(w.json().inbox?.requests?.length ?? 0, 0);
 });
+
+const CHASE = join(REPO, "tools/chase.js");
+const chase = (input, ...args) => {
+  const r = spawnSync(process.execPath, [CHASE, ...args], { encoding: "utf8", input });
+  let out = null;
+  try { out = JSON.parse(r.stdout); } catch { /* JSON でない出力 */ }
+  return { status: r.status, out, err: r.stderr };
+};
+
+test("chase list / set: 催促の対象を出し、標準入力の文面を下書きとして個人ファイルに保存する。保存後は list から外れる。対象でないタスク・空は失敗", () => {
+  const w = work();
+  const d = w.json();
+  d.tasks = d.tasks.map((t) => (t.id === "AA-0003" ? { ...t, waitingOn: { party: "ベンダーX", since: addDays(today(), -10) } } : t));
+  w.write(d);
+  const l = chase("", "list", w.data);
+  assert.equal(l.status, 0, l.err);
+  assert.ok(l.out.length <= 5 && l.out.some((x) => x.taskId === "AA-0003"), "サンプルのほかの Waiting も、実際の今日では対象になりうる");
+  assert.equal(l.out.find((x) => x.taskId === "AA-0003").party, "ベンダーX");
+  assert.equal(chase("", "set", w.data, "AA-0003").status, 1, "空の文面");
+  assert.equal(chase("文面", "set", w.data, "AA-0004").status, 1, "催促の対象でない");
+  const s = chase("お世話になっております。納期のご回答をお願いします。", "set", w.data, "AA-0003");
+  assert.equal(s.status, 0, s.err);
+  assert.equal(w.json().chaseDrafts["AA-0003"].text, "お世話になっております。納期のご回答をお願いします。");
+  assert.equal(JSON.parse(readFileSync(join(w.dir, "personal.json"), "utf8")).chaseDrafts["AA-0003"].text.slice(0, 5), "お世話にな", "個人ファイルに入る");
+  assert.equal(JSON.parse(readFileSync(w.data, "utf8")).chaseDrafts, undefined, "共有ファイルには入らない");
+  assert.ok(!chase("", "list", w.data).out.some((x) => x.taskId === "AA-0003"));
+});
