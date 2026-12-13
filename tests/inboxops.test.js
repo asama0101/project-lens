@@ -485,3 +485,77 @@ test("approveEdit: 提案のあとにプロジェクトが完了されていた�
   assert.equal(getRequest(out, "R1").status, "failed");
   assert.equal(task(out, "AA-0003").due, "2026-10-16");
 });
+
+test("mergeTasks: 吸収元の項目・メモ・作業枠・次のタスクが残る側へ移り、期限は遅い方に合わせ、次のタスクも引き上がる。吸収元は消える", () => {
+  const d = load();
+  // AA-0004（検証環境の構築・11/27）に AA-0005（切替手順書・12/25・項目 4 件・作業枠 3 件）を吸収
+  const p = planOps(d, [{ op: "mergeTasks", keepId: "AA-0004", mergeIds: ["AA-0005"], title: "検証環境と切替手順書" }], { today: TODAY });
+  const row = p.sections.find((s) => s.kind === "merge").rows[0];
+  assert.deepEqual([row.keepId, row.mergedIds, row.title, row.due, row.checklist], ["AA-0004", ["AA-0005"], "検証環境と切替手順書", "2026-12-25", 4]);
+  assert.deepEqual(dueRows(p).map((r) => [r.taskId, r.newDue]), [["AA-0004", "2026-12-25"]]);
+  const out = apply(d, [{ op: "mergeTasks", keepId: "AA-0004", mergeIds: ["AA-0005"], title: "検証環境と切替手順書" }]);
+  assert.equal(task(out, "AA-0005"), undefined);
+  const k = task(out, "AA-0004");
+  assert.equal(k.title, "検証環境と切替手順書");
+  assert.equal(k.checklist.length, 4);
+  assert.equal(k.sessions.length, 3);
+  assert.deepEqual(task(out, "AA-0006").predecessors.sort(), ["AA-0004"]);
+  assert.deepEqual(validate(out).errors, []);
+  assert.match(out.changeLog.at(-1).reason, /統合 1 件/);
+});
+
+test("mergeTasks: 完了済み・別のプロジェクト・重複・自分自身・不明な ID は例外。循環になる統合も断る", () => {
+  const d = load();
+  const bad = (op, re) => assert.throws(() => planOps(d, [op], { today: TODAY }), re);
+  bad({ op: "mergeTasks", keepId: "AA-0003", mergeIds: ["AA-0002"] }, /完了/);
+  bad({ op: "mergeTasks", keepId: "AA-0003", mergeIds: ["AB-0001"] }, /別のプロジェクト|完了|ありません/);
+  bad({ op: "mergeTasks", keepId: "AA-0003", mergeIds: ["AA-0003"] }, /重複/);
+  bad({ op: "mergeTasks", keepId: "AA-0003", mergeIds: ["ZZ-9999"] }, /ZZ-9999/);
+  bad({ op: "mergeTasks", keepId: "AA-0003", mergeIds: [] }, /mergeIds/);
+  bad({ op: "mergeTasks", keepId: "AA-0003", mergeIds: ["AA-0006"] }, /循環/); // AA-0003 → AA-0004 → AA-0006
+});
+
+test("splitTask: 元のタスクが 1 つ目になり、残りが前のタスクで順に結ばれる。元の次のタスクは最後の分割の次になり、期限が引き上がる。項目は指定した分割へ移る", () => {
+  const d = load();
+  const ops = [{ op: "splitTask", taskId: "AA-0005", parts: [{ title: "切替手順書（骨子）", due: "2026-11-30" }, { title: "切替手順書（レビュー）", businessDays: 5, items: ["c3", "c4"] }] }];
+  const p = planOps(d, ops, { today: TODAY });
+  const row = p.sections.find((s) => s.kind === "split").rows[0];
+  assert.equal(row.parts.length, 2);
+  assert.equal(row.parts[0].due, "2026-11-30");
+  assert.equal(row.parts[0].items, 2);
+  assert.equal(row.parts[1].items, 2);
+  const out = apply(d, ops);
+  assert.equal(task(out, "AA-0005").title, "切替手順書（骨子）");
+  assert.equal(task(out, "AA-0005").checklist.length, 2);
+  const nid = out.tasks.find((t) => t.title === "切替手順書（レビュー）").id;
+  const n = task(out, nid);
+  assert.deepEqual(n.predecessors, ["AA-0005"]);
+  assert.equal(n.checklist.length, 2);
+  assert.equal(n.group, "構築");
+  assert.ok(task(out, "AA-0006").predecessors.includes(nid) && !task(out, "AA-0006").predecessors.includes("AA-0005"));
+  assert.deepEqual(validate(out).errors, []);
+  assert.match(out.changeLog.at(-1).reason, /分割 1 件/);
+  assert.equal(p.ops[0].parts[1].businessDays, undefined, "営業日は日付に固定して保存する");
+});
+
+test("splitTask: parts が 1 件・件名なし・期限なし・不明な項目・完了済みは例外", () => {
+  const d = load();
+  const bad = (parts, re, taskId = "AA-0005") => assert.throws(() => planOps(d, [{ op: "splitTask", taskId, parts }], { today: TODAY }), re);
+  bad([{ title: "a" }], /2〜10/);
+  bad([{ title: "a" }, { title: "" , due: "2026-12-01" }], /title/);
+  bad([{ title: "a" }, { title: "b" }], /due か businessDays/);
+  bad([{ title: "a" }, { title: "b", due: "2026-12-01", items: ["c9"] }], /c9/);
+  bad([{ title: "a" }, { title: "b", due: "2026-12-01" }], /完了/, "AA-0002");
+});
+
+test("提案の同一性: 統合・分割は、データが変わると stale になる", () => {
+  const d = load();
+  const p = planOps(d, [{ op: "mergeTasks", keepId: "AA-0004", mergeIds: ["AA-0005"] }], { today: TODAY });
+  const changed = { ...d, tasks: d.tasks.map((t) => (t.id === "AA-0005" ? { ...t, due: "2027-01-31" } : t)) };
+  assert.throws(() => applyProposal(changed, p, { reason: "x", cause: "その他", today: TODAY }), (e) => e.code === "stale");
+});
+
+test("mergeTasks: 吸収元のメモは【ID 件名】つきで残す側のメモに足される", () => {
+  const out = apply(load(), [{ op: "mergeTasks", keepId: "AA-0004", mergeIds: ["AA-0003"] }]);
+  assert.equal(task(out, "AA-0004").memo, "【AA-0003 機器の発注（ベンダーX）】\n納期回答待ち");
+});

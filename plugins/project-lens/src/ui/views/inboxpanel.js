@@ -43,6 +43,14 @@ function projectSectionHtml(data, s, id, pick = 0) {
 }
 
 function sectionHtml(s) {
+  if (s.kind === "merge") {
+    const rows = s.rows.map((r) => `<tr><td class="id">${esc(r.keepId)}</td><td>${esc(r.title)}${r.oldTitle !== r.title ? ` <span class="muted">（旧: ${esc(r.oldTitle)}）</span>` : ""}</td><td>${r.mergedIds.map((id, i) => `<span class="mono">${esc(id)}</span> ${esc(r.mergedTitles[i])}`).join("<br>")}</td><td class="mono">${fmtMD(r.due)}</td><td class="mono">${esc(r.checklist)}</td></tr>`).join("");
+    return `<div class="ib-sec"><b>タスクの統合（${s.rows.length} 件。吸収元は削除されます）</b><table class="tbl"><thead><tr><th>残す ID</th><th>件名</th><th>吸収して削除</th><th>期限</th><th>項目</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  if (s.kind === "split") {
+    const rows = s.rows.flatMap((r) => r.parts.map((p, i) => `<tr><td class="id">${i === 0 ? esc(r.taskId) : "新規"}</td><td>${esc(p.title)}${i === 0 && r.oldTitle !== p.title ? ` <span class="muted">（旧: ${esc(r.oldTitle)}）</span>` : ""}</td><td class="mono">${esc(p.businessDays ?? "—")}</td><td class="mono">${fmtMD(p.due)}</td><td class="mono">${esc(p.items)}</td></tr>`)).join("");
+    return `<div class="ib-sec"><b>タスクの分割（${s.rows.length} 件。前のタスクで順に結びます）</b><table class="tbl"><thead><tr><th>ID</th><th>件名</th><th>営業日</th><th>期限</th><th>項目</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
   if (s.kind === "due") {
     const rows = s.rows.map((r) => `<tr><td class="id">${esc(r.taskId)}</td><td>${esc(r.title)}</td><td class="mono">${fmtMD(r.oldDue)}</td><td class="mono"><b>${fmtMD(r.newDue)}</b></td><td>${esc(r.reason)}</td></tr>`).join("");
     return `<div class="ib-sec"><b>期限の変更（${s.rows.length} 件）</b><table class="tbl"><thead><tr><th>ID</th><th>件名</th><th>旧期限</th><th>新期限</th><th>理由</th></tr></thead><tbody>${rows}</tbody></table></div>`;

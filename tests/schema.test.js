@@ -339,8 +339,8 @@ test("inbox: 依頼で受けなくなった操作（setStatus）を持つ保存�
   assert.deepEqual(v(d).errors, []);
 });
 
-test("PROPOSE_OPS は addTask・moveDue・setProject だけ。OP_KINDS は保存済みの検証用に残る", () => {
-  assert.deepEqual(PROPOSE_OPS, ["addTask", "moveDue", "setProject"]);
+test("PROPOSE_OPS は addTask・mergeTasks・splitTask・moveDue・setProject だけ。OP_KINDS は保存済みの検証用に残る", () => {
+  assert.deepEqual(PROPOSE_OPS, ["addTask", "mergeTasks", "splitTask", "moveDue", "setProject"]);
   for (const k of PROPOSE_OPS) assert.ok(OP_KINDS.includes(k), k);
   assert.ok(OP_KINDS.includes("setStatus"));
 });
