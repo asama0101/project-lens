@@ -36,7 +36,7 @@
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
-| （進行中の計画はありません） | |
+| plans/concurrent-sessions.md | spec/concurrent-sessions.md の実装（印の判定 → `wait` の `started`・`already_running` → 印の書き込みの試し直し → 手順書 → 文書 → 手での確認） |
 
 完了した計画は `plans/archive/` にある（台帳には載せない）。
 
