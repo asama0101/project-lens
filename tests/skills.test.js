@@ -33,7 +33,12 @@ test("watch: Monitor で wait を動かし、request のイベントと、30 分
   assert.ok(!text.includes("decision") && !text.includes('"warn"'), "warn・decision は出さない");
   for (const w of ["タスク ID", "TaskStop", "見張りをやめて", "このセッションでは見張りが動いていません"]) assert.ok(text.includes(w), w);
   assert.ok(!text.includes("TaskList"), "TaskList には Monitor が出ないので、使わない");
-  assert.ok(text.includes("そのすべて）に返ったタスク ID を、TaskStop に渡して止めます"), "見張りを何度か始めても、すべて止める");
+  assert.ok(!text.includes("そのすべて"), "「この会話で起動したすべての ID」の書き方をやめる");
+  for (const w of ["`started` が届くまで", "`already_running`", "見張りを張り直しました", "そのセッションで止めてから、もう一度実行してください", "このセッションの見張りを終わります", "このセッションで、すでに見張りが動いています", "SESSION_END", "同じ作業フォルダ"]) assert.ok(text.includes(w), w);
+  assert.ok(text.includes("TaskStop に渡すのは、自分の ID だけ"), "止めるのは自分の ID だけ");
+  assert.ok(text.slice(text.indexOf("### 手順4"), text.indexOf("### 手順5")).includes("自分の ID"), "期限切れの通知が自分の ID のときだけ張り直す");
+  assert.ok(text.slice(text.indexOf("### 手順2"), text.indexOf("### 手順3")).includes("SESSION_END"), "自分の ID でないイベントは無視する");
+  assert.ok(text.slice(text.indexOf("## 既知の制限")).includes("同じ作業フォルダ"), "既知の制限の節がある");
   assert.ok(!text.includes("手順 4 の代わり"));
   assert.ok(!text.includes("/project-lens:inbox"), "手動の入口（inbox コマンド）はない");
 });
