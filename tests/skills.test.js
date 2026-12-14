@@ -34,7 +34,10 @@ test("watch: Monitor で wait を動かし、request のイベントと、30 分
   for (const w of ["タスク ID", "TaskStop", "見張りをやめて", "このセッションでは見張りが動いていません"]) assert.ok(text.includes(w), w);
   assert.ok(!text.includes("TaskList"), "TaskList には Monitor が出ないので、使わない");
   assert.ok(!text.includes("そのすべて"), "「この会話で起動したすべての ID」の書き方をやめる");
-  for (const w of ["`started` が届くまで", "`already_running`", "見張りを張り直しました", "そのセッションで止めてから、もう一度実行してください", "このセッションの見張りを終わります", "このセッションで、すでに見張りが動いています", "SESSION_END", "同じ作業フォルダ"]) assert.ok(text.includes(w), w);
+  for (const w of ["`started` が届くまで", "`already_running`", "そのセッションで止めてから、もう一度実行してください", "このセッションの見張りを終わります", "このセッションで、すでに見張りが動いています", "SESSION_END", "同じ作業フォルダ"]) assert.ok(text.includes(w), w);
+  const step4 = text.slice(text.indexOf("### 手順4"), text.indexOf("### 手順5"));
+  assert.ok(step4.indexOf("`started`") >= 0 && step4.indexOf("`started`") < step4.indexOf("見張りを張り直しました") && step4.indexOf("見張りを張り直しました") < step4.indexOf("手順 1.5〜1.7"), "張り直しは started を待ってから伝え、そのあとで手順 1.5〜1.7 を行う");
+  assert.ok(step4.includes("手順 1.5〜1.7") && !step4.includes("続けて予定表の更新"), "張り直しでも、started の前に予定表を更新しない");
   assert.ok(text.includes("TaskStop に渡すのは、自分の ID だけ"), "止めるのは自分の ID だけ");
   assert.ok(text.slice(text.indexOf("### 手順4"), text.indexOf("### 手順5")).includes("自分の ID"), "期限切れの通知が自分の ID のときだけ張り直す");
   assert.ok(text.slice(text.indexOf("### 手順2"), text.indexOf("### 手順3")).includes("SESSION_END"), "自分の ID でないイベントは無視する");
