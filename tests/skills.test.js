@@ -38,7 +38,9 @@ test("watch: Monitor で wait を動かし、request のイベントと、30 分
   const step4 = text.slice(text.indexOf("### 手順4"), text.indexOf("### 手順5"));
   assert.ok(step4.indexOf("`started`") >= 0 && step4.indexOf("`started`") < step4.indexOf("見張りを張り直しました") && step4.indexOf("見張りを張り直しました") < step4.indexOf("手順 1.5〜1.7"), "張り直しは started を待ってから伝え、そのあとで手順 1.5〜1.7 を行う");
   assert.ok(step4.includes("手順 1.5〜1.7") && !step4.includes("続けて予定表の更新"), "張り直しでも、started の前に予定表を更新しない");
-  assert.ok(text.includes("TaskStop に渡すのは、自分の ID だけ"), "止めるのは自分の ID だけ");
+  const stopSec = text.slice(text.indexOf("## 見張りを止めるとき"), text.indexOf("## 既知の制限"));
+  assert.ok(stopSec.includes("自分の ID と、起動中の ID"), "止める対象に、起動中の ID も含む");
+  assert.ok(stopSec.includes("あとで `started` が届いても無視"), "止めたあとに届いた started は無視する");
   assert.ok(text.slice(text.indexOf("### 手順4"), text.indexOf("### 手順5")).includes("自分の ID"), "期限切れの通知が自分の ID のときだけ張り直す");
   assert.ok(text.slice(text.indexOf("### 手順2"), text.indexOf("### 手順3")).includes("SESSION_END"), "自分の ID でないイベントは無視する");
   assert.ok(text.slice(text.indexOf("## 既知の制限")).includes("同じ作業フォルダ"), "既知の制限の節がある");

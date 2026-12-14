@@ -124,7 +124,7 @@ function watch(path, o, interval, timeoutMs, emit) {
         lastBeatError = e.message; lastBeat = 0;
       }
     }
-    if (!startedEmitted) { startedEmitted = true; emit({ event: "started" }); } // 印を書いたあと・request の前
+    if (!startedEmitted) { startedEmitted = true; emit({ event: "started" }); } // 印の書き込みを試したあと・request の前
     for (const r of d?.inbox?.requests ?? []) {
       const key = `${r.id}:${r.thread.length}`;
       if (r.status === "pending" && !announced.has(key)) { announced.add(key); emit({ event: "request", id: r.id, status: "pending" }); }

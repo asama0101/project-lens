@@ -143,7 +143,8 @@ function startWait(w, extra = []) {
   const child = spawn(process.execPath, [CLI, "wait", w.data, "--interval", "150", ...extra], { encoding: "utf8" });
   let buf = "";
   child.stdout.on("data", (c) => { buf += c; });
-  const done = new Promise((res) => child.on("exit", () => res(buf.split("\n").filter(Boolean).map((l) => JSON.parse(l)))));
+  const guard = setTimeout(() => child.kill(), 20000); // 止まらないときは、ハングさせずにテストを失敗させる
+  const done = new Promise((res) => child.on("exit", () => { clearTimeout(guard); res(buf.split("\n").filter(Boolean).map((l) => JSON.parse(l))); }));
   return { child, done };
 }
 
@@ -448,7 +449,7 @@ test("wait: 新しい印が書かれ続けている間は、started も request 
   const beat = setInterval(() => { const at = new Date().toISOString(); setMark(w, at); last = at; }, 200);
   const t0 = Date.now();
   let ev;
-  try { ev = await startWait(w, [...SHORT, "--startwait", "2"]).done; } finally { clearInterval(beat); }
+  try { ev = await startWait(w, [...SHORT, "--startwait", "2", "--timeout", "1"]).done; } finally { clearInterval(beat); }
   const took = Date.now() - t0;
   assert.deepEqual(ev, [{ event: "already_running" }]);
   assert.ok(took >= 2000 && took <= 5000, `${took}ms`);
