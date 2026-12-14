@@ -465,25 +465,41 @@ for (const [name, mark] of [["ない", null], ["60 秒より古い", -61000], ["
   });
 }
 
-test("wait: 待っている間に個人ファイルが読めなくなっても落ちず、直って印が古くなれば started を出す", async () => {
+/** wait を起動して、イベントごとに受け取った時刻（起動からの ms）を集める */
+function startWaitTimed(w, extra) {
+  const t0 = Date.now(), times = {};
+  const child = startWait(w, extra);
+  let buf = "";
+  child.child.stdout.on("data", (c) => {
+    buf += c;
+    const lines = buf.split("\n"); buf = lines.pop();
+    for (const l of lines.filter(Boolean)) times[JSON.parse(l).event] ??= Date.now() - t0;
+  });
+  return { ...child, times, code: new Promise((res) => child.child.on("exit", res)) };
+}
+
+test("wait: 待っている間に個人ファイルが読めなくなっても落ちず、読めない回は「まだ新しい」とみなす（印が新しいうちは started を出さない）", async () => {
   const w = work();
   const pp = join(w.dir, "personal.json");
   setMark(w, new Date().toISOString());
   const good = readFileSync(pp, "utf8");
-  const child = startWait(w, [...SHORT, "--startwait", "4", "--timeout", "1"]);
-  const code = new Promise((res) => child.child.on("exit", res));
-  await sleep(300); writeFileSync(pp, "{");
-  await sleep(300); writeFileSync(pp, good);
+  const child = startWaitTimed(w, ["--fresh", "3", "--startwait", "6", "--recheck", "0.2", "--timeout", "1"]); // 印は 3 秒新しい。壊す窓（1.0〜1.6 秒）は、その中で、子の起動より後
+  await sleep(1000); writeFileSync(pp, "{");
+  await sleep(600); writeFileSync(pp, good);
   const ev = await child.done;
-  assert.equal(await code, 0);
+  assert.equal(await child.code, 0);
   assert.equal(ev[0].event, "started", JSON.stringify(ev));
+  assert.ok(child.times.started >= 2500, `読めない回を古い扱いにすると、1.0 秒あたりで始まってしまう: ${child.times.started}ms`);
 });
 
 test("wait: --timeout は started から数える（待ちの間に過ぎても、待ちは打ち切らない）", async () => {
   const w = work();
   setMark(w, new Date().toISOString());
-  const ev = await startWait(w, ["--fresh", "2", "--startwait", "4", "--recheck", "0.2", "--timeout", "1"]).done;
+  const child = startWaitTimed(w, ["--fresh", "2", "--startwait", "4", "--recheck", "0.2", "--timeout", "1"]);
+  const ev = await child.done;
   assert.deepEqual(ev.map((e) => e.event), ["started", "end"], JSON.stringify(ev));
+  assert.ok(child.times.started >= 1500, `${child.times.started}ms`);
+  assert.ok(child.times.end - child.times.started >= 900, `起動から数えると、started の直後に end が出る: ${child.times.end - child.times.started}ms`);
 });
 
 test("wait: --fresh・--startwait・--recheck は 0 より大きい数。違えば終了コード 2", () => {
