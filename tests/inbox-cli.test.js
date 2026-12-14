@@ -170,6 +170,29 @@ test("wait: 見ている印を書けない（検証に通らない）ときは�
   assert.ok(out.includes('"event":"request"') && out.includes('"event":"end"'), out);
 });
 
+test("wait: 印の書き込みが失敗したら、次の回に試し直す（30 秒を待たない）。同じ理由は 1 回だけ知らせる", async () => {
+  const w = work();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const good = w.json();
+  const bad = structuredClone(good); bad.tasks[0].projectId = "ZZ"; writeTwo(w.data, bad); // 検証に通らない
+  const child = spawn(process.execPath, [CLI, "wait", w.data, "--interval", "150", "--timeout", "4"], { encoding: "utf8" });
+  let out = "", err = "";
+  child.stdout.on("data", (c) => { out += c; }); child.stderr.on("data", (c) => { err += c; });
+  const exited = new Promise((res) => child.on("exit", res));
+  const failed = () => err.split(/\r?\n/).filter((l) => /^見張りの印を書けませんでした: /.test(l));
+  await sleep(600);
+  assert.equal(w.json().inbox?.watching?.at, undefined, "直す前は印がない");
+  assert.equal(failed().length, 1, err); // 何回も試しても、同じ理由は 1 行だけ
+  writeTwo(w.data, good); // 直す
+  const t0 = Date.now();
+  let at;
+  while (Date.now() - t0 < 1500 && !(at = w.json().inbox?.watching?.at)) await sleep(100);
+  assert.ok(at, "直したあと 1.5 秒以内に印が書かれる（30 秒を待たない）");
+  await exited;
+  assert.equal(failed().length, 1, err);
+  assert.ok(out.includes('"event":"end"'), out);
+});
+
 test("wait: 起動後にデータが壊れたら、理由を標準エラーに 1 回だけ出し、直ったあとに壊れたら もう一度出す。依頼の検出と終了は止めない", async () => {
   const w = work();
   const orig = w.json();

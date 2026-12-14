@@ -121,7 +121,7 @@ function watch(path, o, interval, timeoutMs, emit) {
       lastBeat = Date.now();
       try { save(path, touchWatching(readData(path, o.mine), now()), o, { backup: false }); lastBeatError = null; } catch (e) { // 次の回にもう一度試す。同じ理由は 1 回だけ知らせる（見張りと依頼の検出は止めない）
         if (e.message !== lastBeatError) console.error(`見張りの印を書けませんでした: ${e.message}`);
-        lastBeatError = e.message;
+        lastBeatError = e.message; lastBeat = 0;
       }
     }
     if (!startedEmitted) { startedEmitted = true; emit({ event: "started" }); } // 印を書いたあと・request の前
