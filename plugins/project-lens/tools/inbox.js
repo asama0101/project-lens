@@ -6,7 +6,7 @@ import { CAUSES } from "../src/core/schema.js";
 import { today } from "../src/core/dates.js";
 import { readJson, readData, saveData, takeMineOrExit, out } from "./cli.js";
 import {
-  submitRequest, submitRuleSuggestion, claimRequest, askQuestion, setProposal, rejectRequest, markApplied, markFailed, touchWatching, getRequest,
+  submitRequest, submitRuleSuggestion, claimRequest, askQuestion, setProposal, rejectRequest, markApplied, markFailed, touchWatching, getRequest, isWatching,
 } from "../src/core/inbox.js";
 import { planOps, applyProposal, summarizeSections, pickCandidate } from "../src/ui/inboxops.js";
 import { fetchHolidays, holidayStatus, needsHolidayUpdate } from "./holidays.js";
@@ -15,7 +15,7 @@ const USAGE = `使い方: node tools/inbox.js <コマンド> <data.json> ...   �
   submit  <data.json> <projectId|-> <text> [--working]   依頼を足す（--working は処理中として作る）
   suggest-rules <data.json>                       プロジェクト未設定の会議があれば、規則の追加案の依頼を積む（見張りが、予定表の更新のあとに呼ぶ。積まなければ理由を出す）
   get     <data.json> <id>                        依頼 1 件（やりとり・提案つき）
-  wait    <data.json> [--timeout <秒>]            依頼を待つ。1 行 1 イベントの JSON を出し続ける
+  wait    <data.json> [--timeout <秒>]            依頼を待つ。1 行 1 イベントの JSON を出し続ける（始めると started。別の見張りが動いていれば already_running を出して終わる）
   claim   <data.json> <id>                        受け取る（pending → working）
   ask     <data.json> <id> <text>                 聞き返す（→ question）
   propose <data.json> <id> <ops.json> [--summary <文>] [--reason <文>] [--cause <原因>]   提案を書く（→ proposed）
@@ -91,13 +91,26 @@ const COMMANDS = {
   fail: [3, (d, [path, id, message], o) => { save(path, markFailed(d, id, message, now()), o); out({ ok: true, id, status: "failed" }); }],
 };
 
-/** 依頼を待つ。起動時に届いている pending、待っている間に届いた pending・返信・再提案を出す。30 秒ごとに「見ている印」を書く */
+/** 依頼を待つ。まず「見ている印」を見る: 別の見張りが新しく書き続けていれば、古くなるのを待ち、待ちの上限（既定 65 秒）を過ぎたら already_running を出して終わる。見張りを始めると started を出し、起動時に届いている pending、待っている間に届いた pending・返信・再提案を出す。30 秒ごとに「見ている印」を書く */
 function wait(path, o) {
+  const sec = (v, d) => Number(v ?? d) * 1000;
   const interval = Number(o.interval ?? 2000), timeoutMs = Number(o.timeout ?? 0) * 1000;
+  const freshMs = sec(o.fresh, 60), startWaitMs = sec(o.startwait, 65), recheckMs = sec(o.recheck, 5);
+  const emit = (e) => console.log(JSON.stringify(e));
+  const stillFresh = () => { try { return isWatching(readData(path, o.mine), Date.now(), freshMs); } catch { return true; } }; // 読めない回は「まだ新しい」（書き込みの途中の一瞬もある）
+  if (!stillFresh()) return watch(path, o, interval, timeoutMs, emit);
+  const t0 = Date.now();
+  const gate = setInterval(() => {
+    if (!stillFresh()) { clearInterval(gate); watch(path, o, interval, timeoutMs, emit); }
+    else if (Date.now() - t0 >= startWaitMs) { clearInterval(gate); emit({ event: "already_running" }); }
+  }, recheckMs);
+}
+
+function watch(path, o, interval, timeoutMs, emit) {
   const announced = new Set();
   const started = Date.now();
+  let startedEmitted = false;
   let lastBeat = 0, lastBeatError = null, lastReadError = null;
-  const emit = (e) => console.log(JSON.stringify(e));
   const tick = () => {
     let d = null;
     try { d = readData(path, o.mine); lastReadError = null; } catch (e) { // 読めないときは、この回の確認を飛ばす（終了の判定は、読めなくても行う）。同じ理由は 1 回だけ知らせる（書き込みの途中の一瞬も出うる）
@@ -108,9 +121,10 @@ function wait(path, o) {
       lastBeat = Date.now();
       try { save(path, touchWatching(readData(path, o.mine), now()), o, { backup: false }); lastBeatError = null; } catch (e) { // 次の回にもう一度試す。同じ理由は 1 回だけ知らせる（見張りと依頼の検出は止めない）
         if (e.message !== lastBeatError) console.error(`見張りの印を書けませんでした: ${e.message}`);
-        lastBeatError = e.message;
+        lastBeatError = e.message; lastBeat = 0;
       }
     }
+    if (!startedEmitted) { startedEmitted = true; emit({ event: "started" }); } // 印の書き込みを試したあと・request の前
     for (const r of d?.inbox?.requests ?? []) {
       const key = `${r.id}:${r.thread.length}`;
       if (r.status === "pending" && !announced.has(key)) { announced.add(key); emit({ event: "request", id: r.id, status: "pending" }); }
@@ -123,7 +137,7 @@ function wait(path, o) {
 
 // --flag 値 を取り除いて、残りを位置引数にする
 const { mine, rest: argv } = takeMineOrExit(process.argv.slice(2));
-const FLAGS = ["summary", "reason", "cause", "timeout", "interval", "choice"];
+const FLAGS = ["summary", "reason", "cause", "timeout", "interval", "choice", "fresh", "startwait", "recheck"];
 const opts = { mine };
 const rest = [];
 for (let i = 0; i < argv.length; i++) {
@@ -136,8 +150,8 @@ for (let i = 0; i < argv.length; i++) {
 const [cmd, ...args] = rest;
 if (cmd === "wait") {
   if (!args[0]) usage();
-  for (const [f, ok, label] of [["timeout", (n) => n >= 0, "0 以上"], ["interval", (n) => n > 0, "0 より大きい"]]) {
-    if (opts[f] !== undefined && !ok(Number(opts[f]))) { console.error(`--${f} は ${label}の数にしてください`); process.exit(2); }
+  for (const [f, ok, label] of [["timeout", (n) => n >= 0, "0 以上の"], ["interval", (n) => n > 0, "0 より大きい"], ["fresh", (n) => n > 0, "0 より大きい"], ["startwait", (n) => n > 0, "0 より大きい"], ["recheck", (n) => n > 0, "0 より大きい"]]) {
+    if (opts[f] !== undefined && !ok(Number(opts[f]))) { console.error(`--${f} は ${label}数にしてください`); process.exit(2); }
   }
   try { readData(args[0], opts.mine); } catch (e) { console.error(e.message); process.exit(1); } // パスの打ち間違いや壊れたファイルは、黙って待ち続けず、最初に知らせる
   wait(args[0], opts);

@@ -125,9 +125,9 @@ export const retryRequest = (data, id, now) =>
 
 export const touchWatching = (data, now) => withInbox(data, { watching: { at: now } });
 
-/** Claude Code が見ているか（印が WATCH_FRESH_MS 以内） */
-export function isWatching(data, nowMs) {
+/** Claude Code が見ているか（印が freshMs 以内。既定は WATCH_FRESH_MS） */
+export function isWatching(data, nowMs, freshMs = WATCH_FRESH_MS) {
   const at = Date.parse(emptyInbox(data).watching?.at ?? "");
   const age = nowMs - at;
-  return Number.isFinite(at) && age <= WATCH_FRESH_MS && age >= -WATCH_CLOCK_SKEW_MS; // 未来の印（時計のずれ・書き間違い）は、少しのずれまでしか許さない。許すと、いつまでも「見ています」になる
+  return Number.isFinite(at) && age <= freshMs && age >= -WATCH_CLOCK_SKEW_MS; // 未来の印（時計のずれ・書き間違い）は、少しのずれまでしか許さない。許すと、いつまでも「見ています」になる
 }

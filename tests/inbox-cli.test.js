@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, copyFileSync, rmSync, mkdirSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, copyFileSync, rmSync, mkdirSync, existsSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -143,7 +143,8 @@ function startWait(w, extra = []) {
   const child = spawn(process.execPath, [CLI, "wait", w.data, "--interval", "150", ...extra], { encoding: "utf8" });
   let buf = "";
   child.stdout.on("data", (c) => { buf += c; });
-  const done = new Promise((res) => child.on("exit", () => res(buf.split("\n").filter(Boolean).map((l) => JSON.parse(l)))));
+  const guard = setTimeout(() => child.kill(), 20000); // 止まらないときは、ハングさせずにテストを失敗させる
+  const done = new Promise((res) => child.on("exit", () => { clearTimeout(guard); res(buf.split("\n").filter(Boolean).map((l) => JSON.parse(l))); }));
   return { child, done };
 }
 
@@ -168,6 +169,29 @@ test("wait: 見ている印を書けない（検証に通らない）ときは�
   assert.equal(lines.length, 1, err);
   assert.match(lines[0], /^見張りの印を書けませんでした: .*ZZ/);
   assert.ok(out.includes('"event":"request"') && out.includes('"event":"end"'), out);
+});
+
+test("wait: 印の書き込みが失敗したら、次の回に試し直す（30 秒を待たない）。同じ理由は 1 回だけ知らせる", async () => {
+  const w = work();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const good = w.json();
+  const bad = structuredClone(good); bad.tasks[0].projectId = "ZZ"; writeTwo(w.data, bad); // 検証に通らない
+  const child = spawn(process.execPath, [CLI, "wait", w.data, "--interval", "150", "--timeout", "4"], { encoding: "utf8" });
+  let out = "", err = "";
+  child.stdout.on("data", (c) => { out += c; }); child.stderr.on("data", (c) => { err += c; });
+  const exited = new Promise((res) => child.on("exit", res));
+  const failed = () => err.split(/\r?\n/).filter((l) => /^見張りの印を書けませんでした: /.test(l));
+  await sleep(600);
+  assert.equal(w.json().inbox?.watching?.at, undefined, "直す前は印がない");
+  assert.equal(failed().length, 1, err); // 何回も試しても、同じ理由は 1 行だけ
+  writeTwo(w.data, good); // 直す
+  const t0 = Date.now();
+  let at;
+  while (Date.now() - t0 < 1500 && !(at = w.json().inbox?.watching?.at)) await sleep(100);
+  assert.ok(at, "直したあと 1.5 秒以内に印が書かれる（30 秒を待たない）");
+  await exited;
+  assert.equal(failed().length, 1, err);
+  assert.ok(out.includes('"event":"end"'), out);
 });
 
 test("wait: 起動後にデータが壊れたら、理由を標準エラーに 1 回だけ出し、直ったあとに壊れたら もう一度出す。依頼の検出と終了は止めない", async () => {
@@ -402,6 +426,115 @@ test("wait: 見ている印を書けない（data.json が検証に通らない�
   const ev = await startWait(w, ["--timeout", "1"]).done;
   assert.ok(!ev.some((e) => e.event === "warn"), JSON.stringify(ev));
   assert.equal(ev.at(-1).event, "end");
+});
+
+// ---- 見ている印を見て、二重起動を防ぐ ----
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** 個人ファイルの印を書く（置き換えで書くので、wait の読み取りと重なっても途中の中身を読ませない。重なって置き換えに失敗した回は、次の回に任せる） */
+function setMark(w, at) {
+  const p = join(w.dir, "personal.json"), tmp = p + ".test.tmp";
+  const d = JSON.parse(readFileSync(p, "utf8"));
+  d.inbox = { requests: [], ...d.inbox, watching: { at } };
+  writeFileSync(tmp, JSON.stringify(d, null, 2) + "\n");
+  try { renameSync(tmp, p); } catch { /* 読まれている最中 */ }
+}
+const SHORT = ["--fresh", "1", "--recheck", "0.2"];
+
+test("wait: 新しい印が書かれ続けている間は、started も request も出さず、待ちの上限で already_running を出して終わる。印は書き換えない", async () => {
+  const w = work();
+  run("submit", w.data, "AA", "先に届いていた依頼");
+  let last = new Date().toISOString();
+  setMark(w, last);
+  const bakBefore = existsSync(join(w.dir, "personal.json.bak")) ? readFileSync(join(w.dir, "personal.json.bak"), "utf8") : null;
+  const beat = setInterval(() => { const at = new Date().toISOString(); setMark(w, at); last = at; }, 200);
+  const t0 = Date.now();
+  let ev;
+  try { ev = await startWait(w, [...SHORT, "--startwait", "2", "--timeout", "1"]).done; } finally { clearInterval(beat); }
+  const took = Date.now() - t0;
+  assert.deepEqual(ev, [{ event: "already_running" }]);
+  assert.ok(took >= 2000 && took <= 5000, `${took}ms`);
+  assert.ok(Date.parse(w.json().inbox.watching.at) >= Date.parse(last) - 1, "wait が印を書き換えていない");
+  const bakAfter = existsSync(join(w.dir, "personal.json.bak")) ? readFileSync(join(w.dir, "personal.json.bak"), "utf8") : null;
+  assert.equal(bakAfter, bakBefore);
+});
+
+test("wait: 新しい印を 1 回だけ書いて止めると、古くなったあとに started を出し、そのあとに request を出す", async () => {
+  const w = work();
+  run("submit", w.data, "AA", "先に届いていた依頼");
+  setMark(w, new Date().toISOString());
+  const t0 = Date.now();
+  const child = startWait(w, [...SHORT, "--startwait", "4", "--timeout", "1"]);
+  let startedAt = null;
+  child.child.stdout.on("data", () => { startedAt ??= Date.now(); });
+  const ev = await child.done;
+  assert.equal(ev[0].event, "started", JSON.stringify(ev));
+  assert.ok(ev.some((e) => e.event === "request" && e.id === "R1"), JSON.stringify(ev));
+  assert.ok(ev.findIndex((e) => e.event === "request") > 0);
+  assert.equal(ev.at(-1).event, "end");
+  assert.ok(!ev.some((e) => e.event === "already_running"));
+  assert.ok(startedAt - t0 >= 800, `${startedAt - t0}ms`);
+});
+
+for (const [name, mark] of [["ない", null], ["60 秒より古い", -61000], ["5 分より先の未来", 6 * 60 * 1000], ["日時として読めない", "きのう"]]) {
+  test(`wait: 印が${name}ときは、待たずに started を出す`, async () => {
+    const w = work();
+    run("submit", w.data, "AA", "依頼");
+    if (mark !== null) setMark(w, typeof mark === "number" ? new Date(Date.now() + mark).toISOString() : mark);
+    const t0 = Date.now();
+    const ev = await startWait(w, ["--timeout", "1"]).done;
+    assert.equal(ev[0].event, "started", JSON.stringify(ev));
+    assert.ok(Date.now() - t0 <= 5000 + 1000, "待たずに始まる（timeout の 1 秒を含めて）");
+    assert.deepEqual(Object.keys(w.json().inbox.watching), ["at"]);
+    assert.ok(Date.now() - Date.parse(w.json().inbox.watching.at) < 30000, "自分の印に書き換わっている");
+  });
+}
+
+/** wait を起動して、イベントごとに受け取った時刻（起動からの ms）を集める */
+function startWaitTimed(w, extra) {
+  const t0 = Date.now(), times = {};
+  const child = startWait(w, extra);
+  let buf = "";
+  child.child.stdout.on("data", (c) => {
+    buf += c;
+    const lines = buf.split("\n"); buf = lines.pop();
+    for (const l of lines.filter(Boolean)) times[JSON.parse(l).event] ??= Date.now() - t0;
+  });
+  return { ...child, times, code: new Promise((res) => child.child.on("exit", res)) };
+}
+
+test("wait: 待っている間に個人ファイルが読めなくなっても落ちず、読めない回は「まだ新しい」とみなす（印が新しいうちは started を出さない）", async () => {
+  const w = work();
+  const pp = join(w.dir, "personal.json");
+  setMark(w, new Date().toISOString());
+  const good = readFileSync(pp, "utf8");
+  const child = startWaitTimed(w, ["--fresh", "3", "--startwait", "6", "--recheck", "0.2", "--timeout", "1"]); // 印は 3 秒新しい。壊す窓（1.0〜1.6 秒）は、その中で、子の起動より後
+  await sleep(1000); writeFileSync(pp, "{");
+  await sleep(600); writeFileSync(pp, good);
+  const ev = await child.done;
+  assert.equal(await child.code, 0);
+  assert.equal(ev[0].event, "started", JSON.stringify(ev));
+  assert.ok(child.times.started >= 2500, `読めない回を古い扱いにすると、1.0 秒あたりで始まってしまう: ${child.times.started}ms`);
+});
+
+test("wait: --timeout は started から数える（待ちの間に過ぎても、待ちは打ち切らない）", async () => {
+  const w = work();
+  setMark(w, new Date().toISOString());
+  const child = startWaitTimed(w, ["--fresh", "2", "--startwait", "4", "--recheck", "0.2", "--timeout", "1"]);
+  const ev = await child.done;
+  assert.deepEqual(ev.map((e) => e.event), ["started", "end"], JSON.stringify(ev));
+  assert.ok(child.times.started >= 1500, `${child.times.started}ms`);
+  assert.ok(child.times.end - child.times.started >= 900, `起動から数えると、started の直後に end が出る: ${child.times.end - child.times.started}ms`);
+});
+
+test("wait: --fresh・--startwait・--recheck は 0 より大きい数。違えば終了コード 2", () => {
+  const w = work();
+  for (const f of ["--fresh", "--startwait", "--recheck"]) {
+    for (const v of ["0", "x"]) {
+      const r = spawnSync(process.execPath, [CLI, "wait", w.data, f, v, "--timeout", "1"], { encoding: "utf8", timeout: 20000 });
+      assert.equal(r.status, 2, `${f} ${v}`);
+      assert.match(r.stderr, new RegExp(`${f} は 0 より大きい数にしてください`));
+    }
+  }
 });
 
 test("wait: 存在しないパス・壊れたファイルは、黙って待ち続けず、終了コード 1 で理由を出す。--timeout が数でなければ終了コード 2", () => {

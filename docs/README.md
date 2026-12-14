@@ -22,6 +22,7 @@
 | spec/gantt-collapse.md | ガント・リストの見出し（大項目 ▸ 中項目）の折りたたみ（畳んだガントの行に期間のまとめバー・配下がすべて Done・Cancelled の見出しは読み込み時に畳む・状態は画面だけ） |
 | spec/toolbar-tidy.md | ガント・リストの上の帯（チップをなくし 1 行に）・ガントの表示の設定（表の上の 1 行）・プロジェクトの見出し（稼働・すべて畳む・編集するを「⋯」へ）の整理 |
 | spec/kanban-critical-path-memo.md | 開始日を「実施したい日」として週の候補に載せる（今週に開始）・タブ「かんばん」・クリティカルパスの図・プロジェクトのメモ・「使い方」の窓（完了条件の欄は足さない） |
+| spec/concurrent-sessions.md | 見張りの二重起動の防止（「見ている印」の時刻で判定・待って取り直す・`started` のイベント）と、vault-inbox の watch との同時実行（自分の Monitor だけを扱う） |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |
@@ -31,11 +32,12 @@
 | adr/0003-remove-project-type.md | プロジェクト種別を廃止し、既存データの `type` は触らない |
 | adr/0004-restore-task-cancelled.md | タスクの Cancelled を状態として復活させる（プロジェクトの「中止」は復活しない） |
 | adr/0005-start-date-as-planned-day.md | 開始日を「実施したい日」として使い、完了条件の欄は足さない |
+| adr/0006-watch-mark-prevents-double-watch.md | 見張りの二重起動を、「見ている印」の時刻で防ぐ |
 
 ## 実装計画（どの順で作るか）
 | 文書 | 内容 |
 |---|---|
-| （進行中の計画はありません） | |
+| plans/concurrent-sessions.md | spec/concurrent-sessions.md の実装（印の判定 → `wait` の `started`・`already_running` → 印の書き込みの試し直し → 手順書 → 文書 → 手での確認） |
 
 完了した計画は `plans/archive/` にある（台帳には載せない）。
 
