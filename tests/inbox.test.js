@@ -142,6 +142,18 @@ test("isWatching: 未来の印は、時計のずれ（5 分）までしか許さ
   assert.equal(isWatching({ inbox: { watching: { at: "2099-01-01T00:00:00Z" }, requests: [] } }, NOW), false);
 });
 
+test("isWatching: 新しいとみなす幅を渡せる（見張りの二重起動の判定は 60 秒）。未来・読めない印の扱いは同じ", async () => {
+  const { isWatching } = await import("../plugins/project-lens/src/core/inbox.js");
+  const NOW = Date.parse("2026-10-20T10:00:00Z");
+  const at = (ms) => ({ inbox: { watching: { at: new Date(NOW + ms).toISOString() }, requests: [] } });
+  assert.equal(isWatching(at(-60000), NOW, 60000), true, "ちょうど 60 秒");
+  assert.equal(isWatching(at(-61000), NOW, 60000), false, "90 秒の幅なら新しいが、60 秒の幅では古い");
+  assert.equal(isWatching(at(6 * 60 * 1000), NOW, 60000), false, "5 分より先の未来は、古い印として扱う");
+  assert.equal(isWatching({ inbox: { watching: { at: "きのう" }, requests: [] } }, NOW, 60000), false);
+  assert.equal(isWatching({ inbox: { watching: null, requests: [] } }, NOW, 60000), false);
+  assert.equal(isWatching({}, NOW, 60000), false);
+});
+
 // ---- プロジェクト候補の依頼 ----
 import { submitProjectSuggestion, suggestionWaitingIds } from "../plugins/project-lens/src/core/inbox.js";
 
